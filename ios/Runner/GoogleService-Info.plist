@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyBKDYbyysx9Gg87zReSEf_Mm6ptT7oytEY</string>
+	<key>GCM_SENDER_ID</key>
+	<string>321571890066</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.appforet.reservationApp</string>
+	<key>PROJECT_ID</key>
+	<string>flutter-reservation-app-cfe3b</string>
+	<key>STORAGE_BUCKET</key>
+	<string>flutter-reservation-app-cfe3b.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:321571890066:ios:bd3feb541808b1f59fd74b</string>
+</dict>
+</plist>

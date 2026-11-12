@@ -1,20 +1,26 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:reservation_app/app.dart';
+import 'package:reservation_app/core/environment/firebase_emulator_settings.dart';
+import 'package:reservation_app/core/firebase/firebase_initializer.dart';
+import 'package:reservation_app/core/logging/app_logger.dart';
 
-void main() {
-  runApp(const MainApp());
-}
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Web で URL に `#` を付けない。
+  usePathUrlStrategy();
 
-class MainApp extends StatelessWidget {
-  const MainApp({super.key});
+  final container = ProviderContainer();
+  final emulator = container.read(firebaseEmulatorSettingsProvider);
+  await initializeFirebase(emulator: emulator);
+  container
+      .read(appLoggerProvider)
+      .info(
+        emulator == null
+            ? 'Firebase に接続しました'
+            : 'Firebase のエミュレータ（${emulator.host}）に接続しました',
+      );
 
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: Text('Hello World!'),
-        ),
-      ),
-    );
-  }
+  runApp(UncontrolledProviderScope(container: container, child: const App()));
 }

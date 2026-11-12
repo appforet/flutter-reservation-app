@@ -1,0 +1,11 @@
+{
+  "@@locale": "ja",
+  "appTitle": "予約アプリ",
+  "@appTitle": {
+    "description": "アプリの名前。ブラウザのタブや OS のタスク一覧に表示する。"
+  },
+  "placeholderMessage": "準備中です",
+  "@placeholderMessage": {
+    "description": "仮の画面に表示する文言。ルーティングと各画面は後の作業項目で作る。"
+  }
+}

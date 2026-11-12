@@ -43,3 +43,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# 生成されたファイル（build_runner・flutter gen-l10n）はリポジトリに含めない
+*.g.dart
+*.freezed.dart
+/lib/l10n/gen/
+
+# Firebase エミュレータ
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

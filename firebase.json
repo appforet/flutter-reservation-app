@@ -1,0 +1,53 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "flutter-reservation-app-cfe3b",
+          "appId": "1:321571890066:android:68fdff72064fe2d39fd74b",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "flutter-reservation-app-cfe3b",
+          "appId": "1:321571890066:ios:bd3feb541808b1f59fd74b",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "flutter-reservation-app-cfe3b",
+          "configurations": {
+            "android": "1:321571890066:android:68fdff72064fe2d39fd74b",
+            "ios": "1:321571890066:ios:bd3feb541808b1f59fd74b",
+            "web": "1:321571890066:web:33bb446872fdb7969fd74b"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true
+    },
+    "singleProjectMode": true
+  }
+}
