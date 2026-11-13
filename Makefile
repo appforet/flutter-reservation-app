@@ -12,7 +12,7 @@ EMULATOR_DATA := .emulator-data
 DEVICE ?= chrome
 
 .DEFAULT_GOAL := help
-.PHONY: help setup gen watch emulators emulators-reset dev run-prod analyze test check build-web preview
+.PHONY: help setup gen watch emulators emulators-reset dev run-prod analyze test check build-web preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -56,3 +56,9 @@ build-web: ## 本物の Firebase に接続する Web 版をビルドする（bui
 
 preview: build-web ## Web 版を Hosting のプレビュー用 URL（7 日間有効）に公開する。公開中のデモは置き換えない
 	firebase hosting:channel:deploy preview --expires 7d --project $(FIREBASE_PROJECT)
+
+preview-list: ## 公開中のプレビュー用 URL と有効期限の一覧を表示する
+	firebase hosting:channel:list --project $(FIREBASE_PROJECT)
+
+preview-close: ## プレビュー用 URL を期限前に閉じる（確認のあと削除する。公開中のデモには影響しない）
+	firebase hosting:channel:delete preview --project $(FIREBASE_PROJECT)
