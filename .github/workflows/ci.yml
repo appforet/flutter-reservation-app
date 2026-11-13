@@ -1,0 +1,67 @@
+# プルリクエストごとに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルドを行う。
+# iOS / Android のビルドは含めない。本番への反映（firebase deploy など）も行わない。
+name: CI
+
+on:
+  pull_request:
+
+# 同じ PR に新しいコミットが来たら、古い実行は止める。
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Flutter の版は .fvmrc で固定している。CI でも同じ版を入れる。
+      - name: Flutter の版を .fvmrc から読む
+        id: fvm
+        run: echo "flutter-version=$(jq -r '.flutter' .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.fvm.outputs.flutter-version }}
+          cache: true
+
+      - name: 入れた Flutter の版が .fvmrc と一致しているか確かめる
+        run: |
+          expected='${{ steps.fvm.outputs.flutter-version }}'
+          actual="$(flutter --version --machine | jq -r '.frameworkVersion')"
+          echo "expected=$expected actual=$actual"
+          test "$expected" = "$actual"
+
+      - name: パッケージを取得する
+        run: flutter pub get
+
+      # 生成されたファイル（*.g.dart・*.freezed.dart・lib/l10n/gen/）はリポジトリに含めないので、ここで作る。
+      - name: コードを生成する（build_runner）
+        run: dart run build_runner build -d
+
+      - name: 文言のコードを生成する（gen-l10n）
+        run: flutter gen-l10n
+
+      - name: 静的解析（flutter analyze）
+        run: flutter analyze
+
+      - name: テスト（flutter test・カバー率を計測）
+        run: flutter test --coverage
+
+      - name: カバー率（lcov.info）を成果物として保存する
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+
+      - name: Web 版をビルドする
+        run: flutter build web
