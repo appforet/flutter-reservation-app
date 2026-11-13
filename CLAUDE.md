@@ -10,5 +10,5 @@ ACT workflow semantics, Workflow Storage selection, artifact vocabulary, and dom
 - 仕様書・作業項目の見出しには、英語の後ろに全角かっこで日本語を併記する（例: `## Requirements（要件）`）。ただし `## Interview Ledger` は ACT が区切りとして読むので、文字を変えない
 - ユーザーストーリーは「〜として、〜したい。〜のためである。」の直訳調にせず、「誰が、何をできるか（その結果どうなるか）」の自然な日本語で書く（例: 「お客さんは、予定が変わったとき、前日までなら自分の予約をキャンセルして枠を空けられる。」）
 - コミットメッセージは Conventional Commits 形式。種類（feat/fix など）とスコープは英語、要約と本文は日本語で書く
-- 検証コマンド: flutter analyze / flutter test
+- 検証コマンド: fvm flutter analyze / fvm flutter test（Flutter の版は `.fvmrc` で 3.47.5 に固定している。fvm を通さない `flutter` では動かない）
 - firebase deploy などの本番反映は実行しない（ユーザーが行う）
