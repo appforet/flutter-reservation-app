@@ -49,7 +49,5 @@ app.*.map.json
 *.freezed.dart
 /lib/l10n/gen/
 
-# Firebase エミュレータ
-firebase-debug.log
-firestore-debug.log
-ui-debug.log
+# Firebase エミュレータの書き出しデータ（--export-on-exit）
+/.emulator-data/

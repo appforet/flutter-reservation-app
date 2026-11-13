@@ -10,19 +10,31 @@ import 'package:reservation_app/firebase_options.dart';
 /// 通信が戻ると送られる。そのため、書き込みはすべて `runTransaction` で行う。
 const firestoreSettings = Settings(persistenceEnabled: false);
 
-/// Firebase を初期化する。[emulator] があれば、Auth と Firestore をエミュレータに接続する。
+/// Firebase を初期化し、Firestore と Auth を設定する。
 Future<void> initializeFirebase({
   required FirebaseEmulatorSettings? emulator,
 }) async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  final firestore = FirebaseFirestore.instance..settings = firestoreSettings;
+  await configureFirebaseServices(
+    firestore: FirebaseFirestore.instance,
+    auth: FirebaseAuth.instance,
+    emulator: emulator,
+  );
+}
+
+/// Firestore の設定を入れ、[emulator] があれば Firestore と Auth をエミュレータに接続する。
+///
+/// Firestore の設定は、ほかの操作より先に入れる必要がある。
+Future<void> configureFirebaseServices({
+  required FirebaseFirestore firestore,
+  required FirebaseAuth auth,
+  required FirebaseEmulatorSettings? emulator,
+}) async {
+  firestore.settings = firestoreSettings;
   if (emulator == null) return;
 
   firestore.useFirestoreEmulator(emulator.host, emulator.firestorePort);
-  await FirebaseAuth.instance.useAuthEmulator(
-    emulator.host,
-    emulator.authPort,
-  );
+  await auth.useAuthEmulator(emulator.host, emulator.authPort);
 }

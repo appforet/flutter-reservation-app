@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 開発用のビルドだけで、Firebase のエミュレータ（http://10.0.2.2）への
+         暗号化していない通信を許可する。リリースビルドには入らない。 -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

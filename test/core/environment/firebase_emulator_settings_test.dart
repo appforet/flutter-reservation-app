@@ -17,7 +17,9 @@ void main() {
       final settings = container.read(firebaseEmulatorSettingsProvider);
 
       expect(settings, isNotNull);
-      expect(settings!.authPort, 9099);
+      // Android の 10.0.2.2 への読み替えは Firebase の SDK が行う。
+      expect(settings!.host, 'localhost');
+      expect(settings.authPort, 9099);
       expect(settings.firestorePort, 8080);
     });
 

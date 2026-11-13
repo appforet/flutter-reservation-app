@@ -12,15 +12,24 @@ Future<void> main() async {
   usePathUrlStrategy();
 
   final container = ProviderContainer();
+  final logger = container.read(appLoggerProvider);
   final emulator = container.read(firebaseEmulatorSettingsProvider);
-  await initializeFirebase(emulator: emulator);
-  container
-      .read(appLoggerProvider)
-      .info(
-        emulator == null
-            ? 'Firebase に接続しました'
-            : 'Firebase のエミュレータ（${emulator.host}）に接続しました',
-      );
+  try {
+    await initializeFirebase(emulator: emulator);
+  } catch (error, stackTrace) {
+    // 起動に失敗したときの画面は仕様で決まっていないので、記録して止める。
+    logger.error(
+      'Firebase の初期化に失敗しました',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    rethrow;
+  }
+  logger.info(
+    emulator == null
+        ? 'Firebase に接続しました'
+        : 'Firebase のエミュレータ（${emulator.host}）に接続しました',
+  );
 
   runApp(UncontrolledProviderScope(container: container, child: const App()));
 }

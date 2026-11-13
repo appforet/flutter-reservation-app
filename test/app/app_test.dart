@@ -22,6 +22,16 @@ void main() {
     expect(rect.center.dx, 640);
   });
 
+  testWidgets('広い画面では、枠の中の画面の大きさを 480px の枠の大きさとして伝える', (
+    tester,
+  ) async {
+    await _pumpApp(tester, size: const Size(1280, 800));
+
+    final context = tester.element(find.byType(Scaffold));
+    expect(MediaQuery.sizeOf(context), const Size(480, 800));
+    expect(MediaQuery.orientationOf(context), Orientation.portrait);
+  });
+
   testWidgets('スマホの幅では、画面の幅いっぱいに表示する', (tester) async {
     await _pumpApp(tester, size: const Size(390, 844));
 
