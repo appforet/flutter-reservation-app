@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ から作成。直接編集しないこと。 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>メニューの編集</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2A75AA}a:hover{color:#1F5E8A}
+</style>
+</head>
+<body>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FBFDFF; color: #191C1F; font-family: 'Noto Sans JP', system-ui, sans-serif; display: flex; flex-direction: column">
+  <div role="note" style="display: flex; gap: 8px; align-items: flex-start; padding: 10px 16px; background: #FFF1C2; color: #2A2000; font-size: 13px; line-height: 1.5; flex-shrink: 0">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>
+    <span>デモ用の共用アカウントです。他の方が変更した設定が反映されることがあります</span>
+  </div>
+  <header style="height: 64px; display: flex; align-items: center; gap: 4px; padding: 0 4px; flex-shrink: 0">
+    <a href="StaffMenus.html" aria-label="戻る" style="width: 48px; height: 48px; color: #191C1F; display: flex; align-items: center; justify-content: center; border-radius: 24px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg>
+    </a>
+    <h1 style="margin: 0; flex: 1; font-size: 22px; font-weight: 400">メニューの編集</h1>
+    <button type="button" aria-label="メニューを開く" style="width: 48px; height: 48px; border: none; background: transparent; color: #42494F; display: flex; align-items: center; justify-content: center; border-radius: 24px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"></path></svg>
+    </button>
+  </header>
+
+  <form style="flex: 1; display: flex; flex-direction: column; gap: 22px; padding: 16px 16px 16px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <label style="position: relative; display: block">
+        <span style="position: absolute; top: -9px; left: 12px; padding: 0 4px; background: #FBFDFF; font-size: 12px; color: #42494F">名前</span>
+        <input type="text" value="全身整体" style="box-sizing: border-box; width: 100%; height: 56px; border: 1px solid #72787E; border-radius: 4px; background: transparent; padding: 0 16px; font-size: 16px; font-family: inherit; color: #191C1F">
+      </label>
+      <span style="align-self: flex-end; font-size: 12px; color: #42494F; padding-right: 16px">4/30</span>
+    </div>
+
+    <fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <legend style="font-size: 14px; color: #42494F; margin-bottom: 8px; padding: 0">所要時間</legend>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid #72787E; border-radius: 20px; overflow: hidden">
+        <button type="button" aria-pressed="false" style="height: 40px; border: none; border-right: 1px solid #72787E; background: transparent; color: #191C1F; font-size: 14px; font-weight: 500; font-family: inherit">30分</button>
+        <button type="button" aria-pressed="true" style="height: 40px; border: none; border-right: 1px solid #72787E; background: #CFF0DF; color: #0B2117; font-size: 14px; font-weight: 700; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>60分</button>
+        <button type="button" aria-pressed="false" style="height: 40px; border: none; border-right: 1px solid #72787E; background: transparent; color: #191C1F; font-size: 14px; font-weight: 500; font-family: inherit">90分</button>
+        <button type="button" aria-pressed="false" style="height: 40px; border: none; background: transparent; color: #191C1F; font-size: 14px; font-weight: 500; font-family: inherit">120分</button>
+      </div>
+    </fieldset>
+
+    <label style="position: relative; display: block">
+      <span style="position: absolute; top: -9px; left: 12px; padding: 0 4px; background: #FBFDFF; font-size: 12px; color: #42494F">料金</span>
+      <input type="text" inputmode="numeric" value="6000" style="box-sizing: border-box; width: 100%; height: 56px; border: 1px solid #72787E; border-radius: 4px; background: transparent; padding: 0 96px 0 16px; font-size: 16px; font-family: inherit; color: #191C1F">
+      <span style="position: absolute; right: 16px; top: 18px; font-size: 14px; color: #42494F">円（税込）</span>
+    </label>
+
+    <div style="display: flex; align-items: center; gap: 12px; padding: 4px 0">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 16px">公開中</span>
+        <span style="font-size: 13px; color: #42494F">オフにすると、お客さんのメニュー選択に表示されません</span>
+      </div>
+      <button type="button" role="switch" aria-checked="true" aria-label="公開する" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; border: 2px solid #2A75AA; background: #2A75AA; padding: 0; display: flex; align-items: center; justify-content: flex-end; box-sizing: border-box">
+        <span style="width: 24px; height: 24px; margin: 0 2px; border-radius: 16px; background: #FFFFFF"></span>
+      </button>
+    </div>
+
+    <div style="flex: 1"></div>
+    <button type="button" style="height: 48px; border: none; border-radius: 24px; background: #2A75AA; color: #FFFFFF; font-size: 15px; font-weight: 500; font-family: inherit">保存する</button>
+  </form>
+
+  <nav aria-label="メインメニュー" style="height: 80px; background: #EAF4FB; display: flex; flex-shrink: 0">
+    <a href="StaffReservations.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #42494F">
+      <span style="width: 64px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+      </span>
+      <span style="font-size: 12px; font-weight: 500">予約一覧</span>
+    </a>
+    <a href="StaffSettings.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #191C1F">
+      <span style="width: 64px; height: 32px; border-radius: 16px; background: #CFF0DF; display: flex; align-items: center; justify-content: center; color: #0B2117">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>
+      </span>
+      <span style="font-size: 12px; font-weight: 700">設定</span>
+    </a>
+  </nav>
+</div>
+</body>
+</html>

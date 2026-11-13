@@ -1,0 +1,185 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Main.dc.html": {
+      "h": 844,
+      "title": "ログイン /login",
+      "w": 390,
+      "x": 0,
+      "y": 300
+    },
+    "Reservations.dc.html": {
+      "h": 844,
+      "title": "予約一覧 /reservations",
+      "w": 390,
+      "x": 2820,
+      "y": 300
+    },
+    "ReserveComplete.dc.html": {
+      "h": 844,
+      "title": "4 完了 /reserve/complete",
+      "w": 390,
+      "x": 2350,
+      "y": 300
+    },
+    "ReserveConfirm.dc.html": {
+      "h": 844,
+      "title": "3 内容の確認 /reserve/confirm",
+      "w": 390,
+      "x": 1880,
+      "y": 300
+    },
+    "ReserveDatetime.dc.html": {
+      "h": 844,
+      "title": "2 日時選択 /reserve/datetime",
+      "w": 390,
+      "x": 1410,
+      "y": 300
+    },
+    "ReserveMenu.dc.html": {
+      "h": 844,
+      "title": "1 メニュー選択 /reserve",
+      "w": 390,
+      "x": 940,
+      "y": 300
+    },
+    "Signup.dc.html": {
+      "h": 844,
+      "title": "新規登録 /signup（開発環境のみ）",
+      "w": 390,
+      "x": 470,
+      "y": 300
+    },
+    "StaffClosedDays.dc.html": {
+      "h": 844,
+      "title": "休業日 /staff/settings/closed-days",
+      "w": 390,
+      "x": 1410,
+      "y": 1544
+    },
+    "StaffHours.dc.html": {
+      "h": 844,
+      "title": "営業時間 /staff/settings/hours",
+      "w": 390,
+      "x": 940,
+      "y": 1544
+    },
+    "StaffMenuEdit.dc.html": {
+      "h": 844,
+      "title": "メニューの編集 /staff/settings/menus/:menuId",
+      "w": 390,
+      "x": 2350,
+      "y": 1544
+    },
+    "StaffMenus.dc.html": {
+      "h": 844,
+      "title": "メニュー一覧 /staff/settings/menus",
+      "w": 390,
+      "x": 1880,
+      "y": 1544
+    },
+    "StaffReservations.dc.html": {
+      "h": 844,
+      "title": "スタッフの予約一覧 /staff/reservations",
+      "w": 390,
+      "x": 0,
+      "y": 1544
+    },
+    "StaffSettings.dc.html": {
+      "h": 844,
+      "title": "設定 /staff/settings",
+      "w": 390,
+      "x": 470,
+      "y": 1544
+    },
+    "States.dc.html": {
+      "h": 1000,
+      "title": "状態・ダイアログ・通知",
+      "w": 1440,
+      "x": 0,
+      "y": 2788
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-12T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "rowCustomer",
+    "rowStaff",
+    "rowStates",
+    "noteLogin",
+    "noteTheme",
+    "noteStaff"
+  ],
+  "notes": {
+    "noteLogin": {
+      "fill": "orange",
+      "text": "ログイン画面は公開デモ用のビルドの表示。\n開発環境（エミュレータ接続時）は、案内文の代わりに「新規登録」へのリンクを出す（要件 12）。",
+      "w": 360,
+      "x": -440,
+      "y": 300
+    },
+    "noteStaff": {
+      "fill": "orange",
+      "text": "スタッフの画面は、デモ用スタッフアカウントでログインしている状態。上部の案内（要件 11）は常に表示する。",
+      "w": 360,
+      "x": -440,
+      "y": 1544
+    },
+    "noteTheme": {
+      "fill": "blue",
+      "text": "見た目の方針\n・Material 3 の標準の部品\n・水色ベースのパステルに、ミント・イエロー・ピンクを少し足して、子どもも大人も安心できる明るさにする\n　水色 #2A75AA / #D3ECFB: 主な操作（基調色）\n　ミント #CFF0DF: 予約済み・完了・選択中\n　イエロー #FFF1C2: スタッフ向けの案内\n　ピンク #FFDDE6: スタッフの予約一覧の「今日」の差し色\n・スマホ幅基準。Web の広い画面では中央寄せ・最大 480px\n・下部タブは予約の流れ・設定の各画面でも表示したまま",
+      "w": 360,
+      "x": -440,
+      "y": 640
+    },
+    "rowCustomer": {
+      "kind": "title1",
+      "maxW": 3210,
+      "text": "お客さんの画面",
+      "w": 240,
+      "x": 0,
+      "y": 40
+    },
+    "rowStaff": {
+      "kind": "title1",
+      "maxW": 2740,
+      "text": "スタッフの画面",
+      "w": 240,
+      "x": 0,
+      "y": 1284
+    },
+    "rowStates": {
+      "kind": "title1",
+      "maxW": 1440,
+      "text": "状態・ダイアログ・通知",
+      "w": 240,
+      "x": 0,
+      "y": 2528
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Signup.dc.html",
+    "ReserveMenu.dc.html",
+    "ReserveDatetime.dc.html",
+    "ReserveConfirm.dc.html",
+    "ReserveComplete.dc.html",
+    "Reservations.dc.html",
+    "StaffReservations.dc.html",
+    "StaffSettings.dc.html",
+    "StaffHours.dc.html",
+    "StaffClosedDays.dc.html",
+    "StaffMenus.dc.html",
+    "StaffMenuEdit.dc.html",
+    "States.dc.html"
+  ],
+  "pages": [],
+  "title": "予約アプリ 画面構成案"
+}
