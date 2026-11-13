@@ -43,3 +43,14 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# 生成されたファイル（build_runner・flutter gen-l10n）はリポジトリに含めない
+*.g.dart
+*.freezed.dart
+/lib/l10n/gen/
+
+# Firebase エミュレータの書き出しデータ（--export-on-exit）
+/.emulator-data/
+
+# FVM Version Cache
+.fvm/
