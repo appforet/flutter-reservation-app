@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>スタッフの予約一覧</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2A75AA}a:hover{color:#1F5E8A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FBFDFF; color: #191C1F; font-family: 'Noto Sans JP', system-ui, sans-serif; display: flex; flex-direction: column">
+  <div role="note" style="display: flex; gap: 8px; align-items: flex-start; padding: 10px 16px; background: #FFF1C2; color: #2A2000; font-size: 13px; line-height: 1.5; flex-shrink: 0">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>
+    <span>デモ用の共用アカウントです。他の方が変更した設定が反映されることがあります</span>
+  </div>
+  <header style="height: 64px; display: flex; align-items: center; padding: 0 4px 0 16px; flex-shrink: 0">
+    <h1 style="margin: 0; flex: 1; font-size: 22px; font-weight: 400">予約一覧</h1>
+    <button type="button" aria-label="メニューを開く" style="width: 48px; height: 48px; border: none; background: transparent; color: #42494F; display: flex; align-items: center; justify-content: center; border-radius: 24px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"></path></svg>
+    </button>
+  </header>
+
+  <div style="display: flex; align-items: center; gap: 4px; padding: 0 8px 8px; flex-shrink: 0">
+    <button type="button" aria-label="前の日" style="width: 48px; height: 48px; border: none; background: transparent; color: #42494F; display: flex; align-items: center; justify-content: center; border-radius: 24px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+    </button>
+    <button type="button" style="flex: 1; height: 48px; border: 1px solid #72787E; border-radius: 8px; background: transparent; color: #191C1F; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 500; font-family: inherit">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#42494F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+      11月12日（木）
+      <span style="padding: 1px 8px; border-radius: 8px; background: #FFDDE6; color: #5C1130; font-size: 12px">今日</span>
+    </button>
+    <button type="button" aria-label="次の日" style="width: 48px; height: 48px; border: none; background: transparent; color: #42494F; display: flex; align-items: center; justify-content: center; border-radius: 24px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+    </button>
+  </div>
+
+  <main style="flex: 1; display: flex; flex-direction: column; padding: 0 16px 16px; overflow: hidden">
+    <sc-for list="{{items}}" as="r" hint-placeholder-count="4">
+      <article style="display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid #C3CDD5">
+        <div style="width: 64px; flex-shrink: 0; display: flex; flex-direction: column; font-variant-numeric: tabular-nums">
+          <span style="font-size: 17px; font-weight: 700; color: {{r.timeColor}}">{{r.start}}</span>
+          <span style="font-size: 13px; color: #42494F">〜{{r.end}}</span>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+          <span style="font-size: 15px; font-weight: 500">{{r.menu}}</span>
+          <span style="font-size: 14px; color: #42494F">{{r.customer}}</span>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <span style="padding: 2px 10px; border-radius: 8px; background: {{r.chipBg}}; color: {{r.chipFg}}; font-size: 12px; font-weight: 500">{{r.status}}</span>
+            <span style="flex: 1"></span>
+            <sc-if value="{{r.canCancel}}" hint-placeholder-val="{{ false }}">
+              <button type="button" style="height: 36px; padding: 0 14px; border: 1px solid #72787E; border-radius: 18px; background: transparent; color: #B3261E; font-size: 14px; font-weight: 500; font-family: inherit">キャンセル</button>
+            </sc-if>
+          </div>
+        </div>
+      </article>
+    </sc-for>
+  </main>
+
+  <nav aria-label="メインメニュー" style="height: 80px; background: #EAF4FB; display: flex; flex-shrink: 0">
+    <a href="StaffReservations.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #191C1F">
+      <span style="width: 64px; height: 32px; border-radius: 16px; background: #CFF0DF; display: flex; align-items: center; justify-content: center; color: #0B2117">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+      </span>
+      <span style="font-size: 12px; font-weight: 700">予約一覧</span>
+    </a>
+    <a href="StaffSettings.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #42494F">
+      <span style="width: 64px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>
+      </span>
+      <span style="font-size: 12px; font-weight: 500">設定</span>
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // 今日 11月12日（木）14:00 の想定。開始時刻を過ぎた予約はキャンセルできない。
+    var booked = { chipBg: '#CFF0DF', chipFg: '#0B2117' };
+    var cancelled = { chipBg: '#DCE6EE', chipFg: '#42494F' };
+    return {
+      items: [
+        Object.assign({ start: '10:00', end: '11:00', menu: '全身整体 60分', customer: '山田 花子', status: '予約済み', canCancel: false, timeColor: '#42494F' }, booked),
+        Object.assign({ start: '13:00', end: '14:30', menu: '全身整体 90分', customer: '佐藤 健', status: 'キャンセル済み（お客さん）', canCancel: false, timeColor: '#42494F' }, cancelled),
+        Object.assign({ start: '15:00', end: '15:30', menu: '肩・首集中ケア 30分', customer: 'ゲスト-A1B2', status: '予約済み', canCancel: true, timeColor: '#191C1F' }, booked),
+        Object.assign({ start: '18:00', end: '18:30', menu: '肩・首集中ケア 30分', customer: '鈴木 一郎', status: '予約済み', canCancel: true, timeColor: '#191C1F' }, booked)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ から作成。直接編集しないこと。 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>予約アプリ 画面構成案</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
+<style>
+  :root { --bg: #F4F7FA; --surface: #FFFFFF; --text: #191C1F; --muted: #5A6168; --line: #D5DCE2; --accent: #2A75AA; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans JP', system-ui, sans-serif; line-height: 1.6; }
+  header, section { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+  header { padding-top: 32px; padding-bottom: 8px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  h2 { margin: 32px 0 12px; font-size: 18px; border-left: 4px solid var(--accent); padding-left: 10px; }
+  .notes { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .note { flex: 1 1 280px; max-width: 480px; padding: 12px 14px; border-radius: 8px; font-size: 13px; white-space: pre-line; }
+  .note-orange { background: #FFF1DE; } .note-blue { background: #E3F0FA; } .note-yellow { background: #FFF6CC; }
+  .note-green { background: #E2F4EA; } .note-pink { background: #FDE6EC; } .note-gray, .note-grey { background: #ECEFF2; }
+  .grid { display: flex; flex-wrap: wrap; gap: 24px 20px; align-items: flex-start; }
+  /* 画面は 0.75 倍で並べる。スマホ幅では画面幅に収まるよう縮める */
+  .card { --scale: 0.75; margin: 0; width: min(calc(var(--w) * var(--scale) * 1px), 100%); }
+  /* 見出しは 2 行分の高さをとり、長い見出しが折り返しても画面の上端がそろうようにする */
+  .card figcaption { display: flex; align-items: flex-end; min-height: 3em; line-height: 1.5; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .card .open { display: inline-block; margin-top: 6px; color: var(--accent); font-size: 12px; }
+  .frame { position: relative; width: 100%; aspect-ratio: var(--w) / var(--h); overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .frame iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; transform: scale(var(--fit, var(--scale))); }
+  footer { max-width: 1280px; margin: 40px auto 0; padding: 16px 16px 32px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>予約アプリ 画面構成案</h1>
+  <p>画面のデザイン案です。数値や名前はすべて説明用のサンプルで、実際の動きはアプリで確かめます。</p>
+</header>
+<main>
+  <section>
+    <h2>お客さんの画面</h2>
+    <div class="notes">
+      <aside class="note note-orange">ログイン画面は公開デモ用のビルドの表示。
+開発環境（エミュレータ接続時）は、案内文の代わりに「新規登録」へのリンクを出す（要件 12）。</aside>
+      <aside class="note note-blue">見た目の方針
+・Material 3 の標準の部品
+・水色ベースのパステルに、ミント・イエロー・ピンクを少し足して、子どもも大人も安心できる明るさにする
+　水色 #2A75AA / #D3ECFB: 主な操作（基調色）
+　ミント #CFF0DF: 予約済み・完了・選択中
+　イエロー #FFF1C2: スタッフ向けの案内
+　ピンク #FFDDE6: スタッフの予約一覧の「今日」の差し色
+・スマホ幅基準。Web の広い画面では中央寄せ・最大 480px
+・下部タブは予約の流れ・設定の各画面でも表示したまま</aside>
+    </div>
+    <div class="grid">
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>ログイン /login</figcaption>
+        <div class="frame"><iframe src="screens/Main.html" title="ログイン /login" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/Main.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>新規登録 /signup（開発環境のみ）</figcaption>
+        <div class="frame"><iframe src="screens/Signup.html" title="新規登録 /signup（開発環境のみ）" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/Signup.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>1 メニュー選択 /reserve</figcaption>
+        <div class="frame"><iframe src="screens/ReserveMenu.html" title="1 メニュー選択 /reserve" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/ReserveMenu.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>2 日時選択 /reserve/datetime</figcaption>
+        <div class="frame"><iframe src="screens/ReserveDatetime.html" title="2 日時選択 /reserve/datetime" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/ReserveDatetime.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>3 内容の確認 /reserve/confirm</figcaption>
+        <div class="frame"><iframe src="screens/ReserveConfirm.html" title="3 内容の確認 /reserve/confirm" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/ReserveConfirm.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>4 完了 /reserve/complete</figcaption>
+        <div class="frame"><iframe src="screens/ReserveComplete.html" title="4 完了 /reserve/complete" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/ReserveComplete.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>予約一覧 /reservations</figcaption>
+        <div class="frame"><iframe src="screens/Reservations.html" title="予約一覧 /reservations" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/Reservations.html">この画面だけ開く</a>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>スタッフの画面</h2>
+    <div class="notes">
+      <aside class="note note-orange">スタッフの画面は、デモ用スタッフアカウントでログインしている状態。上部の案内（要件 11）は常に表示する。</aside>
+    </div>
+    <div class="grid">
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>スタッフの予約一覧 /staff/reservations</figcaption>
+        <div class="frame"><iframe src="screens/StaffReservations.html" title="スタッフの予約一覧 /staff/reservations" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/StaffReservations.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>設定 /staff/settings</figcaption>
+        <div class="frame"><iframe src="screens/StaffSettings.html" title="設定 /staff/settings" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/StaffSettings.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>営業時間 /staff/settings/hours</figcaption>
+        <div class="frame"><iframe src="screens/StaffHours.html" title="営業時間 /staff/settings/hours" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/StaffHours.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>休業日 /staff/settings/closed-days</figcaption>
+        <div class="frame"><iframe src="screens/StaffClosedDays.html" title="休業日 /staff/settings/closed-days" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/StaffClosedDays.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>メニュー一覧 /staff/settings/menus</figcaption>
+        <div class="frame"><iframe src="screens/StaffMenus.html" title="メニュー一覧 /staff/settings/menus" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/StaffMenus.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>メニューの編集 /staff/settings/menus/:menuId</figcaption>
+        <div class="frame"><iframe src="screens/StaffMenuEdit.html" title="メニューの編集 /staff/settings/menus/:menuId" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/StaffMenuEdit.html">この画面だけ開く</a>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>状態・ダイアログ・通知</h2>
+    <div class="grid">
+      <figure class="card" style="--w: 1440; --h: 1000">
+        <figcaption>状態・ダイアログ・通知</figcaption>
+        <div class="frame"><iframe src="screens/States.html" title="状態・ダイアログ・通知" width="1440" height="1000" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/States.html">この画面だけ開く</a>
+      </figure>
+    </div>
+  </section>
+</main>
+<footer>docs/design/ の元データから生成</footer>
+<script>
+  // 枠の幅に合わせて画面を縮小する（スマホ幅で 0.75 倍が入らないとき用）
+  const fit = () => document.querySelectorAll('.frame').forEach((frame) => {
+    const w = Number(getComputedStyle(frame.parentElement).getPropertyValue('--w'));
+    frame.style.setProperty('--fit', String(frame.clientWidth / w));
+  });
+  addEventListener('resize', fit);
+  fit();
+</script>
+</body>
+</html>

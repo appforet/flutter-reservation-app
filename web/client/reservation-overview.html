@@ -1,5 +1,10 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>整体院 予約アプリ MVP</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
@@ -71,48 +76,15 @@ section { padding-block: 56px 0; display: grid; gap: 24px; scroll-margin-top: 16
 .role .badge { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
 .role ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 
-/* スマホ画面の模型 */
+/* 画面の例: デザイン案（design/screens/）をそのまま縮小して埋め込む */
 .phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; }
 .step { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .step-label { display: flex; align-items: baseline; gap: 8px; font-weight: 700; }
 .step-label .n { font-family: var(--font-display); color: var(--accent); font-size: 22px; font-variant-numeric: tabular-nums; }
 .step p { font-size: 14px; color: var(--muted); line-height: 1.7; }
-.phone { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; min-height: 360px; box-shadow: 0 10px 24px -18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.6; }
-.ph-bar { padding: 12px 14px; font-weight: 700; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.ph-bar small { color: var(--muted); font-weight: 400; }
-.ph-body { padding: 12px; display: grid; gap: 8px; align-content: start; flex: 1; }
-.ph-tabs { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); font-size: 12px; text-align: center; }
-.ph-tabs span { padding: 8px 4px; color: var(--muted); }
-.ph-tabs span.on { color: var(--accent); font-weight: 700; }
-.ph-banner { background: var(--warn-soft); color: var(--ink); font-size: 11px; padding: 6px 12px; line-height: 1.5; }
-.m-row { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.m-row.sel { border-color: var(--accent); background: var(--accent-soft); }
-.m-row b { font-weight: 700; }
-.m-row .sub { color: var(--muted); font-size: 12px; }
-.num { font-variant-numeric: tabular-nums; }
-.dates { display: flex; gap: 6px; overflow: hidden; }
-.dates span { border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; text-align: center; font-size: 11px; line-height: 1.3; flex: 1; }
-.dates span.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.dates span.x { color: var(--muted); background: var(--off); text-decoration: line-through; }
-.times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.times span { border: 1px solid var(--accent); color: var(--accent); border-radius: 8px; text-align: center; padding: 4px 0; font-variant-numeric: tabular-nums; }
-.times span.on { background: var(--accent); color: var(--accent-ink); }
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
-.kv dt { color: var(--muted); }
-.kv dd { margin: 0; font-weight: 500; }
-.btn { display: block; text-align: center; border-radius: 999px; padding: 8px 12px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-.btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
-.btn.small { display: inline-block; padding: 2px 10px; font-size: 12px; }
-.done { display: grid; justify-items: center; gap: 6px; padding-block: 10px; text-align: center; }
-.done svg { width: 44px; height: 44px; }
-.ph-h { font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 2px; }
-.status { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); white-space: nowrap; }
-.status.c { background: var(--off); color: var(--muted); }
-.note-in { font-size: 11px; color: var(--warn); }
-.dialog { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--bg); display: grid; gap: 10px; }
-.dialog .acts { display: flex; justify-content: flex-end; gap: 14px; color: var(--accent); font-weight: 700; }
-.toast { background: var(--ink); color: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 12px; }
-.err { background: var(--warn-soft); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+.shot { position: relative; width: 100%; max-width: 320px; aspect-ratio: var(--w) / var(--h); overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #FBFDFF; box-shadow: 0 10px 24px -18px rgba(0,0,0,.35); }
+.shot iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; transform: scale(var(--fit, .6)); pointer-events: none; }
+.zoom { font-size: 13px; justify-self: start; }
 
 /* ルールの図 */
 .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
@@ -196,7 +168,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   .tl-row .c { transition: background .2s; }
 }
 </style>
-
+</head>
+<body>
 <div class="wrap">
   <header class="hero">
     <span class="eyebrow">MVP の仕様の説明資料</span>
@@ -208,6 +181,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <span class="chip">二重予約なし</span>
       <span class="chip">Web 版の公開デモあり</span>
     </div>
+    <p><a href="design/">画面のデザイン案をすべて見る</a></p>
   </header>
 
   <nav class="toc" aria-label="目次">
@@ -255,60 +229,26 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <div class="phones">
       <div class="step">
         <div class="step-label"><span class="n">1</span>メニューを選ぶ</div>
-        <div class="phone" aria-label="メニュー選択の画面例">
-          <div class="ph-bar">メニュー選択</div>
-          <div class="ph-body">
-            <div class="m-row sel"><div><b>全身整体</b><div class="sub">60 分</div></div><span class="num">6,000 円</span></div>
-            <div class="m-row"><div><b>全身整体</b><div class="sub">90 分</div></div><span class="num">8,500 円</span></div>
-            <div class="m-row"><div><b>肩・首集中ケア</b><div class="sub">30 分</div></div><span class="num">3,500 円</span></div>
-          </div>
-          <div class="ph-tabs"><span class="on">予約する</span><span>予約一覧</span></div>
-        </div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/ReserveMenu.html" title="メニュー選択の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/ReserveMenu.html">拡大して見る</a>
         <p>公開中のメニューを、名前・所要時間・料金で見比べて 1 つ選びます。</p>
       </div>
       <div class="step">
         <div class="step-label"><span class="n">2</span>日時を選ぶ</div>
-        <div class="phone" aria-label="日時選択の画面例">
-          <div class="ph-bar">日時選択 <small>全身整体 60 分</small></div>
-          <div class="ph-body">
-            <div class="dates"><span class="on">13<br>金</span><span>14<br>土</span><span>15<br>日</span><span class="x">16<br>月</span><span>17<br>火</span></div>
-            <div class="ph-h">11 月 13 日（金）の空き</div>
-            <div class="times"><span>10:00</span><span class="on">12:00</span><span>12:30</span><span>13:00</span><span>15:30</span><span>16:00</span><span>16:30</span><span>17:00</span><span>17:30</span><span>18:00</span></div>
-          </div>
-          <div class="ph-tabs"><span class="on">予約する</span><span>予約一覧</span></div>
-        </div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/ReserveDatetime.html" title="日時選択の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/ReserveDatetime.html">拡大して見る</a>
         <p>選べる日と空いている時間だけが出ます。開いている間に他の人が予約すると、その時間は画面から消えます。</p>
       </div>
       <div class="step">
         <div class="step-label"><span class="n">3</span>内容を確かめる</div>
-        <div class="phone" aria-label="内容の確認の画面例">
-          <div class="ph-bar">内容の確認</div>
-          <div class="ph-body">
-            <dl class="kv">
-              <dt>メニュー</dt><dd>全身整体 60 分</dd>
-              <dt>日時</dt><dd class="num">11 月 13 日（金）<br>12:00〜13:00</dd>
-              <dt>料金</dt><dd class="num">6,000 円</dd>
-            </dl>
-            <span class="btn" style="margin-top:12px">予約を確定する</span>
-          </div>
-          <div class="ph-tabs"><span class="on">予約する</span><span>予約一覧</span></div>
-        </div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/ReserveConfirm.html" title="内容の確認の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/ReserveConfirm.html">拡大して見る</a>
         <p>確定ボタンは処理中は押せなくなるので、二度押ししても予約は 1 件だけです。</p>
       </div>
       <div class="step">
         <div class="step-label"><span class="n">4</span>完了</div>
-        <div class="phone" aria-label="完了の画面例">
-          <div class="ph-bar">完了</div>
-          <div class="ph-body">
-            <div class="done">
-              <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="var(--accent-soft)"/><path d="M14 25l7 7 13-15" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <b>予約が完了しました</b>
-              <span class="num">全身整体 60 分<br>11/13（金）12:00〜13:00</span>
-            </div>
-            <span class="btn ghost">予約一覧を見る</span>
-          </div>
-          <div class="ph-tabs"><span class="on">予約する</span><span>予約一覧</span></div>
-        </div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/ReserveComplete.html" title="完了の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/ReserveComplete.html">拡大して見る</a>
         <p>承認待ちはなく、この時点で予約は確定です。戻るボタンで確認画面に戻って、もう一度確定することはできません。</p>
       </div>
     </div>
@@ -316,17 +256,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <div class="phones" style="margin-top:12px">
       <div class="step">
         <div class="step-label">予約一覧とキャンセル</div>
-        <div class="phone" aria-label="お客さんの予約一覧の画面例" style="min-height:0">
-          <div class="ph-bar">予約一覧</div>
-          <div class="ph-body">
-            <div class="ph-h">これからの予約</div>
-            <div class="m-row"><div><b class="num">11/12（木）17:00〜17:30</b><div class="sub">肩・首集中ケア 30 分・3,500 円</div><div class="note-in">当日のキャンセルは店舗へお電話ください</div></div></div>
-            <div class="m-row"><div><b class="num">11/13（金）12:00〜13:00</b><div class="sub">全身整体 60 分・6,000 円</div></div><span class="btn ghost small">キャンセル</span></div>
-            <div class="ph-h">過去の予約・キャンセル済み</div>
-            <div class="m-row"><div><b class="num">11/03（火）14:00〜15:30</b><div class="sub">全身整体 90 分・8,500 円</div></div><span class="status c">キャンセル済み</span></div>
-          </div>
-          <div class="ph-tabs"><span>予約する</span><span class="on">予約一覧</span></div>
-        </div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/Reservations.html" title="お客さんの予約一覧の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/Reservations.html">拡大して見る</a>
       </div>
       <div class="step" style="align-content:center">
         <div class="card">
@@ -353,7 +284,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
           <span><i style="background:var(--off)"></i>選べない（期間外・定休日・休業日）</span>
           <span><i style="background:var(--busy)"></i>空きなし</span>
         </div>
-        <p>例は今日が 11 月 12 日（木）の場合です。当日の予約はできません。月曜の定休日、臨時の休業日（例: 11/28）、空きが 1 つもない日は選べない状態で表示します。</p>
+        <p>例は今日が 11 月 12 日（木）の場合です。当日の予約はできません。月曜の定休日、臨時の休業日（例: 11/25）、空きが 1 つもない日は選べない状態で表示します。</p>
       </div>
       <div class="card">
         <h3>キャンセルできる期限</h3>
@@ -381,7 +312,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   <section id="slots">
     <div class="sec-head">
       <h2>空き時間の決まり方</h2>
-      <p class="lead">予約は開始時刻から、メニューの所要時間ぶんの時間を押さえます。開始時刻の候補は営業時間を 30 分ごとに区切ったもので、そのうち「閉店までに終わる」「ほかの予約と重ならない」時間だけを空きとして表示します。メニューを切り替えると、表示される時間が変わります。</p>
+      <p class="lead">予約は開始時刻から、メニューの所要時間ぶんの時間を押さえます。開始時刻の候補は営業時間を 30 分ごとに区切ったもので、そのうち「閉店までに終わる」「ほかの予約と重ならない」時間だけを空きとして表示します。メニューを切り替えると、表示される時間が変わります。下の例は 11 月 13 日（金）で、「全身整体 60 分」のときの結果は上の日時選択の画面と同じです。</p>
     </div>
     <div class="slotdemo">
       <div class="seg" role="group" aria-label="メニューの所要時間">
@@ -390,10 +321,10 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <button type="button" id="d90" data-d="90" aria-pressed="false">全身整体 90 分</button>
       </div>
       <div class="tl-scroll">
-        <div class="tl" id="tl" aria-label="10:00 から 19:00 までの予約状況"></div>
+        <div class="tl" id="tl" aria-label="11 月 13 日（金）10:00 から 19:00 までの予約状況"></div>
       </div>
       <div class="legend">
-        <span><i style="background:var(--busy)"></i>すでに予約済み（11:00〜12:00、14:00〜15:30）</span>
+        <span><i style="background:var(--busy)"></i>すでに予約済み（12:00〜13:30、17:00〜17:30）</span>
         <span><i style="background:var(--accent)"></i>この時間から始められる</span>
         <span><i style="background:var(--accent-soft)"></i>営業時間</span>
       </div>
@@ -447,62 +378,26 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <div class="phones">
       <div class="step">
         <div class="step-label">予約一覧</div>
-        <div class="phone" aria-label="スタッフの予約一覧の画面例">
-          <div class="ph-banner">デモ用の共用アカウントです。他の方が変更した設定が反映されることがあります</div>
-          <div class="ph-bar">予約一覧 <small class="num">11/13（金）</small></div>
-          <div class="ph-body">
-            <div class="m-row"><div><b class="num">11:00</b> 全身整体 60 分<div class="sub">山田 花子</div></div><span class="status">予約済み</span></div>
-            <div class="m-row"><div><b class="num">12:00</b> 全身整体 60 分<div class="sub">ゲスト-A1B2</div></div><span class="status">予約済み</span></div>
-            <div class="m-row"><div><b class="num">14:00</b> 全身整体 90 分<div class="sub">佐藤 一郎</div></div><span class="status">予約済み</span></div>
-            <div class="m-row"><div><b class="num">17:00</b> 肩・首集中ケア 30 分<div class="sub">鈴木 恵 ・スタッフが取消</div></div><span class="status c">キャンセル済み</span></div>
-          </div>
-          <div class="ph-tabs"><span class="on">予約一覧</span><span>設定</span></div>
-        </div>
-        <p>日付を選ぶと、その日の予約が開始時刻順に並びます。最初は今日の日付です。</p>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/StaffReservations.html" title="スタッフの予約一覧の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/StaffReservations.html">拡大して見る</a>
+        <p>日付を選ぶと、その日の予約が開始時刻順に並びます。最初は今日の日付です。まだ始まっていない予約は、当日でもキャンセルできます。</p>
       </div>
       <div class="step">
         <div class="step-label">営業時間</div>
-        <div class="phone" aria-label="営業時間の設定の画面例">
-          <div class="ph-bar">営業時間</div>
-          <div class="ph-body">
-            <div class="m-row"><b>月</b><span class="status c">定休日</span></div>
-            <div class="m-row"><b>火</b><span class="num">10:00〜19:00</span></div>
-            <div class="m-row"><b>水</b><span class="num">10:00〜19:00</span></div>
-            <div class="m-row"><b>木</b><span class="num">10:00〜19:00</span></div>
-            <div class="m-row"><b>金〜日</b><span class="num">10:00〜19:00</span></div>
-            <div class="toast">保存しました</div>
-          </div>
-          <div class="ph-tabs"><span>予約一覧</span><span class="on">設定</span></div>
-        </div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/StaffHours.html" title="営業時間の設定の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/StaffHours.html">拡大して見る</a>
         <p>曜日ごとに「営業する／定休日」と開始・終了時刻を 30 分単位で決めます。昼休みなどの中抜けはありません。</p>
       </div>
       <div class="step">
-        <div class="step-label">予約にかかる変更の確認</div>
-        <div class="phone" aria-label="変更の確認ダイアログの画面例">
-          <div class="ph-bar">休業日</div>
-          <div class="ph-body">
-            <div class="m-row sel"><span class="num">11/28（土）を追加</span></div>
-            <div class="dialog">
-              <span>この変更の対象に予約済みの予約が 2 件あります。予約は自動ではキャンセルされません</span>
-              <div class="acts"><span>戻る</span><span>保存する</span></div>
-            </div>
-          </div>
-          <div class="ph-tabs"><span>予約一覧</span><span class="on">設定</span></div>
-        </div>
-        <p>休業日の追加や営業時間の短縮が、入っている予約にかかるときは、保存前に件数をお知らせします。予約が勝手に消えることはありません。</p>
+        <div class="step-label">休業日</div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/StaffClosedDays.html" title="休業日の設定の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/StaffClosedDays.html">拡大して見る</a>
+        <p>休業日の追加や営業時間の短縮が、入っている予約にかかるときは、保存前に「この変更の対象に予約済みの予約が 2 件あります。予約は自動ではキャンセルされません」のように件数をお知らせします。予約が勝手に消えることはありません。</p>
       </div>
       <div class="step">
         <div class="step-label">メニュー</div>
-        <div class="phone" aria-label="メニュー一覧の画面例">
-          <div class="ph-bar">メニュー <small>＋ 追加</small></div>
-          <div class="ph-body">
-            <div class="m-row"><div><b>全身整体</b><div class="sub">60 分・6,000 円</div></div><span class="status">公開中</span></div>
-            <div class="m-row"><div><b>全身整体</b><div class="sub">90 分・8,500 円</div></div><span class="status">公開中</span></div>
-            <div class="m-row"><div><b>肩・首集中ケア</b><div class="sub">30 分・3,500 円</div></div><span class="status">公開中</span></div>
-            <div class="m-row"><div><b>骨盤調整</b><div class="sub">60 分・5,500 円</div></div><span class="status c">非公開</span></div>
-          </div>
-          <div class="ph-tabs"><span>予約一覧</span><span class="on">設定</span></div>
-        </div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/StaffMenus.html" title="メニュー一覧の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/StaffMenus.html">拡大して見る</a>
         <p>名前（30 文字まで）、所要時間（30・60・90・120 分）、税込の料金を設定します。削除の代わりに非公開にすると、新しい予約を受けなくなります。</p>
       </div>
     </div>
@@ -515,17 +410,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     </div>
     <div class="phones">
       <div class="step">
-        <div class="phone" aria-label="ログイン画面の例" style="min-height:0">
-          <div class="ph-bar">ログイン</div>
-          <div class="ph-body">
-            <div class="m-row"><span class="sub">メールアドレス</span></div>
-            <div class="m-row"><span class="sub">パスワード</span></div>
-            <span class="btn">ログイン</span>
-            <div class="err">このデモでは新規登録を受け付けていません。下のボタンからお試しください</div>
-            <span class="btn ghost">お客さんとして試す</span>
-            <span class="btn ghost">スタッフとして試す</span>
-          </div>
-        </div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/Main.html" title="ログインの画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/Main.html">拡大して見る</a>
       </div>
       <div class="card">
         <h3>お客さんとして試す</h3>
@@ -602,7 +488,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   </section>
 
   <footer>
-    この資料は仕様書（GitHub Issue #1「予約管理アプリ MVP」）の内容を、お客さま向けにまとめ直したものです。技術的な決定事項の詳細は仕様書を参照してください。画面の図はイメージで、実際の見た目とは異なることがあります。
+    この資料は仕様書（GitHub Issue #1「予約管理アプリ MVP」）の内容を、お客さま向けにまとめ直したものです。技術的な決定事項の詳細は仕様書を参照してください。画面の例は<a href="design/">画面のデザイン案</a>から取り込んだもので、数値や名前は説明用のサンプルです。実際のアプリの見た目とは細部が異なることがあります。
   </footer>
 </div>
 
@@ -616,7 +502,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   var day = 86400000;
   var start = Date.UTC(2026, 10, 8); // その週の日曜
   var last = today + 30 * day;
-  var holiday = Date.UTC(2026, 10, 28);
+  var holiday = Date.UTC(2026, 10, 25);
   var full = Date.UTC(2026, 10, 21);
   for (var t = start; t <= Date.UTC(2026, 11, 19); t += day) {
     var d = new Date(t);
@@ -636,7 +522,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 
   // 空き時間の図
   var OPEN = 600, CLOSE = 1140, STEP = 30;
-  var booked = [[660, 720], [840, 930]];
+  var booked = [[720, 810], [1020, 1050]]; // 11/13: 12:00〜13:30、17:00〜17:30
   var tl = document.getElementById('tl');
   var result = document.getElementById('result');
   function hm(m) { return Math.floor(m / 60) + ':' + ('0' + m % 60).slice(-2); }
@@ -670,5 +556,17 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     });
   });
   render(60);
+
+  // 画面の例を枠の幅に合わせて縮小する
+  function fitShots() {
+    document.querySelectorAll('.shot').forEach(function (el) {
+      var w = Number(getComputedStyle(el).getPropertyValue('--w'));
+      el.style.setProperty('--fit', String(el.clientWidth / w));
+    });
+  }
+  addEventListener('resize', fitShots);
+  fitShots();
 })();
 </script>
+</body>
+</html>

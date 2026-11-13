@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>状態・ダイアログ・通知</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2A75AA}a:hover{color:#1F5E8A}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1000px; box-sizing: border-box; background: #E1EDF6; color: #191C1F; font-family: 'Noto Sans JP', system-ui, sans-serif; padding: 40px 44px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 24px">
+
+  <section style="background: #FBFDFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #42494F">読み込み中（要件 57）</h2>
+    <p style="margin: 0; font-size: 13px; color: #42494F; line-height: 1.6">一覧や空き枠の部分だけに進行表示を出す。</p>
+    <div style="flex: 1; display: flex; align-items: center; justify-content: center">
+      <svg width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="読み込み中"><circle cx="24" cy="24" r="20" fill="none" stroke="#DCE6EE" stroke-width="4"></circle><path d="M24 4a20 20 0 0 1 20 20" fill="none" stroke="#2A75AA" stroke-width="4" stroke-linecap="round"></path></svg>
+    </div>
+    <div style="border-top: 1px solid #C3CDD5; padding-top: 14px; display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 13px; color: #42494F">処理中のボタン（要件 30・60）</span>
+      <button type="button" disabled="" style="height: 52px; border: none; border-radius: 26px; background: #DCE6EE; color: #8E959B; font-size: 16px; font-weight: 500; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 10px">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="none" stroke="#C3CDD5" stroke-width="5"></circle><path d="M24 6a18 18 0 0 1 18 18" fill="none" stroke="#72787E" stroke-width="5" stroke-linecap="round"></path></svg>
+        予約を確定する
+      </button>
+    </div>
+  </section>
+
+  <section style="background: #FBFDFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #42494F">読み込みの失敗（要件 58）</h2>
+    <p style="margin: 0; font-size: 13px; color: #42494F; line-height: 1.6">画面全体は切り替えず、その部分だけに出す。</p>
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 7v6M12 17h.01"></path></svg>
+      <span style="font-size: 15px">読み込めませんでした</span>
+      <button type="button" style="height: 40px; padding: 0 20px; border: 1px solid #72787E; border-radius: 20px; background: transparent; color: #2A75AA; font-size: 14px; font-weight: 500; font-family: inherit">再試行</button>
+    </div>
+  </section>
+
+  <section style="background: #FBFDFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #42494F">空の表示</h2>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: #EAF4FB">
+      <span style="font-size: 15px">予約はまだありません</span>
+      <button type="button" style="height: 40px; padding: 0 24px; border: none; border-radius: 20px; background: #2A75AA; color: #FFFFFF; font-size: 14px; font-weight: 500; font-family: inherit">予約する</button>
+    </div>
+    <sc-for list="{{empties}}" as="e" hint-placeholder-count="4">
+      <div style="padding: 12px 14px; border-radius: 16px; background: #EAF4FB; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px">{{e.text}}</span>
+        <span style="font-size: 12px; color: #42494F">{{e.where}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <section style="background: #FBFDFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #42494F">入力欄の下のエラー（要件 7）</h2>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label style="position: relative; display: block">
+        <span style="position: absolute; top: -9px; left: 12px; padding: 0 4px; background: #FBFDFF; font-size: 12px; color: #B3261E">パスワード</span>
+        <input type="password" value="password" style="box-sizing: border-box; width: 100%; height: 56px; border: 2px solid #B3261E; border-radius: 4px; background: transparent; padding: 0 16px; font-size: 16px; font-family: inherit">
+      </label>
+      <span style="font-size: 12px; color: #B3261E; padding-left: 16px">メールアドレスまたはパスワードが違います</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px">
+      <label style="position: relative; display: block">
+        <span style="position: absolute; top: -9px; left: 12px; padding: 0 4px; background: #FBFDFF; font-size: 12px; color: #B3261E">メールアドレス</span>
+        <input type="email" value="hanako@example.com" style="box-sizing: border-box; width: 100%; height: 56px; border: 2px solid #B3261E; border-radius: 4px; background: transparent; padding: 0 16px; font-size: 16px; font-family: inherit">
+      </label>
+      <span style="font-size: 12px; color: #B3261E; padding-left: 16px">このメールアドレスはすでに登録されています</span>
+    </div>
+    <div style="border-top: 1px solid #C3CDD5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; color: #42494F">右上のメニュー（要件 13）</span>
+      <div style="align-self: flex-end; width: 180px; border-radius: 4px; background: #EAF4FB; box-shadow: 0 2px 6px rgba(0,0,0,0.18); padding: 8px 0">
+        <button type="button" style="width: 100%; height: 48px; border: none; background: transparent; text-align: left; padding: 0 16px; font-size: 15px; font-family: inherit; color: #191C1F">ログアウト</button>
+      </div>
+    </div>
+  </section>
+
+  <section style="background: #FBFDFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #42494F">キャンセルの確認（要件 36・46）</h2>
+    <div role="dialog" aria-label="キャンセルの確認" style="margin-top: 16px; border-radius: 28px; background: #EAF4FB; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+      <p style="margin: 0; font-size: 16px; line-height: 1.6">この予約をキャンセルしますか？</p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px">
+        <button type="button" style="height: 40px; padding: 0 12px; border: none; background: transparent; color: #2A75AA; font-size: 14px; font-weight: 500; font-family: inherit">戻る</button>
+        <button type="button" style="height: 40px; padding: 0 12px; border: none; background: transparent; color: #B3261E; font-size: 14px; font-weight: 700; font-family: inherit">キャンセルする</button>
+      </div>
+    </div>
+  </section>
+
+  <section style="background: #FBFDFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #42494F">設定の変更の確認（要件 53）</h2>
+    <div role="dialog" aria-label="設定の変更の確認" style="margin-top: 16px; border-radius: 28px; background: #EAF4FB; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+      <p style="margin: 0; font-size: 16px; line-height: 1.7">この変更の対象に予約済みの予約が 2 件あります。予約は自動ではキャンセルされません</p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px">
+        <button type="button" style="height: 40px; padding: 0 12px; border: none; background: transparent; color: #2A75AA; font-size: 14px; font-weight: 500; font-family: inherit">戻る</button>
+        <button type="button" style="height: 40px; padding: 0 12px; border: none; background: transparent; color: #2A75AA; font-size: 14px; font-weight: 700; font-family: inherit">保存する</button>
+      </div>
+    </div>
+  </section>
+
+  <section style="background: #FBFDFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #42494F">ログアウトの確認（要件 10）</h2>
+    <div role="dialog" aria-label="ログアウトの確認" style="margin-top: 16px; border-radius: 28px; background: #EAF4FB; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+      <p style="margin: 0; font-size: 16px; line-height: 1.7">ログアウトすると、このデモで入れた予約は見られなくなります</p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px">
+        <button type="button" style="height: 40px; padding: 0 12px; border: none; background: transparent; color: #2A75AA; font-size: 14px; font-weight: 500; font-family: inherit">戻る</button>
+        <button type="button" style="height: 40px; padding: 0 12px; border: none; background: transparent; color: #2A75AA; font-size: 14px; font-weight: 700; font-family: inherit">ログアウト</button>
+      </div>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #42494F; line-height: 1.6">匿名アカウントのお客さんのときだけ出す。</p>
+  </section>
+
+  <section style="background: #FBFDFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+    <h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 700; color: #42494F">画面下部の通知</h2>
+    <sc-for list="{{toasts}}" as="t" hint-placeholder-count="5">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <div role="status" style="border-radius: 4px; background: {{t.bg}}; color: {{t.fg}}; padding: 12px 16px; font-size: 14px; line-height: 1.6">{{t.text}}</div>
+        <span style="font-size: 12px; color: #42494F">{{t.where}}</span>
+      </div>
+    </sc-for>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var dark = { bg: '#2E3135', fg: '#EAF4FB' };
+    var err = { bg: '#B3261E', fg: '#FFFFFF' };
+    return {
+      empties: [
+        { text: '現在予約できるメニューはありません', where: 'メニュー選択' },
+        { text: 'この日は空きがありません', where: '日時選択（表示中に埋まったとき）' },
+        { text: '現在予約できる日がありません', where: '日時選択（選べる日が 1 日もないとき）' },
+        { text: 'この日の予約はありません', where: 'スタッフの予約一覧' }
+      ],
+      toasts: [
+        Object.assign({ text: 'キャンセルしました', where: 'キャンセルの成功（要件 62）' }, dark),
+        Object.assign({ text: '保存しました', where: '設定の保存の成功（要件 62）' }, dark),
+        Object.assign({ text: '保存できませんでした。通信状況を確認して、もう一度お試しください', where: '書き込みの失敗・15 秒のタイムアウト（要件 59）' }, err),
+        Object.assign({ text: 'この時間は他の予約が入りました。別の時間をお選びください', where: '枠の競合。日時選択に戻して出す（要件 31）' }, err),
+        Object.assign({ text: '予約できるのは同時に 3 件までです', where: '同時 3 件の上限（要件 21）' }, err)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
