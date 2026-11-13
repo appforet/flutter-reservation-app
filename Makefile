@@ -10,6 +10,10 @@ FIREBASE_PROJECT ?= flutter-reservation-app-cfe3b
 EMULATOR_DATA := .emulator-data
 # アプリを起動する端末。例: make dev DEVICE=macos
 DEVICE ?= chrome
+# Flutter の版は .fvmrc で固定しているので、fvm を通して実行する。
+# fvm を使わない環境（CI など）では `make test FLUTTER=flutter DART=dart` のように指定する。
+FLUTTER ?= fvm flutter
+DART ?= fvm dart
 
 .DEFAULT_GOAL := help
 .PHONY: help setup gen watch emulators emulators-reset dev run-prod analyze test check build-web preview preview-list preview-close
@@ -18,14 +22,14 @@ help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
 
 setup: ## 初回やパッケージを変えたあとに実行する（パッケージの取得とコード生成）
-	flutter pub get
-	dart run build_runner build -d
+	$(FLUTTER) pub get
+	$(DART) run build_runner build -d
 
 gen: ## コード生成（*.g.dart・*.freezed.dart）を 1 回実行する
-	dart run build_runner build -d
+	$(DART) run build_runner build -d
 
 watch: ## ファイルの保存のたびにコード生成を実行し続ける
-	dart run build_runner watch -d
+	$(DART) run build_runner watch -d
 
 emulators: ## Firebase のエミュレータ（Auth と Firestore）を起動する。終了時にデータを保存し、次回読み込む
 	@if [ -f $(EMULATOR_DATA)/firebase-export-metadata.json ]; then \
@@ -38,21 +42,21 @@ emulators-reset: ## 保存してあるエミュレータのデータを消す（
 	rm -rf $(EMULATOR_DATA)
 
 dev: ## エミュレータに接続してアプリを起動する（先に make emulators を実行しておく）
-	flutter run -d $(DEVICE) --dart-define-from-file=config/dev.json
+	$(FLUTTER) run -d $(DEVICE) --dart-define-from-file=config/dev.json
 
 run-prod: ## 本物の Firebase に接続してアプリを起動する
-	flutter run -d $(DEVICE)
+	$(FLUTTER) run -d $(DEVICE)
 
 analyze: ## 静的解析を実行する
-	flutter analyze
+	$(FLUTTER) analyze
 
 test: ## テストを実行する
-	flutter test
+	$(FLUTTER) test
 
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に）
 
 build-web: ## 本物の Firebase に接続する Web 版をビルドする（build/web）
-	flutter build web
+	$(FLUTTER) build web
 
 preview: build-web ## Web 版を Hosting のプレビュー用 URL（7 日間有効）に公開する。公開中のデモは置き換えない
 	firebase hosting:channel:deploy preview --expires 7d --project $(FIREBASE_PROJECT)
