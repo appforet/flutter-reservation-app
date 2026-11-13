@@ -51,3 +51,6 @@ app.*.map.json
 
 # Firebase エミュレータの書き出しデータ（--export-on-exit）
 /.emulator-data/
+
+# FVM Version Cache
+.fvm/

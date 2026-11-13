@@ -9,6 +9,10 @@ analyzer:
     - "**/*.freezed.dart"
     - lib/l10n/gen/**
     - lib/firebase_options.dart
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
 
 linter:
   rules:
