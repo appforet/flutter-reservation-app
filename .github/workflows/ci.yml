@@ -11,7 +11,9 @@ on:
   push:
     branches: [main]
 
-# 同じ PR に新しいコミットが来たら、古い実行は止める。main の実行は止めずに順に動かす。
+# 同じ PR に新しいコミットが来たら、古い実行は止める。main の実行は途中で止めない。
+# ただし待機できるのは 1 つだけなので、main へのマージが短時間に続くと、待機中の実行は新しいものに置き換わる
+# （最新の main は必ず検査される）。
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -25,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # 手順は Makefile と共通にする。CI には fvm を入れないので、flutter と dart を直接使う。
+    # make check の中身（gen・analyze・test）を個別に呼んでいるので、check に新しいターゲットを足したときは、ここにも手順を足す。
     env:
       FLUTTER: flutter
       DART: dart

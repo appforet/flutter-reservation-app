@@ -56,7 +56,8 @@ analyze: ## 静的解析を実行する
 test: ## テストを実行する
 	$(FLUTTER) test $(TEST_FLAGS)
 
-check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に）
+# check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる）。
+check: gen analyze test ##コード生成・静的解析・テストをまとめて実行する（PR を出す前に）
 
 build-web: ## 本物の Firebase に接続する Web 版をビルドする（build/web）
 	$(FLUTTER) build web
