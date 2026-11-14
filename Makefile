@@ -11,9 +11,12 @@ EMULATOR_DATA := .emulator-data
 # アプリを起動する端末。例: make dev DEVICE=macos
 DEVICE ?= chrome
 # Flutter の版は .fvmrc で固定しているので、fvm を通して実行する。
-# fvm を使わない環境（CI など）では `make test FLUTTER=flutter DART=dart` のように指定する。
+# fvm を使わない環境では `make test FLUTTER=flutter DART=dart` のように指定する
+# （CI は環境変数の FLUTTER・DART で指定している。.github/workflows/ci.yml）。
 FLUTTER ?= fvm flutter
 DART ?= fvm dart
+# flutter test に足すオプション。例: make test TEST_FLAGS=--coverage（coverage/lcov.info にカバー率を出す）
+TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
 .PHONY: help setup gen watch emulators emulators-reset dev run-prod analyze test check build-web preview preview-list preview-close
@@ -51,7 +54,7 @@ analyze: ## 静的解析を実行する
 	$(FLUTTER) analyze
 
 test: ## テストを実行する
-	$(FLUTTER) test
+	$(FLUTTER) test $(TEST_FLAGS)
 
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に）
 

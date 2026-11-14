@@ -20,3 +20,7 @@ Parent: #
 ## Blocked by（先に完了が必要な作業項目）
 
 なし
+
+## Blocking decisions（未決の判断）
+
+なし

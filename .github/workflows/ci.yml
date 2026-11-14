@@ -1,14 +1,20 @@
 # プルリクエストごとに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルドを行う。
 # iOS / Android のビルドは含めない。本番への反映（firebase deploy など）も行わない。
+#
+# main へのプッシュ（PR のマージ）でも動かす。
+# - マージ後の main そのものが壊れていないかを確かめるため
+# - main で保存したキャッシュは全部の PR から使える（PR で保存したキャッシュはその PR でしか使えない）
 name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
-# 同じ PR に新しいコミットが来たら、古い実行は止める。
+# 同じ PR に新しいコミットが来たら、古い実行は止める。main の実行は止めずに順に動かす。
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -18,15 +24,23 @@ jobs:
     name: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # 手順は Makefile と共通にする。CI には fvm を入れないので、flutter と dart を直接使う。
+    env:
+      FLUTTER: flutter
+      DART: dart
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Flutter の版は .fvmrc で固定している。CI でも同じ版を入れる。
+      # .fvmrc が読めないとき（壊れた JSON・flutter のキーがない）は、このステップで失敗させる。
       - name: Flutter の版を .fvmrc から読む
         id: fvm
-        run: echo "flutter-version=$(jq -r '.flutter' .fvmrc)" >> "$GITHUB_OUTPUT"
+        run: |
+          version="$(jq -er '.flutter' .fvmrc)"
+          echo "flutter-version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: subosito/flutter-action@v2
+      # 外部のアクションは、タグの付け替えに影響されないようにコミットの SHA で固定する。
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: ${{ steps.fvm.outputs.flutter-version }}
@@ -39,29 +53,30 @@ jobs:
           echo "expected=$expected actual=$actual"
           test "$expected" = "$actual"
 
+      # pubspec.lock と pubspec.yaml が食い違っていたら、黙って解決し直さずに失敗させる。
+      # 文言のコード（lib/l10n/gen/）は、pubspec.yaml の generate: true によりここで生成される。
       - name: パッケージを取得する
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
-      # 生成されたファイル（*.g.dart・*.freezed.dart・lib/l10n/gen/）はリポジトリに含めないので、ここで作る。
+      # 生成されたファイル（*.g.dart・*.freezed.dart）はリポジトリに含めないので、ここで作る。
       - name: コードを生成する（build_runner）
-        run: dart run build_runner build -d
-
-      - name: 文言のコードを生成する（gen-l10n）
-        run: flutter gen-l10n
+        run: make gen
 
       - name: 静的解析（flutter analyze）
-        run: flutter analyze
+        run: make analyze
 
       - name: テスト（flutter test・カバー率を計測）
-        run: flutter test --coverage
+        id: test
+        run: make test TEST_FLAGS=--coverage
 
+      # テストが失敗しても、実行されたならカバー率を保存する。前の手順の失敗でテストが動かなかったときは保存しない。
       - name: カバー率（lcov.info）を成果物として保存する
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.test.conclusion != 'skipped' }}
+        uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage/lcov.info
           if-no-files-found: error
 
       - name: Web 版をビルドする
-        run: flutter build web
+        run: make build-web
