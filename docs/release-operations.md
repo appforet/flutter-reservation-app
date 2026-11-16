@@ -108,7 +108,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      # （Flutter を入れる。CI と同じく .fvmrc の版に合わせる）
+      # （Flutter を入れる。.fvmrc の版に合わせ、公式のリポジトリから入れる。下の「鍵を渡すジョブで使う外部のアクション」を参照）
 
       # 一時的なキーチェーンを作り、配布用の証明書（.p12）とプロビジョニングプロファイルを入れる。
       # ジョブが終わればマシンごと消える。
@@ -151,7 +151,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # （Flutter を入れる）
+      # （Flutter を入れる。ios と同じ）
 
       # アップロード鍵（.jks）と android/key.properties を作る。どちらもリポジトリには含めない。
       - name: 署名の準備
@@ -169,9 +169,34 @@ jobs:
       # （例: r0adkll/upload-google-play。track: internal。サービスアカウントの JSON を渡す）
 ```
 
-- `secrets.*` の名前は例です。
+- `secrets.*` の名前は例です。登録していない名前を読むとエラーにならず空の文字列になるので、登録した名前と一致させます。
 - 外部のアクションは、CI と同じくコミットの SHA で固定します（タグの付け替えで中身が変わるのを防ぐため）。
 - Google Play では、**最初の 1 回は Play Console の画面から手でアップロード**する必要があります。API からのアップロードは、アプリが登録されたあとから使えます。
+
+### 鍵を渡すジョブで使う外部のアクション
+
+外部のアクションは、そのジョブに渡された Secrets を読めます。作者のアカウントが乗っ取られて中身を書き換えられると、鍵を盗まれます（2025 年 3 月の `tj-actions/changed-files` では、タグが悪意のあるコミットに付け替えられ、多くのリポジトリで Secrets がログに書き出されました）。SHA で固定していれば付け替えの影響は受けませんが、**鍵を渡すジョブでは、外部のアクションそのものをできるだけ減らします**。
+
+| ジョブ | Flutter の入れ方 | 理由 |
+| --- | --- | --- |
+| CI（[ci.yml](../.github/workflows/ci.yml)。鍵なし） | `subosito/flutter-action` を SHA で固定して使う | キャッシュがあり速い。`permissions: contents: read` で Secrets も渡していないので、取られて困るものがほとんどない |
+| テスト版のアップロード（鍵あり） | **Flutter の公式のリポジトリから直接入れる** | 外部のアクションに頼らない。キャッシュがない分、毎回 1〜2 分ほど遅くなる |
+
+Flutter の公式（Google）が出している、Flutter を入れるアクションはありません（`subosito/flutter-action` は個人が作ったもの。`dart-lang/setup-dart` は Dart の公式だが、Flutter は入らない）。公式のリポジトリから入れるときは、次のように書きます。
+
+```yaml
+      - name: Flutter を入れる（公式のリポジトリから、.fvmrc の版）
+        run: |
+          version="$(jq -er '.flutter' .fvmrc)"
+          git clone --depth 1 --branch "$version" https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter --version
+```
+
+- `--branch "$version"` で、Flutter の公式のリポジトリの、版のタグ（例: `3.47.5`）を取り出します。
+- `$GITHUB_PATH` に書いたフォルダは、**次のステップから** `flutter` コマンドの場所として使われます（同じステップの中ではまだ使えないので、確認は次のステップで行います）。
+
+Google Play へのアップロードに外部のアクション（`r0adkll/upload-google-play` など）を使う場合も、SHA で固定し、固定した時点のコードを読んで確かめてから使います。外部のアクションを避けたいときは、Google Play Developer API を自分で呼ぶ（Google の公式のライブラリを使う小さなスクリプトを書く）こともできます。
 
 ## 4. 鍵の置き場所
 
