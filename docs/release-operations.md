@@ -313,7 +313,7 @@ Web には審査がありません。自動で公開する場合も、モバイ�
   assertion.workflow_ref.startsWith('<持ち主>/<リポジトリ名>/.github/workflows/deploy-web.yml@')
   ```
 
-  `workflow_ref` は、動いているワークフローのファイルを `<持ち主>/<リポジトリ名>/<ファイルの場所>@<ブランチ>` の形で表す値です。
+  `workflow_ref` は、動いているワークフローのファイルを `<持ち主>/<リポジトリ名>/<ファイルの場所>@<ref>` の形で表す値です。`@` の後ろはブランチ名だけではなく ref 全体です（例: `<持ち主>/<リポジトリ名>/.github/workflows/deploy-web.yml@refs/heads/main`）。`@main` と書くと一致しません。
 - 与える権限は、Firebase Hosting の公開に必要なものだけにします。プロジェクトの所有者・編集者の権限は与えません。
 
 ## 6. 誰が動かせるか
