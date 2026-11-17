@@ -10,6 +10,11 @@ FIREBASE_PROJECT ?= flutter-reservation-app-cfe3b
 EMULATOR_DATA := .emulator-data
 # アプリを起動する端末。例: make dev DEVICE=macos
 DEVICE ?= chrome
+# ルールとスクリプトのテストで使うプロジェクト。demo- で始まる名前は本物の Firebase に接続されず、
+# 開発用のエミュレータのデータ（FIREBASE_PROJECT）とも混ざらない。
+TEST_FIREBASE_PROJECT := demo-reservation-app
+# 開発者用のスクリプトとルールのテスト（Node.js）のフォルダ。
+FIREBASE_TOOLS_DIR := tool/firebase
 # Flutter の版は .fvmrc で固定しているので、fvm を通して実行する。
 # fvm を使わない環境では `make test FLUTTER=flutter DART=dart` のように指定する
 # （CI は環境変数の FLUTTER・DART で指定している。.github/workflows/ci.yml）。
@@ -19,7 +24,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup gen watch emulators emulators-reset dev run-prod analyze test check build-web preview preview-list preview-close
+.PHONY: help setup setup-node gen watch emulators emulators-reset seed dev run-prod analyze test test-rules test-firebase check build-web preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -27,6 +32,9 @@ help: ## コマンドの一覧を表示する
 setup: ## 初回やパッケージを変えたあとに実行する（パッケージの取得とコード生成）
 	$(FLUTTER) pub get
 	$(DART) run build_runner build -d
+
+setup-node: ## 開発者用のスクリプトとルールのテスト（Node.js）の依存パッケージを入れる
+	npm --prefix $(FIREBASE_TOOLS_DIR) ci
 
 gen: ## コード生成（*.g.dart・*.freezed.dart）を 1 回実行する
 	$(DART) run build_runner build -d
@@ -44,6 +52,9 @@ emulators: ## Firebase のエミュレータ（Auth と Firestore）を起動す
 emulators-reset: ## 保存してあるエミュレータのデータを消す（エミュレータを止めてから実行する）
 	rm -rf $(EMULATOR_DATA)
 
+seed: ## 起動中のエミュレータを初期状態に戻す（アカウントの整理・初期データとサンプル予約の入れ直し）
+	node $(FIREBASE_TOOLS_DIR)/src/seed.mjs --target emulator --project $(FIREBASE_PROJECT)
+
 dev: ## エミュレータに接続してアプリを起動する（先に make emulators を実行しておく）
 	$(FLUTTER) run -d $(DEVICE) --dart-define-from-file=config/dev.json
 
@@ -55,6 +66,13 @@ analyze: ## 静的解析を実行する
 
 test: ## テストを実行する
 	$(FLUTTER) test $(TEST_FLAGS)
+
+# エミュレータをテスト用に起動して実行し、終わったら止める。make emulators を起動したままだとポートが重なって失敗する。
+test-rules: ## セキュリティルールのテストを実行する（make emulators は止めておく）
+	firebase emulators:exec --only firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) run test:rules"
+
+test-firebase: ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する（make emulators は止めておく）
+	firebase emulators:exec --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
 
 # check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる）。
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に）

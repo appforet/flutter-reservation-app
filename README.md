@@ -40,3 +40,67 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
 3. 直した `canvas.json` と `*.dc.html` を `docs/design/` に書き戻します。
 4. `node tool/design_preview/build.mjs` を実行して、生成結果も一緒にコミットします。
 5. Hosting にデプロイすると、お客さまに渡した URL の内容が新しくなります。
+
+## 開発者用のスクリプトとセキュリティルールのテスト
+
+Node.js のスクリプトとテストを `tool/firebase/` に置いています（Node.js 20 以上。エミュレータの起動には Firebase CLI と Java 21 以上が必要です）。
+最初に依存パッケージを入れます。
+
+```sh
+make setup-node
+```
+
+### 初期データの投入・リセット
+
+デモを初期状態に戻します。何度実行しても同じ状態になります。
+
+- デモ用スタッフ以外のアカウント（匿名アカウントを含む）をすべて削除します。
+- デモ用スタッフアカウントのメールアドレス・パスワード・表示名を初期値に戻します（なければ作り直します）。
+- 店舗の下のデータ（予約・占有の記録・営業時間・休業日・メニュー・担当者・メンバー）をすべて消して、初期データと、翌日以降の営業する 3 日ぶんのサンプル予約 4 件を入れ直します。
+
+```sh
+make emulators   # 別のターミナルで起動しておく
+make seed        # エミュレータを初期状態に戻す
+```
+
+デモ用スタッフアカウントの値（公開前提）は `tool/firebase/demo_staff_account.json` にあります。アプリに埋め込む値もこれと同じにします。
+
+### スタッフの役割の付与・解除
+
+指定したアカウントのメンバーのドキュメント（`stores/demo-store/members/{uid}`）を作る・消すスクリプトです。
+
+```sh
+cd tool/firebase
+node src/staff_role.mjs grant --email someone@example.com   # 付与（--uid <uid> でも指定できる）
+node src/staff_role.mjs revoke --email someone@example.com  # 解除
+```
+
+### 本番に向けて実行する
+
+どちらのスクリプトも、`--target production` を付けると本物の Firebase プロジェクト（`.firebaserc` の既定のプロジェクト）に実行します。
+サービスアカウントの鍵ファイルは使いません。手元からは、アプリケーションのデフォルト認証情報で認証します。
+
+```sh
+gcloud auth application-default login
+gcloud auth application-default set-quota-project flutter-reservation-app-cfe3b
+
+cd tool/firebase
+node src/seed.mjs --target production
+```
+
+- 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では `--yes` を付けます。
+- `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
+  Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 13.10.0 のコードで確認）。
+  `gcloud auth application-default login` が quota project を自動で設定することもありますが、設定されなかった場合はアカウントの一覧・削除・更新が失敗するので、上のとおり明示的に設定します。
+  **この手順は、本番に向けてはまだ実行して確かめていません**（開発ではエミュレータにだけ実行しています。エミュレータには認証が不要です）。
+
+### テスト
+
+```sh
+make test-rules      # セキュリティルールのテスト
+make test-firebase   # セキュリティルールと、開発者用のスクリプトのテスト（CI と同じ）
+```
+
+- エミュレータをテスト用に起動して実行し、終わると止めます。`make emulators` を起動したままだとポートが重なって失敗するので、止めてから実行します。
+- テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のエミュレータに保存したデータは消えません。
+- 30 分の単位は、セキュリティルールでは `firestore.rules` の `slotMinutes()`、Node.js では `tool/firebase/src/constants.mjs` の `SLOT_MINUTES` の 1 か所ずつにまとめています。
