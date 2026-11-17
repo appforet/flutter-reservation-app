@@ -9,10 +9,10 @@
   "scripts": {
     "seed": "node src/seed.mjs",
     "staff-role": "node src/staff_role.mjs",
-    "test": "node --test --test-reporter=spec --test-concurrency=1 test/",
-    "test:unit": "node --test --test-reporter=spec test/unit/",
-    "test:rules": "node --test --test-reporter=spec --test-concurrency=1 test/rules/",
-    "test:scripts": "node --test --test-reporter=spec --test-concurrency=1 test/scripts/"
+    "test": "node --test --test-reporter=spec --test-concurrency=1 test/unit/*.test.mjs test/rules/*.test.mjs test/scripts/*.test.mjs",
+    "test:unit": "node --test --test-reporter=spec test/unit/*.test.mjs",
+    "test:rules": "node --test --test-reporter=spec --test-concurrency=1 test/rules/*.test.mjs",
+    "test:scripts": "node --test --test-reporter=spec --test-concurrency=1 test/scripts/*.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "13.10.0"
