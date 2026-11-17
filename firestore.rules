@@ -37,9 +37,11 @@ service cloud.firestore {
       return keys.hasAll(required) && keys.hasOnly(required.concat(optional));
     }
 
-    // 空ではなく、`maxLength` 文字までの文字列。
+    // 空ではなく、`maxLength` 文字までの文字列。空白（全角を含む）だけのものは空として扱う。
     function isText(value, maxLength) {
-      return value is string && value.size() > 0 && value.size() <= maxLength;
+      return value is string
+        && value.size() <= maxLength
+        && !value.matches('[\\s\\p{Z}]*');
     }
 
     // ---- 店舗 ----

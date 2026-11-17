@@ -25,6 +25,23 @@ function parseAction(positionals: string[]): Action {
   throw new Error('最初に grant（付与）か revoke（解除）を指定してください。');
 }
 
+/** `--uid` か `--email` のどちらか 1 つだけが、空でない値で指定されていることを確かめる。 */
+function parseAccount({
+  uid,
+  email,
+}: {
+  uid?: string;
+  email?: string;
+}): { uid: string } | { email: string } {
+  if (uid && email === undefined) {
+    return { uid };
+  }
+  if (email && uid === undefined) {
+    return { email };
+  }
+  throw new Error('--uid か --email のどちらか 1 つを指定してください。');
+}
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
@@ -39,13 +56,13 @@ const projectId = values.project ?? defaultProjectId();
 
 try {
   const action = parseAction(positionals);
-  if (Boolean(values.uid) === Boolean(values.email)) {
-    throw new Error('--uid か --email のどちらか 1 つを指定してください。');
-  }
+  const account = parseAccount(values);
   const target = parseTarget(values.target);
   const { auth, firestore } = connect({ target, projectId });
   const uid =
-    values.uid ?? (await auth.getUserByEmail(values.email ?? '')).uid;
+    'uid' in account
+      ? account.uid
+      : (await auth.getUserByEmail(account.email)).uid;
   if (target === 'production') {
     await confirmProduction({
       projectId,

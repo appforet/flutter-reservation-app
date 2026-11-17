@@ -54,6 +54,12 @@ test('占有する時間を 30 分単位に分ける', () => {
   assert.throws(() => slotStarts(jst('2026-11-12T10:00:00'), 45));
 });
 
+test('30 分の境界にない開始時刻からは、占有の記録を作らない', () => {
+  assert.throws(() => slotStarts(jst('2026-11-12T10:15:00'), 30), /30 分/);
+  assert.throws(() => slotId(jst('2026-11-12T10:15:00')), /30 分/);
+  assert.throws(() => slotId(new Date(1794445200500)), /30 分/);
+});
+
 test('サンプル予約は、翌日以降の営業する日に 4 件入り、定休日（月曜）を飛ばす', () => {
   // 2026-11-14 は土曜日。翌日以降の営業する日は 15（日）・17（火）・18（水）。
   const reservations = buildSampleReservations(jst('2026-11-14T23:30:00'));

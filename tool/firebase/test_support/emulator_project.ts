@@ -19,3 +19,17 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
     'エミュレータの中で実行してください（リポジトリの直下で make test-firebase）。',
   );
 }
+
+/**
+ * Auth のエミュレータの接続先。Auth を使うテスト（スクリプトのテスト）の最初に呼ぶ。
+ * 起動していなければ、Admin SDK が本物の Auth に接続しにいく前に止める。
+ */
+export function requireAuthEmulator(): string {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  if (!host) {
+    throw new Error(
+      'Auth のエミュレータが必要です（リポジトリの直下で make test-firebase。make test-rules は Firestore だけを起動します）。',
+    );
+  }
+  return host;
+}

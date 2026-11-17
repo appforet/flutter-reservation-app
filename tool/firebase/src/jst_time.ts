@@ -3,6 +3,7 @@ import { JST_OFFSET_MINUTES, SLOT_MINUTES } from './constants.ts';
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const JST_OFFSET_MS = JST_OFFSET_MINUTES * MINUTE_MS;
+const SLOT_MS = SLOT_MINUTES * MINUTE_MS;
 
 /** 曜日。営業時間のドキュメントのキーと同じ。並びは `Date.getUTCDay()` の順（日曜始まり）。 */
 export const WEEKDAYS = [
@@ -48,6 +49,12 @@ export function jstWeekday(date: Date): Weekday {
 
 /** 占有の記録の ID。その 30 分の開始時刻を Unix 時間の秒数で表した文字列。 */
 export function slotId(startAt: Date): string {
+  // 境界からずれた時刻を ID にすると、同じ時間の記録とぶつからず、二重予約を防げなくなる。
+  if (startAt.getTime() % SLOT_MS !== 0) {
+    throw new Error(
+      `占有の記録の開始時刻は ${SLOT_MINUTES} 分の境界にしてください: ${startAt.toISOString()}`,
+    );
+  }
   return String(startAt.getTime() / 1000);
 }
 
@@ -56,6 +63,11 @@ export function slotStarts(startAt: Date, durationMinutes: number): Date[] {
   if (durationMinutes <= 0 || durationMinutes % SLOT_MINUTES !== 0) {
     throw new Error(
       `所要時間は ${SLOT_MINUTES} 分の倍数にしてください: ${durationMinutes}`,
+    );
+  }
+  if (startAt.getTime() % SLOT_MS !== 0) {
+    throw new Error(
+      `予約の開始時刻は ${SLOT_MINUTES} 分の境界にしてください: ${startAt.toISOString()}`,
     );
   }
   const starts: Date[] = [];

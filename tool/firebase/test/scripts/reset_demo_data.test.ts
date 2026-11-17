@@ -12,16 +12,24 @@ import {
 } from 'firebase-admin/firestore';
 
 import { DEMO_STAFF, STORE_ID } from '../../src/constants.ts';
-import { resetDemoData } from '../../src/reset_demo_data.ts';
+import {
+  deleteAllAccounts,
+  resetDemoData,
+} from '../../src/reset_demo_data.ts';
 import {
   grantStaffRole,
   revokeStaffRole,
 } from '../../src/staff_role_store.ts';
-import { TEST_PROJECT_ID } from '../../test_support/emulator_project.ts';
+import {
+  TEST_PROJECT_ID,
+  requireAuthEmulator,
+} from '../../test_support/emulator_project.ts';
 
 const jst = (text: string) => new Date(`${text}+09:00`);
 // 2026-11-12 は木曜日。翌日以降の営業する日は 13（金）・14（土）・15（日）。
 const NOW = jst('2026-11-12T09:00:00');
+
+const AUTH_EMULATOR_HOST = requireAuthEmulator();
 
 let auth: Auth;
 let firestore: Firestore;
@@ -65,7 +73,7 @@ async function signInWithPassword(
   password: string,
 ): Promise<{ localId?: string }> {
   const response = await fetch(
-    `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`,
+    `http://${AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -77,7 +85,7 @@ async function signInWithPassword(
 
 async function signUpAnonymously(): Promise<void> {
   const response = await fetch(
-    `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`,
+    `http://${AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -280,10 +288,23 @@ describe('初期データの投入・リセット', () => {
     assert.equal(result.deletedAccounts, 2);
   });
 
-  test('デモ用スタッフアカウントがなければ作られ、初期値でログインできる', async () => {
-    const result = await resetDemoData({ auth, firestore, now: NOW });
+  test('一括削除の上限を超える数のアカウントも、何回かに分けてすべて削除される', async () => {
+    for (let i = 0; i < 5; i++) {
+      await signUpAnonymously();
+    }
 
-    assert.equal(result.staffAccount, 'created');
+    const deleted = await deleteAllAccounts(auth, {
+      batchSize: 2,
+      intervalMs: 0,
+    });
+
+    assert.equal(deleted, 5);
+    assert.equal((await auth.listUsers()).users.length, 0);
+  });
+
+  test('デモ用スタッフアカウントがなければ作られ、初期値でログインできる', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+
     const signedIn = await signInWithPassword(
       DEMO_STAFF.email,
       DEMO_STAFF.password,
@@ -295,24 +316,31 @@ describe('初期データの投入・リセット', () => {
     );
   });
 
-  test('変えられたメールアドレス・パスワード・表示名が初期値に戻る', async () => {
+  test('デモ用スタッフアカウントに加えられた変更が、すべて初期状態に戻る', async () => {
     await resetDemoData({ auth, firestore, now: NOW });
     await auth.updateUser(DEMO_STAFF.uid, {
       email: 'changed@example.com',
       password: 'changed-password',
       displayName: '書き換えられた名前',
+      photoURL: 'https://example.com/photo.png',
       disabled: true,
     });
+    await auth.setCustomUserClaims(DEMO_STAFF.uid, { admin: true });
     // 空いた初期値のメールアドレスを、別のアカウントが取っていても戻せる。
     await auth.createUser({ email: DEMO_STAFF.email, password: 'squatter' });
 
-    const result = await resetDemoData({ auth, firestore, now: NOW });
+    await resetDemoData({ auth, firestore, now: NOW });
 
-    assert.equal(result.staffAccount, 'restored');
     const user = await auth.getUser(DEMO_STAFF.uid);
     assert.equal(user.email, DEMO_STAFF.email);
     assert.equal(user.displayName, DEMO_STAFF.displayName);
+    assert.equal(user.photoURL, undefined);
+    assert.equal(user.customClaims, undefined);
     assert.equal(user.disabled, false);
+    assert.deepEqual(
+      user.providerData.map((provider) => provider.providerId),
+      ['password'],
+    );
     const signedIn = await signInWithPassword(
       DEMO_STAFF.email,
       DEMO_STAFF.password,
@@ -324,13 +352,48 @@ describe('初期データの投入・リセット', () => {
     await resetDemoData({ auth, firestore, now: NOW });
     await auth.deleteUser(DEMO_STAFF.uid);
 
-    const result = await resetDemoData({ auth, firestore, now: NOW });
+    await resetDemoData({ auth, firestore, now: NOW });
 
-    assert.equal(result.staffAccount, 'created');
     assert.equal(
       (await auth.getUser(DEMO_STAFF.uid)).email,
       DEMO_STAFF.email,
     );
+  });
+
+  test('削除と入れ直しの間に訪問者が書いたデータがあれば、やり直して初期状態にする', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+    const initial = await dumpStore();
+
+    // 1 回目の削除の直後に、サンプル予約と同じ時間の占有の記録が書かれた状況を作る。
+    let deleteCount = 0;
+    const racingFirestore = new Proxy(firestore, {
+      get(target, property) {
+        if (property !== 'recursiveDelete') {
+          const value = Reflect.get(target, property, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+        return async (ref: DocumentReference) => {
+          await target.recursiveDelete(ref);
+          deleteCount += 1;
+          if (deleteCount === 1) {
+            await store.collection('reservations').doc('visitor').set({
+              status: 'booked',
+            });
+            await store
+              .collection('staffMembers')
+              .doc('incho')
+              .collection('slots')
+              .doc(String(jst('2026-11-13T10:00:00').getTime() / 1000))
+              .set({ reservationId: 'visitor' });
+          }
+        };
+      },
+    });
+
+    await resetDemoData({ auth, firestore: racingFirestore, now: NOW });
+
+    assert.equal(deleteCount, 2);
+    assert.deepEqual(await dumpStore(), initial);
   });
 });
 
@@ -356,5 +419,24 @@ describe('スタッフの役割の付与・解除', () => {
     );
     const members = await store.collection('members').get();
     assert.equal(members.size, 0);
+  });
+
+  test('ドキュメントの ID にできない UID は受け付けない', async () => {
+    await store.collection('members').doc('x').collection('slots').doc('y').set({
+      keep: true,
+    });
+
+    for (const uid of ['x/slots/y', '', '.', '..', '__reserved__']) {
+      await assert.rejects(revokeStaffRole({ firestore, uid }), /UID/);
+      await assert.rejects(grantStaffRole({ auth, firestore, uid }), /UID/);
+    }
+
+    const untouched = await store
+      .collection('members')
+      .doc('x')
+      .collection('slots')
+      .doc('y')
+      .get();
+    assert.equal(untouched.exists, true);
   });
 });

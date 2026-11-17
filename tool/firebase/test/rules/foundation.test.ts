@@ -179,6 +179,13 @@ describe('書けるデータの項目と大きさの制限', () => {
     await assertFails(write({ displayName: '', isActive: true }));
   });
 
+  test('空白だけの文字列を、必須の文字列として書けない', async () => {
+    await assertFails(write({ displayName: ' ', isActive: true }));
+    await assertFails(write({ displayName: '　', isActive: true }));
+    await assertFails(write({ displayName: ' \t\n　', isActive: true }));
+    await assertSucceeds(write({ displayName: '副 院長', isActive: true }));
+  });
+
   test('型の違うデータを書けない', async () => {
     await assertFails(write({ displayName: 123, isActive: true }));
     await assertFails(write({ displayName: '副院長', isActive: 'true' }));

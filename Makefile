@@ -15,6 +15,9 @@ DEVICE ?= chrome
 TEST_FIREBASE_PROJECT := demo-reservation-app
 # 開発者用のスクリプトとルールのテスト（Node.js）のフォルダ。
 FIREBASE_TOOLS_DIR := tool/firebase
+# Firebase CLI。版を package-lock.json で固定するため、tool/firebase の依存パッケージとして入れたものを使う
+# （先に make setup-node を実行しておく）。別に入れた CLI を使うときは `make emulators FIREBASE=firebase` のように指定する。
+FIREBASE ?= $(FIREBASE_TOOLS_DIR)/node_modules/.bin/firebase
 # Flutter の版は .fvmrc で固定しているので、fvm を通して実行する。
 # fvm を使わない環境では `make test FLUTTER=flutter DART=dart` のように指定する
 # （CI は環境変数の FLUTTER・DART で指定している。.github/workflows/ci.yml）。
@@ -33,7 +36,7 @@ setup: ## 初回やパッケージを変えたあとに実行する（パッケ�
 	$(FLUTTER) pub get
 	$(DART) run build_runner build -d
 
-setup-node: ## 開発者用のスクリプトとルールのテスト（Node.js）の依存パッケージを入れる
+setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールのテスト（Node.js）の依存パッケージを入れる
 	npm --prefix $(FIREBASE_TOOLS_DIR) ci
 
 gen: ## コード生成（*.g.dart・*.freezed.dart）を 1 回実行する
@@ -44,9 +47,9 @@ watch: ## ファイルの保存のたびにコード生成を実行し続ける
 
 emulators: ## Firebase のエミュレータ（Auth と Firestore）を起動する。終了時にデータを保存し、次回読み込む
 	@if [ -f $(EMULATOR_DATA)/firebase-export-metadata.json ]; then \
-		firebase emulators:start --only auth,firestore --project $(FIREBASE_PROJECT) --import=$(EMULATOR_DATA) --export-on-exit=$(EMULATOR_DATA); \
+		$(FIREBASE) emulators:start --only auth,firestore --project $(FIREBASE_PROJECT) --import=$(EMULATOR_DATA) --export-on-exit=$(EMULATOR_DATA); \
 	else \
-		firebase emulators:start --only auth,firestore --project $(FIREBASE_PROJECT) --export-on-exit=$(EMULATOR_DATA); \
+		$(FIREBASE) emulators:start --only auth,firestore --project $(FIREBASE_PROJECT) --export-on-exit=$(EMULATOR_DATA); \
 	fi
 
 emulators-reset: ## 保存してあるエミュレータのデータを消す（エミュレータを止めてから実行する）
@@ -72,10 +75,10 @@ typecheck-node: ## 開発者用のスクリプトとルールのテスト（Type
 
 # エミュレータをテスト用に起動して実行し、終わったら止める。make emulators を起動したままだとポートが重なって失敗する。
 test-rules: ## セキュリティルールのテストを実行する（make emulators は止めておく）
-	firebase emulators:exec --only firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) run test:rules"
+	$(FIREBASE) emulators:exec --only firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) run test:rules"
 
 test-firebase: ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する（make emulators は止めておく）
-	firebase emulators:exec --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
+	$(FIREBASE) emulators:exec --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
 
 # check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる）。
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に）
@@ -84,10 +87,10 @@ build-web: ## 本物の Firebase に接続する Web 版をビルドする（bui
 	$(FLUTTER) build web
 
 preview: build-web ## Web 版を Hosting のプレビュー用 URL（7 日間有効）に公開する。公開中のデモは置き換えない
-	firebase hosting:channel:deploy preview --expires 7d --project $(FIREBASE_PROJECT)
+	$(FIREBASE) hosting:channel:deploy preview --expires 7d --project $(FIREBASE_PROJECT)
 
 preview-list: ## 公開中のプレビュー用 URL と有効期限の一覧を表示する
-	firebase hosting:channel:list --project $(FIREBASE_PROJECT)
+	$(FIREBASE) hosting:channel:list --project $(FIREBASE_PROJECT)
 
 preview-close: ## プレビュー用 URL を期限前に閉じる（確認のあと削除する。公開中のデモには影響しない）
-	firebase hosting:channel:delete preview --project $(FIREBASE_PROJECT)
+	$(FIREBASE) hosting:channel:delete preview --project $(FIREBASE_PROJECT)

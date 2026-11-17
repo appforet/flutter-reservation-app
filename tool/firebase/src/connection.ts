@@ -53,30 +53,42 @@ export function parseTarget(value: string): Target {
 export function connect({
   target,
   projectId,
-  env = process.env,
 }: {
   target: Target;
   projectId: string;
-  env?: NodeJS.ProcessEnv;
 }): Connection {
-  let app: App;
-  if (target === 'emulator') {
-    // Admin SDK は、この環境変数があるときだけエミュレータに接続する。
-    // `firebase emulators:exec` の中ではすでに設定されているので、その値を使う。
-    const { auth, firestore } = firebaseConfig.emulators;
-    env.FIRESTORE_EMULATOR_HOST ??= `127.0.0.1:${firestore.port}`;
-    env.FIREBASE_AUTH_EMULATOR_HOST ??= `127.0.0.1:${auth.port}`;
-    app = initializeApp({ projectId });
-  } else {
-    const leftover = EMULATOR_ENV_NAMES.filter((name) => env[name]);
-    if (leftover.length > 0) {
-      throw new Error(
-        `本番に接続するときは、環境変数 ${leftover.join('・')} を外してください。`,
-      );
-    }
-    app = initializeApp({ credential: applicationDefault(), projectId });
-  }
+  // Admin SDK は process.env を読むので、ここでも必ず process.env を使う。
+  applyTarget(target, process.env);
+  const app: App =
+    target === 'emulator'
+      ? initializeApp({ projectId })
+      : initializeApp({ credential: applicationDefault(), projectId });
   return { auth: getAuth(app), firestore: getFirestore(app) };
+}
+
+/**
+ * 接続先に合わせて、Admin SDK が読む環境変数を整える。
+ *
+ * Admin SDK は、`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST` に値があるときだけ
+ * エミュレータに接続する。空文字は「指定なし」とみなされ、本番に接続してしまう。
+ *
+ * - `emulator`: 値がなければ（空文字を含む）、`firebase.json` のポートで設定する。
+ *   `firebase emulators:exec` の中ではすでに設定されているので、その値を使う。
+ * - `production`: 値が残っていたら中止する。
+ */
+export function applyTarget(target: Target, env: NodeJS.ProcessEnv): void {
+  if (target === 'emulator') {
+    const { auth, firestore } = firebaseConfig.emulators;
+    env.FIRESTORE_EMULATOR_HOST ||= `127.0.0.1:${firestore.port}`;
+    env.FIREBASE_AUTH_EMULATOR_HOST ||= `127.0.0.1:${auth.port}`;
+    return;
+  }
+  const leftover = EMULATOR_ENV_NAMES.filter((name) => env[name]);
+  if (leftover.length > 0) {
+    throw new Error(
+      `本番に接続するときは、環境変数 ${leftover.join('・')} を外してください。`,
+    );
+  }
 }
 
 /**

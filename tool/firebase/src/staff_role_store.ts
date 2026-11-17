@@ -3,8 +3,22 @@ import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 
 import { STORE_ID } from './constants.ts';
 
+/** Firebase Auth の UID の長さの上限。 */
+const MAX_UID_LENGTH = 128;
+
 function memberRef(firestore: Firestore, uid: string): DocumentReference {
-  return firestore.doc(`stores/${STORE_ID}/members/${uid}`);
+  // UID をパスに埋め込むので、別のドキュメントを指す値（`/` を含むなど）を先に止める。
+  const isValidDocumentId =
+    uid.length > 0 &&
+    uid.length <= MAX_UID_LENGTH &&
+    !uid.includes('/') &&
+    uid !== '.' &&
+    uid !== '..' &&
+    !/^__.*__$/.test(uid);
+  if (!isValidDocumentId) {
+    throw new Error(`UID として使えない値です: ${JSON.stringify(uid)}`);
+  }
+  return firestore.collection(`stores/${STORE_ID}/members`).doc(uid);
 }
 
 /**
@@ -20,8 +34,9 @@ export async function grantStaffRole({
   firestore: Firestore;
   uid: string;
 }): Promise<void> {
+  const member = memberRef(firestore, uid);
   await auth.getUser(uid);
-  await memberRef(firestore, uid).set({ role: 'staff' });
+  await member.set({ role: 'staff' });
 }
 
 /**

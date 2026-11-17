@@ -37,8 +37,8 @@ try {
   console.log(
     [
       `初期状態に戻しました（${target}: ${projectId}）`,
-      `- 削除したアカウント: ${result.deletedAccounts} 件`,
-      `- デモ用スタッフアカウント: ${result.staffAccount === 'created' ? '作り直した' : '初期値に戻した'}`,
+      `- 削除したアカウント（デモ用スタッフ以外）: ${result.deletedAccounts} 件`,
+      '- デモ用スタッフアカウント: 作り直した',
       `- サンプル予約: ${result.sampleReservations} 件`,
     ].join('\n'),
   );

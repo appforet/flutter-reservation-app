@@ -89,9 +89,6 @@ jobs:
     name: firebase
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      # 手元で確かめた版に固定する。上げるときは手元でも同じ版で make test-firebase を通す。
-      FIREBASE_TOOLS_VERSION: 15.36.0
     steps:
       - uses: actions/checkout@v7
 
@@ -108,18 +105,17 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
 
-      - name: Firebase CLI を入れる
-        run: npm install -g "firebase-tools@$FIREBASE_TOOLS_VERSION"
+      # Firebase CLI も依存パッケージとして入る（版は package-lock.json で固定。手元と同じ版になる）。
+      # package-lock.json と食い違っていたら失敗する。
+      - name: Firebase CLI と、スクリプト・テストの依存パッケージを入れる
+        run: make setup-node
 
       # エミュレータの本体（jar）は初回に取得される。毎回取得しないようにキャッシュする。
+      # 必要な jar の版は Firebase CLI の版で決まるので、package-lock.json が変わったら取り直す。
       - uses: actions/cache@v6
         with:
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-${{ env.FIREBASE_TOOLS_VERSION }}
-
-      # package-lock.json と食い違っていたら失敗する。
-      - name: スクリプトとテストの依存パッケージを入れる
-        run: make setup-node
+          key: firebase-emulators-${{ hashFiles('tool/firebase/package-lock.json') }}
 
       # Node.js は .ts を型を見ずにそのまま実行するので、型の間違いはここで見つける。
       - name: スクリプトとテストの型を検査する（tsc）
