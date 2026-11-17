@@ -1,0 +1,185 @@
+import {
+  type TimeOfDay,
+  type Weekday,
+  addDays,
+  addMinutes,
+  jstDateTime,
+  jstStartOfDay,
+  jstWeekday,
+  slotStarts,
+} from './jst_time.ts';
+
+// 初期データ（仕様書の要件 71）と、Firestore に入れるデータの形（技術的な決定 47）。
+// 日時は Date で持ち、Firestore の型（Timestamp）への変換は書き込むところで行う。
+
+/** `stores/{storeId}` */
+export interface Store {
+  readonly name: string;
+}
+
+/** 1 つの曜日の営業時間。定休日（`isOpen: false`）でも時刻は持つ。 */
+export interface DayHours {
+  readonly isOpen: boolean;
+  readonly openTime: TimeOfDay;
+  readonly closeTime: TimeOfDay;
+}
+
+/** `stores/{storeId}/settings/businessHours` */
+export type BusinessHours = Readonly<Record<Weekday, DayHours>>;
+
+/** `stores/{storeId}/menus/{menuId}`（`isPublished`・`createdAt` は書き込むときに足す） */
+export interface SeedMenu {
+  readonly id: string;
+  readonly name: string;
+  readonly durationMinutes: 30 | 60 | 90 | 120;
+  readonly priceYen: number;
+}
+
+/** `stores/{storeId}/staffMembers/{staffMemberId}` */
+export interface SeedStaffMember {
+  readonly id: string;
+  readonly displayName: string;
+  readonly isActive: boolean;
+}
+
+/** `stores/{storeId}/reservations/{reservationId}`（予約済みのもの） */
+export interface BookedReservation {
+  readonly customerUid: string;
+  readonly customerName: string;
+  readonly staffMemberId: string;
+  readonly menuId: string;
+  readonly menuName: string;
+  readonly durationMinutes: number;
+  readonly priceYen: number;
+  readonly startAt: Date;
+  readonly endAt: Date;
+  readonly status: 'booked';
+  readonly createdAt: Date;
+}
+
+export interface SampleReservation {
+  readonly id: string;
+  readonly data: BookedReservation;
+  /** 占有の記録（30 分ごと）の開始時刻。 */
+  readonly slotStarts: readonly Date[];
+}
+
+/** 店舗名は仕様書で未定のため、画面の構成案と同じ仮の値にしている。 */
+export const STORE: Store = { name: '[店舗名]' };
+
+const OPEN_DAY: DayHours = {
+  isOpen: true,
+  openTime: '10:00',
+  closeTime: '19:00',
+};
+
+/** 営業時間: 月曜は定休日、火〜日は 10:00〜19:00。 */
+export const BUSINESS_HOURS: BusinessHours = {
+  monday: { ...OPEN_DAY, isOpen: false },
+  tuesday: OPEN_DAY,
+  wednesday: OPEN_DAY,
+  thursday: OPEN_DAY,
+  friday: OPEN_DAY,
+  saturday: OPEN_DAY,
+  sunday: OPEN_DAY,
+};
+
+const ZENSHIN_60: SeedMenu = {
+  id: 'zenshin-60',
+  name: '全身整体',
+  durationMinutes: 60,
+  priceYen: 6000,
+};
+const ZENSHIN_90: SeedMenu = {
+  id: 'zenshin-90',
+  name: '全身整体',
+  durationMinutes: 90,
+  priceYen: 8500,
+};
+const KATA_KUBI_30: SeedMenu = {
+  id: 'kata-kubi-30',
+  name: '肩・首集中ケア',
+  durationMinutes: 30,
+  priceYen: 3500,
+};
+
+/** メニュー。並び順（追加した順）はこの配列の順。 */
+export const MENUS: readonly SeedMenu[] = [ZENSHIN_60, ZENSHIN_90, KATA_KUBI_30];
+
+/** 担当者（1 人）。 */
+export const STAFF_MEMBER: SeedStaffMember = {
+  id: 'incho',
+  displayName: '院長',
+  isActive: true,
+};
+
+/** サンプル予約の架空のお客さん。`uid` は Auth に存在しない固定の値。 */
+export const SAMPLE_CUSTOMER = {
+  uid: 'sample-customer',
+  name: '山田 花子',
+} as const;
+
+/**
+ * 初期データの `createdAt` に使う固定の時刻。
+ * 実行した時刻を使うと、実行のたびにデータが変わってしまうため。
+ */
+export const SEED_CREATED_AT = new Date('2026-01-01T00:00:00+09:00');
+
+/** サンプル予約。`dayIndex` は「翌日以降の営業する日」の何番目か。 */
+const SAMPLE_PLAN: readonly {
+  dayIndex: number;
+  time: TimeOfDay;
+  menu: SeedMenu;
+}[] = [
+  { dayIndex: 0, time: '10:00', menu: ZENSHIN_60 },
+  { dayIndex: 0, time: '14:00', menu: KATA_KUBI_30 },
+  { dayIndex: 1, time: '11:00', menu: ZENSHIN_90 },
+  { dayIndex: 2, time: '15:30', menu: ZENSHIN_60 },
+];
+
+/** 翌日以降の営業する日（日本時間 0:00）を、近い順に `count` 日ぶん返す。 */
+function upcomingOpenDays(now: Date, count: number): Date[] {
+  const days: Date[] = [];
+  let day = addDays(jstStartOfDay(now), 1);
+  while (days.length < count) {
+    if (BUSINESS_HOURS[jstWeekday(day)].isOpen) {
+      days.push(day);
+    }
+    day = addDays(day, 1);
+  }
+  return days;
+}
+
+/**
+ * サンプル予約と、それぞれの占有の記録の開始時刻を作る。
+ *
+ * @param now 現在時刻。予約はこの翌日以降（日本時間）に入る。
+ */
+export function buildSampleReservations(now: Date): SampleReservation[] {
+  const dayCount = Math.max(...SAMPLE_PLAN.map((plan) => plan.dayIndex)) + 1;
+  const days = upcomingOpenDays(now, dayCount);
+  return SAMPLE_PLAN.map(({ dayIndex, time, menu }, index) => {
+    const day = days[dayIndex];
+    if (!day) {
+      throw new Error(`サンプル予約を入れる日がありません: ${dayIndex}`);
+    }
+    const startAt = jstDateTime(day, time);
+    return {
+      id: `sample-${index + 1}`,
+      data: {
+        customerUid: SAMPLE_CUSTOMER.uid,
+        customerName: SAMPLE_CUSTOMER.name,
+        staffMemberId: STAFF_MEMBER.id,
+        menuId: menu.id,
+        menuName: menu.name,
+        durationMinutes: menu.durationMinutes,
+        priceYen: menu.priceYen,
+        startAt,
+        endAt: addMinutes(startAt, menu.durationMinutes),
+        status: 'booked',
+        createdAt: SEED_CREATED_AT,
+      },
+      slotStarts: slotStarts(startAt, menu.durationMinutes),
+    };
+  });
+}

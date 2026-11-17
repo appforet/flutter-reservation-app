@@ -1,51 +1,69 @@
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 
-import { applicationDefault, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { type App, applicationDefault, initializeApp } from 'firebase-admin/app';
+import { type Auth, getAuth } from 'firebase-admin/auth';
+import { type Firestore, getFirestore } from 'firebase-admin/firestore';
 
-const REPO_ROOT = new URL('../../../', import.meta.url);
+import firebaseConfig from '../../../firebase.json' with { type: 'json' };
+
 const EMULATOR_ENV_NAMES = [
   'FIRESTORE_EMULATOR_HOST',
   'FIREBASE_AUTH_EMULATOR_HOST',
-];
+] as const;
 
-export const TARGETS = Object.freeze(['emulator', 'production']);
+export const TARGETS = ['emulator', 'production'] as const;
 
-function readRepoJson(name) {
-  return JSON.parse(readFileSync(new URL(name, REPO_ROOT), 'utf8'));
+/** 接続先。`emulator` は手元のエミュレータ、`production` は本物の Firebase プロジェクト。 */
+export type Target = (typeof TARGETS)[number];
+
+export interface Connection {
+  readonly auth: Auth;
+  readonly firestore: Firestore;
 }
 
 /** `.firebaserc` の既定のプロジェクト。アプリ（firebase_options.dart）の接続先と同じ。 */
-export function defaultProjectId() {
-  return readRepoJson('.firebaserc').projects.default;
+export function defaultProjectId(): string {
+  // .firebaserc は中身が JSON だが拡張子が違うので、import ではなくファイルとして読む。
+  const firebaserc: { projects: { default: string } } = JSON.parse(
+    readFileSync(new URL('../../../.firebaserc', import.meta.url), 'utf8'),
+  );
+  return firebaserc.projects.default;
+}
+
+/** コマンドラインの `--target` の値を確かめる。 */
+export function parseTarget(value: string): Target {
+  const target = TARGETS.find((candidate) => candidate === value);
+  if (!target) {
+    throw new Error(
+      `--target には ${TARGETS.join(' か ')} を指定してください: ${value}`,
+    );
+  }
+  return target;
 }
 
 /**
  * 接続先を決めて、Admin SDK の Auth と Firestore を返す。
  *
- * - `emulator`: 手元のエミュレータ。認証は不要。ポートは `firebase.json` から読む。
- * - `production`: 本物の Firebase プロジェクト。アプリケーションのデフォルト認証情報
+ * - `emulator`: 認証は不要。ポートは `firebase.json` から読む。
+ * - `production`: アプリケーションのデフォルト認証情報
  *   （`gcloud auth application-default login`、GitHub Actions では Workload Identity 連携）を使う。
  *   サービスアカウントの鍵ファイルは使わない。
- *
- * @param {object} params
- * @param {'emulator' | 'production'} params.target
- * @param {string} params.projectId
- * @param {NodeJS.ProcessEnv} [params.env]
  */
-export function connect({ target, projectId, env = process.env }) {
-  if (!TARGETS.includes(target)) {
-    throw new Error(
-      `--target には ${TARGETS.join(' か ')} を指定してください: ${target}`,
-    );
-  }
-  let app;
+export function connect({
+  target,
+  projectId,
+  env = process.env,
+}: {
+  target: Target;
+  projectId: string;
+  env?: NodeJS.ProcessEnv;
+}): Connection {
+  let app: App;
   if (target === 'emulator') {
     // Admin SDK は、この環境変数があるときだけエミュレータに接続する。
     // `firebase emulators:exec` の中ではすでに設定されているので、その値を使う。
-    const { auth, firestore } = readRepoJson('firebase.json').emulators;
+    const { auth, firestore } = firebaseConfig.emulators;
     env.FIRESTORE_EMULATOR_HOST ??= `127.0.0.1:${firestore.port}`;
     env.FIREBASE_AUTH_EMULATOR_HOST ??= `127.0.0.1:${auth.port}`;
     app = initializeApp({ projectId });
@@ -65,7 +83,15 @@ export function connect({ target, projectId, env = process.env }) {
  * 本番のデータを書き換える前に、プロジェクト ID を入力させて確かめる。
  * `--yes` を付けたとき（GitHub Actions の定期実行など）は確かめない。
  */
-export async function confirmProduction({ projectId, action, yes }) {
+export async function confirmProduction({
+  projectId,
+  action,
+  yes,
+}: {
+  projectId: string;
+  action: string;
+  yes: boolean;
+}): Promise<void> {
   if (yes) {
     return;
   }

@@ -43,7 +43,8 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
 
 ## 開発者用のスクリプトとセキュリティルールのテスト
 
-Node.js のスクリプトとテストを `tool/firebase/` に置いています（Node.js 20 以上。エミュレータの起動には Firebase CLI と Java 21 以上が必要です）。
+TypeScript のスクリプトとテストを `tool/firebase/` に置いています（Node.js 24.12 以上。エミュレータの起動には Firebase CLI と Java 21 以上が必要です）。
+Node.js が `.ts` をそのまま実行するので、JavaScript への変換の手順はありません。型の検査は `make typecheck-node`（`tsc`）で行います。
 最初に依存パッケージを入れます。
 
 ```sh
@@ -71,8 +72,8 @@ make seed        # エミュレータを初期状態に戻す
 
 ```sh
 cd tool/firebase
-node src/staff_role.mjs grant --email someone@example.com   # 付与（--uid <uid> でも指定できる）
-node src/staff_role.mjs revoke --email someone@example.com  # 解除
+node src/staff_role.ts grant --email someone@example.com   # 付与（--uid <uid> でも指定できる）
+node src/staff_role.ts revoke --email someone@example.com  # 解除
 ```
 
 ### 本番に向けて実行する
@@ -85,22 +86,23 @@ gcloud auth application-default login
 gcloud auth application-default set-quota-project flutter-reservation-app-cfe3b
 
 cd tool/firebase
-node src/seed.mjs --target production
+node src/seed.ts --target production
 ```
 
 - 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では `--yes` を付けます。
 - `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
-  Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 13.10.0 のコードで確認）。
+  Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 14.5.1 のコードで確認）。
   `gcloud auth application-default login` が quota project を自動で設定することもありますが、設定されなかった場合はアカウントの一覧・削除・更新が失敗するので、上のとおり明示的に設定します。
   **この手順は、本番に向けてはまだ実行して確かめていません**（開発ではエミュレータにだけ実行しています。エミュレータには認証が不要です）。
 
 ### テスト
 
 ```sh
+make typecheck-node  # 型の検査
 make test-rules      # セキュリティルールのテスト
 make test-firebase   # セキュリティルールと、開発者用のスクリプトのテスト（CI と同じ）
 ```
 
 - エミュレータをテスト用に起動して実行し、終わると止めます。`make emulators` を起動したままだとポートが重なって失敗するので、止めてから実行します。
 - テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のエミュレータに保存したデータは消えません。
-- 30 分の単位は、セキュリティルールでは `firestore.rules` の `slotMinutes()`、Node.js では `tool/firebase/src/constants.mjs` の `SLOT_MINUTES` の 1 か所ずつにまとめています。
+- 30 分の単位は、セキュリティルールでは `firestore.rules` の `slotMinutes()`、Node.js では `tool/firebase/src/constants.ts` の `SLOT_MINUTES` の 1 か所ずつにまとめています。

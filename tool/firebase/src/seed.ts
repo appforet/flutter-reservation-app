@@ -1,12 +1,17 @@
 // 初期データの投入・リセット。デモを初期状態に戻す（仕様書の要件 70・71）。
 //
-//   node src/seed.mjs                       手元のエミュレータに実行する
-//   node src/seed.mjs --target production   本番に実行する（確認あり。--yes で省略）
-//   node src/seed.mjs --project <id>        プロジェクトを指定する（既定は .firebaserc）
+//   node src/seed.ts                       手元のエミュレータに実行する
+//   node src/seed.ts --target production   本番に実行する（確認あり。--yes で省略）
+//   node src/seed.ts --project <id>        プロジェクトを指定する（既定は .firebaserc）
 import { parseArgs } from 'node:util';
 
-import { confirmProduction, connect, defaultProjectId } from './connection.mjs';
-import { resetDemoData } from './reset_demo_data.mjs';
+import {
+  confirmProduction,
+  connect,
+  defaultProjectId,
+  parseTarget,
+} from './connection.ts';
+import { resetDemoData } from './reset_demo_data.ts';
 
 const { values } = parseArgs({
   options: {
@@ -18,8 +23,9 @@ const { values } = parseArgs({
 const projectId = values.project ?? defaultProjectId();
 
 try {
-  const { auth, firestore } = connect({ target: values.target, projectId });
-  if (values.target === 'production') {
+  const target = parseTarget(values.target);
+  const { auth, firestore } = connect({ target, projectId });
+  if (target === 'production') {
     await confirmProduction({
       projectId,
       action:
@@ -30,7 +36,7 @@ try {
   const result = await resetDemoData({ auth, firestore });
   console.log(
     [
-      `初期状態に戻しました（${values.target}: ${projectId}）`,
+      `初期状態に戻しました（${target}: ${projectId}）`,
       `- 削除したアカウント: ${result.deletedAccounts} 件`,
       `- デモ用スタッフアカウント: ${result.staffAccount === 'created' ? '作り直した' : '初期値に戻した'}`,
       `- サンプル予約: ${result.sampleReservations} 件`,

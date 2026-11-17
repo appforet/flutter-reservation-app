@@ -1,7 +1,8 @@
-import { Timestamp } from 'firebase-admin/firestore';
+import type { Auth } from 'firebase-admin/auth';
+import { type Firestore, Timestamp } from 'firebase-admin/firestore';
 
-import { DEMO_STAFF, STORE_ID } from './constants.mjs';
-import { addMinutes, slotId } from './jst_time.mjs';
+import { DEMO_STAFF, STORE_ID } from './constants.ts';
+import { addMinutes, slotId } from './jst_time.ts';
 import {
   BUSINESS_HOURS,
   MENUS,
@@ -9,21 +10,34 @@ import {
   STAFF_MEMBER,
   STORE,
   buildSampleReservations,
-} from './seed_data.mjs';
+} from './seed_data.ts';
 
 /** Auth の一括削除（deleteUsers）と一覧（listUsers）の 1 回あたりの上限。 */
 const AUTH_PAGE_SIZE = 1000;
 
+export interface ResetResult {
+  /** 削除したアカウントの数。 */
+  readonly deletedAccounts: number;
+  /** デモ用スタッフアカウントを作り直したか、初期値に戻したか。 */
+  readonly staffAccount: 'created' | 'restored';
+  /** 入れ直したサンプル予約の数。 */
+  readonly sampleReservations: number;
+}
+
 /**
  * デモを初期状態に戻す（仕様書の要件 70・71）。何度実行しても同じ状態になる。
  *
- * @param {object} params
- * @param {import('firebase-admin/auth').Auth} params.auth
- * @param {import('firebase-admin/firestore').Firestore} params.firestore
- * @param {Date} [params.now] 現在時刻。サンプル予約を入れる日を決める。
- * @returns {Promise<{ deletedAccounts: number, staffAccount: 'created' | 'restored', sampleReservations: number }>}
+ * @param params.now 現在時刻。サンプル予約を入れる日を決める。
  */
-export async function resetDemoData({ auth, firestore, now = new Date() }) {
+export async function resetDemoData({
+  auth,
+  firestore,
+  now = new Date(),
+}: {
+  auth: Auth;
+  firestore: Firestore;
+  now?: Date;
+}): Promise<ResetResult> {
   const deletedAccounts = await deleteAccountsExceptDemoStaff(auth);
   const staffAccount = await restoreDemoStaffAccount(auth);
 
@@ -74,9 +88,9 @@ export async function resetDemoData({ auth, firestore, now = new Date() }) {
 }
 
 /** 匿名アカウントを含め、デモ用スタッフ以外のアカウントをすべて削除する。 */
-async function deleteAccountsExceptDemoStaff(auth) {
-  const uids = [];
-  let pageToken;
+async function deleteAccountsExceptDemoStaff(auth: Auth): Promise<number> {
+  const uids: string[] = [];
+  let pageToken: string | undefined;
   do {
     const page = await auth.listUsers(AUTH_PAGE_SIZE, pageToken);
     for (const user of page.users) {
@@ -108,7 +122,9 @@ async function deleteAccountsExceptDemoStaff(auth) {
  * 先に他のアカウントをすべて削除しているので、初期値のメールアドレスを
  * 別のアカウントが使っていて失敗することはない。
  */
-async function restoreDemoStaffAccount(auth) {
+async function restoreDemoStaffAccount(
+  auth: Auth,
+): Promise<ResetResult['staffAccount']> {
   const { uid, email, password, displayName } = DEMO_STAFF;
   const properties = {
     email,
@@ -121,10 +137,18 @@ async function restoreDemoStaffAccount(auth) {
     await auth.updateUser(uid, properties);
     return 'restored';
   } catch (error) {
-    if (error.code !== 'auth/user-not-found') {
+    if (!isUserNotFound(error)) {
       throw error;
     }
     await auth.createUser({ uid, ...properties });
     return 'created';
   }
+}
+
+function isUserNotFound(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 'auth/user-not-found'
+  );
 }

@@ -24,7 +24,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node gen watch emulators emulators-reset seed dev run-prod analyze test test-rules test-firebase check build-web preview preview-list preview-close
+.PHONY: help setup setup-node gen watch emulators emulators-reset seed dev run-prod analyze test typecheck-node test-rules test-firebase check build-web preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -53,7 +53,7 @@ emulators-reset: ## 保存してあるエミュレータのデータを消す（
 	rm -rf $(EMULATOR_DATA)
 
 seed: ## 起動中のエミュレータを初期状態に戻す（アカウントの整理・初期データとサンプル予約の入れ直し）
-	node $(FIREBASE_TOOLS_DIR)/src/seed.mjs --target emulator --project $(FIREBASE_PROJECT)
+	node $(FIREBASE_TOOLS_DIR)/src/seed.ts --target emulator --project $(FIREBASE_PROJECT)
 
 dev: ## エミュレータに接続してアプリを起動する（先に make emulators を実行しておく）
 	$(FLUTTER) run -d $(DEVICE) --dart-define-from-file=config/dev.json
@@ -66,6 +66,9 @@ analyze: ## 静的解析を実行する
 
 test: ## テストを実行する
 	$(FLUTTER) test $(TEST_FLAGS)
+
+typecheck-node: ## 開発者用のスクリプトとルールのテスト（TypeScript）の型を検査する
+	npm --prefix $(FIREBASE_TOOLS_DIR) run typecheck
 
 # エミュレータをテスト用に起動して実行し、終わったら止める。make emulators を起動したままだとポートが重なって失敗する。
 test-rules: ## セキュリティルールのテストを実行する（make emulators は止めておく）

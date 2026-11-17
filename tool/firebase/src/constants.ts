@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import demoStaffAccount from '../demo_staff_account.json' with { type: 'json' };
 
 /**
  * 店舗の ID（`stores/{storeId}`）。MVP では固定の 1 件。
@@ -16,17 +16,15 @@ export const SLOT_MINUTES = 30;
 /** 日本時間（Asia/Tokyo）の UTC との差（分）。夏時間はない。 */
 export const JST_OFFSET_MINUTES = 9 * 60;
 
+export interface DemoStaffAccount {
+  readonly uid: string;
+  readonly email: string;
+  readonly password: string;
+  readonly displayName: string;
+}
+
 /**
  * デモ用スタッフアカウント。公開前提の値で、アプリにも同じ値を埋め込む。
  * アプリ側のテストから同じファイルを読んで突き合わせられるよう、JSON に分けている。
- *
- * @type {{ uid: string, email: string, password: string, displayName: string }}
  */
-export const DEMO_STAFF = Object.freeze(
-  JSON.parse(
-    readFileSync(
-      new URL('../demo_staff_account.json', import.meta.url),
-      'utf8',
-    ),
-  ),
-);
+export const DEMO_STAFF: DemoStaffAccount = Object.freeze(demoStaffAccount);

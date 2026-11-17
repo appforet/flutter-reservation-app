@@ -97,7 +97,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: tool/firebase/package-lock.json
 
@@ -120,6 +120,10 @@ jobs:
       # package-lock.json と食い違っていたら失敗する。
       - name: スクリプトとテストの依存パッケージを入れる
         run: make setup-node
+
+      # Node.js は .ts を型を見ずにそのまま実行するので、型の間違いはここで見つける。
+      - name: スクリプトとテストの型を検査する（tsc）
+        run: make typecheck-node
 
       # エミュレータ（Auth と Firestore）を起動して、ルールとスクリプトのテストを実行する。
       # テスト用のプロジェクト（demo-）を使うので、本物の Firebase には接続しない。

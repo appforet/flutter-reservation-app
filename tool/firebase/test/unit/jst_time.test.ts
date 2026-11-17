@@ -4,13 +4,13 @@ import { test } from 'node:test';
 import {
   jstDateTime,
   jstStartOfDay,
-  jstWeekdayKey,
+  jstWeekday,
   slotId,
   slotStarts,
-} from '../../src/jst_time.mjs';
-import { buildSampleReservations } from '../../src/seed_data.mjs';
+} from '../../src/jst_time.ts';
+import { buildSampleReservations } from '../../src/seed_data.ts';
 
-const jst = (text) => new Date(`${text}+09:00`);
+const jst = (text: string) => new Date(`${text}+09:00`);
 
 test('占有の記録の ID は、開始時刻の Unix 時間の秒数になる', () => {
   assert.equal(slotId(jst('2026-11-12T10:00:00')), '1794445200');
@@ -41,8 +41,8 @@ test('日付と時刻の文字列から日本時間の日時を作る', () => {
 
 test('曜日は日本時間で決まる', () => {
   // 2026-11-16 は月曜日。日本時間 0:00 は、UTC ではまだ日曜日。
-  assert.equal(jstWeekdayKey(jst('2026-11-16T00:00:00')), 'monday');
-  assert.equal(jstWeekdayKey(jst('2026-11-15T23:59:00')), 'sunday');
+  assert.equal(jstWeekday(jst('2026-11-16T00:00:00')), 'monday');
+  assert.equal(jstWeekday(jst('2026-11-15T23:59:00')), 'sunday');
 });
 
 test('占有する時間を 30 分単位に分ける', () => {

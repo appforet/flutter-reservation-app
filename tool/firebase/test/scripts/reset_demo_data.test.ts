@@ -2,24 +2,30 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, test } from 'node:test';
 
 import { initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { Timestamp, getFirestore } from 'firebase-admin/firestore';
+import { type Auth, getAuth } from 'firebase-admin/auth';
+import {
+  type DocumentData,
+  type DocumentReference,
+  type Firestore,
+  Timestamp,
+  getFirestore,
+} from 'firebase-admin/firestore';
 
-import { DEMO_STAFF, STORE_ID } from '../../src/constants.mjs';
-import { resetDemoData } from '../../src/reset_demo_data.mjs';
+import { DEMO_STAFF, STORE_ID } from '../../src/constants.ts';
+import { resetDemoData } from '../../src/reset_demo_data.ts';
 import {
   grantStaffRole,
   revokeStaffRole,
-} from '../../src/staff_role_store.mjs';
-import { TEST_PROJECT_ID } from '../../test_support/emulator_project.mjs';
+} from '../../src/staff_role_store.ts';
+import { TEST_PROJECT_ID } from '../../test_support/emulator_project.ts';
 
-const jst = (text) => new Date(`${text}+09:00`);
+const jst = (text: string) => new Date(`${text}+09:00`);
 // 2026-11-12 は木曜日。翌日以降の営業する日は 13（金）・14（土）・15（日）。
 const NOW = jst('2026-11-12T09:00:00');
 
-let auth;
-let firestore;
-let store;
+let auth: Auth;
+let firestore: Firestore;
+let store: DocumentReference;
 
 before(() => {
   const app = initializeApp({ projectId: TEST_PROJECT_ID }, 'scripts-test');
@@ -35,12 +41,13 @@ beforeEach(async () => {
 });
 
 /** 店舗の下のすべてのドキュメントを、パスをキーにして読む。 */
-async function dumpStore() {
-  const dump = {};
-  const visit = async (doc) => {
+async function dumpStore(): Promise<Record<string, DocumentData>> {
+  const dump: Record<string, DocumentData> = {};
+  const visit = async (doc: DocumentReference): Promise<void> => {
     const snapshot = await doc.get();
-    if (snapshot.exists) {
-      dump[doc.path] = snapshot.data();
+    const data = snapshot.data();
+    if (data) {
+      dump[doc.path] = data;
     }
     for (const collection of await doc.listCollections()) {
       // 親のドキュメントがなくても下にデータが残っていれば見つけられるよう、listDocuments を使う。
@@ -53,7 +60,10 @@ async function dumpStore() {
   return dump;
 }
 
-async function signInWithPassword(email, password) {
+async function signInWithPassword(
+  email: string,
+  password: string,
+): Promise<{ localId?: string }> {
   const response = await fetch(
     `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`,
     {
@@ -62,10 +72,10 @@ async function signInWithPassword(email, password) {
       body: JSON.stringify({ email, password, returnSecureToken: true }),
     },
   );
-  return response.json();
+  return (await response.json()) as { localId?: string };
 }
 
-async function signUpAnonymously() {
+async function signUpAnonymously(): Promise<void> {
   const response = await fetch(
     `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`,
     {
@@ -74,7 +84,7 @@ async function signUpAnonymously() {
       body: JSON.stringify({ returnSecureToken: true }),
     },
   );
-  return (await response.json()).localId;
+  assert.equal(response.ok, true);
 }
 
 describe('初期データの投入・リセット', () => {
@@ -135,7 +145,7 @@ describe('初期データの投入・リセット', () => {
       members.docs.map((doc) => [doc.id, doc.data()]),
       [[DEMO_STAFF.uid, { role: 'staff' }]],
     );
-    assert.equal(typeof (await store.get()).data().name, 'string');
+    assert.equal(typeof (await store.get()).data()?.name, 'string');
   });
 
   test('翌日以降の数日にサンプル予約が 4 件入り、それぞれの占有の記録がある', async () => {
@@ -169,6 +179,7 @@ describe('初期データの投入・リセット', () => {
     );
 
     const [staffMember] = (await store.collection('staffMembers').get()).docs;
+    assert.ok(staffMember);
     const menuIds = (await store.collection('menus').get()).docs.map(
       (doc) => doc.id,
     );
@@ -186,7 +197,7 @@ describe('初期データの投入・リセット', () => {
     }
 
     // 占有の記録は、各予約の 30 分ごとに 1 件。ID は開始時刻の Unix 時間の秒数。
-    const expectedSlots = {};
+    const expectedSlots: Record<string, DocumentData> = {};
     for (const doc of reservations.docs) {
       const { startAt, durationMinutes } = doc.data();
       for (let minutes = 0; minutes < durationMinutes; minutes += 30) {

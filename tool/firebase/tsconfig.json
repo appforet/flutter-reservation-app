@@ -1,0 +1,22 @@
+{
+  // 型の検査だけに使う（npm run typecheck）。
+  // 実行は Node.js が .ts をそのまま読むので、JavaScript への変換はしない。
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "lib": ["esnext"],
+    "types": ["node"],
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    // Node.js がそのまま実行できる書き方に限る（enum などの、変換が必要な構文を使わない）。
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "test", "test_support"]
+}

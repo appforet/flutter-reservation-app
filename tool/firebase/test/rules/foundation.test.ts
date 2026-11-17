@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
 import {
+  type RulesTestEnvironment,
   assertFails,
   assertSucceeds,
   initializeTestEnvironment,
@@ -17,8 +18,8 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 
-import { STORE_ID } from '../../src/constants.mjs';
-import { TEST_PROJECT_ID } from '../../test_support/emulator_project.mjs';
+import { STORE_ID } from '../../src/constants.ts';
+import { TEST_PROJECT_ID } from '../../test_support/emulator_project.ts';
 
 const STAFF_UID = 'staff-uid';
 const CUSTOMER_UID = 'customer-uid';
@@ -26,7 +27,12 @@ const STORE_PATH = `stores/${STORE_ID}`;
 const STAFF_MEMBER_PATH = `${STORE_PATH}/staffMembers/incho`;
 const VALID_STAFF_MEMBER = { displayName: '院長', isActive: true };
 
-let testEnv;
+/** ルールのテスト用の Firestore（SDK の Firestore と同じように使える）。 */
+type TestFirestore = ReturnType<
+  ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
+>;
+
+let testEnv: RulesTestEnvironment;
 
 before(async () => {
   // 拒否されることを確かめるテストのたびに SDK が出す警告を止める。
@@ -58,10 +64,12 @@ beforeEach(async () => {
 });
 
 /** ルールを通さずに読み書きする（開発者用のスクリプトと同じ立場）。 */
-function asAdmin(callback) {
-  return testEnv.withSecurityRulesDisabled((context) =>
-    callback(context.firestore()),
-  );
+function asAdmin(
+  callback: (db: TestFirestore) => Promise<unknown>,
+): Promise<void> {
+  return testEnv.withSecurityRulesDisabled(async (context) => {
+    await callback(context.firestore());
+  });
 }
 
 const staffDb = () => testEnv.authenticatedContext(STAFF_UID).firestore();
@@ -150,7 +158,7 @@ describe('担当者（staffMembers）', () => {
 });
 
 describe('書けるデータの項目と大きさの制限', () => {
-  const write = (data) =>
+  const write = (data: Record<string, unknown>) =>
     setDoc(doc(staffDb(), `${STORE_PATH}/staffMembers/new`), data);
 
   test('決められた項目以外を含むデータを書けない', async () => {
@@ -178,7 +186,7 @@ describe('書けるデータの項目と大きさの制限', () => {
 });
 
 describe('メンバー（members）', () => {
-  const memberPath = (uid) => `${STORE_PATH}/members/${uid}`;
+  const memberPath = (uid: string) => `${STORE_PATH}/members/${uid}`;
 
   test('アプリからメンバーのドキュメントを書けない', async () => {
     // お客さんが自分をスタッフにする。
