@@ -5,11 +5,12 @@ import {
   type DocumentData,
   type DocumentReference,
   type Firestore,
+  GrpcStatus,
   Timestamp,
 } from 'firebase-admin/firestore';
 
 import { DEMO_STAFF, STORE_ID } from './constants.ts';
-import { ALREADY_EXISTS, hasCode } from './errors.ts';
+import { hasCode } from './errors.ts';
 import { addMinutes, slotId } from './jst_time.ts';
 import {
   BUSINESS_HOURS,
@@ -221,7 +222,10 @@ async function ignoringAuthError<T>(
  * 訪問者の書き込みそのものは止めていない。1. で確かめたあとに書かれて、サンプル予約と
  * ぶつからなかった予約や、スタッフによる設定の変更は、次のリセットまで残ることがある。
  * 書き込みを止めるには、予約のルールが「リセット中」の印を見る形が要るので、
- * 予約のルールを作る作業項目で扱う。
+ * 予約のルールを作る作業項目（#9）で検討する。
+ *
+ * 印を入れたら、リセット中は訪問者が書けなくなるので、ここの競合への対処
+ * （削除の繰り返し、サンプル予約の create とやり直し、そのための定数とテスト）は外せる。
  *
  * @returns 入れ直したサンプル予約の数。
  */
@@ -238,7 +242,7 @@ async function resetStore(
       try {
         return await createSampleReservations(firestore, store, now);
       } catch (error) {
-        if (!hasCode(error, ALREADY_EXISTS)) {
+        if (!hasCode(error, GrpcStatus.ALREADY_EXISTS)) {
           throw error;
         }
       }

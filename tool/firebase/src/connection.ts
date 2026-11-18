@@ -67,10 +67,12 @@ export async function openSession<T>(
     // 確認できない場所では必ず中止するので、本番に接続して読みにいく前に止める。
     requireConfirmable({ projectId, yes: values.yes, isInteractive });
   }
-  const connection = connect({ target, projectId });
   if (target === 'emulator') {
+    // 接続先を決めて、届くかを先に確かめる（接続先の値がおかしいときも、ここで案内して止める）。
+    applyTarget(target, process.env);
     await requireEmulatorsReachable(process.env);
   }
+  const connection = connect({ target, projectId });
   const { description, context } = await prepare(connection);
   if (target === 'production') {
     await confirmProduction({
@@ -316,7 +318,8 @@ export function canConnect(
   const separator = address.lastIndexOf(':');
   const host = address.slice(0, separator).replace(/^\[|\]$/g, '');
   const port = Number(address.slice(separator + 1));
-  if (separator < 0 || !Number.isInteger(port)) {
+  // 範囲の外のポート番号（打ち間違いなど）は、接続を試す前に「届かない」として扱う。
+  if (separator < 0 || !Number.isInteger(port) || port < 1 || port > 65535) {
     return Promise.resolve(false);
   }
   return new Promise((resolve) => {

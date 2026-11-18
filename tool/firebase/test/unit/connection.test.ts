@@ -184,4 +184,12 @@ test('エミュレータに届かないときは、待ち続けずに、起動�
     /FIRESTORE_EMULATOR_HOST.*make emulators/,
   );
   assert.ok(Date.now() - startedAt < 5000);
+
+  // 接続先の形がおかしいとき（範囲の外のポート番号など）も、同じ案内で止まる。
+  for (const invalid of ['localhost:80800', 'localhost:0', 'localhost', 'localhost:abc']) {
+    await assert.rejects(
+      requireEmulatorsReachable({ FIRESTORE_EMULATOR_HOST: invalid }),
+      /make emulators/,
+    );
+  }
 });

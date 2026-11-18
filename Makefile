@@ -13,6 +13,8 @@ DEVICE ?= chrome
 # ルールとスクリプトのテストで使うプロジェクト。demo- で始まる名前は本物の Firebase に接続されず、
 # 開発用のエミュレータのデータ（FIREBASE_PROJECT）とも混ざらない。
 TEST_FIREBASE_PROJECT := demo-reservation-app
+# テスト用のエミュレータの設定。開発用（firebase.json）とポートを分けてある。
+TEST_FIREBASE_CONFIG := firebase.test.json
 # 開発者用のスクリプトとルールのテスト（Node.js）のフォルダ。
 FIREBASE_TOOLS_DIR := tool/firebase
 # Firebase CLI。版を package-lock.json で固定するため、tool/firebase の依存パッケージとして入れたものを使う。
@@ -94,17 +96,18 @@ test: ## テストを実行する
 typecheck-node: node-modules ## 開発者用のスクリプトとルールのテスト（TypeScript）の型を検査する
 	npm --prefix $(FIREBASE_TOOLS_DIR) run typecheck
 
-# エミュレータをテスト用に起動して実行し、終わったら止める。make emulators を起動したままだとポートが重なって失敗する。
-test-rules: node-modules ## セキュリティルールのテストを実行する（make emulators は止めておく）
-	$(FIREBASE) emulators:exec --only firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) run test:rules"
+# エミュレータをテスト用に起動して実行し、終わったら止める。
+# ポートを開発用（firebase.json）と分けてあるので（firebase.test.json）、make emulators を起動したままでも実行できる。
+test-rules: node-modules ## セキュリティルールのテストを実行する
+	$(FIREBASE) emulators:exec --config $(TEST_FIREBASE_CONFIG) --only firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) run test:rules"
 
-test-firebase: node-modules ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する（make emulators は止めておく）
-	$(FIREBASE) emulators:exec --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
+test-firebase: node-modules ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する
+	$(FIREBASE) emulators:exec --config $(TEST_FIREBASE_CONFIG) --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
 
 # check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる）。
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に。ルールやスクリプトを変えたときは check-firebase も）
 
-check-firebase: typecheck-node test-firebase ## ルールと開発者用のスクリプトの型の検査・テストをまとめて実行する（CI の firebase ジョブと同じ。make emulators は止めておく）
+check-firebase: typecheck-node test-firebase ## ルールと開発者用のスクリプトの型の検査・テストをまとめて実行する（CI の firebase ジョブと同じ）
 
 build-web: ## 本物の Firebase に接続する Web 版をビルドする（build/web）
 	$(FLUTTER) build web

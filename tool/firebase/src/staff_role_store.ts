@@ -1,8 +1,12 @@
 import type { Auth } from 'firebase-admin/auth';
-import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
+import {
+  type DocumentReference,
+  type Firestore,
+  GrpcStatus,
+} from 'firebase-admin/firestore';
 
 import { STORE_ID } from './constants.ts';
-import { NOT_FOUND, hasCode } from './errors.ts';
+import { hasCode } from './errors.ts';
 
 /** Firebase Auth の UID の長さの上限。 */
 const MAX_UID_LENGTH = 128;
@@ -56,7 +60,7 @@ export async function revokeStaffRole({
   try {
     await member.delete({ exists: true });
   } catch (error) {
-    if (hasCode(error, NOT_FOUND)) {
+    if (hasCode(error, GrpcStatus.NOT_FOUND)) {
       throw new Error(
         `アカウント ${uid} には、スタッフの役割が付いていません（UID を確かめてください）。`,
       );

@@ -140,6 +140,6 @@ make test-firebase   # セキュリティルールと、開発者用のスクリ
 make check-firebase  # 型の検査と上のテストをまとめて実行する（CI の firebase ジョブと同じ）
 ```
 
-- エミュレータをテスト用に起動して実行し、終わると止めます。`make emulators` を起動したままだとポートが重なって失敗するので、止めてから実行します。
+- エミュレータをテスト用に起動して実行し、終わると止めます。テスト用の設定（`firebase.test.json`）でポートを開発用と分けてあるので、`make emulators` を起動したままでも実行できます。
 - テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のエミュレータに保存したデータは消えません。
 - 30 分の単位は、セキュリティルールでは `firestore.rules` の `slotMinutes()`、Node.js では `tool/firebase/src/constants.ts` の `SLOT_MINUTES` の 1 か所ずつにまとめています。
