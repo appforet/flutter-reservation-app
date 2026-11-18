@@ -10,6 +10,11 @@ FIREBASE_PROJECT ?= flutter-reservation-app-cfe3b
 EMULATOR_DATA := .emulator-data
 # アプリを起動する端末。例: make dev DEVICE=macos
 DEVICE ?= chrome
+# 開発者用のスクリプト（make seed・make staff-role）の実行先。本番に実行するときは TARGET=production を指定する
+# （実行の前に、確認としてプロジェクト ID の入力を求める）。
+TARGET ?= emulator
+# make staff-role に渡す引数。例: make staff-role ARGS="grant --email someone@example.com"
+ARGS ?=
 # ルールとスクリプトのテストで使うプロジェクト。demo- で始まる名前は本物の Firebase に接続されず、
 # 開発用のエミュレータのデータ（FIREBASE_PROJECT）とも混ざらない。
 TEST_FIREBASE_PROJECT := demo-reservation-app
@@ -34,7 +39,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules check-firebase gen watch emulators emulators-reset seed dev run-prod analyze test typecheck-node test-rules test-firebase check build-web deploy-web deploy-rules preview preview-list preview-close
+.PHONY: help setup setup-node node-modules check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -78,8 +83,12 @@ emulators: $(FIREBASE_CLI) ## Firebase のエミュレータ（Auth と Firestor
 emulators-reset: ## 保存してあるエミュレータのデータを消す（エミュレータを止めてから実行する）
 	rm -rf $(EMULATOR_DATA)
 
+# スクリプトは make から実行する。node を直接実行すると、Node.js の版と依存パッケージの確認（node-modules）を通らない。
 seed: node-modules ## 起動中のエミュレータを初期状態に戻す（アカウントの整理・初期データとサンプル予約の入れ直し）
-	node $(FIREBASE_TOOLS_DIR)/src/seed.ts --target emulator --project $(FIREBASE_PROJECT)
+	node $(FIREBASE_TOOLS_DIR)/src/seed.ts --target $(TARGET) --project $(FIREBASE_PROJECT)
+
+staff-role: node-modules ## スタッフの役割を付与・解除する。例: make staff-role ARGS="grant --email someone@example.com"
+	node $(FIREBASE_TOOLS_DIR)/src/staff_role.ts $(ARGS) --target $(TARGET) --project $(FIREBASE_PROJECT)
 
 dev: ## エミュレータに接続してアプリを起動する（先に make emulators を実行しておく）
 	$(FLUTTER) run -d $(DEVICE) --dart-define-from-file=config/dev.json

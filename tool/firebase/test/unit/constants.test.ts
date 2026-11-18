@@ -6,11 +6,12 @@ import { SLOT_MINUTES, STORE_ID } from '../../src/constants.ts';
 
 test('店舗の ID が、アプリ（Dart）の値と同じ', () => {
   // アプリとスクリプトが別の店舗を見ないよう、Dart 側に書いた値と突き合わせる。
+  // 改行や空白の違いは受け付ける。書き方そのものを変えたとき（定数に切り出すなど）は、ここも直す。
   const dart = readFileSync(
     new URL('../../../../lib/core/store/store_id.dart', import.meta.url),
     'utf8',
   );
-  const match = /String storeId\(Ref ref\) => '([^']+)';/.exec(dart);
+  const match = /\bstoreId\(Ref ref\)\s*=>\s*'([^']+)'/.exec(dart);
   assert.ok(match, 'store_id.dart から店舗の ID を読み取れない');
   assert.equal(match[1], STORE_ID);
 });
@@ -21,7 +22,7 @@ test('30 分の単位が、セキュリティルールの値と同じ', () => {
     new URL('../../../../firestore.rules', import.meta.url),
     'utf8',
   );
-  const match = /function slotMinutes\(\) \{\s*return (\d+);/.exec(rules);
+  const match = /function slotMinutes\(\)\s*\{\s*return\s+(\d+)\s*;/.exec(rules);
   assert.ok(match, 'firestore.rules から slotMinutes() の値を読み取れない');
   assert.equal(Number(match[1]), SLOT_MINUTES);
 });

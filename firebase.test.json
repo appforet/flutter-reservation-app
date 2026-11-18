@@ -10,12 +10,6 @@
     "firestore": {
       "port": 8180
     },
-    "hub": {
-      "port": 4401
-    },
-    "logging": {
-      "port": 4501
-    },
     "ui": {
       "enabled": false
     },

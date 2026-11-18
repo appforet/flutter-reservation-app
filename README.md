@@ -88,26 +88,27 @@ make seed        # エミュレータを初期状態に戻す
 指定したアカウントのメンバーのドキュメント（`stores/demo-store/members/{uid}`）を作る・消すスクリプトです。
 
 ```sh
-cd tool/firebase
-node src/staff_role.ts grant --email someone@example.com   # 付与（--uid <uid> でも指定できる）
-node src/staff_role.ts revoke --email someone@example.com  # 解除
+make staff-role ARGS="grant --email someone@example.com"   # 付与（--uid <uid> でも指定できる）
+make staff-role ARGS="revoke --email someone@example.com"  # 解除
 ```
+
+スクリプトは `make` から実行します。`node src/staff_role.ts` のように直接実行すると、Node.js の版と依存パッケージの確認を通りません。
 
 ### 本番に向けて実行する
 
-どちらのスクリプトも、`--target production` を付けると本物の Firebase プロジェクト（`.firebaserc` の既定のプロジェクト）に実行します。
+どちらのスクリプトも、`TARGET=production` を付けると本物の Firebase プロジェクト（Makefile の `FIREBASE_PROJECT`。`.firebaserc` の既定のプロジェクトと同じ）に実行します。
 サービスアカウントの鍵ファイルは使いません。手元からは、アプリケーションのデフォルト認証情報で認証します。
 
 ```sh
 gcloud auth application-default login
 gcloud auth application-default set-quota-project flutter-reservation-app-cfe3b
 
-cd tool/firebase
-node src/seed.ts --target production
+make seed TARGET=production
+make staff-role TARGET=production ARGS="grant --email someone@example.com"
 ```
 
-- 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では `--yes` を付けます（付けないと、何も実行せずにエラーで終わります）。
-- `--project` に空の値を渡すと、エラーで終わります（変数が未設定のまま別のプロジェクトに接続するのを防ぐためです）。
+- 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では、スクリプトに `--yes` を付けます（`make staff-role` なら `ARGS` に足します。付けないと、何も実行せずにエラーで終わります）。
+- プロジェクトが決まらないとき（`--project` に空の値を渡した、`.firebaserc` に既定のプロジェクトがない）は、エラーで終わります（別のプロジェクトに接続するのを防ぐためです）。
 - `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
   Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 14.5.1 のコードで確認）。
   `gcloud auth application-default login` が quota project を自動で設定することもありますが、設定されなかった場合はアカウントの一覧・削除・更新が失敗するので、上のとおり明示的に設定します。
@@ -140,6 +141,6 @@ make test-firebase   # セキュリティルールと、開発者用のスクリ
 make check-firebase  # 型の検査と上のテストをまとめて実行する（CI の firebase ジョブと同じ）
 ```
 
-- エミュレータをテスト用に起動して実行し、終わると止めます。テスト用の設定（`firebase.test.json`）でポートを開発用と分けてあるので、`make emulators` を起動したままでも実行できます。
+- エミュレータをテスト用に起動して実行し、終わると止めます。テスト用の設定（`firebase.test.json`）でポートを開発用と分けてあるので、`make emulators` を起動したままでも実行できます。テストどうしはポートが同じなので、2 つを同時には実行できません（別の worktree でも同じです）。
 - テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のエミュレータに保存したデータは消えません。
 - 30 分の単位は、セキュリティルールでは `firestore.rules` の `slotMinutes()`、Node.js では `tool/firebase/src/constants.ts` の `SLOT_MINUTES` の 1 か所ずつにまとめています。

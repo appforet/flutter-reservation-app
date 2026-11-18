@@ -144,10 +144,31 @@ export function describeError(error: unknown, verbose: boolean): string {
 /** `.firebaserc` の既定のプロジェクト。アプリ（firebase_options.dart）の接続先と同じ。 */
 export function defaultProjectId(): string {
   // .firebaserc は中身が JSON だが拡張子が違うので、import ではなくファイルとして読む。
-  const firebaserc: { projects: { default: string } } = JSON.parse(
+  return parseDefaultProjectId(
     readFileSync(new URL('../../../.firebaserc', import.meta.url), 'utf8'),
   );
-  return firebaserc.projects.default;
+}
+
+/**
+ * `.firebaserc` の中身から、既定のプロジェクトを取り出す。
+ *
+ * 値がない・空のときはエラーにする（`firebase use --unalias default` のあとなど）。
+ * そのまま進むと、Admin SDK が環境変数や認証情報のプロジェクトに切り替えて、別のプロジェクトを書き換える。
+ */
+export function parseDefaultProjectId(firebasercText: string): string {
+  const firebaserc: unknown = JSON.parse(firebasercText);
+  const projects: unknown = isRecord(firebaserc) ? firebaserc.projects : undefined;
+  const projectId: unknown = isRecord(projects) ? projects.default : undefined;
+  if (typeof projectId !== 'string' || projectId.trim() === '') {
+    throw new Error(
+      '.firebaserc に既定のプロジェクト（projects.default）がありません。--project でプロジェクト ID を指定してください。',
+    );
+  }
+  return projectId.trim();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
 /** コマンドラインの `--target` の値を確かめる。 */

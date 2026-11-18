@@ -8,6 +8,7 @@ import {
   confirmProduction,
   describeError,
   openSession,
+  parseDefaultProjectId,
   requireEmulatorsReachable,
   parseTarget,
   resolveProjectId,
@@ -65,6 +66,24 @@ test('本番に接続するときは、エミュレータの環境変数が 1 �
     /FIREBASE_AUTH_EMULATOR_HOST/,
   );
   assert.doesNotThrow(() => applyTarget('production', {}));
+});
+
+test('.firebaserc に既定のプロジェクトがない・空のときは、エラーにする', () => {
+  assert.equal(
+    parseDefaultProjectId('{"projects": {"default": " my-project "}}'),
+    'my-project',
+  );
+  for (const text of [
+    '{}',
+    '{"projects": {}}',
+    '{"projects": null}',
+    '{"projects": {"default": ""}}',
+    '{"projects": {"default": "  "}}',
+    '{"projects": {"default": 1}}',
+    'null',
+  ]) {
+    assert.throws(() => parseDefaultProjectId(text), /projects\.default/, text);
+  }
 });
 
 test('--project の指定がなければ .firebaserc の既定のプロジェクトを使い、空の値はエラーにする', async () => {
