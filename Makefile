@@ -55,8 +55,11 @@ setup: ## 初回やパッケージを変えたあとに実行する（パッケ�
 	$(DART) run build_runner build -d
 
 # 入れ直すと node_modules がいったん消える。エミュレータやテストが動いているときは、止めてから実行する。
+# Node.js の版が古くても、ここでは止めない（Firebase CLI だけなら古い版でも動くので、make emulators は使える）。
+# スクリプト・型の検査・テストは、実行のときに node-version で止まる。
 setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールのテスト（Node.js）の依存パッケージを入れる（エミュレータは止めておく）
-	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs
+	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs \
+		|| echo "（依存パッケージは入れます。Firebase CLI だけを使うコマンド（make emulators など）は、この版でも使えます）"
 	npm --prefix $(FIREBASE_TOOLS_DIR) ci
 	@cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json > $(NODE_MODULES_STAMP)
 
