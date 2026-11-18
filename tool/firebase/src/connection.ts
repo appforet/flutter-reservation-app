@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { connect as connectSocket } from 'node:net';
 import { createInterface } from 'node:readline/promises';
 
 import { type App, applicationDefault, initializeApp } from 'firebase-admin/app';
@@ -67,9 +66,10 @@ export async function openSession<T>(
     // 確認できない場所では必ず中止するので、本番に接続して読みにいく前に止める。
     requireConfirmable({ projectId, yes: values.yes, isInteractive });
   }
+  // Admin SDK は process.env を読むので、接続の前に process.env を整える。
+  applyTarget(target, process.env);
   if (target === 'emulator') {
-    // 接続先を決めて、届くかを先に確かめる（接続先の値がおかしいときも、ここで案内して止める）。
-    applyTarget(target, process.env);
+    // 届くかを先に確かめる（接続先の値がおかしいときも、ここで案内して止める）。
     await requireEmulatorsReachable(process.env);
   }
   const connection = connect({ target, projectId });
@@ -185,20 +185,18 @@ export function parseTarget(value: string): Target {
 /**
  * 接続先を決めて、Admin SDK の Auth と Firestore を返す。
  *
- * - `emulator`: 認証は不要。ポートは `firebase.json` から読む。
+ * - `emulator`: 認証は不要。接続先は、先に {@link applyTarget} が環境変数に設定したものを使う。
  * - `production`: アプリケーションのデフォルト認証情報
  *   （`gcloud auth application-default login`、GitHub Actions では Workload Identity 連携）を使う。
  *   サービスアカウントの鍵ファイルは使わない。
  */
-export function connect({
+function connect({
   target,
   projectId,
 }: {
   target: Target;
   projectId: string;
 }): Connection {
-  // Admin SDK は process.env を読むので、ここでも必ず process.env を使う。
-  applyTarget(target, process.env);
   const app: App =
     target === 'emulator'
       ? initializeApp({ projectId })
@@ -256,6 +254,7 @@ export async function confirmProduction({
   input?: NodeJS.ReadableStream;
   output?: NodeJS.WritableStream;
 }): Promise<void> {
+  // openSession は接続の前にも同じ確認をしている。ここでも確かめるのは、この関数だけを呼んでも入力を待ち続けないようにするため。
   requireConfirmable({ projectId, yes, isInteractive });
   if (yes) {
     return;
@@ -311,18 +310,26 @@ function isTerminal(): boolean {
 /** エミュレータに届くかを確かめるときに、待つ時間の上限（ミリ秒）。 */
 const EMULATOR_CONNECT_TIMEOUT_MS = 2000;
 
+/** エミュレータが `GET /` に返す本文。別のサーバーが同じポートで待ち受けているときと区別する。 */
+const EMULATOR_RESPONSES: Record<(typeof EMULATOR_ENV_NAMES)[number], RegExp> = {
+  FIRESTORE_EMULATOR_HOST: /^Ok\s*$/,
+  FIREBASE_AUTH_EMULATOR_HOST: /"authEmulator"/,
+};
+
 /**
  * Auth と Firestore のエミュレータに届くかを確かめる。届かなければ、起動の方法を案内して止める。
  *
  * 確かめずに進むと、Firestore のクライアントは届かない接続先へのやり直しを長く続けるので
  * （10 分ほど）、その間、何も表示されない。
+ * 同じポートで別のサーバー（ほかの開発サーバーなど）が待ち受けているときも、同じことが起きうるので、
+ * 接続できるかだけでなく、エミュレータの応答が返るかを見る。
  */
 export async function requireEmulatorsReachable(
   env: NodeJS.ProcessEnv,
 ): Promise<void> {
   for (const name of EMULATOR_ENV_NAMES) {
     const address = env[name];
-    if (address && !(await canConnect(address))) {
+    if (address && !(await respondsAs(address, EMULATOR_RESPONSES[name]))) {
       throw new Error(
         `エミュレータ（${name}=${address}）に接続できませんでした。` +
           '先に別のターミナルで make emulators を起動してください。',
@@ -331,26 +338,24 @@ export async function requireEmulatorsReachable(
   }
 }
 
-/** `host:port` の形の接続先に、TCP で接続できるかどうか。 */
-export function canConnect(
+/** `host:port` の形の接続先が、`GET /` に `expected` に合う本文を返すかどうか。 */
+export async function respondsAs(
   address: string,
+  expected: RegExp,
   timeoutMs = EMULATOR_CONNECT_TIMEOUT_MS,
 ): Promise<boolean> {
-  const separator = address.lastIndexOf(':');
-  const host = address.slice(0, separator).replace(/^\[|\]$/g, '');
-  const port = Number(address.slice(separator + 1));
+  const port = Number(address.slice(address.lastIndexOf(':') + 1));
   // 範囲の外のポート番号（打ち間違いなど）は、接続を試す前に「届かない」として扱う。
-  if (separator < 0 || !Number.isInteger(port) || port < 1 || port > 65535) {
-    return Promise.resolve(false);
+  if (!address.includes(':') || !Number.isInteger(port) || port < 1 || port > 65535) {
+    return false;
   }
-  return new Promise((resolve) => {
-    const socket = connectSocket({ host, port });
-    const finish = (result: boolean) => {
-      socket.destroy();
-      resolve(result);
-    };
-    socket.setTimeout(timeoutMs, () => finish(false));
-    socket.once('connect', () => finish(true));
-    socket.once('error', () => finish(false));
-  });
+  try {
+    const response = await fetch(`http://${address}/`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return response.ok && expected.test(await response.text());
+  } catch {
+    // 接続できない・時間切れ・接続先の値が URL にならない、のどれも「届かない」として扱う。
+    return false;
+  }
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { type AddressInfo, createServer } from 'node:net';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 
@@ -187,15 +188,22 @@ test('エラーは、メッセージと原因だけを出す。接続できな�
 
 test('エミュレータに届かないときは、待ち続けずに、起動の方法を案内して止める', async () => {
   // 空いているポートを 1 つ取り、閉じてから使う（何も待ち受けていない接続先になる）。
-  const server = createServer();
+  // Firestore のエミュレータと同じく、GET / に Ok を返す。
+  const server = createServer((_request, response) => response.end('Ok\n'));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = `127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-  // 待ち受けている間は通る。
+  // エミュレータの応答が返る間は通る。
   await assert.doesNotReject(
     requireEmulatorsReachable({ FIRESTORE_EMULATOR_HOST: address }),
   );
+  // 待ち受けていても、エミュレータの応答でなければ（別のサーバーなど）止まる。
+  await assert.rejects(
+    requireEmulatorsReachable({ FIREBASE_AUTH_EMULATOR_HOST: address }),
+    /FIREBASE_AUTH_EMULATOR_HOST.*make emulators/,
+  );
 
+  server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
   const startedAt = Date.now();
   await assert.rejects(

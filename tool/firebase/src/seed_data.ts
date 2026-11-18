@@ -31,7 +31,8 @@ export type BusinessHours = Readonly<Record<Weekday, DayHours>>;
 export interface SeedMenu {
   readonly id: string;
   readonly name: string;
-  readonly durationMinutes: 30 | 60 | 90 | 120;
+  /** 30 分の単位（SLOT_MINUTES）の倍数。テストで確かめている（constants.test.ts）。 */
+  readonly durationMinutes: number;
   readonly priceYen: number;
 }
 

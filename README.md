@@ -107,7 +107,8 @@ make seed TARGET=production
 make staff-role TARGET=production ARGS="grant --email someone@example.com"
 ```
 
-- 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では、スクリプトに `--yes` を付けます（`make staff-role` なら `ARGS` に足します。付けないと、何も実行せずにエラーで終わります）。
+- 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では、`ARGS` に `--yes` を足します（`make seed TARGET=production ARGS=--yes`。付けないと、何も実行せずにエラーで終わります）。
+- 実行先とプロジェクトは `TARGET`・`FIREBASE_PROJECT` で指定します。`ARGS` に `--target`・`--project` を書くと、何も実行せずにエラーで終わります。
 - プロジェクトが決まらないとき（`--project` に空の値を渡した、`.firebaserc` に既定のプロジェクトがない）は、エラーで終わります（別のプロジェクトに接続するのを防ぐためです）。
 - `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
   Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 14.5.1 のコードで確認）。

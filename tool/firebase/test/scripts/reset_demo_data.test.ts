@@ -12,6 +12,7 @@ import {
 } from 'firebase-admin/firestore';
 
 import { DEMO_STAFF, STORE_ID } from '../../src/constants.ts';
+import { slotId } from '../../src/jst_time.ts';
 import {
   deleteAllAccounts,
   resetDemoData,
@@ -681,7 +682,7 @@ function inchoSlot(startAt: Date): DocumentReference {
     .collection('staffMembers')
     .doc('incho')
     .collection('slots')
-    .doc(String(startAt.getTime() / 1000));
+    .doc(slotId(startAt));
 }
 
 /** 訪問者が、予約と占有の記録を一緒に書く。 */

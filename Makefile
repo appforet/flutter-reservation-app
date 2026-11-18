@@ -13,7 +13,9 @@ DEVICE ?= chrome
 # 開発者用のスクリプト（make seed・make staff-role）の実行先。本番に実行するときは TARGET=production を指定する
 # （実行の前に、確認としてプロジェクト ID の入力を求める）。
 TARGET ?= emulator
-# make staff-role に渡す引数。例: make staff-role ARGS="grant --email someone@example.com"
+# スクリプトに足す引数。例: make staff-role ARGS="grant --email someone@example.com"、make seed TARGET=production ARGS=--yes
+# 実行先とプロジェクトは TARGET・FIREBASE_PROJECT で指定する（ARGS に --target・--project を書くとエラーにする。
+# 後ろに足すオプションが勝って、書いた値が黙って無視されるため）。
 ARGS ?=
 # ルールとスクリプトのテストで使うプロジェクト。demo- で始まる名前は本物の Firebase に接続されず、
 # 開発用のエミュレータのデータ（FIREBASE_PROJECT）とも混ざらない。
@@ -39,7 +41,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check build-web deploy-web deploy-rules preview preview-list preview-close
+.PHONY: help setup setup-node node-modules check-firebase gen watch emulators emulators-reset seed staff-role script-args dev run-prod analyze test typecheck-node test-rules test-firebase check build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -84,11 +86,19 @@ emulators-reset: ## 保存してあるエミュレータのデータを消す（
 	rm -rf $(EMULATOR_DATA)
 
 # スクリプトは make から実行する。node を直接実行すると、Node.js の版と依存パッケージの確認（node-modules）を通らない。
-seed: node-modules ## 起動中のエミュレータを初期状態に戻す（アカウントの整理・初期データとサンプル予約の入れ直し）
-	node $(FIREBASE_TOOLS_DIR)/src/seed.ts --target $(TARGET) --project $(FIREBASE_PROJECT)
+seed: script-args node-modules ## エミュレータを初期状態に戻す（アカウントの整理・初期データの入れ直し）。TARGET=production を付けると【本番】の全アカウントと店舗のデータを消して作り直す
+	node $(FIREBASE_TOOLS_DIR)/src/seed.ts $(ARGS) --target $(TARGET) --project $(FIREBASE_PROJECT)
 
-staff-role: node-modules ## スタッフの役割を付与・解除する。例: make staff-role ARGS="grant --email someone@example.com"
+staff-role: script-args node-modules ## スタッフの役割を付与・解除する。例: make staff-role ARGS="grant --email someone@example.com"（TARGET=production で【本番】）
 	node $(FIREBASE_TOOLS_DIR)/src/staff_role.ts $(ARGS) --target $(TARGET) --project $(FIREBASE_PROJECT)
+
+# ARGS に実行先を書いたときは、何も実行せずに止める。
+script-args:
+	@case " $(ARGS) " in \
+		*" --target"*|*" --project"*) \
+			echo "ARGS には --target と --project を書けません。TARGET=... と FIREBASE_PROJECT=... で指定してください。"; \
+			exit 1;; \
+	esac
 
 dev: ## エミュレータに接続してアプリを起動する（先に make emulators を実行しておく）
 	$(FLUTTER) run -d $(DEVICE) --dart-define-from-file=config/dev.json

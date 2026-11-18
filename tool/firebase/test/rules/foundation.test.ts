@@ -278,6 +278,15 @@ describe('ドキュメント ID の制限', () => {
     await assertFails(create('a b'));
     await assertFails(create('a.b'));
   });
+
+  test('開発者が別の形式の ID で作った担当者も、スタッフは変更できる', async () => {
+    const path = `stores/${STORE_ID}/staffMembers/院長`;
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), path), VALID_STAFF_MEMBER);
+    });
+    await assertSucceeds(updateDoc(doc(staffDb(), path), { isActive: false }));
+    await assertFails(updateDoc(doc(staffDb(), path), { displayName: '' }));
+  });
 });
 
 describe('メンバー（members）', () => {

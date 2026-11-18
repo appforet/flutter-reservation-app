@@ -105,11 +105,18 @@ service cloud.firestore {
       // 担当者。削除はできない（予約と占有の記録が参照するため、`isActive` を false にする）。
       match /staffMembers/{staffMemberId} {
         allow read: if isSignedIn();
-        allow create, update: if isStaff(storeId)
+        // ID の形式は、作るときだけ確かめる。変更では既にある ID しか指せないので、
+        // 開発者が別の形式の ID で作った担当者も、アプリから変更できる（予約の対象から外せる）。
+        allow create: if isStaff(storeId)
           && isId(staffMemberId)
-          && hasExactly(['displayName', 'isActive'], [])
-          && isText(request.resource.data.displayName, 30)
-          && request.resource.data.isActive is bool;
+          && isStaffMemberData();
+        allow update: if isStaff(storeId) && isStaffMemberData();
+
+        function isStaffMemberData() {
+          return hasExactly(['displayName', 'isActive'], [])
+            && isText(request.resource.data.displayName, 30)
+            && request.resource.data.isActive is bool;
+        }
       }
     }
   }
