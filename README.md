@@ -51,11 +51,12 @@ Node.js が `.ts` をそのまま実行するので、JavaScript への変換の
 make setup-node
 ```
 
-`make emulators`・`make seed`・`make test-firebase` など、Node.js の依存パッケージを使う Makefile のコマンドは、実行のたびに次の 2 つを確かめます。そのため、ふだんは `make setup-node` を実行する必要はありません。
+`package-lock.json` が変わったとき（依存パッケージを上げた、別のブランチに切り替えたなど）も、もう一度これを実行します。入れ直すと `node_modules` がいったん消えるので、エミュレータは止めておきます。
 
-- Node.js の版。合わないときは、エラーで止まります（`tool/firebase/check_node_version.cjs`）。
-- 入れてある依存パッケージが、今の `package-lock.json` のものか。違うときと、まだ入っていないときだけ、自動で入れ直します（中身で比べるので、ブランチを切り替えて戻っただけでは入れ直しません）。
-  - 入れ直しが必要なのに、この作業フォルダのエミュレータ（`make emulators` や `make test-firebase`）が動いているときは、入れ直さずに止まります。動いているエミュレータのファイルを消さないためです。
+`make emulators`・`make seed`・`make test-firebase` など、Node.js の依存パッケージを使う Makefile のコマンドは、実行のたびに次の 2 つを確かめます。合わないときは、何もせずにエラーで止まります（自動では入れ直しません）。
+
+- Node.js の版（`tool/firebase/check_node_version.cjs`）。
+- 入れてある依存パッケージが、今の `package-lock.json` のものか。中身で比べるので、ブランチを切り替えて戻っただけなら、そのまま使えます。
 
 Flutter だけの作業（`make setup`・`make check`）には、Node.js は要りません。
 

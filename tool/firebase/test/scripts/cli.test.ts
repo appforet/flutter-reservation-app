@@ -89,6 +89,12 @@ describe('スクリプトをコマンドとして実行する', () => {
   });
 
   test('staff_role.ts: 引数が足りない・多すぎるときは、何もせずにエラーで終わる', async () => {
+    const memberIds = async () =>
+      (
+        await firestore.collection(`stores/${STORE_ID}/members`).listDocuments()
+      ).map((member) => member.id);
+    const before = await memberIds();
+
     for (const args of [
       [],
       ['grant'],
@@ -101,12 +107,6 @@ describe('スクリプトをコマンドとして実行する', () => {
       assert.equal(result.code, 1, `引数: ${args.join(' ')}`);
       assert.match(result.stderr, /grant|--uid/);
     }
-    const members = await firestore
-      .collection(`stores/${STORE_ID}/members`)
-      .listDocuments();
-    assert.deepEqual(
-      members.map((member) => member.id),
-      [DEMO_STAFF.uid],
-    );
+    assert.deepEqual(await memberIds(), before);
   });
 });

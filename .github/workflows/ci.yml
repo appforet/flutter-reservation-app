@@ -102,6 +102,8 @@ jobs:
       # （外部のアクション actions/setup-java を使わないため）。
       - name: JDK 21 を使う
         run: |
+          # JDK 21 が入っていないマシン（別の種類のランナーなど）では、ここで止める。
+          test -n "$JAVA_HOME_21_X64"
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
 

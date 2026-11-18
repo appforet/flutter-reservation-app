@@ -17,8 +17,7 @@ TEST_FIREBASE_PROJECT := demo-reservation-app
 FIREBASE_TOOLS_DIR := tool/firebase
 # Firebase CLI。版を package-lock.json で固定するため、tool/firebase の依存パッケージとして入れたものを使う。
 # 別に入れた CLI を使うときは `make emulators FIREBASE=firebase` のように指定する。
-# 絶対パスで呼ぶ（動いているエミュレータがこの作業フォルダのものかを、プロセスの一覧で見分けるため）。
-FIREBASE_LOCAL := $(CURDIR)/$(FIREBASE_TOOLS_DIR)/node_modules/.bin/firebase
+FIREBASE_LOCAL := $(FIREBASE_TOOLS_DIR)/node_modules/.bin/firebase
 FIREBASE ?= $(FIREBASE_LOCAL)
 # 入れてある依存パッケージが、どの package-lock.json のものかの記録（中身のチェックサム）。
 NODE_MODULES_STAMP := $(FIREBASE_TOOLS_DIR)/node_modules/.package-lock.cksum
@@ -42,25 +41,23 @@ setup: ## 初回やパッケージを変えたあとに実行する（パッケ�
 	$(FLUTTER) pub get
 	$(DART) run build_runner build -d
 
-setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールのテスト（Node.js）の依存パッケージを、必ず入れ直す
-	@$(MAKE) --no-print-directory node-modules FORCE_NPM_CI=1
+# 入れ直すと node_modules がいったん消える。エミュレータやテストが動いているときは、止めてから実行する。
+setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールのテスト（Node.js）の依存パッケージを入れる（エミュレータは止めておく）
+	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs
+	npm --prefix $(FIREBASE_TOOLS_DIR) ci
+	@cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json > $(NODE_MODULES_STAMP)
 
 # Node.js の依存パッケージを使うターゲットの前提。実行のたびに、次の 2 つを確かめる。
 # - Node.js の版（古い版では、あとで「.ts を実行できない」という分かりにくいエラーになる）
-# - 入れてある依存パッケージが、今の package-lock.json のものか。違うときと、まだ入っていないときだけ入れ直す。
-#   更新時刻ではなく中身で比べるので、ブランチを切り替えて戻っただけでは入れ直さない。
-#   入れ直すと node_modules がいったん消えるので、この作業フォルダのエミュレータが動いているときは、入れ直さずに止まる。
+# - 入れてある依存パッケージが、今の package-lock.json のものか（中身のチェックサムで比べる）。
+# 自動では入れ直さない。入れ直しは node_modules を消すので、動いているエミュレータや、
+# 別のターミナルで進んでいるインストールを壊さないよう、make setup-node を実行する人に任せる。
 node-modules:
 	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs
-	@if [ -n "$(FORCE_NPM_CI)" ] || [ "$$(cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json)" != "$$(cat $(NODE_MODULES_STAMP) 2>/dev/null)" ]; then \
-		if pgrep -f "$(FIREBASE_LOCAL) [e]mulators:(start|exec)" > /dev/null; then \
-			echo "依存パッケージを入れ直す必要がありますが、この作業フォルダのエミュレータ（make emulators や make test-firebase）が動いています。"; \
-			echo "入れ直すと、動いているエミュレータが使っているファイルが消えて、終了時のデータの保存に失敗することがあります。"; \
-			echo "エミュレータを止めてから、もう一度実行してください。"; \
-			exit 1; \
-		fi; \
-		echo "npm --prefix $(FIREBASE_TOOLS_DIR) ci"; \
-		npm --prefix $(FIREBASE_TOOLS_DIR) ci && cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json > $(NODE_MODULES_STAMP); \
+	@if [ "$$(cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json)" != "$$(cat $(NODE_MODULES_STAMP) 2>/dev/null)" ]; then \
+		echo "Node.js の依存パッケージが入っていないか、package-lock.json と合っていません。"; \
+		echo "エミュレータを止めてから、make setup-node を実行してください。"; \
+		exit 1; \
 	fi
 
 gen: ## コード生成（*.g.dart・*.freezed.dart）を 1 回実行する

@@ -141,17 +141,12 @@ async function recreateDemoStaffAccount(
   let isAccountAbsent = false;
   for (let attempt = 1; ; attempt++) {
     try {
-      await ignoringAuthError('auth/user-not-found', () =>
-        auth.deleteUser(uid),
-      );
+      await deleteAccountIfExists(auth, uid);
       isAccountAbsent = true;
       const holder = await ignoringAuthError('auth/user-not-found', () =>
         auth.getUserByEmail(email),
       );
-      if (holder) {
-        await ignoringAuthError('auth/user-not-found', () =>
-          auth.deleteUser(holder.uid),
-        );
+      if (holder && (await deleteAccountIfExists(auth, holder.uid))) {
         deletedEmailHolders += 1;
       }
       await auth.createUser({ uid, email, password, displayName });
@@ -176,6 +171,23 @@ async function recreateDemoStaffAccount(
       }
       await sleep(retryDelayMs * attempt);
     }
+  }
+}
+
+/**
+ * アカウントを削除する。すでになければ、何もしない。
+ *
+ * @returns 削除したら true。すでになかったら false。
+ */
+async function deleteAccountIfExists(auth: Auth, uid: string): Promise<boolean> {
+  try {
+    await auth.deleteUser(uid);
+    return true;
+  } catch (error) {
+    if (hasCode(error, 'auth/user-not-found')) {
+      return false;
+    }
+    throw error;
   }
 }
 
