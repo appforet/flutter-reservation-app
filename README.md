@@ -4,13 +4,14 @@ A new Flutter project.
 
 ## クライアント向けの資料
 
-仕様の説明資料と画面のデザイン案は、このリポジトリを正本として管理し、Firebase Hosting で公開します。
+仕様の説明資料・画面遷移図・画面のデザイン案は、このリポジトリを正本として管理し、Firebase Hosting で公開します。
 Claude の Artifact は作業用で、アカウントに属するため、担当者が替わると URL が変わります。お客さまに渡す URL は Hosting のものにしてください。
 
 | 資料 | 元データ | 公開される場所 |
 | --- | --- | --- |
 | 入口のページ | `web/client/index.html` | `/client/` |
 | 仕様の説明資料 | `web/client/reservation-overview.html` | `/client/reservation-overview.html` |
+| 画面遷移図 | `docs/design/` と `tool/design_preview/build.mjs` の画面のつながりの定義（生成元） | `/client/screen-flow.html` |
 | 画面のデザイン案（一覧） | `docs/design/`（生成元） | `/client/design/` |
 | 画面のデザイン案（1 画面ずつ） | `docs/design/*.dc.html`（生成元） | `/client/design/screens/<画面名>.html` |
 
@@ -22,14 +23,16 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
   - `canvas.json`: 画面の並び順・グループ・メモ
   - `*.dc.html`: 1 ファイル 1 画面
 - `*.dc.html` は Design 専用の書き方（`{{ }}`・`<sc-for>`・`<sc-if>`）を含むため、そのままではブラウザで正しく表示できません。
-  次のスクリプトで、誰でも見られる静的な HTML を `web/client/design/` に生成します（Node.js 18 以上、依存パッケージなし）。
+  次のスクリプトで、誰でも見られる静的な HTML を `web/client/design/` に、画面遷移図を `web/client/screen-flow.html` に生成します（Node.js 18 以上、依存パッケージなし）。
 
   ```sh
   node tool/design_preview/build.mjs          # 生成する
-  node tool/design_preview/build.mjs --check  # 生成結果が元データと一致しているか確かめる
+  node tool/design_preview/build.mjs --check  # 生成結果が元データと一致しているか確かめる（make check-design と同じ。CI でも実行する）
   ```
 
-  一覧ページのレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。`web/client/design/` は直接編集しないでください。
+  一覧ページと画面遷移図のレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。`web/client/design/` と `web/client/screen-flow.html` は直接編集しないでください。
+- 画面遷移図に載せる画面・つながり・矢印の言葉は、`tool/design_preview/build.mjs` の `SCREEN_FLOW` に書きます（`canvas.json` は Artifact から書き戻すと上書きされるため、そこには書きません）。
+  デザイン案に画面を足したり名前を変えたりしたときは、`SCREEN_FLOW` の載せる画面か載せない画面のどちらかに入れます。どちらにもない画面があると、生成と `--check` が失敗します。
 - 仕様の説明資料の画面の例は、`web/client/design/screens/` の画面をそのまま埋め込んでいます。デザインを直して生成し直すと、説明資料の画面も変わります。
 
 ### デザインを更新する手順
