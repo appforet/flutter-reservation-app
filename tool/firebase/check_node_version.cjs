@@ -12,7 +12,9 @@ const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < needMajor || (major === needMajor && minor < needMinor)) {
   console.error(
     `Node.js ${required} が必要です（今の版は ${process.version}）。` +
-      'tool/firebase のスクリプトとテストは、この版より古い Node.js では動きません。',
+      'tool/firebase のスクリプトとテストは、この版より古い Node.js では動きません。\n' +
+      'エミュレータの起動とプレビューだけなら、別に入れた Firebase CLI を ' +
+      '`make emulators FIREBASE=firebase` のように指定して使えます。',
   );
   process.exit(1);
 }

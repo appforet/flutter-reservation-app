@@ -60,6 +60,10 @@ export async function openSession<T>(
 ): Promise<Session<T>> {
   const target = parseTarget(values.target);
   const projectId = resolveProjectId(values.project);
+  if (target === 'production') {
+    // 確認できない場所では必ず中止するので、本番に接続して読みにいく前に止める。
+    requireConfirmable({ projectId, yes: values.yes });
+  }
   const connection = connect({ target, projectId });
   const { description, context } = await prepare(connection);
   if (target === 'production') {
@@ -187,14 +191,9 @@ export async function confirmProduction({
   yes: boolean;
   isInteractive?: boolean;
 }): Promise<void> {
+  requireConfirmable({ projectId, yes, isInteractive });
   if (yes) {
     return;
-  }
-  if (!isInteractive) {
-    throw new Error(
-      `本番（${projectId}）への実行には確認が必要ですが、入力を受け付けられない場所で実行されています。` +
-        '確認を省くには --yes を付けてください。',
-    );
   }
   const readline = createInterface({
     input: process.stdin,
@@ -209,5 +208,23 @@ export async function confirmProduction({
     }
   } finally {
     readline.close();
+  }
+}
+
+/** `--yes` もなく、入力も受け付けられない場所（確認のしようがない場所）なら、エラーにする。 */
+export function requireConfirmable({
+  projectId,
+  yes,
+  isInteractive = process.stdin.isTTY === true,
+}: {
+  projectId: string;
+  yes: boolean;
+  isInteractive?: boolean;
+}): void {
+  if (!yes && !isInteractive) {
+    throw new Error(
+      `本番（${projectId}）への実行には確認が必要ですが、入力を受け付けられない場所で実行されています。` +
+        '確認を省くには --yes を付けてください。',
+    );
   }
 }

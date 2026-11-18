@@ -267,6 +267,11 @@ describe('初期データの投入・リセット', () => {
       isActive: true,
     });
     await store.collection('members').doc('intruder').set({ role: 'staff' });
+    // 親のドキュメントがないものと、初期データのドキュメントの下に足されたもの。
+    await store.collection('staffMembers').doc('ghost').collection('slots').doc('1').set({ reservationId: 'x' });
+    await store.collection('menus').doc('zenshin-60').collection('extra').doc('x').set({ a: 1 });
+    await store.collection('members').doc(DEMO_STAFF.uid).set({ role: 'staff', extra: true });
+    await store.set({ name: '書き換えられた店舗名' });
 
     await resetDemoData({ auth, firestore, now: NOW });
 
@@ -324,6 +329,34 @@ describe('初期データの投入・リセット', () => {
     });
 
     assert.equal(calls(), 2);
+    const signedIn = await signInWithPassword(
+      DEMO_STAFF.email,
+      DEMO_STAFF.password,
+    );
+    assert.equal(signedIn.localId, DEMO_STAFF.uid);
+  });
+
+  test('作成より前の手順（メールアドレスの持ち主の確認）で一度失敗しても、やり直して作る', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+    let lookups = 0;
+    const flakyAuth = withOverrides(auth, {
+      getUserByEmail: async (email) => {
+        lookups += 1;
+        if (lookups === 1) {
+          throw new Error('一時的なエラー');
+        }
+        return auth.getUserByEmail(email);
+      },
+    });
+
+    await resetDemoData({
+      auth: flakyAuth,
+      firestore,
+      now: NOW,
+      retryDelayMs: 0,
+    });
+
+    assert.equal(lookups, 2);
     const signedIn = await signInWithPassword(
       DEMO_STAFF.email,
       DEMO_STAFF.password,
@@ -448,18 +481,59 @@ describe('初期データの投入・リセット', () => {
     assert.deepEqual(member.data(), { role: 'staff' });
   });
 
-  test('削除の途中で書かれて片方だけ残った占有の記録も消して、初期状態にする', async () => {
+  test('リセットの間、スタッフの役割と店舗の設定がなくなる時間がない', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+    const settingsPaths = Object.keys(await dumpStore()).filter(
+      (path) => !isReservationData(path),
+    );
+
+    // 削除と書き込みのたびに、設定とスタッフの役割がそろっているかを見る。
+    const missing: string[] = [];
+    const check = async () => {
+      const dump = await dumpStore();
+      missing.push(...settingsPaths.filter((path) => !(path in dump)));
+    };
+    const watchingFirestore = withOverrides(firestore, {
+      recursiveDelete: async (...args) => {
+        await check();
+        await firestore.recursiveDelete(...args);
+        await check();
+      },
+      batch: () => {
+        const batch = firestore.batch();
+        return withOverrides(batch, {
+          commit: async () => {
+            await check();
+            const result = await batch.commit();
+            await check();
+            return result;
+          },
+        });
+      },
+    });
+
+    await resetDemoData({ auth, firestore: watchingFirestore, now: NOW });
+
+    assert.deepEqual(missing, []);
+  });
+
+  test('削除の途中で書かれて片方だけ残った予約も消して、初期状態にする', async () => {
     await resetDemoData({ auth, firestore, now: NOW });
     const initial = await dumpStore();
 
-    // 1 回目の削除で、訪問者の予約は消えたが、占有の記録だけが残った状況を作る。
-    // サンプル予約とは別の時間なので、入れ直しとはぶつからない。
-    const racingFirestore = afterEachDelete(async ({ call }) => {
-      if (call === 1) {
-        await inchoSlot(jst('2026-11-20T10:00:00')).set({
-          reservationId: 'visitor',
-        });
-      }
+    // 予約の一覧を調べ終えたあとに訪問者の予約が書かれ、占有の記録のほうだけが
+    // 同じ回で消えた状況を作る（最初の 1 件を消した直後に、予約だけを書く）。
+    let deletes = 0;
+    const racingFirestore = withOverrides(firestore, {
+      recursiveDelete: async (...args) => {
+        await firestore.recursiveDelete(...args);
+        deletes += 1;
+        if (deletes === 1) {
+          await store.collection('reservations').doc('visitor').set({
+            status: 'booked',
+          });
+        }
+      },
     });
 
     await resetDemoData({ auth, firestore: racingFirestore, now: NOW });
@@ -467,13 +541,13 @@ describe('初期データの投入・リセット', () => {
     assert.deepEqual(await dumpStore(), initial);
   });
 
-  test('空にした直後に訪問者がサンプル予約と同じ時間を予約したら、やり直して初期状態にする', async () => {
+  test('消すものがないことを確かめた直後に訪問者がサンプル予約と同じ時間を予約したら、やり直して初期状態にする', async () => {
     await resetDemoData({ auth, firestore, now: NOW });
     const initial = await dumpStore();
 
     let collisions = 0;
-    const racingFirestore = afterEachDelete(async ({ wasEmpty }) => {
-      if (wasEmpty && collisions === 0) {
+    const racingFirestore = beforeSampleReservations(async () => {
+      if (collisions === 0) {
         collisions += 1;
         await writeVisitorReservation(jst('2026-11-13T10:00:00'));
       }
@@ -494,11 +568,9 @@ describe('初期データの投入・リセット', () => {
     await resetDemoData({ auth, firestore, now: NOW });
     const initial = await dumpStore();
 
-    const racingFirestore = afterEachDelete(async ({ wasEmpty }) => {
-      if (wasEmpty) {
-        await writeVisitorReservation(jst('2026-11-13T10:00:00'));
-      }
-    });
+    const racingFirestore = beforeSampleReservations(() =>
+      writeVisitorReservation(jst('2026-11-13T10:00:00')),
+    );
 
     await assert.rejects(
       resetDemoData({
@@ -511,8 +583,7 @@ describe('初期データの投入・リセット', () => {
     );
 
     const dump = await dumpStore();
-    const isSample = (path: string) =>
-      path.includes('/reservations/') || path.includes('/slots/');
+    const isSample = isReservationData;
     // 設定とスタッフの役割は初期状態と同じ。
     assert.deepEqual(
       Object.fromEntries(
@@ -585,23 +656,32 @@ async function writeVisitorReservation(startAt: Date): Promise<void> {
   await batch.commit();
 }
 
+/** 予約か、占有の記録のパスかどうか。 */
+function isReservationData(path: string): boolean {
+  return path.includes('/reservations/') || path.includes('/slots/');
+}
+
 /**
- * 店舗の削除（recursiveDelete）が 1 回終わるたびに `hook` を呼ぶ Firestore を返す。
- * 削除と入れ直しの間に、訪問者が書き込んだ状況を作るために使う。
+ * サンプル予約を入れる直前（消すものがないことを確かめて、設定を上書きしたあと）に
+ * `hook` を呼ぶ Firestore を返す。訪問者がその間に予約した状況を作るために使う。
  *
- * - `call`: 何回目の削除か（1 から）。
- * - `wasEmpty`: その削除の前から、店舗に何も残っていなかったか（空を確かめる回だったか）。
+ * リセットは 1 回の試行で、設定の上書き・サンプル予約の順に 2 回の一括書き込み（batch）を作る。
  */
-function afterEachDelete(
-  hook: (info: { call: number; wasEmpty: boolean }) => Promise<void>,
-): Firestore {
-  let call = 0;
+function beforeSampleReservations(hook: () => Promise<void>): Firestore {
+  let batches = 0;
   return withOverrides(firestore, {
-    recursiveDelete: async (...args) => {
-      const wasEmpty = Object.keys(await dumpStore()).length === 0;
-      await firestore.recursiveDelete(...args);
-      call += 1;
-      await hook({ call, wasEmpty });
+    batch: () => {
+      const batch = firestore.batch();
+      batches += 1;
+      if (batches % 2 === 1) {
+        return batch;
+      }
+      return withOverrides(batch, {
+        commit: async () => {
+          await hook();
+          return batch.commit();
+        },
+      });
     },
   });
 }

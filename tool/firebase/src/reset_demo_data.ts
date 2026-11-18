@@ -44,7 +44,7 @@ export interface ResetResult {
  *
  * 途中で失敗してもスタッフがログインできる場合を増やすため、次の順で進める。
  * 1. デモ用スタッフアカウントを作り直す（ほかのアカウントの削除より先に済ませる）。
- *    ここで作成に失敗し続けたときだけは、アカウントがない状態で中止する
+ *    ここで失敗し続けたときだけは、アカウントがない状態で中止することがある
  *    （{@link recreateDemoStaffAccount}）。
  * 2. ほかのアカウントをすべて削除する。
  * 3. 店舗のデータを入れ直す。
@@ -123,8 +123,8 @@ export async function deleteAllAccounts(
  *
  * 初期値のメールアドレスを別のアカウントが使っていたら、そのアカウントを削除する。
  *
- * 作成に失敗したら（削除と作成の間にメールアドレスを取られた、一時的な通信のエラーなど）、
- * 少し待って削除からやり直す。それでも失敗したときは、アカウントがない状態で終わるので、
+ * 途中のどこかで失敗したら（削除と作成の間にメールアドレスを取られた、一時的な通信のエラーなど）、
+ * 少し待って削除からやり直す。それでも失敗したときは、アカウントがない状態で終わることがあるので、
  * そのことをエラーで伝える。
  *
  * @returns 削除した、デモ用スタッフ以外のアカウントの数。
@@ -136,17 +136,19 @@ async function recreateDemoStaffAccount(
   const { uid, email, password, displayName } = DEMO_STAFF;
   let deletedEmailHolders = 0;
   for (let attempt = 1; ; attempt++) {
-    await ignoringAuthError('auth/user-not-found', () => auth.deleteUser(uid));
-    const holder = await ignoringAuthError('auth/user-not-found', () =>
-      auth.getUserByEmail(email),
-    );
-    if (holder) {
-      await ignoringAuthError('auth/user-not-found', () =>
-        auth.deleteUser(holder.uid),
-      );
-      deletedEmailHolders += 1;
-    }
     try {
+      await ignoringAuthError('auth/user-not-found', () =>
+        auth.deleteUser(uid),
+      );
+      const holder = await ignoringAuthError('auth/user-not-found', () =>
+        auth.getUserByEmail(email),
+      );
+      if (holder) {
+        await ignoringAuthError('auth/user-not-found', () =>
+          auth.deleteUser(holder.uid),
+        );
+        deletedEmailHolders += 1;
+      }
       await auth.createUser({ uid, email, password, displayName });
       return deletedEmailHolders;
     } catch (error) {
@@ -156,8 +158,8 @@ async function recreateDemoStaffAccount(
             ? `初期値のメールアドレスを使っていた別のアカウント ${deletedEmailHolders} 件は、削除済みです。それ以外の`
             : 'ほかの';
         throw new Error(
-          `デモ用スタッフアカウントを ${MAX_STAFF_ACCOUNT_ATTEMPTS} 回続けて作れなかったので、中止しました。` +
-            '今はデモ用スタッフアカウントがなく、スタッフとしてログインできません。' +
+          `デモ用スタッフアカウントの作り直しに ${MAX_STAFF_ACCOUNT_ATTEMPTS} 回続けて失敗したので、中止しました。` +
+            'デモ用スタッフアカウントがなく、スタッフとしてログインできない状態かもしれません。' +
             `${deletedNote}アカウントと店舗のデータには手を付けていません。原因を確かめて、もう一度実行してください。`,
           { cause: error },
         );
@@ -183,17 +185,20 @@ async function ignoringAuthError<T>(
 }
 
 /**
- * 店舗の下のデータをすべて消して、初期データとサンプル予約を入れ直す。
+ * 店舗の下のデータを初期状態に戻して、サンプル予約を入れ直す。
+ *
+ * 初期データが持つドキュメント（店舗・スタッフの役割・営業時間・メニュー・担当者）は、
+ * 消さずに上書きする。スタッフの役割と設定がない時間を作らないためである
+ * （役割のドキュメントがないと、ログイン中のスタッフの書き込みが拒否される）。
+ * それ以外のドキュメント（予約・占有の記録・休業日・追加されたメニューや担当者など）は消す。
  *
  * 削除と入れ直しは 1 回の書き込みにできないので、その間に訪問者（トークンがまだ有効な人）が
  * 書き込むことがある。予約と占有の記録が食い違ったまま残らないよう、次のように進める。
  *
- * 1. 削除は、何も残っていないことを確かめられるまで繰り返す（{@link deleteStore}）。
- * 2. 店舗の設定とスタッフの役割は、上書きで入れる。やり直しを待つ間や、最後まで失敗したときも、
- *    店舗は使える状態になる。ただし、やり直しのたびに 1. で設定と役割も消すので、
- *    入れ直すまでの短い間（削除にかかる時間）は、設定とスタッフの役割がない。
+ * 1. 削除は、消すものが残っていないことを確かめられるまで繰り返す（{@link deleteExtraDocuments}）。
+ * 2. 初期データが持つドキュメントを、初期値で上書きする。
  * 3. サンプル予約は「まだ存在しないこと」を条件に入れる（create）。訪問者の予約と同じ時間で
- *    ぶつかったら、少し待って 1. からやり直す。
+ *    ぶつかったら、少し待って 1. からやり直す。最後まで失敗しても、店舗は使える状態で終わる。
  *
  * @returns 入れ直したサンプル予約の数。
  */
@@ -204,9 +209,9 @@ async function resetStore(
 ): Promise<number> {
   const store = firestore.doc(`stores/${STORE_ID}`);
   for (let attempt = 1; ; attempt++) {
-    const isEmpty = await deleteStore(firestore, store);
+    const isClean = await deleteExtraDocuments(firestore, store);
     await writeSettings(firestore, store);
-    if (isEmpty) {
+    if (isClean) {
       try {
         return await createSampleReservations(firestore, store, now);
       } catch (error) {
@@ -218,46 +223,69 @@ async function resetStore(
     if (attempt === MAX_STORE_RESET_ATTEMPTS) {
       throw new Error(
         `訪問者の書き込みと ${MAX_STORE_RESET_ATTEMPTS} 回続けて重なったので、サンプル予約を入れられませんでした。` +
-          '店舗の設定とスタッフの役割は入れ直してあります。少し待ってから、もう一度実行してください。',
+          '店舗の設定とスタッフの役割は初期値に戻してあります。少し待ってから、もう一度実行してください。',
       );
     }
     await sleep(retryDelayMs * attempt);
   }
 }
 
+/** 初期データが持つドキュメント。リセットでは消さずに、初期値で上書きする。 */
+function settingsDocuments(store: DocumentReference): DocumentReference[] {
+  return [
+    store,
+    store.collection('members').doc(DEMO_STAFF.uid),
+    store.collection('settings').doc('businessHours'),
+    ...MENUS.map(({ id }) => store.collection('menus').doc(id)),
+    store.collection('staffMembers').doc(STAFF_MEMBER.id),
+  ];
+}
+
 /**
- * 店舗の下のデータ（予約・占有の記録・設定・メンバー）を、店舗ごとまとめて消す。
+ * 店舗の下のドキュメントのうち、初期データが持つもの（{@link settingsDocuments}）以外を、
+ * 下にぶら下がるものごと消す。
  *
- * 削除は、ドキュメントを少しずつ読みながら進む。その途中で訪問者が予約と占有の記録を
- * 一緒に書くと、読み終えた側に書かれた片方だけが残ることがある。
+ * 削除は、ドキュメントを少しずつ調べながら進む。その途中で訪問者が予約と占有の記録を
+ * 一緒に書くと、調べ終えた側に書かれた片方だけが残ることがある。
  * そこで「1 件も消すものがなかった回」が出るまで繰り返す。その回の途中で書かれたものは、
  * 両方とも残っている（片方だけ見つかっていれば、消すものがあったことになる）。
  *
- * @returns 何も残っていないことを確かめられたら true。書き込みが続いて確かめられなければ false。
+ * @returns 消すものが残っていないことを確かめられたら true。書き込みが続いて確かめられなければ false。
  */
-async function deleteStore(
+async function deleteExtraDocuments(
   firestore: Firestore,
   store: DocumentReference,
 ): Promise<boolean> {
+  const kept = new Set(settingsDocuments(store).map((doc) => doc.path));
   for (let pass = 1; pass <= MAX_DELETE_PASSES; pass++) {
     const writer = firestore.bulkWriter();
-    let deletedDescendants = 0;
-    writer.onWriteResult((ref) => {
-      // 店舗のドキュメント自体は、なくても毎回削除が送られるので数えない。
-      if (ref.path !== store.path) {
-        deletedDescendants += 1;
+    let found = 0;
+    const visit = async (doc: DocumentReference): Promise<void> => {
+      for (const collection of await doc.listCollections()) {
+        // 親のドキュメントがなく、下にだけデータが残っているものも見つかる。
+        for (const child of await collection.listDocuments()) {
+          if (kept.has(child.path)) {
+            await visit(child);
+          } else {
+            found += 1;
+            await firestore.recursiveDelete(child, writer);
+          }
+        }
       }
-    });
-    await firestore.recursiveDelete(store, writer);
+    };
+    await visit(store);
     await writer.close();
-    if (deletedDescendants === 0) {
+    if (found === 0) {
       return true;
     }
   }
   return false;
 }
 
-/** 店舗の設定（店舗・営業時間・メニュー・担当者）とスタッフの役割を、初期値で上書きする。 */
+/**
+ * 初期データが持つドキュメント（{@link settingsDocuments}）を、初期値で上書きする。
+ * ここで書くドキュメントを変えたときは、settingsDocuments も合わせる（テストで突き合わせている）。
+ */
 async function writeSettings(
   firestore: Firestore,
   store: DocumentReference,

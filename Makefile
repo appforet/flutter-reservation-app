@@ -19,11 +19,10 @@ FIREBASE_TOOLS_DIR := tool/firebase
 # 別に入れた CLI を使うときは `make emulators FIREBASE=firebase` のように指定する。
 FIREBASE_LOCAL := $(FIREBASE_TOOLS_DIR)/node_modules/.bin/firebase
 FIREBASE ?= $(FIREBASE_LOCAL)
-# npm がインストールのたびに書くファイル。Node.js の依存パッケージを使うターゲットは、これを前提にする。
-# まだ入っていないときと、package-lock.json のほうが新しいときに、自動で入れ直す（make setup-node は不要）。
-NODE_MODULES := $(FIREBASE_TOOLS_DIR)/node_modules/.package-lock.json
-# Firebase CLI だけを使うターゲットの前提。別に入れた CLI を指定したときは、依存パッケージを入れない。
-FIREBASE_CLI := $(if $(filter $(FIREBASE_LOCAL),$(FIREBASE)),$(NODE_MODULES))
+# 入れてある依存パッケージが、どの package-lock.json のものかの記録（中身のチェックサム）。
+NODE_MODULES_STAMP := $(FIREBASE_TOOLS_DIR)/node_modules/.package-lock.cksum
+# Firebase CLI だけを使うターゲットの前提。別に入れた CLI を指定したときは、Node.js の版も依存パッケージも確かめない。
+FIREBASE_CLI := $(if $(filter $(FIREBASE_LOCAL),$(FIREBASE)),node-modules)
 # Flutter の版は .fvmrc で固定しているので、fvm を通して実行する。
 # fvm を使わない環境では `make test FLUTTER=flutter DART=dart` のように指定する
 # （CI は環境変数の FLUTTER・DART で指定している。.github/workflows/ci.yml）。
@@ -33,7 +32,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node gen watch emulators emulators-reset seed dev run-prod analyze test typecheck-node test-rules test-firebase check build-web preview preview-list preview-close
+.PHONY: help setup setup-node node-modules check-firebase gen watch emulators emulators-reset seed dev run-prod analyze test typecheck-node test-rules test-firebase check build-web preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -43,14 +42,18 @@ setup: ## 初回やパッケージを変えたあとに実行する（パッケ�
 	$(DART) run build_runner build -d
 
 setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールのテスト（Node.js）の依存パッケージを、必ず入れ直す
-	rm -f $(NODE_MODULES)
-	@$(MAKE) --no-print-directory $(NODE_MODULES)
+	@$(MAKE) --no-print-directory node-modules FORCE_NPM_CI=1
 
-# 先に Node.js の版を確かめる（古い版では npm ci が警告だけで通り、あとで分かりにくいエラーになる）。
-$(NODE_MODULES): $(FIREBASE_TOOLS_DIR)/package-lock.json
+# Node.js の依存パッケージを使うターゲットの前提。実行のたびに、次の 2 つを確かめる。
+# - Node.js の版（古い版では、あとで「.ts を実行できない」という分かりにくいエラーになる）
+# - 入れてある依存パッケージが、今の package-lock.json のものか。違うときと、まだ入っていないときだけ入れ直す。
+#   更新時刻ではなく中身で比べるので、ブランチを切り替えて戻っただけでは入れ直さない。
+node-modules:
 	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs
-	npm --prefix $(FIREBASE_TOOLS_DIR) ci
-	@touch $@
+	@if [ -n "$(FORCE_NPM_CI)" ] || [ "$$(cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json)" != "$$(cat $(NODE_MODULES_STAMP) 2>/dev/null)" ]; then \
+		echo "npm --prefix $(FIREBASE_TOOLS_DIR) ci"; \
+		npm --prefix $(FIREBASE_TOOLS_DIR) ci && cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json > $(NODE_MODULES_STAMP); \
+	fi
 
 gen: ## コード生成（*.g.dart・*.freezed.dart）を 1 回実行する
 	$(DART) run build_runner build -d
@@ -68,7 +71,7 @@ emulators: $(FIREBASE_CLI) ## Firebase のエミュレータ（Auth と Firestor
 emulators-reset: ## 保存してあるエミュレータのデータを消す（エミュレータを止めてから実行する）
 	rm -rf $(EMULATOR_DATA)
 
-seed: $(NODE_MODULES) ## 起動中のエミュレータを初期状態に戻す（アカウントの整理・初期データとサンプル予約の入れ直し）
+seed: node-modules ## 起動中のエミュレータを初期状態に戻す（アカウントの整理・初期データとサンプル予約の入れ直し）
 	node $(FIREBASE_TOOLS_DIR)/src/seed.ts --target emulator --project $(FIREBASE_PROJECT)
 
 dev: ## エミュレータに接続してアプリを起動する（先に make emulators を実行しておく）
@@ -83,18 +86,20 @@ analyze: ## 静的解析を実行する
 test: ## テストを実行する
 	$(FLUTTER) test $(TEST_FLAGS)
 
-typecheck-node: $(NODE_MODULES) ## 開発者用のスクリプトとルールのテスト（TypeScript）の型を検査する
+typecheck-node: node-modules ## 開発者用のスクリプトとルールのテスト（TypeScript）の型を検査する
 	npm --prefix $(FIREBASE_TOOLS_DIR) run typecheck
 
 # エミュレータをテスト用に起動して実行し、終わったら止める。make emulators を起動したままだとポートが重なって失敗する。
-test-rules: $(NODE_MODULES) ## セキュリティルールのテストを実行する（make emulators は止めておく）
+test-rules: node-modules ## セキュリティルールのテストを実行する（make emulators は止めておく）
 	$(FIREBASE) emulators:exec --only firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) run test:rules"
 
-test-firebase: $(NODE_MODULES) ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する（make emulators は止めておく）
+test-firebase: node-modules ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する（make emulators は止めておく）
 	$(FIREBASE) emulators:exec --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
 
 # check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる）。
-check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に）
+check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に。ルールやスクリプトを変えたときは check-firebase も）
+
+check-firebase: typecheck-node test-firebase ## ルールと開発者用のスクリプトの型の検査・テストをまとめて実行する（CI の firebase ジョブと同じ。make emulators は止めておく）
 
 build-web: ## 本物の Firebase に接続する Web 版をビルドする（build/web）
 	$(FLUTTER) build web

@@ -100,3 +100,19 @@ test('入力を受け付けられない場所では、本番の確認を待た�
     }),
   );
 });
+
+test('確認できない場所で本番を指定したら、接続して操作を調べる前に止める', async () => {
+  // テストの標準入力は端末ではないので、--yes がなければ確認できない。
+  let prepared = false;
+  await assert.rejects(
+    openSession(
+      { target: 'production', project: 'some-project', yes: false },
+      () => {
+        prepared = true;
+        return { description: '', context: undefined };
+      },
+    ),
+    /--yes/,
+  );
+  assert.equal(prepared, false);
+});
