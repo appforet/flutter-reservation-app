@@ -60,3 +60,6 @@ app.*.map.json
 
 # FVM Version Cache
 .fvm/
+
+# git worktree の作業ディレクトリ（/act-git-worktree が作る。行の形はスクリプトが足すものに合わせている）
+worktrees
