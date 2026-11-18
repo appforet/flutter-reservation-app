@@ -32,7 +32,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules check-firebase gen watch emulators emulators-reset seed dev run-prod analyze test typecheck-node test-rules test-firebase check build-web preview preview-list preview-close
+.PHONY: help setup setup-node node-modules check-firebase gen watch emulators emulators-reset seed dev run-prod analyze test typecheck-node test-rules test-firebase check build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -108,6 +108,15 @@ check-firebase: typecheck-node test-firebase ## ルールと開発者用のス�
 
 build-web: ## 本物の Firebase に接続する Web 版をビルドする（build/web）
 	$(FLUTTER) build web
+
+# 本番への反映は、開発者が手元で実行する（CI からは実行しない）。
+# `firebase deploy` に --only を付けないと、Web 版・ルール・インデックスがまとめて反映されるので、
+# 対象を絞ったコマンドをここに固定する。
+deploy-web: $(FIREBASE_CLI) build-web ## 【本番】Web 版をビルドして、公開中のデモを置き換える（ルールとインデックスは反映しない）
+	$(FIREBASE) deploy --only hosting --project $(FIREBASE_PROJECT)
+
+deploy-rules: $(FIREBASE_CLI) ## 【本番】Firestore のセキュリティルールとインデックスを反映する（Web 版は公開しない）
+	$(FIREBASE) deploy --only firestore --project $(FIREBASE_PROJECT)
 
 preview: $(FIREBASE_CLI) build-web ## Web 版を Hosting のプレビュー用 URL（7 日間有効）に公開する。公開中のデモは置き換えない
 	$(FIREBASE) hosting:channel:deploy preview --expires 7d --project $(FIREBASE_PROJECT)

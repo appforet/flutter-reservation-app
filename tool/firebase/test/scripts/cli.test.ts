@@ -32,7 +32,8 @@ async function run(script: string, args: string[]): Promise<Result> {
     const { stdout, stderr } = await promisify(execFile)(
       process.execPath,
       [`src/${script}`, ...args, '--project', TEST_PROJECT_ID],
-      { cwd: TOOL_DIR },
+      // スクリプトが待ち続けたときに、ジョブ全体ではなく、このテストの失敗として終わらせる。
+      { cwd: TOOL_DIR, timeout: 30_000 },
     );
     return { code: 0, stdout, stderr };
   } catch (error) {

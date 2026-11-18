@@ -116,11 +116,12 @@ node src/seed.ts --target production
 ### セキュリティルールとインデックスを本番に反映する
 
 `firebase.json` にルール（`firestore.rules`）とインデックス（`firestore.indexes.json`）を登録しているので、**オプションなしの `firebase deploy` は、Web 版と一緒にルールとインデックスも本番に反映します。**
-意図しない反映を防ぐため、必ず `--only` で対象を絞ります（本番への反映は開発者が手動で行います）。
+意図しない反映を防ぐため、対象を絞った次のコマンドを使います（本番への反映は開発者が手動で行います）。
+どちらも、`tool/firebase` に入れた Firebase CLI（版を `package-lock.json` で固定したもの）で実行します。
 
 ```sh
-firebase deploy --only hosting     # Web 版だけを公開する
-firebase deploy --only firestore   # ルールとインデックスだけを反映する
+make deploy-web     # Web 版だけをビルドして公開する（firebase deploy --only hosting）
+make deploy-rules   # ルールとインデックスだけを反映する（firebase deploy --only firestore）
 ```
 
 今のルールは土台だけで、店舗・メンバー・担当者以外のパスは、アプリから読み書きできません。

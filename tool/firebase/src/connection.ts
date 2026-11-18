@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { connect as connectSocket } from 'node:net';
 import { createInterface } from 'node:readline/promises';
 
 import { type App, applicationDefault, initializeApp } from 'firebase-admin/app';
@@ -58,7 +59,7 @@ export interface Operation<T> {
 export async function openSession<T>(
   values: { target: string; project?: string | undefined; yes: boolean },
   prepare: (connection: Connection) => Operation<T> | Promise<Operation<T>>,
-  { isInteractive = process.stdin.isTTY === true }: { isInteractive?: boolean } = {},
+  { isInteractive = isTerminal() }: { isInteractive?: boolean } = {},
 ): Promise<Session<T>> {
   const target = parseTarget(values.target);
   const projectId = resolveProjectId(values.project);
@@ -67,6 +68,9 @@ export async function openSession<T>(
     requireConfirmable({ projectId, yes: values.yes, isInteractive });
   }
   const connection = connect({ target, projectId });
+  if (target === 'emulator') {
+    await requireEmulatorsReachable(process.env);
+  }
   const { description, context } = await prepare(connection);
   if (target === 'production') {
     await confirmProduction({
@@ -208,6 +212,8 @@ export function applyTarget(target: Target, env: NodeJS.ProcessEnv): void {
  * 本番のデータを書き換える前に、プロジェクト ID を入力させて確かめる。
  * `--yes` を付けたとき（GitHub Actions の定期実行など）は確かめない。
  *
+ * 確認の表示は、標準エラーに出す。標準出力をファイルに向けても（`> reset.log`）、画面に出る。
+ *
  * @param params.isInteractive 入力を受け付けられる端末かどうか。受け付けられない場所
  *   （GitHub Actions、パイプなど）では、入力を待たずにエラーにする。待つと、入力が終わった時点で
  *   Node.js が説明なしに終了する（終了コード 13）。
@@ -216,9 +222,9 @@ export async function confirmProduction({
   projectId,
   action,
   yes,
-  isInteractive = process.stdin.isTTY === true,
+  isInteractive = isTerminal(),
   input = process.stdin,
-  output = process.stdout,
+  output = process.stderr,
 }: {
   projectId: string;
   action: string;
@@ -260,7 +266,7 @@ export async function confirmProduction({
 export function requireConfirmable({
   projectId,
   yes,
-  isInteractive = process.stdin.isTTY === true,
+  isInteractive = isTerminal(),
 }: {
   projectId: string;
   yes: boolean;
@@ -272,4 +278,55 @@ export function requireConfirmable({
         '確認を省くには --yes を付けてください。',
     );
   }
+}
+
+/** 確認の表示を見て、答えを入力できる端末かどうか（標準入力と標準エラーの両方が端末）。 */
+function isTerminal(): boolean {
+  return process.stdin.isTTY === true && process.stderr.isTTY === true;
+}
+
+/** エミュレータに届くかを確かめるときに、待つ時間の上限（ミリ秒）。 */
+const EMULATOR_CONNECT_TIMEOUT_MS = 2000;
+
+/**
+ * Auth と Firestore のエミュレータに届くかを確かめる。届かなければ、起動の方法を案内して止める。
+ *
+ * 確かめずに進むと、Firestore のクライアントは届かない接続先へのやり直しを長く続けるので
+ * （10 分ほど）、その間、何も表示されない。
+ */
+export async function requireEmulatorsReachable(
+  env: NodeJS.ProcessEnv,
+): Promise<void> {
+  for (const name of EMULATOR_ENV_NAMES) {
+    const address = env[name];
+    if (address && !(await canConnect(address))) {
+      throw new Error(
+        `エミュレータ（${name}=${address}）に接続できませんでした。` +
+          '先に別のターミナルで make emulators を起動してください。',
+      );
+    }
+  }
+}
+
+/** `host:port` の形の接続先に、TCP で接続できるかどうか。 */
+export function canConnect(
+  address: string,
+  timeoutMs = EMULATOR_CONNECT_TIMEOUT_MS,
+): Promise<boolean> {
+  const separator = address.lastIndexOf(':');
+  const host = address.slice(0, separator).replace(/^\[|\]$/g, '');
+  const port = Number(address.slice(separator + 1));
+  if (separator < 0 || !Number.isInteger(port)) {
+    return Promise.resolve(false);
+  }
+  return new Promise((resolve) => {
+    const socket = connectSocket({ host, port });
+    const finish = (result: boolean) => {
+      socket.destroy();
+      resolve(result);
+    };
+    socket.setTimeout(timeoutMs, () => finish(false));
+    socket.once('connect', () => finish(true));
+    socket.once('error', () => finish(false));
+  });
 }

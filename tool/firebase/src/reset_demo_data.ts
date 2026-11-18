@@ -180,15 +180,11 @@ async function recreateDemoStaffAccount(
  * @returns 削除したら true。すでになかったら false。
  */
 async function deleteAccountIfExists(auth: Auth, uid: string): Promise<boolean> {
-  try {
+  const deleted = await ignoringAuthError('auth/user-not-found', async () => {
     await auth.deleteUser(uid);
     return true;
-  } catch (error) {
-    if (hasCode(error, 'auth/user-not-found')) {
-      return false;
-    }
-    throw error;
-  }
+  });
+  return deleted ?? false;
 }
 
 /** `action` を実行する。指定したエラーコードで失敗したときは、エラーにせず undefined を返す。 */

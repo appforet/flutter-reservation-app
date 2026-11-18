@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { type AddressInfo, createServer } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 
@@ -7,6 +8,7 @@ import {
   confirmProduction,
   describeError,
   openSession,
+  requireEmulatorsReachable,
   parseTarget,
   resolveProjectId,
 } from '../../src/connection.ts';
@@ -162,4 +164,24 @@ test('エラーは、メッセージと原因だけを出す。接続できな�
   assert.match(wrapped, /原因: 元のエラー/);
 
   assert.match(describeError(new Error('x'), true), /\n\s+at /);
+});
+
+test('エミュレータに届かないときは、待ち続けずに、起動の方法を案内して止める', async () => {
+  // 空いているポートを 1 つ取り、閉じてから使う（何も待ち受けていない接続先になる）。
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  // 待ち受けている間は通る。
+  await assert.doesNotReject(
+    requireEmulatorsReachable({ FIRESTORE_EMULATOR_HOST: address }),
+  );
+
+  await new Promise((resolve) => server.close(resolve));
+  const startedAt = Date.now();
+  await assert.rejects(
+    requireEmulatorsReachable({ FIRESTORE_EMULATOR_HOST: address }),
+    /FIRESTORE_EMULATOR_HOST.*make emulators/,
+  );
+  assert.ok(Date.now() - startedAt < 5000);
 });
