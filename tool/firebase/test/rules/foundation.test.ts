@@ -179,6 +179,18 @@ describe('書けるデータの項目と大きさの制限', () => {
     await assertFails(write({ displayName: '', isActive: true }));
   });
 
+  test('長さは UTF-16 の単位で数える（Dart の String.length と同じ）', async () => {
+    // 「𠮷」と絵文字は、1 文字が 2 単位。
+    await assertSucceeds(
+      write({ displayName: 'あ'.repeat(28) + '𠮷', isActive: true }),
+    );
+    await assertFails(
+      write({ displayName: 'あ'.repeat(29) + '𠮷', isActive: true }),
+    );
+    await assertSucceeds(write({ displayName: '😀'.repeat(15), isActive: true }));
+    await assertFails(write({ displayName: '😀'.repeat(16), isActive: true }));
+  });
+
   test('空白だけの文字列を、必須の文字列として書けない', async () => {
     await assertFails(write({ displayName: ' ', isActive: true }));
     await assertFails(write({ displayName: '　', isActive: true }));
@@ -193,6 +205,8 @@ describe('書けるデータの項目と大きさの制限', () => {
     await assertFails(write({ displayName: '\u0000', isActive: true }));
     await assertFails(write({ displayName: ' \u200B　\u200D', isActive: true }));
     // ハングルのフィラー、点字の空白、単独の結合文字・異体字セレクタ。
+    // U+061C・U+2066〜U+2069・U+E0001 は、エミュレータの Unicode の表では書式文字に分類されないので、
+    // 符号位置で直接弾いていることを確かめる。
     for (const blank of [
       '\u3164',
       '\uFFA0',
@@ -201,6 +215,15 @@ describe('書けるデータの項目と大きさの制限', () => {
       '\u2800',
       '\uFE0F',
       '\u0301',
+      '\u061C',
+      '\u2066',
+      '\u2067',
+      '\u2068',
+      '\u2069',
+      '\u00AD',
+      '\uFFFC',
+      '\u{E0001}',
+      '\u{1D173}',
     ]) {
       await assertFails(write({ displayName: blank, isActive: true }));
     }
@@ -216,6 +239,25 @@ describe('書けるデータの項目と大きさの制限', () => {
   test('型の違うデータを書けない', async () => {
     await assertFails(write({ displayName: 123, isActive: true }));
     await assertFails(write({ displayName: '副院長', isActive: 'true' }));
+  });
+});
+
+describe('ドキュメント ID の制限', () => {
+  const create = (id: string) =>
+    setDoc(doc(staffDb(), `stores/${STORE_ID}/staffMembers/${id}`), {
+      displayName: '副院長',
+      isActive: true,
+    });
+
+  test('英数字・ハイフン・アンダースコアで 40 文字までの ID の担当者だけ作れる', async () => {
+    await assertSucceeds(create('AbCdEfGhIjKlMnOpQrSt'));
+    await assertSucceeds(create('a'.repeat(40)));
+    await assertSucceeds(create('fuku-incho_2'));
+    await assertFails(create('a'.repeat(41)));
+    await assertFails(create('a'.repeat(1400)));
+    await assertFails(create('副院長'));
+    await assertFails(create('a b'));
+    await assertFails(create('a.b'));
   });
 });
 

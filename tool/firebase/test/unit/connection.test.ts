@@ -74,7 +74,7 @@ test('--project の指定がなければ .firebaserc の既定のプロジェク
   await assert.rejects(
     openSession({ target: 'production', project: '', yes: true }, () => {
       described = true;
-      return '';
+      return { description: '', context: undefined };
     }),
     /--project/,
   );

@@ -10,13 +10,13 @@ import { resetDemoData } from './reset_demo_data.ts';
 
 await runScript(async () => {
   const { values } = parseArgs({ options: COMMON_OPTIONS });
-  const session = await openSession(
-    values,
-    () =>
+  const session = await openSession(values, () => ({
+    description:
       'すべてのアカウント（デモ用スタッフを含む）と店舗のデータを削除し、' +
       'デモ用スタッフアカウントと初期データを作り直す' +
       '（ログイン中のデモ用スタッフも、最大 1 時間以内にログイン画面に戻る）',
-  );
+    context: undefined,
+  }));
   const result = await resetDemoData(session);
   console.log(
     [

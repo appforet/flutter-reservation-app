@@ -30,9 +30,19 @@ export const COMMON_OPTIONS = {
 } as const;
 
 /** スクリプト 1 回の実行ぶんの接続。 */
-export interface Session extends Connection {
+export interface Session<T> extends Connection {
   readonly target: Target;
   readonly projectId: string;
+  /** {@link openSession} の `prepare` が返した値。 */
+  readonly context: T;
+}
+
+/** これから行う操作。 */
+export interface Operation<T> {
+  /** 何をするかの説明。本番の確認の表示に使う。 */
+  readonly description: string;
+  /** 操作に使う値（調べた UID など）。確認のあとで {@link Session.context} として受け取る。 */
+  readonly context: T;
 }
 
 /**
@@ -41,22 +51,25 @@ export interface Session extends Connection {
  * 本番のときは、接続を返す前に必ず確認を済ませる（{@link confirmProduction}）。
  * 確認を各スクリプトが別に呼ぶ形にすると、呼び忘れても気づけないためである。
  *
- * @param describeAction 何をするかの説明を返す。確認の表示に使う。説明を作るのに
- *   読み取りが必要なとき（メールアドレスから UID を調べるなど）のために、接続を受け取る。
- *   エミュレータのときも呼ぶので、ここで見つかる入力の誤りはどちらでも同じように止まる。
+ * @param prepare これから行う操作を決めて返す。操作を決めるのに読み取りが必要なとき
+ *   （メールアドレスから UID を調べるなど）のために、接続を受け取る。ここでは書き込まない。
  */
-export async function openSession(
+export async function openSession<T>(
   values: { target: string; project?: string | undefined; yes: boolean },
-  describeAction: (connection: Connection) => string | Promise<string>,
-): Promise<Session> {
+  prepare: (connection: Connection) => Operation<T> | Promise<Operation<T>>,
+): Promise<Session<T>> {
   const target = parseTarget(values.target);
   const projectId = resolveProjectId(values.project);
   const connection = connect({ target, projectId });
-  const action = await describeAction(connection);
+  const { description, context } = await prepare(connection);
   if (target === 'production') {
-    await confirmProduction({ projectId, action, yes: values.yes });
+    await confirmProduction({
+      projectId,
+      action: description,
+      yes: values.yes,
+    });
   }
-  return { ...connection, target, projectId };
+  return { ...connection, target, projectId, context };
 }
 
 /**

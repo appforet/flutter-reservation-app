@@ -295,16 +295,10 @@ describe('初期データの投入・リセット', () => {
 
     // 一覧も 2 件ずつ取るので、ページ送り（pageToken）を通る。
     const listedPageTokens: (string | undefined)[] = [];
-    const countingAuth = new Proxy(auth, {
-      get(target, property) {
-        const value = Reflect.get(target, property, target);
-        if (property === 'listUsers') {
-          return (maxResults?: number, pageToken?: string) => {
-            listedPageTokens.push(pageToken);
-            return target.listUsers(maxResults, pageToken);
-          };
-        }
-        return typeof value === 'function' ? value.bind(target) : value;
+    const countingAuth = withOverrides(auth, {
+      listUsers: (maxResults, pageToken) => {
+        listedPageTokens.push(pageToken);
+        return auth.listUsers(maxResults, pageToken);
       },
     });
 
@@ -350,11 +344,26 @@ describe('初期データの投入・リセット', () => {
         now: NOW,
         retryDelayMs: 0,
       }),
-      /デモ用スタッフアカウントがなく/,
+      /デモ用スタッフアカウントがなく.*ほかのアカウントと店舗のデータには手を付けていません/,
     );
 
     assert.equal((await auth.listUsers()).users.length, 1);
     assert.deepEqual(await dumpStore(), initial);
+  });
+
+  test('作れずに止まるとき、メールアドレスを使っていた別のアカウントを削除していれば、そのことを伝える', async () => {
+    await auth.createUser({ email: DEMO_STAFF.email, password: 'squatter' });
+    const { auth: brokenAuth } = failingCreateUser(Infinity);
+
+    await assert.rejects(
+      resetDemoData({
+        auth: brokenAuth,
+        firestore,
+        now: NOW,
+        retryDelayMs: 0,
+      }),
+      /別のアカウント 1 件は、削除済みです/,
+    );
   });
 
   test('デモ用スタッフアカウントがなければ作られ、初期値でログインできる', async () => {
@@ -419,15 +428,9 @@ describe('初期データの投入・リセット', () => {
     await resetDemoData({ auth, firestore, now: NOW });
     await auth.updateUser(DEMO_STAFF.uid, { password: 'changed-password' });
     await signUpAnonymously();
-    const failingAuth = new Proxy(auth, {
-      get(target, property) {
-        if (property === 'deleteUsers') {
-          return async () => {
-            throw new Error('一括削除に失敗した');
-          };
-        }
-        const value = Reflect.get(target, property, target);
-        return typeof value === 'function' ? value.bind(target) : value;
+    const failingAuth = withOverrides(auth, {
+      deleteUsers: async () => {
+        throw new Error('一括削除に失敗した');
       },
     });
 
@@ -536,22 +539,32 @@ function failingCreateUser(failures: number): {
   calls: () => number;
 } {
   let calls = 0;
-  const proxy = new Proxy(auth, {
-    get(target, property) {
-      const value = Reflect.get(target, property, target);
-      if (property === 'createUser') {
-        return async (...args: Parameters<Auth['createUser']>) => {
-          calls += 1;
-          if (calls <= failures) {
-            throw new Error('一時的なエラー');
-          }
-          return target.createUser(...args);
-        };
+  const proxy = withOverrides(auth, {
+    createUser: async (properties) => {
+      calls += 1;
+      if (calls <= failures) {
+        throw new Error('一時的なエラー');
       }
-      return typeof value === 'function' ? value.bind(target) : value;
+      return auth.createUser(properties);
     },
   });
   return { auth: proxy, calls: () => calls };
+}
+
+/**
+ * `target` のメソッドのうち、`overrides` に書いたものだけを差し替えたものを返す。
+ * 途中の失敗や、処理の間に割り込む書き込みを作るために使う。
+ */
+function withOverrides<T extends object>(target: T, overrides: Partial<T>): T {
+  return new Proxy(target, {
+    get(original, property) {
+      if (Object.hasOwn(overrides, property)) {
+        return Reflect.get(overrides, property);
+      }
+      const value = Reflect.get(original, property, original);
+      return typeof value === 'function' ? value.bind(original) : value;
+    },
+  });
 }
 
 function inchoSlot(startAt: Date): DocumentReference {
@@ -583,18 +596,12 @@ function afterEachDelete(
   hook: (info: { call: number; wasEmpty: boolean }) => Promise<void>,
 ): Firestore {
   let call = 0;
-  return new Proxy(firestore, {
-    get(target, property) {
-      if (property !== 'recursiveDelete') {
-        const value = Reflect.get(target, property, target);
-        return typeof value === 'function' ? value.bind(target) : value;
-      }
-      return async (...args: Parameters<Firestore['recursiveDelete']>) => {
-        const wasEmpty = Object.keys(await dumpStore()).length === 0;
-        await target.recursiveDelete(...args);
-        call += 1;
-        await hook({ call, wasEmpty });
-      };
+  return withOverrides(firestore, {
+    recursiveDelete: async (...args) => {
+      const wasEmpty = Object.keys(await dumpStore()).length === 0;
+      await firestore.recursiveDelete(...args);
+      call += 1;
+      await hook({ call, wasEmpty });
     },
   });
 }
