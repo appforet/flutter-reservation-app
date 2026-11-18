@@ -360,42 +360,165 @@ describe('初期データの投入・リセット', () => {
     );
   });
 
-  test('削除と入れ直しの間に訪問者が書いたデータがあれば、やり直して初期状態にする', async () => {
+  test('ほかのアカウントの削除が途中で失敗しても、デモ用スタッフは初期値でログインできる', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+    await auth.updateUser(DEMO_STAFF.uid, { password: 'changed-password' });
+    await signUpAnonymously();
+    const failingAuth = new Proxy(auth, {
+      get(target, property) {
+        if (property === 'deleteUsers') {
+          return async () => {
+            throw new Error('一括削除に失敗した');
+          };
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+
+    await assert.rejects(
+      resetDemoData({ auth: failingAuth, firestore, now: NOW }),
+      /一括削除に失敗した/,
+    );
+
+    const signedIn = await signInWithPassword(
+      DEMO_STAFF.email,
+      DEMO_STAFF.password,
+    );
+    assert.equal(signedIn.localId, DEMO_STAFF.uid);
+    const member = await store.collection('members').doc(DEMO_STAFF.uid).get();
+    assert.deepEqual(member.data(), { role: 'staff' });
+  });
+
+  test('削除の途中で書かれて片方だけ残った占有の記録も消して、初期状態にする', async () => {
     await resetDemoData({ auth, firestore, now: NOW });
     const initial = await dumpStore();
 
-    // 1 回目の削除の直後に、サンプル予約と同じ時間の占有の記録が書かれた状況を作る。
-    let deleteCount = 0;
-    const racingFirestore = new Proxy(firestore, {
-      get(target, property) {
-        if (property !== 'recursiveDelete') {
-          const value = Reflect.get(target, property, target);
-          return typeof value === 'function' ? value.bind(target) : value;
-        }
-        return async (ref: DocumentReference) => {
-          await target.recursiveDelete(ref);
-          deleteCount += 1;
-          if (deleteCount === 1) {
-            await store.collection('reservations').doc('visitor').set({
-              status: 'booked',
-            });
-            await store
-              .collection('staffMembers')
-              .doc('incho')
-              .collection('slots')
-              .doc(String(jst('2026-11-13T10:00:00').getTime() / 1000))
-              .set({ reservationId: 'visitor' });
-          }
-        };
-      },
+    // 1 回目の削除で、訪問者の予約は消えたが、占有の記録だけが残った状況を作る。
+    // サンプル予約とは別の時間なので、入れ直しとはぶつからない。
+    const racingFirestore = afterEachDelete(async ({ call }) => {
+      if (call === 1) {
+        await inchoSlot(jst('2026-11-20T10:00:00')).set({
+          reservationId: 'visitor',
+        });
+      }
     });
 
     await resetDemoData({ auth, firestore: racingFirestore, now: NOW });
 
-    assert.equal(deleteCount, 2);
     assert.deepEqual(await dumpStore(), initial);
   });
+
+  test('空にした直後に訪問者がサンプル予約と同じ時間を予約したら、やり直して初期状態にする', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+    const initial = await dumpStore();
+
+    let collisions = 0;
+    const racingFirestore = afterEachDelete(async ({ wasEmpty }) => {
+      if (wasEmpty && collisions === 0) {
+        collisions += 1;
+        await writeVisitorReservation(jst('2026-11-13T10:00:00'));
+      }
+    });
+
+    await resetDemoData({
+      auth,
+      firestore: racingFirestore,
+      now: NOW,
+      retryDelayMs: 0,
+    });
+
+    assert.equal(collisions, 1);
+    assert.deepEqual(await dumpStore(), initial);
+  });
+
+  test('何度やり直してもぶつかるときは失敗するが、店舗の設定とスタッフの役割は入っている', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+    const initial = await dumpStore();
+
+    const racingFirestore = afterEachDelete(async ({ wasEmpty }) => {
+      if (wasEmpty) {
+        await writeVisitorReservation(jst('2026-11-13T10:00:00'));
+      }
+    });
+
+    await assert.rejects(
+      resetDemoData({
+        auth,
+        firestore: racingFirestore,
+        now: NOW,
+        retryDelayMs: 0,
+      }),
+      /サンプル予約を入れられませんでした/,
+    );
+
+    const dump = await dumpStore();
+    const isSample = (path: string) =>
+      path.includes('/reservations/') || path.includes('/slots/');
+    // 設定とスタッフの役割は初期状態と同じ。
+    assert.deepEqual(
+      Object.fromEntries(
+        Object.entries(dump).filter(([path]) => !isSample(path)),
+      ),
+      Object.fromEntries(
+        Object.entries(initial).filter(([path]) => !isSample(path)),
+      ),
+    );
+    // 残っているのは訪問者の予約と占有の記録だけで、サンプル予約は 1 件も入っていない。
+    assert.deepEqual(
+      Object.keys(dump).filter(isSample).sort(),
+      [
+        store.collection('reservations').doc('visitor').path,
+        inchoSlot(jst('2026-11-13T10:00:00')).path,
+      ].sort(),
+    );
+  });
 });
+
+function inchoSlot(startAt: Date): DocumentReference {
+  return store
+    .collection('staffMembers')
+    .doc('incho')
+    .collection('slots')
+    .doc(String(startAt.getTime() / 1000));
+}
+
+/** 訪問者が、予約と占有の記録を一緒に書く。 */
+async function writeVisitorReservation(startAt: Date): Promise<void> {
+  const batch = firestore.batch();
+  batch.set(store.collection('reservations').doc('visitor'), {
+    status: 'booked',
+  });
+  batch.set(inchoSlot(startAt), { reservationId: 'visitor' });
+  await batch.commit();
+}
+
+/**
+ * 店舗の削除（recursiveDelete）が 1 回終わるたびに `hook` を呼ぶ Firestore を返す。
+ * 削除と入れ直しの間に、訪問者が書き込んだ状況を作るために使う。
+ *
+ * - `call`: 何回目の削除か（1 から）。
+ * - `wasEmpty`: その削除の前から、店舗に何も残っていなかったか（空を確かめる回だったか）。
+ */
+function afterEachDelete(
+  hook: (info: { call: number; wasEmpty: boolean }) => Promise<void>,
+): Firestore {
+  let call = 0;
+  return new Proxy(firestore, {
+    get(target, property) {
+      if (property !== 'recursiveDelete') {
+        const value = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+      return async (...args: Parameters<Firestore['recursiveDelete']>) => {
+        const wasEmpty = Object.keys(await dumpStore()).length === 0;
+        await target.recursiveDelete(...args);
+        call += 1;
+        await hook({ call, wasEmpty });
+      };
+    },
+  });
+}
 
 describe('スタッフの役割の付与・解除', () => {
   test('指定したアカウントのメンバーのドキュメントを作る・消す', async () => {
@@ -410,6 +533,21 @@ describe('スタッフの役割の付与・解除', () => {
 
     await revokeStaffRole({ firestore, uid });
     assert.equal((await member.get()).exists, false);
+  });
+
+  test('役割が付いていないアカウントの解除は、エラーにする（UID の打ち間違いに気づける）', async () => {
+    await store.collection('members').doc('real-staff').set({ role: 'staff' });
+
+    await assert.rejects(
+      revokeStaffRole({ firestore, uid: 'real-stafg' }),
+      /スタッフの役割が付いていません/,
+    );
+
+    const members = await store.collection('members').listDocuments();
+    assert.deepEqual(
+      members.map((member) => member.id),
+      ['real-staff'],
+    );
   });
 
   test('Auth に存在しないアカウントには付与しない', async () => {

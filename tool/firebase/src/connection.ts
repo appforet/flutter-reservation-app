@@ -22,6 +22,57 @@ export interface Connection {
   readonly firestore: Firestore;
 }
 
+/** どのスクリプトにも共通のコマンドラインのオプション（`parseArgs` に渡す）。 */
+export const COMMON_OPTIONS = {
+  target: { type: 'string', default: 'emulator' },
+  project: { type: 'string' },
+  yes: { type: 'boolean', default: false },
+} as const;
+
+/** スクリプト 1 回の実行ぶんの接続。 */
+export interface Session extends Connection {
+  readonly target: Target;
+  readonly projectId: string;
+  /**
+   * データを書き換える前に呼ぶ。本番のときだけ、`action`（何をするか）を示して確かめる
+   * （{@link confirmProduction}）。エミュレータのときは何もしない。
+   */
+  confirm(action: string): Promise<void>;
+}
+
+/**
+ * 共通のオプション（{@link COMMON_OPTIONS}）から接続先を決めて、接続する。
+ * 本番の確認の条件をここにだけ書くので、スクリプトごとに食い違わない。
+ */
+export function openSession(values: {
+  target: string;
+  project?: string | undefined;
+  yes: boolean;
+}): Session {
+  const target = parseTarget(values.target);
+  const projectId = values.project ?? defaultProjectId();
+  return {
+    ...connect({ target, projectId }),
+    target,
+    projectId,
+    async confirm(action) {
+      if (target === 'production') {
+        await confirmProduction({ projectId, action, yes: values.yes });
+      }
+    },
+  };
+}
+
+/** スクリプトの本体を実行する。失敗したらエラーを表示して、終了コードを 1 にする。 */
+export async function runScript(main: () => Promise<void>): Promise<void> {
+  try {
+    await main();
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  }
+}
+
 /** `.firebaserc` の既定のプロジェクト。アプリ（firebase_options.dart）の接続先と同じ。 */
 export function defaultProjectId(): string {
   // .firebaserc は中身が JSON だが拡張子が違うので、import ではなくファイルとして読む。

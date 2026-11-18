@@ -22,8 +22,14 @@ import {
 const AUTH_BATCH_SIZE = 1000;
 /** 一括削除は 1 秒に 1 回までに制限されているので、次の回まで少し余裕を持って待つ。 */
 const AUTH_DELETE_INTERVAL_MS = 1100;
+/** デモ用スタッフアカウントの作り直しを、メールアドレスの取り合いでやり直す回数の上限。 */
+const MAX_STAFF_ACCOUNT_ATTEMPTS = 3;
 /** 店舗のデータの入れ直しを、訪問者の書き込みとぶつかったときにやり直す回数の上限。 */
 const MAX_STORE_RESET_ATTEMPTS = 3;
+/** 店舗のデータの入れ直しをやり直す前に待つ時間（ミリ秒）。やり直すたびに 1 倍・2 倍と延ばす。 */
+const STORE_RESET_RETRY_DELAY_MS = 1000;
+/** 店舗のデータの削除を、何も残っていないことを確かめられるまで繰り返す回数の上限。 */
+const MAX_DELETE_PASSES = 5;
 /** Firestore の「すでに存在する」のエラーコード（gRPC の ALREADY_EXISTS）。 */
 const ALREADY_EXISTS = 6;
 
@@ -37,44 +43,54 @@ export interface ResetResult {
 /**
  * デモを初期状態に戻す（仕様書の要件 70・71）。何度実行しても同じ状態になる。
  *
+ * 途中で失敗してもスタッフがログインできるよう、次の順で進める。
+ * 1. デモ用スタッフアカウントを作り直す（ほかのアカウントの削除より先に済ませる）。
+ * 2. ほかのアカウントをすべて削除する。
+ * 3. 店舗のデータを入れ直す。
+ *
  * @param params.now 現在時刻。サンプル予約を入れる日を決める。
+ * @param params.retryDelayMs 店舗のデータの入れ直しをやり直す前に待つ時間（テストで短くする）。
  */
 export async function resetDemoData({
   auth,
   firestore,
   now = new Date(),
+  retryDelayMs = STORE_RESET_RETRY_DELAY_MS,
 }: {
   auth: Auth;
   firestore: Firestore;
   now?: Date;
+  retryDelayMs?: number;
 }): Promise<ResetResult> {
-  const hadDemoStaff = await accountExists(auth, DEMO_STAFF.uid);
-  const deleted = await deleteAllAccounts(auth);
-  await createDemoStaffAccount(auth);
-  const sampleReservations = await resetStore(firestore, now);
-  return {
-    deletedAccounts: deleted - (hadDemoStaff ? 1 : 0),
-    sampleReservations,
-  };
+  const emailHolders = await recreateDemoStaffAccount(auth);
+  const others = await deleteAllAccounts(auth, { except: [DEMO_STAFF.uid] });
+  const sampleReservations = await resetStore(firestore, now, retryDelayMs);
+  return { deletedAccounts: emailHolders + others, sampleReservations };
 }
 
 /**
- * アカウントをすべて削除する（匿名アカウントも、デモ用スタッフアカウントも）。
+ * アカウントをすべて削除する（匿名アカウントも含む）。
  *
+ * @param options.except 削除しないアカウントの UID。
  * @returns 削除したアカウントの数。
  */
 export async function deleteAllAccounts(
   auth: Auth,
   {
+    except = [],
     batchSize = AUTH_BATCH_SIZE,
     intervalMs = AUTH_DELETE_INTERVAL_MS,
-  }: { batchSize?: number; intervalMs?: number } = {},
+  }: { except?: readonly string[]; batchSize?: number; intervalMs?: number } = {},
 ): Promise<number> {
   const uids: string[] = [];
   let pageToken: string | undefined;
   do {
     const page = await auth.listUsers(AUTH_BATCH_SIZE, pageToken);
-    uids.push(...page.users.map((user) => user.uid));
+    uids.push(
+      ...page.users
+        .map((user) => user.uid)
+        .filter((uid) => !except.includes(uid)),
+    );
     pageToken = page.pageToken;
   } while (pageToken);
 
@@ -95,11 +111,6 @@ export async function deleteAllAccounts(
   return uids.length;
 }
 
-async function accountExists(auth: Auth, uid: string): Promise<boolean> {
-  const { users } = await auth.getUsers([{ uid }]);
-  return users.length > 0;
-}
-
 /**
  * デモ用スタッフアカウントを、同じ UID で作り直す。
  *
@@ -107,53 +118,140 @@ async function accountExists(auth: Auth, uid: string): Promise<boolean> {
  * （写真の URL、ほかのログイン方法の追加など）。項目ごとに戻すと漏れが出るので、
  * 削除して作り直すことで、アカウント全体を決まった状態にする。
  * 作り直すと、それまでのログイン状態は次のトークンの更新（最大 1 時間）で切れる。
+ *
+ * 初期値のメールアドレスを別のアカウントが使っていたら、そのアカウントを削除する。
+ * 削除と作成の間に取られた場合も、削除からやり直す。
+ *
+ * @returns 削除した、デモ用スタッフ以外のアカウントの数。
  */
-async function createDemoStaffAccount(auth: Auth): Promise<void> {
+async function recreateDemoStaffAccount(auth: Auth): Promise<number> {
   const { uid, email, password, displayName } = DEMO_STAFF;
-  await auth.createUser({ uid, email, password, displayName });
-}
-
-/**
- * 店舗の下のデータをすべて消して、初期データとサンプル予約を入れ直す。
- *
- * 削除と入れ直しは 1 回の書き込みにできない。その間に訪問者（トークンがまだ有効な人）が
- * 書いたデータを黙って上書きすると、予約と占有の記録が食い違う。そこで入れ直しは
- * 「まだ存在しないこと」を条件にし（create）、ぶつかったら削除からやり直す。
- *
- * @returns 入れ直したサンプル予約の数。
- */
-async function resetStore(firestore: Firestore, now: Date): Promise<number> {
-  const store = firestore.doc(`stores/${STORE_ID}`);
+  let deletedEmailHolders = 0;
   for (let attempt = 1; ; attempt++) {
-    // 予約・占有の記録・設定・メンバーを、店舗ごとまとめて消す。
-    await firestore.recursiveDelete(store);
+    await ignoringAuthError('auth/user-not-found', () => auth.deleteUser(uid));
+    const holder = await ignoringAuthError('auth/user-not-found', () =>
+      auth.getUserByEmail(email),
+    );
+    if (holder) {
+      await ignoringAuthError('auth/user-not-found', () =>
+        auth.deleteUser(holder.uid),
+      );
+      deletedEmailHolders += 1;
+    }
     try {
-      return await createInitialData(firestore, store, now);
+      await auth.createUser({ uid, email, password, displayName });
+      return deletedEmailHolders;
     } catch (error) {
-      if (!isAlreadyExists(error) || attempt === MAX_STORE_RESET_ATTEMPTS) {
+      if (
+        !hasCode(error, 'auth/email-already-exists') ||
+        attempt === MAX_STAFF_ACCOUNT_ATTEMPTS
+      ) {
         throw error;
       }
     }
   }
 }
 
-/** 初期データとサンプル予約を、1 回の書き込みで作る。どれか 1 つでもすでにあれば全体が失敗する。 */
-async function createInitialData(
+/** `action` を実行する。指定したエラーコードで失敗したときは、エラーにせず undefined を返す。 */
+async function ignoringAuthError<T>(
+  code: string,
+  action: () => Promise<T>,
+): Promise<T | undefined> {
+  try {
+    return await action();
+  } catch (error) {
+    if (hasCode(error, code)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * 店舗の下のデータをすべて消して、初期データとサンプル予約を入れ直す。
+ *
+ * 削除と入れ直しは 1 回の書き込みにできないので、その間に訪問者（トークンがまだ有効な人）が
+ * 書き込むことがある。予約と占有の記録が食い違ったまま残らないよう、次のように進める。
+ *
+ * 1. 削除は、何も残っていないことを確かめられるまで繰り返す（{@link deleteStore}）。
+ * 2. 店舗の設定とスタッフの役割は、上書きで入れる。やり直しの間や、最後まで失敗したときも、
+ *    店舗は使える状態になる。
+ * 3. サンプル予約は「まだ存在しないこと」を条件に入れる（create）。訪問者の予約と同じ時間で
+ *    ぶつかったら、少し待って 1. からやり直す。
+ *
+ * @returns 入れ直したサンプル予約の数。
+ */
+async function resetStore(
+  firestore: Firestore,
+  now: Date,
+  retryDelayMs: number,
+): Promise<number> {
+  const store = firestore.doc(`stores/${STORE_ID}`);
+  for (let attempt = 1; ; attempt++) {
+    const isEmpty = await deleteStore(firestore, store);
+    await writeSettings(firestore, store);
+    if (isEmpty) {
+      try {
+        return await createSampleReservations(firestore, store, now);
+      } catch (error) {
+        if (!hasCode(error, ALREADY_EXISTS)) {
+          throw error;
+        }
+      }
+    }
+    if (attempt === MAX_STORE_RESET_ATTEMPTS) {
+      throw new Error(
+        `訪問者の書き込みと ${MAX_STORE_RESET_ATTEMPTS} 回続けて重なったので、サンプル予約を入れられませんでした。` +
+          '店舗の設定とスタッフの役割は入れ直してあります。少し待ってから、もう一度実行してください。',
+      );
+    }
+    await sleep(retryDelayMs * attempt);
+  }
+}
+
+/**
+ * 店舗の下のデータ（予約・占有の記録・設定・メンバー）を、店舗ごとまとめて消す。
+ *
+ * 削除は、ドキュメントを少しずつ読みながら進む。その途中で訪問者が予約と占有の記録を
+ * 一緒に書くと、読み終えた側に書かれた片方だけが残ることがある。
+ * そこで「1 件も消すものがなかった回」が出るまで繰り返す。その回の途中で書かれたものは、
+ * 両方とも残っている（片方だけ見つかっていれば、消すものがあったことになる）。
+ *
+ * @returns 何も残っていないことを確かめられたら true。書き込みが続いて確かめられなければ false。
+ */
+async function deleteStore(
   firestore: Firestore,
   store: DocumentReference,
-  now: Date,
-): Promise<number> {
+): Promise<boolean> {
+  for (let pass = 1; pass <= MAX_DELETE_PASSES; pass++) {
+    const writer = firestore.bulkWriter();
+    let deletedDescendants = 0;
+    writer.onWriteResult((ref) => {
+      // 店舗のドキュメント自体は、なくても毎回削除が送られるので数えない。
+      if (ref.path !== store.path) {
+        deletedDescendants += 1;
+      }
+    });
+    await firestore.recursiveDelete(store, writer);
+    await writer.close();
+    if (deletedDescendants === 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 店舗の設定（店舗・営業時間・メニュー・担当者）とスタッフの役割を、初期値で上書きする。 */
+async function writeSettings(
+  firestore: Firestore,
+  store: DocumentReference,
+): Promise<void> {
   const batch = firestore.batch();
-  batch.create(store, STORE);
-  batch.create(store.collection('members').doc(DEMO_STAFF.uid), {
-    role: 'staff',
-  });
-  batch.create(
-    store.collection('settings').doc('businessHours'),
-    BUSINESS_HOURS,
-  );
+  batch.set(store, STORE);
+  batch.set(store.collection('members').doc(DEMO_STAFF.uid), { role: 'staff' });
+  batch.set(store.collection('settings').doc('businessHours'), BUSINESS_HOURS);
   MENUS.forEach(({ id, ...menu }, index) => {
-    batch.create(store.collection('menus').doc(id), {
+    batch.set(store.collection('menus').doc(id), {
       ...menu,
       isPublished: true,
       // 並び順（追加した順）が配列の順になるよう、1 分ずつずらす。
@@ -161,9 +259,26 @@ async function createInitialData(
     });
   });
   const { id: staffMemberId, ...staffMember } = STAFF_MEMBER;
-  const staffMemberRef = store.collection('staffMembers').doc(staffMemberId);
-  batch.create(staffMemberRef, staffMember);
+  batch.set(store.collection('staffMembers').doc(staffMemberId), staffMember);
+  await batch.commit();
+}
 
+/**
+ * サンプル予約と、その占有の記録を、1 回の書き込みで作る。
+ * どれか 1 つでもすでにあれば（訪問者が同じ時間を予約していれば）、全体が失敗する。
+ *
+ * @returns 作ったサンプル予約の数。
+ */
+async function createSampleReservations(
+  firestore: Firestore,
+  store: DocumentReference,
+  now: Date,
+): Promise<number> {
+  const batch = firestore.batch();
+  const slots = store
+    .collection('staffMembers')
+    .doc(STAFF_MEMBER.id)
+    .collection('slots');
   const reservations = buildSampleReservations(now);
   for (const reservation of reservations) {
     batch.create(store.collection('reservations').doc(reservation.id), {
@@ -173,7 +288,7 @@ async function createInitialData(
       createdAt: Timestamp.fromDate(reservation.data.createdAt),
     });
     for (const startAt of reservation.slotStarts) {
-      batch.create(staffMemberRef.collection('slots').doc(slotId(startAt)), {
+      batch.create(slots.doc(slotId(startAt)), {
         startAt: Timestamp.fromDate(startAt),
         reservationId: reservation.id,
       });
@@ -183,8 +298,7 @@ async function createInitialData(
   return reservations.length;
 }
 
-function isAlreadyExists(error: unknown): boolean {
-  return (
-    error instanceof Error && 'code' in error && error.code === ALREADY_EXISTS
-  );
+/** Admin SDK のエラーで、`code` が指定した値のものかどうか。 */
+function hasCode(error: unknown, code: string | number): boolean {
+  return error instanceof Error && 'code' in error && error.code === code;
 }

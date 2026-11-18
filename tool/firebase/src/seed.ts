@@ -5,44 +5,24 @@
 //   node src/seed.ts --project <id>        プロジェクトを指定する（既定は .firebaserc）
 import { parseArgs } from 'node:util';
 
-import {
-  confirmProduction,
-  connect,
-  defaultProjectId,
-  parseTarget,
-} from './connection.ts';
+import { COMMON_OPTIONS, openSession, runScript } from './connection.ts';
 import { resetDemoData } from './reset_demo_data.ts';
 
-const { values } = parseArgs({
-  options: {
-    target: { type: 'string', default: 'emulator' },
-    project: { type: 'string' },
-    yes: { type: 'boolean', default: false },
-  },
-});
-const projectId = values.project ?? defaultProjectId();
-
-try {
-  const target = parseTarget(values.target);
-  const { auth, firestore } = connect({ target, projectId });
-  if (target === 'production') {
-    await confirmProduction({
-      projectId,
-      action:
-        'デモ用スタッフ以外のアカウントと店舗のデータをすべて削除し、初期データを入れ直す',
-      yes: values.yes,
-    });
-  }
-  const result = await resetDemoData({ auth, firestore });
+await runScript(async () => {
+  const { values } = parseArgs({ options: COMMON_OPTIONS });
+  const session = openSession(values);
+  await session.confirm(
+    'すべてのアカウント（デモ用スタッフを含む）と店舗のデータを削除し、' +
+      'デモ用スタッフアカウントと初期データを作り直す' +
+      '（ログイン中のデモ用スタッフも、最大 1 時間以内にログイン画面に戻る）',
+  );
+  const result = await resetDemoData(session);
   console.log(
     [
-      `初期状態に戻しました（${target}: ${projectId}）`,
-      `- 削除したアカウント（デモ用スタッフ以外）: ${result.deletedAccounts} 件`,
-      '- デモ用スタッフアカウント: 作り直した',
+      `初期状態に戻しました（${session.target}: ${session.projectId}）`,
+      '- デモ用スタッフアカウント: 削除して作り直した',
+      `- 削除したほかのアカウント: ${result.deletedAccounts} 件`,
       `- サンプル予約: ${result.sampleReservations} 件`,
     ].join('\n'),
   );
-} catch (error) {
-  console.error(error);
-  process.exitCode = 1;
-}
+});

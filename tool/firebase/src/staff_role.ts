@@ -6,12 +6,7 @@
 //   （--target production・--project <id>・--yes は seed.ts と同じ）
 import { parseArgs } from 'node:util';
 
-import {
-  confirmProduction,
-  connect,
-  defaultProjectId,
-  parseTarget,
-} from './connection.ts';
+import { COMMON_OPTIONS, openSession, runScript } from './connection.ts';
 import { grantStaffRole, revokeStaffRole } from './staff_role_store.ts';
 
 const ACTION_LABELS = { grant: '付与', revoke: '解除' } as const;
@@ -42,43 +37,32 @@ function parseAccount({
   throw new Error('--uid か --email のどちらか 1 つを指定してください。');
 }
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    uid: { type: 'string' },
-    email: { type: 'string' },
-    target: { type: 'string', default: 'emulator' },
-    project: { type: 'string' },
-    yes: { type: 'boolean', default: false },
-  },
-});
-const projectId = values.project ?? defaultProjectId();
-
-try {
+await runScript(async () => {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      ...COMMON_OPTIONS,
+      uid: { type: 'string' },
+      email: { type: 'string' },
+    },
+  });
   const action = parseAction(positionals);
   const account = parseAccount(values);
-  const target = parseTarget(values.target);
-  const { auth, firestore } = connect({ target, projectId });
+  const session = openSession(values);
+  const { auth, firestore } = session;
   const uid =
     'uid' in account
       ? account.uid
       : (await auth.getUserByEmail(account.email)).uid;
-  if (target === 'production') {
-    await confirmProduction({
-      projectId,
-      action: `アカウント ${uid} のスタッフの役割の${ACTION_LABELS[action]}`,
-      yes: values.yes,
-    });
-  }
+  await session.confirm(
+    `アカウント ${uid} のスタッフの役割の${ACTION_LABELS[action]}`,
+  );
   if (action === 'grant') {
     await grantStaffRole({ auth, firestore, uid });
   } else {
     await revokeStaffRole({ firestore, uid });
   }
   console.log(
-    `スタッフの役割を${ACTION_LABELS[action]}しました（${target}: ${projectId}、アカウント: ${uid}）`,
+    `スタッフの役割を${ACTION_LABELS[action]}しました（${session.target}: ${session.projectId}、アカウント: ${uid}）`,
   );
-} catch (error) {
-  console.error(error);
-  process.exitCode = 1;
-}
+});

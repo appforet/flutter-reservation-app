@@ -16,7 +16,7 @@ TEST_FIREBASE_PROJECT := demo-reservation-app
 # 開発者用のスクリプトとルールのテスト（Node.js）のフォルダ。
 FIREBASE_TOOLS_DIR := tool/firebase
 # Firebase CLI。版を package-lock.json で固定するため、tool/firebase の依存パッケージとして入れたものを使う
-# （先に make setup-node を実行しておく）。別に入れた CLI を使うときは `make emulators FIREBASE=firebase` のように指定する。
+# （make setup か make setup-node で入る）。別に入れた CLI を使うときは `make emulators FIREBASE=firebase` のように指定する。
 FIREBASE ?= $(FIREBASE_TOOLS_DIR)/node_modules/.bin/firebase
 # Flutter の版は .fvmrc で固定しているので、fvm を通して実行する。
 # fvm を使わない環境では `make test FLUTTER=flutter DART=dart` のように指定する
@@ -32,7 +32,8 @@ TEST_FLAGS ?=
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
 
-setup: ## 初回やパッケージを変えたあとに実行する（パッケージの取得とコード生成）
+# emulators・preview などが使う Firebase CLI も入るよう、setup-node を先に実行する。
+setup: setup-node ## 初回やパッケージを変えたあとに実行する（パッケージの取得・コード生成・Node.js の依存パッケージ）
 	$(FLUTTER) pub get
 	$(DART) run build_runner build -d
 

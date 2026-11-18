@@ -186,6 +186,18 @@ describe('書けるデータの項目と大きさの制限', () => {
     await assertSucceeds(write({ displayName: '副 院長', isActive: true }));
   });
 
+  test('見えない文字（ゼロ幅スペース・制御文字など）だけの文字列を、必須の文字列として書けない', async () => {
+    await assertFails(write({ displayName: '\u200B', isActive: true }));
+    await assertFails(write({ displayName: '\uFEFF', isActive: true }));
+    await assertFails(write({ displayName: '\u2060', isActive: true }));
+    await assertFails(write({ displayName: '\u0000', isActive: true }));
+    await assertFails(write({ displayName: ' \u200B　\u200D', isActive: true }));
+    // 見える文字と一緒なら書ける（絵文字をつなぐゼロ幅接合子など）。
+    await assertSucceeds(
+      write({ displayName: '副院長\u200D', isActive: true }),
+    );
+  });
+
   test('型の違うデータを書けない', async () => {
     await assertFails(write({ displayName: 123, isActive: true }));
     await assertFails(write({ displayName: '副院長', isActive: 'true' }));
