@@ -58,7 +58,7 @@ Node.js の依存パッケージを使う Makefile のコマンドは、実行�
 - 入れてある依存パッケージが、今の `package-lock.json` のものか。中身で比べるので、ブランチを切り替えて戻っただけなら、そのまま使えます。
 - Node.js の版（`tool/firebase/check_node_version.cjs`）。これは、`.ts` を実行するコマンド（`make seed`・`make staff-role`・`make typecheck-node`・`make test-firebase` など）だけが確かめます。`make emulators` など Firebase CLI だけを使うコマンドは、確かめません。
 
-Flutter だけの作業（`make setup`・`make check`）には、Node.js は要りません。
+コード生成・静的解析・テスト（`make setup`・`make check`）には、Node.js は要りません。エミュレータ（`make emulators`）は Firebase CLI を使うので、`make setup-node` が要ります（別に入れた CLI を使うときは `make emulators FIREBASE=firebase`）。
 
 ### 初期データの投入・リセット
 

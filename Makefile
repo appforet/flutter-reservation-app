@@ -12,11 +12,13 @@ EMULATOR_DATA := .emulator-data
 DEVICE ?= chrome
 # 開発者用のスクリプト（make seed・make staff-role）の実行先。本番に実行するときは TARGET=production を指定する
 # （実行の前に、確認としてプロジェクト ID の入力を求める）。
-TARGET ?= emulator
+# TARGET と ARGS は ?= にしない。?= だと、シェルや CI に残った環境変数（TARGET=production など）で、
+# 引数なしの make seed が本番を向く。コマンドラインの指定（make seed TARGET=production）だけを受け付ける。
+TARGET = emulator
 # スクリプトに足す引数。例: make staff-role ARGS="grant --email someone@example.com"、make seed TARGET=production ARGS=--yes
 # 実行先とプロジェクトは TARGET・FIREBASE_PROJECT で指定する。ARGS にも --target・--project を書くと、
 # スクリプトが「2 回指定されています」のエラーで止まる。
-ARGS ?=
+ARGS =
 # ルールとスクリプトのテストで使うプロジェクト。demo- で始まる名前は本物の Firebase に接続されず、
 # 開発用のエミュレータのデータ（FIREBASE_PROJECT）とも混ざらない。
 TEST_FIREBASE_PROJECT := demo-reservation-app
@@ -72,6 +74,7 @@ node-deps:
 	@if [ "$$(cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json)" != "$$(cat $(NODE_MODULES_STAMP) 2>/dev/null)" ]; then \
 		echo "Node.js の依存パッケージが入っていないか、package-lock.json と合っていません。"; \
 		echo "エミュレータを止めてから、make setup-node を実行してください。"; \
+		echo "（別に入れた Firebase CLI を使うときは、make emulators FIREBASE=firebase のように指定できます）"; \
 		exit 1; \
 	fi
 
