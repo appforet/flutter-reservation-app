@@ -1,0 +1,26 @@
+{
+  "name": "reservation-app-firebase-tools",
+  "private": true,
+  "description": "開発者用のスクリプト（初期データの投入・リセット、スタッフの役割の付与・解除）と、セキュリティルールのテスト",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 test/unit/*.test.ts test/rules/*.test.ts test/scripts/*.test.ts",
+    "test:unit": "node --test --test-reporter=spec test/unit/*.test.ts",
+    "test:rules": "node --test --test-reporter=spec --test-concurrency=1 test/rules/*.test.ts",
+    "test:scripts": "node --test --test-reporter=spec --test-concurrency=1 test/scripts/*.test.ts"
+  },
+  "dependencies": {
+    "firebase-admin": "14.5.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@types/node": "24.19.2",
+    "firebase": "13.4.0",
+    "firebase-tools": "15.36.0",
+    "typescript": "7.0.2"
+  }
+}

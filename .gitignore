@@ -55,5 +55,8 @@ app.*.map.json
 # Firebase CLI のデプロイ用キャッシュ（アップロード済みファイルの記録）
 /.firebase/
 
+# 開発者用スクリプトとルールのテスト（Node.js）の依存パッケージ
+/tool/firebase/node_modules/
+
 # FVM Version Cache
 .fvm/

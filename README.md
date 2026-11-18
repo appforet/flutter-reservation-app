@@ -40,3 +40,108 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
 3. 直した `canvas.json` と `*.dc.html` を `docs/design/` に書き戻します。
 4. `node tool/design_preview/build.mjs` を実行して、生成結果も一緒にコミットします。
 5. Hosting にデプロイすると、お客さまに渡した URL の内容が新しくなります。
+
+## 開発者用のスクリプトとセキュリティルールのテスト
+
+TypeScript のスクリプトとテストを `tool/firebase/` に置いています（Node.js 24.12 以上。手元と CI では、Firebase CLI が対応している 24 系を使います。エミュレータの起動には Java 21 以上が必要です）。
+Node.js が `.ts` をそのまま実行するので、JavaScript への変換の手順はありません。型の検査は `make typecheck-node`（`tsc`）で行います。
+最初に依存パッケージを入れます。Firebase CLI もここで入り、`make emulators` などの Makefile のコマンドはこの CLI を使います（版を `package-lock.json` で固定して、手元と CI でそろえるためです）。
+
+```sh
+make setup-node
+```
+
+`package-lock.json` が変わったとき（依存パッケージを上げた、別のブランチに切り替えたなど）も、もう一度これを実行します。入れ直すと `node_modules` がいったん消えるので、エミュレータは止めておきます。
+
+Node.js の依存パッケージを使う Makefile のコマンドは、実行のたびに次のことを確かめます。合わないときは、何もせずにエラーで止まります（自動では入れ直しません）。
+
+- 入れてある依存パッケージが、今の `package-lock.json` のものか。中身で比べるので、ブランチを切り替えて戻っただけなら、そのまま使えます。
+- Node.js の版（`tool/firebase/check_node_version.cjs`）。これは、`.ts` を実行するコマンド（`make seed`・`make staff-role`・`make typecheck-node`・`make test-firebase` など）だけが確かめます。`make emulators` など Firebase CLI だけを使うコマンドは、確かめません。
+
+コード生成・静的解析・テスト（`make setup`・`make check`）には、Node.js は要りません。エミュレータ（`make emulators`）は Firebase CLI を使うので、`make setup-node` が要ります（別に入れた CLI を使うときは `make emulators FIREBASE=firebase`）。
+
+### 初期データの投入・リセット
+
+デモを初期状態に戻します。何度実行しても同じ状態になります（実行中に訪問者の書き込みが重なった場合を除きます。下の説明を参照）。
+
+- デモ用スタッフアカウントを削除して、同じ UID・初期値で作り直します。メールアドレス・パスワード・表示名のほか、写真の URL や追加されたログイン方法なども残りません。そのあと、ほかのアカウントをすべて削除します。
+  - デモ用スタッフアカウントを先に作り直すので、ほかのアカウントの削除が途中で失敗しても、スタッフはログインできます。
+  - 作り直しの途中で失敗したときは、少し待ってやり直します（3 回まで）。3 回とも失敗したときだけは、デモ用スタッフアカウントがない状態でエラーで終わることがあります。もう一度実行してください。
+  - 作り直すので、リセットの時点でログイン中だったデモ用スタッフも、匿名のお客さんと同じく、次のトークンの更新（最大 1 時間以内）でログイン画面に戻ります。
+- 店舗の下のデータを初期状態に戻して、翌日以降の営業する 3 日ぶんのサンプル予約 4 件を入れ直します。
+  - 初期データが持つドキュメント（店舗・スタッフの役割・営業時間・初期のメニューと担当者）は、消さずに初期値で上書きします。リセットの間も、スタッフの役割と設定がなくなる時間はありません。
+  - それ以外（予約・占有の記録・休業日・追加されたメニューや担当者・ほかのメンバー）は、すべて消します。
+  - 削除は、消すものが残っていないことを確かめられるまで繰り返します。削除の途中で訪問者が書いて、予約と占有の記録の片方だけが残ることを防ぐためです。
+  - サンプル予約が訪問者の予約と同じ時間でぶつかった場合は、少し待って削除からやり直します（3 回まで）。
+    3 回ともぶつかるとエラーで終わりますが、店舗の設定とスタッフの役割は初期値に戻っているので、デモは使えます。もう一度実行してください。
+  - 消すものがないことを確かめたあとに書かれて、サンプル予約とぶつからなかった訪問者の予約は、次のリセットまで残ることがあります（予約と占有の記録はそろっています）。
+
+```sh
+make emulators   # 別のターミナルで起動しておく
+make seed        # エミュレータを初期状態に戻す
+```
+
+デモ用スタッフアカウントの値（公開前提）は `tool/firebase/demo_staff_account.json` にあります。アプリに埋め込む値もこれと同じにします。
+
+### スタッフの役割の付与・解除
+
+指定したアカウントのメンバーのドキュメント（`stores/demo-store/members/{uid}`）を作る・消すスクリプトです。
+
+```sh
+make staff-role ARGS="grant --email someone@example.com"   # 付与（--uid <uid> でも指定できる）
+make staff-role ARGS="revoke --email someone@example.com"  # 解除
+```
+
+スクリプトは `make` から実行します（直接実行すると、Node.js の版と依存パッケージの確認を通りません）。
+
+### 本番に向けて実行する
+
+どちらのスクリプトも、`TARGET=production` を付けると本物の Firebase プロジェクト（Makefile の `FIREBASE_PROJECT`。`.firebaserc` の既定のプロジェクトと同じ）に実行します。
+サービスアカウントの鍵ファイルは使いません。手元からは、アプリケーションのデフォルト認証情報で認証します。
+
+```sh
+gcloud auth application-default login
+gcloud auth application-default set-quota-project flutter-reservation-app-cfe3b
+
+make seed TARGET=production
+make staff-role TARGET=production ARGS="grant --email someone@example.com"
+```
+
+- 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では、`ARGS` に `--yes` を足します（`make seed TARGET=production ARGS=--yes`。付けないと、何も実行せずにエラーで終わります）。
+- 実行先とプロジェクトは `TARGET`・`FIREBASE_PROJECT` で指定します。同じオプションを 2 回指定すると（`ARGS` に `--target`・`--project` を書いた場合など）、何も実行せずにエラーで終わります。
+- プロジェクトが決まらないとき（`--project` に空の値を渡した、`.firebaserc` に既定のプロジェクトがない）は、エラーで終わります（別のプロジェクトに接続するのを防ぐためです）。
+- `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
+  Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 14.5.1 のコードで確認）。
+  `gcloud auth application-default login` が quota project を自動で設定することもありますが、設定されなかった場合はアカウントの一覧・削除・更新が失敗するので、上のとおり明示的に設定します。
+  **この手順は、本番に向けてはまだ実行して確かめていません**（開発ではエミュレータにだけ実行しています。エミュレータには認証が不要です）。
+
+### セキュリティルールとインデックスを本番に反映する
+
+`firebase.json` にルール（`firestore.rules`）とインデックス（`firestore.indexes.json`）を登録しているので、**オプションなしの `firebase deploy` は、Web 版と一緒にルールとインデックスも本番に反映します。**
+意図しない反映を防ぐため、対象を絞った次のコマンドを使います（本番への反映は開発者が手動で行います）。
+どちらも、`tool/firebase` に入れた Firebase CLI（版を `package-lock.json` で固定したもの）で実行します。
+
+```sh
+make deploy-web     # Web 版だけをビルドして公開する（firebase deploy --only hosting）
+make deploy-rules   # ルールとインデックスだけを反映する（firebase deploy --only firestore）
+```
+
+今のルールは土台だけで、店舗・メンバー・担当者以外のパスは、アプリから読み書きできません。
+
+ルールの動きは、エミュレータでだけ確かめています。次の 2 点は、エミュレータと本番のルールのエンジンで結果が違う可能性があります（本番では確かめていません）。
+
+- 文字列の長さ（`size()`）を UTF-16 の単位で数えること。本番が別の数え方なら、絵文字などを含む名前の上限が、アプリの入力チェックとずれます。
+- 見えない文字の判定のうち、Unicode の分類（`\p{Cf}` など）に頼っている部分。
+
+### テスト
+
+```sh
+make typecheck-node  # 型の検査
+make test-rules      # セキュリティルールのテスト
+make test-firebase   # セキュリティルールと、開発者用のスクリプトのテスト
+make check-firebase  # 型の検査と上のテストをまとめて実行する（CI の firebase ジョブと同じ）
+```
+
+- エミュレータをテスト用に起動して実行し、終わると止めます。テスト用の設定（`firebase.test.json`）でポートを開発用と分けてあるので、`make emulators` を起動したままでも実行できます。テストどうしはポートが同じなので、2 つを同時には実行できません（別の worktree でも同じです）。
+- テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のエミュレータに保存したデータは消えません。
+- 30 分の単位は、セキュリティルールでは `firestore.rules` の `slotMinutes()`、Node.js では `tool/firebase/src/constants.ts` の `SLOT_MINUTES` の 1 か所ずつにまとめています。

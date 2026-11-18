@@ -1,4 +1,5 @@
-# プルリクエストごとに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルドを行う。
+# プルリクエストごとに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルドと、
+# セキュリティルール・開発者用のスクリプトのテスト（Firebase のエミュレータ）を行う。
 # iOS / Android のビルドは含めない。本番への反映（firebase deploy など）も行わない。
 #
 # main へのプッシュ（PR のマージ）でも動かす。
@@ -83,3 +84,46 @@ jobs:
 
       - name: Web 版をビルドする
         run: make build-web
+
+  firebase:
+    name: firebase
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tool/firebase/package-lock.json
+
+      # エミュレータは Java 21 以上で動く。マシンに入っている JDK 21 を使う
+      # （外部のアクション actions/setup-java を使わないため）。
+      - name: JDK 21 を使う
+        run: |
+          # JDK 21 が入っていないマシン（別の種類のランナーなど）では、ここで止める。
+          test -n "$JAVA_HOME_21_X64"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+
+      # Firebase CLI も依存パッケージとして入る（版は package-lock.json で固定。手元と同じ版になる）。
+      # package-lock.json と食い違っていたら失敗する。
+      - name: Firebase CLI と、スクリプト・テストの依存パッケージを入れる
+        run: make setup-node
+
+      # エミュレータの本体（jar）は初回に取得される。毎回取得しないようにキャッシュする。
+      # 必要な jar の版は Firebase CLI の版で決まるので、package-lock.json が変わったら取り直す。
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('tool/firebase/package-lock.json') }}
+
+      # Node.js は .ts を型を見ずにそのまま実行するので、型の間違いはここで見つける。
+      - name: スクリプトとテストの型を検査する（tsc）
+        run: make typecheck-node
+
+      # エミュレータ（Auth と Firestore）を起動して、ルールとスクリプトのテストを実行する。
+      # テスト用のプロジェクト（demo-）を使うので、本物の Firebase には接続しない。
+      - name: セキュリティルールと開発者用のスクリプトのテスト
+        run: make test-firebase

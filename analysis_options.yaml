@@ -13,6 +13,8 @@ analyzer:
     - android/**
     - ios/**
     - web/**
+    # Firebase CLI（tool/firebase の依存パッケージ）が、Dart のひな形を含んでいる。
+    - tool/firebase/node_modules/**
 
 linter:
   rules:

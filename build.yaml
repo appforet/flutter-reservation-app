@@ -1,0 +1,7 @@
+# build_runner（コード生成）が読むファイルの範囲。
+# 既定では tool/ の下もすべて読むので、Node.js の依存パッケージ（数万ファイル）を対象から外す。
+targets:
+  $default:
+    sources:
+      exclude:
+        - tool/firebase/node_modules/**
