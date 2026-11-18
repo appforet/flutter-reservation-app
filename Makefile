@@ -18,6 +18,8 @@ FIREBASE_TOOLS_DIR := tool/firebase
 # Firebase CLI。版を package-lock.json で固定するため、tool/firebase の依存パッケージとして入れたものを使う
 # （make setup か make setup-node で入る）。別に入れた CLI を使うときは `make emulators FIREBASE=firebase` のように指定する。
 FIREBASE ?= $(FIREBASE_TOOLS_DIR)/node_modules/.bin/firebase
+# npm がインストールのたびに書くファイル。package-lock.json より古ければ、依存パッケージを入れ直す。
+NODE_MODULES_STAMP := $(FIREBASE_TOOLS_DIR)/node_modules/.package-lock.json
 # Flutter の版は .fvmrc で固定しているので、fvm を通して実行する。
 # fvm を使わない環境では `make test FLUTTER=flutter DART=dart` のように指定する
 # （CI は環境変数の FLUTTER・DART で指定している。.github/workflows/ci.yml）。
@@ -32,13 +34,19 @@ TEST_FLAGS ?=
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
 
-# emulators・preview などが使う Firebase CLI も入るよう、setup-node を先に実行する。
-setup: setup-node ## 初回やパッケージを変えたあとに実行する（パッケージの取得・コード生成・Node.js の依存パッケージ）
+# emulators・preview などが使う Firebase CLI も入るよう、Node.js の依存パッケージを先に入れる。
+# 入れ直すのは、まだ入っていないときと、package-lock.json が変わったときだけ（下の $(NODE_MODULES_STAMP)）。
+setup: $(NODE_MODULES_STAMP) ## 初回やパッケージを変えたあとに実行する（パッケージの取得・コード生成・Node.js の依存パッケージ）
 	$(FLUTTER) pub get
 	$(DART) run build_runner build -d
 
-setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールのテスト（Node.js）の依存パッケージを入れる
+setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールのテスト（Node.js）の依存パッケージを入れ直す
 	npm --prefix $(FIREBASE_TOOLS_DIR) ci
+	@touch $(NODE_MODULES_STAMP)
+
+$(NODE_MODULES_STAMP): $(FIREBASE_TOOLS_DIR)/package-lock.json
+	npm --prefix $(FIREBASE_TOOLS_DIR) ci
+	@touch $@
 
 gen: ## コード生成（*.g.dart・*.freezed.dart）を 1 回実行する
 	$(DART) run build_runner build -d

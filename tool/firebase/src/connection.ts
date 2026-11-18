@@ -33,34 +33,47 @@ export const COMMON_OPTIONS = {
 export interface Session extends Connection {
   readonly target: Target;
   readonly projectId: string;
-  /**
-   * データを書き換える前に呼ぶ。本番のときだけ、`action`（何をするか）を示して確かめる
-   * （{@link confirmProduction}）。エミュレータのときは何もしない。
-   */
-  confirm(action: string): Promise<void>;
 }
 
 /**
  * 共通のオプション（{@link COMMON_OPTIONS}）から接続先を決めて、接続する。
- * 本番の確認の条件をここにだけ書くので、スクリプトごとに食い違わない。
+ *
+ * 本番のときは、接続を返す前に必ず確認を済ませる（{@link confirmProduction}）。
+ * 確認を各スクリプトが別に呼ぶ形にすると、呼び忘れても気づけないためである。
+ *
+ * @param describeAction 何をするかの説明を返す。確認の表示に使う。説明を作るのに
+ *   読み取りが必要なとき（メールアドレスから UID を調べるなど）のために、接続を受け取る。
+ *   エミュレータのときも呼ぶので、ここで見つかる入力の誤りはどちらでも同じように止まる。
  */
-export function openSession(values: {
-  target: string;
-  project?: string | undefined;
-  yes: boolean;
-}): Session {
+export async function openSession(
+  values: { target: string; project?: string | undefined; yes: boolean },
+  describeAction: (connection: Connection) => string | Promise<string>,
+): Promise<Session> {
   const target = parseTarget(values.target);
-  const projectId = values.project ?? defaultProjectId();
-  return {
-    ...connect({ target, projectId }),
-    target,
-    projectId,
-    async confirm(action) {
-      if (target === 'production') {
-        await confirmProduction({ projectId, action, yes: values.yes });
-      }
-    },
-  };
+  const projectId = resolveProjectId(values.project);
+  const connection = connect({ target, projectId });
+  const action = await describeAction(connection);
+  if (target === 'production') {
+    await confirmProduction({ projectId, action, yes: values.yes });
+  }
+  return { ...connection, target, projectId };
+}
+
+/**
+ * `--project` の値からプロジェクトを決める。指定がなければ `.firebaserc` の既定のプロジェクト。
+ *
+ * 空の値（`--project "$PROJECT"` で変数が未設定のときなど）はエラーにする。
+ * Admin SDK は空のプロジェクト ID を無視して、環境変数や認証情報のプロジェクトに接続するので、
+ * 通してしまうと、確認の表示とは別のプロジェクトを書き換える。
+ */
+export function resolveProjectId(project: string | undefined): string {
+  if (project === undefined) {
+    return defaultProjectId();
+  }
+  if (project.trim() === '') {
+    throw new Error('--project の値が空です。プロジェクト ID を指定してください。');
+  }
+  return project;
 }
 
 /** スクリプトの本体を実行する。失敗したらエラーを表示して、終了コードを 1 にする。 */
@@ -145,18 +158,30 @@ export function applyTarget(target: Target, env: NodeJS.ProcessEnv): void {
 /**
  * 本番のデータを書き換える前に、プロジェクト ID を入力させて確かめる。
  * `--yes` を付けたとき（GitHub Actions の定期実行など）は確かめない。
+ *
+ * @param params.isInteractive 入力を受け付けられる端末かどうか。受け付けられない場所
+ *   （GitHub Actions、パイプなど）では、入力を待たずにエラーにする。待つと、入力が終わった時点で
+ *   Node.js が説明なしに終了する（終了コード 13）。
  */
 export async function confirmProduction({
   projectId,
   action,
   yes,
+  isInteractive = process.stdin.isTTY === true,
 }: {
   projectId: string;
   action: string;
   yes: boolean;
+  isInteractive?: boolean;
 }): Promise<void> {
   if (yes) {
     return;
+  }
+  if (!isInteractive) {
+    throw new Error(
+      `本番（${projectId}）への実行には確認が必要ですが、入力を受け付けられない場所で実行されています。` +
+        '確認を省くには --yes を付けてください。',
+    );
   }
   const readline = createInterface({
     input: process.stdin,

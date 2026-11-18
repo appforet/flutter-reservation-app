@@ -192,10 +192,25 @@ describe('書けるデータの項目と大きさの制限', () => {
     await assertFails(write({ displayName: '\u2060', isActive: true }));
     await assertFails(write({ displayName: '\u0000', isActive: true }));
     await assertFails(write({ displayName: ' \u200B　\u200D', isActive: true }));
-    // 見える文字と一緒なら書ける（絵文字をつなぐゼロ幅接合子など）。
+    // ハングルのフィラー、点字の空白、単独の結合文字・異体字セレクタ。
+    for (const blank of [
+      '\u3164',
+      '\uFFA0',
+      '\u115F',
+      '\u1160',
+      '\u2800',
+      '\uFE0F',
+      '\u0301',
+    ]) {
+      await assertFails(write({ displayName: blank, isActive: true }));
+    }
+    // 見える文字と一緒なら書ける（絵文字をつなぐゼロ幅接合子、濁点の結合文字、ハングルなど）。
     await assertSucceeds(
       write({ displayName: '副院長\u200D', isActive: true }),
     );
+    await assertSucceeds(write({ displayName: 'か\u3099', isActive: true }));
+    await assertSucceeds(write({ displayName: '김', isActive: true }));
+    await assertSucceeds(write({ displayName: '⠁', isActive: true }));
   });
 
   test('型の違うデータを書けない', async () => {

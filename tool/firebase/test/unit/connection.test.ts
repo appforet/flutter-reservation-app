@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { applyTarget, parseTarget } from '../../src/connection.ts';
+import {
+  applyTarget,
+  confirmProduction,
+  openSession,
+  parseTarget,
+  resolveProjectId,
+} from '../../src/connection.ts';
 
 test('--target は emulator と production だけを受け付ける', () => {
   assert.equal(parseTarget('emulator'), 'emulator');
@@ -55,4 +61,42 @@ test('本番に接続するときは、エミュレータの環境変数が 1 �
     /FIREBASE_AUTH_EMULATOR_HOST/,
   );
   assert.doesNotThrow(() => applyTarget('production', {}));
+});
+
+test('--project の指定がなければ .firebaserc の既定のプロジェクトを使い、空の値はエラーにする', async () => {
+  assert.equal(resolveProjectId(undefined), 'flutter-reservation-app-cfe3b');
+  assert.equal(resolveProjectId('another-project'), 'another-project');
+  assert.throws(() => resolveProjectId(''), /--project/);
+  assert.throws(() => resolveProjectId('  '), /--project/);
+
+  // 接続する前に止まる（説明を作る処理も呼ばれない）。
+  let described = false;
+  await assert.rejects(
+    openSession({ target: 'production', project: '', yes: true }, () => {
+      described = true;
+      return '';
+    }),
+    /--project/,
+  );
+  assert.equal(described, false);
+});
+
+test('入力を受け付けられない場所では、本番の確認を待たずに、--yes が必要だと伝えて止める', async () => {
+  await assert.rejects(
+    confirmProduction({
+      projectId: 'some-project',
+      action: 'x',
+      yes: false,
+      isInteractive: false,
+    }),
+    /--yes/,
+  );
+  await assert.doesNotReject(
+    confirmProduction({
+      projectId: 'some-project',
+      action: 'x',
+      yes: true,
+      isInteractive: false,
+    }),
+  );
 });

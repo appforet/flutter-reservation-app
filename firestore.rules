@@ -21,11 +21,14 @@ service cloud.firestore {
 
     // その店舗のスタッフかどうか。メンバーのドキュメントを毎回読んで判定するので、
     // ドキュメントを消せば、次の操作からすぐにスタッフではなくなる。
+    // ログインしていないときに `request.auth.uid` を読まないよう、ログインの確認を先に済ませる。
     function isStaff(storeId) {
-      let member = /databases/$(database)/documents/stores/$(storeId)/members/$(request.auth.uid);
-      return isSignedIn()
-        && exists(member)
-        && get(member).data.role == 'staff';
+      return isSignedIn() && hasStaffRole(storeId, request.auth.uid);
+    }
+
+    function hasStaffRole(storeId, uid) {
+      let member = /databases/$(database)/documents/stores/$(storeId)/members/$(uid);
+      return exists(member) && get(member).data.role == 'staff';
     }
 
     // ---- 書けるデータの項目と大きさの制限 ----
@@ -38,11 +41,16 @@ service cloud.firestore {
     }
 
     // 空ではなく、`maxLength` 文字までの文字列。
-    // 空白（全角を含む）と、見えない文字（ゼロ幅スペース・制御文字など）だけのものは空として扱う。
+    // 空白（全角を含む）と、見えない文字だけのものは空として扱う。
+    // 見えない文字として弾くのは、次のもの。分類で決まらない文字は 1 つずつ挙げているので、
+    // ここにない見えない文字は通る。見つけたら、ここに足す。
+    // - 制御文字（Cc）、ゼロ幅スペースなどの書式文字（Cf）
+    // - 単独では見えない結合文字・異体字セレクタ（M）
+    // - ハングルのフィラー（U+115F・U+1160・U+3164・U+FFA0）、点字の空白（U+2800）
     function isText(value, maxLength) {
       return value is string
         && value.size() <= maxLength
-        && !value.matches('[\\s\\p{Z}\\p{Cc}\\p{Cf}]*');
+        && !value.matches('[\\s\\p{Z}\\p{Cc}\\p{Cf}\\p{M}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}\\x{2800}]*');
     }
 
     // ---- 店舗 ----

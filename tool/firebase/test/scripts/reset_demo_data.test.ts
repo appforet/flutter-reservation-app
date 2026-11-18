@@ -293,13 +293,68 @@ describe('初期データの投入・リセット', () => {
       await signUpAnonymously();
     }
 
-    const deleted = await deleteAllAccounts(auth, {
+    // 一覧も 2 件ずつ取るので、ページ送り（pageToken）を通る。
+    const listedPageTokens: (string | undefined)[] = [];
+    const countingAuth = new Proxy(auth, {
+      get(target, property) {
+        const value = Reflect.get(target, property, target);
+        if (property === 'listUsers') {
+          return (maxResults?: number, pageToken?: string) => {
+            listedPageTokens.push(pageToken);
+            return target.listUsers(maxResults, pageToken);
+          };
+        }
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+
+    const deleted = await deleteAllAccounts(countingAuth, {
       batchSize: 2,
       intervalMs: 0,
     });
 
     assert.equal(deleted, 5);
     assert.equal((await auth.listUsers()).users.length, 0);
+    assert.ok(listedPageTokens.length >= 3);
+    assert.ok(listedPageTokens.slice(1).every((token) => token !== undefined));
+  });
+
+  test('デモ用スタッフアカウントの作成に一度失敗しても、やり直して作る', async () => {
+    const { auth: flakyAuth, calls } = failingCreateUser(1);
+
+    await resetDemoData({
+      auth: flakyAuth,
+      firestore,
+      now: NOW,
+      retryDelayMs: 0,
+    });
+
+    assert.equal(calls(), 2);
+    const signedIn = await signInWithPassword(
+      DEMO_STAFF.email,
+      DEMO_STAFF.password,
+    );
+    assert.equal(signedIn.localId, DEMO_STAFF.uid);
+  });
+
+  test('デモ用スタッフアカウントを作れないままなら、ほかのデータに手を付けずに、アカウントがないことを伝えて止まる', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+    const initial = await dumpStore();
+    await signUpAnonymously();
+    const { auth: brokenAuth } = failingCreateUser(Infinity);
+
+    await assert.rejects(
+      resetDemoData({
+        auth: brokenAuth,
+        firestore,
+        now: NOW,
+        retryDelayMs: 0,
+      }),
+      /デモ用スタッフアカウントがなく/,
+    );
+
+    assert.equal((await auth.listUsers()).users.length, 1);
+    assert.deepEqual(await dumpStore(), initial);
   });
 
   test('デモ用スタッフアカウントがなければ作られ、初期値でログインできる', async () => {
@@ -474,6 +529,30 @@ describe('初期データの投入・リセット', () => {
     );
   });
 });
+
+/** `createUser` が最初の `failures` 回だけ失敗する Auth を返す。 */
+function failingCreateUser(failures: number): {
+  auth: Auth;
+  calls: () => number;
+} {
+  let calls = 0;
+  const proxy = new Proxy(auth, {
+    get(target, property) {
+      const value = Reflect.get(target, property, target);
+      if (property === 'createUser') {
+        return async (...args: Parameters<Auth['createUser']>) => {
+          calls += 1;
+          if (calls <= failures) {
+            throw new Error('一時的なエラー');
+          }
+          return target.createUser(...args);
+        };
+      }
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  return { auth: proxy, calls: () => calls };
+}
 
 function inchoSlot(startAt: Date): DocumentReference {
   return store

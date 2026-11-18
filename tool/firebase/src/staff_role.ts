@@ -48,15 +48,15 @@ await runScript(async () => {
   });
   const action = parseAction(positionals);
   const account = parseAccount(values);
-  const session = openSession(values);
+  let uid = '';
+  const session = await openSession(values, async ({ auth }) => {
+    uid =
+      'uid' in account
+        ? account.uid
+        : (await auth.getUserByEmail(account.email)).uid;
+    return `アカウント ${uid} のスタッフの役割の${ACTION_LABELS[action]}`;
+  });
   const { auth, firestore } = session;
-  const uid =
-    'uid' in account
-      ? account.uid
-      : (await auth.getUserByEmail(account.email)).uid;
-  await session.confirm(
-    `アカウント ${uid} のスタッフの役割の${ACTION_LABELS[action]}`,
-  );
   if (action === 'grant') {
     await grantStaffRole({ auth, firestore, uid });
   } else {

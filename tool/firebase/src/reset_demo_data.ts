@@ -8,6 +8,7 @@ import {
 } from 'firebase-admin/firestore';
 
 import { DEMO_STAFF, STORE_ID } from './constants.ts';
+import { ALREADY_EXISTS, hasCode } from './errors.ts';
 import { addMinutes, slotId } from './jst_time.ts';
 import {
   BUSINESS_HOURS,
@@ -22,16 +23,14 @@ import {
 const AUTH_BATCH_SIZE = 1000;
 /** 一括削除は 1 秒に 1 回までに制限されているので、次の回まで少し余裕を持って待つ。 */
 const AUTH_DELETE_INTERVAL_MS = 1100;
-/** デモ用スタッフアカウントの作り直しを、メールアドレスの取り合いでやり直す回数の上限。 */
+/** デモ用スタッフアカウントの作り直しを、作成に失敗したときにやり直す回数の上限。 */
 const MAX_STAFF_ACCOUNT_ATTEMPTS = 3;
 /** 店舗のデータの入れ直しを、訪問者の書き込みとぶつかったときにやり直す回数の上限。 */
 const MAX_STORE_RESET_ATTEMPTS = 3;
-/** 店舗のデータの入れ直しをやり直す前に待つ時間（ミリ秒）。やり直すたびに 1 倍・2 倍と延ばす。 */
-const STORE_RESET_RETRY_DELAY_MS = 1000;
+/** やり直す前に待つ時間（ミリ秒）。やり直すたびに 1 倍・2 倍と延ばす。 */
+const RETRY_DELAY_MS = 1000;
 /** 店舗のデータの削除を、何も残っていないことを確かめられるまで繰り返す回数の上限。 */
 const MAX_DELETE_PASSES = 5;
-/** Firestore の「すでに存在する」のエラーコード（gRPC の ALREADY_EXISTS）。 */
-const ALREADY_EXISTS = 6;
 
 export interface ResetResult {
   /** 削除したアカウントの数（デモ用スタッフアカウントを除く）。 */
@@ -43,26 +42,28 @@ export interface ResetResult {
 /**
  * デモを初期状態に戻す（仕様書の要件 70・71）。何度実行しても同じ状態になる。
  *
- * 途中で失敗してもスタッフがログインできるよう、次の順で進める。
+ * 途中で失敗してもスタッフがログインできる場合を増やすため、次の順で進める。
  * 1. デモ用スタッフアカウントを作り直す（ほかのアカウントの削除より先に済ませる）。
+ *    ここで作成に失敗し続けたときだけは、アカウントがない状態で中止する
+ *    （{@link recreateDemoStaffAccount}）。
  * 2. ほかのアカウントをすべて削除する。
  * 3. 店舗のデータを入れ直す。
  *
  * @param params.now 現在時刻。サンプル予約を入れる日を決める。
- * @param params.retryDelayMs 店舗のデータの入れ直しをやり直す前に待つ時間（テストで短くする）。
+ * @param params.retryDelayMs やり直す前に待つ時間（テストで短くする）。
  */
 export async function resetDemoData({
   auth,
   firestore,
   now = new Date(),
-  retryDelayMs = STORE_RESET_RETRY_DELAY_MS,
+  retryDelayMs = RETRY_DELAY_MS,
 }: {
   auth: Auth;
   firestore: Firestore;
   now?: Date;
   retryDelayMs?: number;
 }): Promise<ResetResult> {
-  const emailHolders = await recreateDemoStaffAccount(auth);
+  const emailHolders = await recreateDemoStaffAccount(auth, retryDelayMs);
   const others = await deleteAllAccounts(auth, { except: [DEMO_STAFF.uid] });
   const sampleReservations = await resetStore(firestore, now, retryDelayMs);
   return { deletedAccounts: emailHolders + others, sampleReservations };
@@ -72,6 +73,7 @@ export async function resetDemoData({
  * アカウントをすべて削除する（匿名アカウントも含む）。
  *
  * @param options.except 削除しないアカウントの UID。
+ * @param options.batchSize 1 回に一覧を取る数と、1 回に削除する数（どちらも上限は 1000）。
  * @returns 削除したアカウントの数。
  */
 export async function deleteAllAccounts(
@@ -85,7 +87,7 @@ export async function deleteAllAccounts(
   const uids: string[] = [];
   let pageToken: string | undefined;
   do {
-    const page = await auth.listUsers(AUTH_BATCH_SIZE, pageToken);
+    const page = await auth.listUsers(batchSize, pageToken);
     uids.push(
       ...page.users
         .map((user) => user.uid)
@@ -120,11 +122,17 @@ export async function deleteAllAccounts(
  * 作り直すと、それまでのログイン状態は次のトークンの更新（最大 1 時間）で切れる。
  *
  * 初期値のメールアドレスを別のアカウントが使っていたら、そのアカウントを削除する。
- * 削除と作成の間に取られた場合も、削除からやり直す。
+ *
+ * 作成に失敗したら（削除と作成の間にメールアドレスを取られた、一時的な通信のエラーなど）、
+ * 少し待って削除からやり直す。それでも失敗したときは、アカウントがない状態で終わるので、
+ * そのことをエラーで伝える。
  *
  * @returns 削除した、デモ用スタッフ以外のアカウントの数。
  */
-async function recreateDemoStaffAccount(auth: Auth): Promise<number> {
+async function recreateDemoStaffAccount(
+  auth: Auth,
+  retryDelayMs: number,
+): Promise<number> {
   const { uid, email, password, displayName } = DEMO_STAFF;
   let deletedEmailHolders = 0;
   for (let attempt = 1; ; attempt++) {
@@ -142,12 +150,15 @@ async function recreateDemoStaffAccount(auth: Auth): Promise<number> {
       await auth.createUser({ uid, email, password, displayName });
       return deletedEmailHolders;
     } catch (error) {
-      if (
-        !hasCode(error, 'auth/email-already-exists') ||
-        attempt === MAX_STAFF_ACCOUNT_ATTEMPTS
-      ) {
-        throw error;
+      if (attempt === MAX_STAFF_ACCOUNT_ATTEMPTS) {
+        throw new Error(
+          `デモ用スタッフアカウントを ${MAX_STAFF_ACCOUNT_ATTEMPTS} 回続けて作れなかったので、中止しました。` +
+            '今はデモ用スタッフアカウントがなく、スタッフとしてログインできません。' +
+            'ほかのアカウントと店舗のデータには手を付けていません。原因を確かめて、もう一度実行してください。',
+          { cause: error },
+        );
       }
+      await sleep(retryDelayMs * attempt);
     }
   }
 }
@@ -296,9 +307,4 @@ async function createSampleReservations(
   }
   await batch.commit();
   return reservations.length;
-}
-
-/** Admin SDK のエラーで、`code` が指定した値のものかどうか。 */
-function hasCode(error: unknown, code: string | number): boolean {
-  return error instanceof Error && 'code' in error && error.code === code;
 }
