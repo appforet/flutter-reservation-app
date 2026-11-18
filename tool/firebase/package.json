@@ -7,8 +7,6 @@
     "node": ">=24.12"
   },
   "scripts": {
-    "seed": "node src/seed.ts",
-    "staff-role": "node src/staff_role.ts",
     "typecheck": "tsc",
     "test": "node --test --test-reporter=spec --test-concurrency=1 test/unit/*.test.ts test/rules/*.test.ts test/scripts/*.test.ts",
     "test:unit": "node --test --test-reporter=spec test/unit/*.test.ts",

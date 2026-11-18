@@ -14,8 +14,8 @@ DEVICE ?= chrome
 # （実行の前に、確認としてプロジェクト ID の入力を求める）。
 TARGET ?= emulator
 # スクリプトに足す引数。例: make staff-role ARGS="grant --email someone@example.com"、make seed TARGET=production ARGS=--yes
-# 実行先とプロジェクトは TARGET・FIREBASE_PROJECT で指定する（ARGS に --target・--project を書くとエラーにする。
-# 後ろに足すオプションが勝って、書いた値が黙って無視されるため）。
+# 実行先とプロジェクトは TARGET・FIREBASE_PROJECT で指定する。ARGS にも --target・--project を書くと、
+# スクリプトが「2 回指定されています」のエラーで止まる。
 ARGS ?=
 # ルールとスクリプトのテストで使うプロジェクト。demo- で始まる名前は本物の Firebase に接続されず、
 # 開発用のエミュレータのデータ（FIREBASE_PROJECT）とも混ざらない。
@@ -30,8 +30,10 @@ FIREBASE_LOCAL := $(FIREBASE_TOOLS_DIR)/node_modules/.bin/firebase
 FIREBASE ?= $(FIREBASE_LOCAL)
 # 入れてある依存パッケージが、どの package-lock.json のものかの記録（中身のチェックサム）。
 NODE_MODULES_STAMP := $(FIREBASE_TOOLS_DIR)/node_modules/.package-lock.cksum
-# Firebase CLI だけを使うターゲットの前提。別に入れた CLI を指定したときは、Node.js の版も依存パッケージも確かめない。
-FIREBASE_CLI := $(if $(filter $(FIREBASE_LOCAL),$(FIREBASE)),node-modules)
+# Firebase CLI だけを使うターゲットの前提。依存パッケージの照合だけを行う（スクリプト用の Node.js の版は確かめない。
+# Flutter だけの作業をする人が、古い Node.js でも make emulators を使えるようにするため）。
+# 別に入れた CLI を指定したときは、何も確かめない。
+FIREBASE_CLI := $(if $(filter $(FIREBASE_LOCAL),$(FIREBASE)),node-deps)
 # Flutter の版は .fvmrc で固定しているので、fvm を通して実行する。
 # fvm を使わない環境では `make test FLUTTER=flutter DART=dart` のように指定する
 # （CI は環境変数の FLUTTER・DART で指定している。.github/workflows/ci.yml）。
@@ -41,7 +43,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules check-firebase gen watch emulators emulators-reset seed staff-role script-args dev run-prod analyze test typecheck-node test-rules test-firebase check build-web deploy-web deploy-rules preview preview-list preview-close
+.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -56,13 +58,17 @@ setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールの�
 	npm --prefix $(FIREBASE_TOOLS_DIR) ci
 	@cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json > $(NODE_MODULES_STAMP)
 
-# Node.js の依存パッケージを使うターゲットの前提。実行のたびに、次の 2 つを確かめる。
-# - Node.js の版（古い版では、あとで「.ts を実行できない」という分かりにくいエラーになる）
-# - 入れてある依存パッケージが、今の package-lock.json のものか（中身のチェックサムで比べる）。
+# スクリプト・型の検査・テスト（.ts を Node.js で実行するもの）の前提。Node.js の版と、依存パッケージを確かめる。
+node-modules: node-version node-deps
+
+# Node.js の版を確かめる（古い版では、あとで「.ts を実行できない」という分かりにくいエラーになる）。
+node-version:
+	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs
+
+# 入れてある依存パッケージが、今の package-lock.json のものかを確かめる（中身のチェックサムで比べる）。
 # 自動では入れ直さない。入れ直しは node_modules を消すので、動いているエミュレータや、
 # 別のターミナルで進んでいるインストールを壊さないよう、make setup-node を実行する人に任せる。
-node-modules:
-	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs
+node-deps:
 	@if [ "$$(cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json)" != "$$(cat $(NODE_MODULES_STAMP) 2>/dev/null)" ]; then \
 		echo "Node.js の依存パッケージが入っていないか、package-lock.json と合っていません。"; \
 		echo "エミュレータを止めてから、make setup-node を実行してください。"; \
@@ -86,19 +92,11 @@ emulators-reset: ## 保存してあるエミュレータのデータを消す（
 	rm -rf $(EMULATOR_DATA)
 
 # スクリプトは make から実行する。node を直接実行すると、Node.js の版と依存パッケージの確認（node-modules）を通らない。
-seed: script-args node-modules ## エミュレータを初期状態に戻す（アカウントの整理・初期データの入れ直し）。TARGET=production を付けると【本番】の全アカウントと店舗のデータを消して作り直す
+seed: node-modules ## エミュレータを初期状態に戻す（アカウントの整理・初期データの入れ直し）。TARGET=production を付けると【本番】の全アカウントと店舗のデータを消して作り直す
 	node $(FIREBASE_TOOLS_DIR)/src/seed.ts $(ARGS) --target $(TARGET) --project $(FIREBASE_PROJECT)
 
-staff-role: script-args node-modules ## スタッフの役割を付与・解除する。例: make staff-role ARGS="grant --email someone@example.com"（TARGET=production で【本番】）
+staff-role: node-modules ## スタッフの役割を付与・解除する。例: make staff-role ARGS="grant --email someone@example.com"（TARGET=production で【本番】）
 	node $(FIREBASE_TOOLS_DIR)/src/staff_role.ts $(ARGS) --target $(TARGET) --project $(FIREBASE_PROJECT)
-
-# ARGS に実行先を書いたときは、何も実行せずに止める。
-script-args:
-	@case " $(ARGS) " in \
-		*" --target"*|*" --project"*) \
-			echo "ARGS には --target と --project を書けません。TARGET=... と FIREBASE_PROJECT=... で指定してください。"; \
-			exit 1;; \
-	esac
 
 dev: ## エミュレータに接続してアプリを起動する（先に make emulators を実行しておく）
 	$(FLUTTER) run -d $(DEVICE) --dart-define-from-file=config/dev.json

@@ -1,15 +1,23 @@
 // 初期データの投入・リセット。デモを初期状態に戻す（仕様書の要件 70・71）。
 //
-//   node src/seed.ts                       手元のエミュレータに実行する
-//   node src/seed.ts --target production   本番に実行する（確認あり。--yes で省略）
-//   node src/seed.ts --project <id>        プロジェクトを指定する（既定は .firebaserc）
-import { parseArgs } from 'node:util';
-
-import { COMMON_OPTIONS, openSession, runScript } from './connection.ts';
+// リポジトリの直下で、make から実行する（Node.js の版と依存パッケージの確認を通すため）。
+//
+//   make seed                                    手元のエミュレータに実行する
+//   make seed TARGET=production                  本番に実行する（確認あり）
+//   make seed TARGET=production ARGS=--yes       確認を省く
+//   make seed FIREBASE_PROJECT=<id>              プロジェクトを指定する
+//
+// スクリプトのオプション: --target emulator|production、--project <id>（既定は .firebaserc）、--yes
+import {
+  COMMON_OPTIONS,
+  openSession,
+  parseScriptArgs,
+  runScript,
+} from './connection.ts';
 import { resetDemoData } from './reset_demo_data.ts';
 
 await runScript(async () => {
-  const { values } = parseArgs({ options: COMMON_OPTIONS });
+  const { values } = parseScriptArgs(COMMON_OPTIONS);
   const session = await openSession(values, () => ({
     description:
       'すべてのアカウント（デモ用スタッフを含む）と店舗のデータを削除し、' +

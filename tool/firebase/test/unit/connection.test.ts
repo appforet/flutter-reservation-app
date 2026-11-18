@@ -5,11 +5,13 @@ import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 
 import {
+  COMMON_OPTIONS,
   applyTarget,
   confirmProduction,
   describeError,
   openSession,
   parseDefaultProjectId,
+  parseScriptArgs,
   requireEmulatorsReachable,
   parseTarget,
   resolveProjectId,
@@ -219,4 +221,32 @@ test('エミュレータに届かないときは、待ち続けずに、起動�
       /make emulators/,
     );
   }
+});
+
+test('同じオプションを 2 回書いたときは、後ろの値を使わずにエラーにする', () => {
+  const parse = (args: string[]) =>
+    parseScriptArgs(COMMON_OPTIONS, { args, allowPositionals: true });
+
+  assert.deepEqual(
+    { ...parse(['grant', '--project', 'a', '--yes']).values },
+    { target: 'emulator', project: 'a', yes: true },
+  );
+  assert.throws(() => parse(['--project', 'a', '--project', 'b']), /--project が 2 回/);
+  assert.throws(() => parse(['--project=a', '--project', 'b']), /--project が 2 回/);
+  assert.throws(
+    () => parse(['--target', 'production', '--target', 'emulator']),
+    /--target が 2 回/,
+  );
+  assert.throws(() => parse(['--yes', '--yes']), /--yes が 2 回/);
+});
+
+test('エミュレータの接続先が片方だけ設定されているときは、残りを補わずに中止する', () => {
+  assert.throws(
+    () => applyTarget('emulator', { FIRESTORE_EMULATOR_HOST: '127.0.0.1:8180' }),
+    /FIRESTORE_EMULATOR_HOST だけ.*FIREBASE_AUTH_EMULATOR_HOST/,
+  );
+  assert.throws(
+    () => applyTarget('emulator', { FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9198' }),
+    /FIREBASE_AUTH_EMULATOR_HOST だけ.*FIRESTORE_EMULATOR_HOST/,
+  );
 });

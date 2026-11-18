@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { get as httpGet } from 'node:http';
 import { createInterface } from 'node:readline/promises';
+import { type ParseArgsOptionsConfig, parseArgs } from 'node:util';
 
 import { type App, applicationDefault, initializeApp } from 'firebase-admin/app';
 import { type Auth, getAuth } from 'firebase-admin/auth';
@@ -22,7 +24,31 @@ export interface Connection {
   readonly firestore: Firestore;
 }
 
-/** どのスクリプトにも共通のコマンドラインのオプション（`parseArgs` に渡す）。 */
+/**
+ * コマンドラインの引数を読む。同じオプションを 2 回書いたときは、エラーにする。
+ *
+ * `parseArgs` は後ろの値を使い、前の値を黙って捨てる。`--project a --project b` や
+ * `--target production --target emulator` が、書いた人の意図と違う接続先に実行されるのを防ぐ。
+ */
+export function parseScriptArgs<const T extends ParseArgsOptionsConfig>(
+  options: T,
+  { args, allowPositionals = false }: { args?: string[]; allowPositionals?: boolean } = {},
+) {
+  const parsed = parseArgs({ args, options, allowPositionals, tokens: true });
+  const seen = new Set<string>();
+  for (const token of parsed.tokens) {
+    if (token.kind !== 'option') {
+      continue;
+    }
+    if (seen.has(token.name)) {
+      throw new Error(`--${token.name} が 2 回指定されています。1 回だけ指定してください。`);
+    }
+    seen.add(token.name);
+  }
+  return { values: parsed.values, positionals: parsed.positionals };
+}
+
+/** どのスクリプトにも共通のコマンドラインのオプション（{@link parseScriptArgs} に渡す）。 */
 export const COMMON_OPTIONS = {
   target: { type: 'string', default: 'emulator' },
   project: { type: 'string' },
@@ -210,12 +236,23 @@ function connect({
  * Admin SDK は、`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST` に値があるときだけ
  * エミュレータに接続する。空文字は「指定なし」とみなされ、本番に接続してしまう。
  *
- * - `emulator`: 値がなければ（空文字を含む）、`firebase.json` のポートで設定する。
+ * - `emulator`: 両方とも値がなければ（空文字を含む）、`firebase.json` のポートで設定する。
+ *   片方だけあるときは中止する。
  *   `firebase emulators:exec` の中ではすでに設定されているので、その値を使う。
  * - `production`: 値が残っていたら中止する。
  */
 export function applyTarget(target: Target, env: NodeJS.ProcessEnv): void {
   if (target === 'emulator') {
+    // 片方だけ設定されているときに残りを補うと、Firestore と Auth が別々のエミュレータの組
+    // （テスト用と開発用など）を向いたまま、リセットが走る。
+    const present = EMULATOR_ENV_NAMES.filter((name) => env[name]);
+    if (present.length === 1) {
+      const missing = EMULATOR_ENV_NAMES.filter((name) => !env[name]);
+      throw new Error(
+        `環境変数 ${present[0]} だけが設定されています。${missing[0]} も設定するか、両方を外してください` +
+          '（両方を外すと、firebase.json のポートに接続します）。',
+      );
+    }
     const { auth, firestore } = firebaseConfig.emulators;
     env.FIRESTORE_EMULATOR_HOST ||= `127.0.0.1:${firestore.port}`;
     env.FIREBASE_AUTH_EMULATOR_HOST ||= `127.0.0.1:${auth.port}`;
@@ -308,7 +345,7 @@ function isTerminal(): boolean {
 }
 
 /** エミュレータに届くかを確かめるときに、待つ時間の上限（ミリ秒）。 */
-const EMULATOR_CONNECT_TIMEOUT_MS = 2000;
+const EMULATOR_CONNECT_TIMEOUT_MS = 5000;
 
 /** エミュレータが `GET /` に返す本文。別のサーバーが同じポートで待ち受けているときと区別する。 */
 const EMULATOR_RESPONSES: Record<(typeof EMULATOR_ENV_NAMES)[number], RegExp> = {
@@ -339,23 +376,36 @@ export async function requireEmulatorsReachable(
 }
 
 /** `host:port` の形の接続先が、`GET /` に `expected` に合う本文を返すかどうか。 */
-export async function respondsAs(
+export function respondsAs(
   address: string,
   expected: RegExp,
   timeoutMs = EMULATOR_CONNECT_TIMEOUT_MS,
 ): Promise<boolean> {
-  const port = Number(address.slice(address.lastIndexOf(':') + 1));
+  const separator = address.lastIndexOf(':');
+  const host = address.slice(0, separator).replace(/^\[|\]$/g, '');
+  const port = Number(address.slice(separator + 1));
   // 範囲の外のポート番号（打ち間違いなど）は、接続を試す前に「届かない」として扱う。
-  if (!address.includes(':') || !Number.isInteger(port) || port < 1 || port > 65535) {
-    return false;
+  if (separator < 0 || !Number.isInteger(port) || port < 1 || port > 65535) {
+    return Promise.resolve(false);
   }
-  try {
-    const response = await fetch(`http://${address}/`, {
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    return response.ok && expected.test(await response.text());
-  } catch {
-    // 接続できない・時間切れ・接続先の値が URL にならない、のどれも「届かない」として扱う。
-    return false;
-  }
+  return new Promise((resolve) => {
+    // fetch は使わない。fetch は一部のポート（6000・6666・10080 など）への接続を拒むので、
+    // エミュレータをそのポートで動かしていると、起動中でも届かないことになる。
+    const request = httpGet(
+      { host, port, path: '/', agent: false, signal: AbortSignal.timeout(timeoutMs) },
+      (response) => {
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk: string) => {
+          body += chunk;
+        });
+        response.on('end', () =>
+          resolve(response.statusCode === 200 && expected.test(body)),
+        );
+        // 接続できない・時間切れ・応答の途中で切れた、のどれも「届かない」として扱う。
+        response.on('error', () => resolve(false));
+      },
+    );
+    request.on('error', () => resolve(false));
+  });
 }

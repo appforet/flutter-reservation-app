@@ -53,10 +53,10 @@ make setup-node
 
 `package-lock.json` が変わったとき（依存パッケージを上げた、別のブランチに切り替えたなど）も、もう一度これを実行します。入れ直すと `node_modules` がいったん消えるので、エミュレータは止めておきます。
 
-`make emulators`・`make seed`・`make test-firebase` など、Node.js の依存パッケージを使う Makefile のコマンドは、実行のたびに次の 2 つを確かめます。合わないときは、何もせずにエラーで止まります（自動では入れ直しません）。
+Node.js の依存パッケージを使う Makefile のコマンドは、実行のたびに次のことを確かめます。合わないときは、何もせずにエラーで止まります（自動では入れ直しません）。
 
-- Node.js の版（`tool/firebase/check_node_version.cjs`）。
 - 入れてある依存パッケージが、今の `package-lock.json` のものか。中身で比べるので、ブランチを切り替えて戻っただけなら、そのまま使えます。
+- Node.js の版（`tool/firebase/check_node_version.cjs`）。これは、`.ts` を実行するコマンド（`make seed`・`make staff-role`・`make typecheck-node`・`make test-firebase` など）だけが確かめます。`make emulators` など Firebase CLI だけを使うコマンドは、確かめません。
 
 Flutter だけの作業（`make setup`・`make check`）には、Node.js は要りません。
 
@@ -92,7 +92,7 @@ make staff-role ARGS="grant --email someone@example.com"   # 付与（--uid <uid
 make staff-role ARGS="revoke --email someone@example.com"  # 解除
 ```
 
-スクリプトは `make` から実行します。`node src/staff_role.ts` のように直接実行すると、Node.js の版と依存パッケージの確認を通りません。
+スクリプトは `make` から実行します（直接実行すると、Node.js の版と依存パッケージの確認を通りません）。
 
 ### 本番に向けて実行する
 
@@ -108,7 +108,7 @@ make staff-role TARGET=production ARGS="grant --email someone@example.com"
 ```
 
 - 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では、`ARGS` に `--yes` を足します（`make seed TARGET=production ARGS=--yes`。付けないと、何も実行せずにエラーで終わります）。
-- 実行先とプロジェクトは `TARGET`・`FIREBASE_PROJECT` で指定します。`ARGS` に `--target`・`--project` を書くと、何も実行せずにエラーで終わります。
+- 実行先とプロジェクトは `TARGET`・`FIREBASE_PROJECT` で指定します。同じオプションを 2 回指定すると（`ARGS` に `--target`・`--project` を書いた場合など）、何も実行せずにエラーで終わります。
 - プロジェクトが決まらないとき（`--project` に空の値を渡した、`.firebaserc` に既定のプロジェクトがない）は、エラーで終わります（別のプロジェクトに接続するのを防ぐためです）。
 - `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
   Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 14.5.1 のコードで確認）。

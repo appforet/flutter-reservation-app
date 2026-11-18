@@ -1,12 +1,17 @@
 // スタッフの役割の付与・解除。stores/{storeId}/members/{uid} を作る・消す。
 //
-//   node src/staff_role.ts grant --uid <uid>        役割を付ける
-//   node src/staff_role.ts grant --email <email>    メールアドレスでアカウントを指定する
-//   node src/staff_role.ts revoke --uid <uid>       役割を外す
-//   （--target production・--project <id>・--yes は seed.ts と同じ）
-import { parseArgs } from 'node:util';
-
-import { COMMON_OPTIONS, openSession, runScript } from './connection.ts';
+// リポジトリの直下で、make から実行する（Node.js の版と依存パッケージの確認を通すため）。
+//
+//   make staff-role ARGS="grant --uid <uid>"        役割を付ける
+//   make staff-role ARGS="grant --email <email>"    メールアドレスでアカウントを指定する
+//   make staff-role ARGS="revoke --uid <uid>"       役割を外す
+//   （TARGET=production・FIREBASE_PROJECT=<id>・ARGS の --yes は seed.ts と同じ）
+import {
+  COMMON_OPTIONS,
+  openSession,
+  parseScriptArgs,
+  runScript,
+} from './connection.ts';
 import { grantStaffRole, revokeStaffRole } from './staff_role_store.ts';
 
 const ACTION_LABELS = { grant: '付与', revoke: '解除' } as const;
@@ -38,14 +43,14 @@ function parseAccount({
 }
 
 await runScript(async () => {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: {
+  const { values, positionals } = parseScriptArgs(
+    {
       ...COMMON_OPTIONS,
       uid: { type: 'string' },
       email: { type: 'string' },
     },
-  });
+    { allowPositionals: true },
+  );
   const action = parseAction(positionals);
   const account = parseAccount(values);
   const session = await openSession(values, async ({ auth }) => {
