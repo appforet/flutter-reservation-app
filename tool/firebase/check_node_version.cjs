@@ -2,8 +2,9 @@
 // 合わない版では `.ts` を実行できず、「Unknown file extension」のような分かりにくいエラーになるので、
 // 先にここで止める。古い Node.js でも動くように、このファイルだけは JavaScript（CommonJS）で書く。
 //
-// npm の engine-strict は使わない。依存パッケージ（firebase-tools の中の superstatic）が
-// Node.js 26 を対応外と宣言していて、インストールそのものが止まるためである。
+// npm の engine-strict は使わない。依存パッケージの宣言まで厳しく確かめるので、
+// Firebase CLI が対応を宣言していない版（Node.js 26 など）では、インストールそのものが止まる。
+// ここでは、スクリプトが動く下限だけを確かめる。手元と CI では、Firebase CLI が対応している 24 を使う。
 const required = require('./package.json').engines.node; // 例: ">=24.12"
 const [needMajor, needMinor] = required.match(/\d+/g).map(Number);
 const [major, minor] = process.versions.node.split('.').map(Number);

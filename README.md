@@ -43,7 +43,7 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
 
 ## 開発者用のスクリプトとセキュリティルールのテスト
 
-TypeScript のスクリプトとテストを `tool/firebase/` に置いています（Node.js 24.12 以上。エミュレータの起動には Java 21 以上が必要です）。
+TypeScript のスクリプトとテストを `tool/firebase/` に置いています（Node.js 24.12 以上。手元と CI では、Firebase CLI が対応している 24 系を使います。エミュレータの起動には Java 21 以上が必要です）。
 Node.js が `.ts` をそのまま実行するので、JavaScript への変換の手順はありません。型の検査は `make typecheck-node`（`tsc`）で行います。
 最初に依存パッケージを入れます。Firebase CLI もここで入り、`make emulators` などの Makefile のコマンドはこの CLI を使います（版を `package-lock.json` で固定して、手元と CI でそろえるためです）。
 
