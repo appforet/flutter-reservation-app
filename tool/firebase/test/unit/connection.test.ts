@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 
 import {
@@ -66,6 +67,7 @@ test('本番に接続するときは、エミュレータの環境変数が 1 �
 test('--project の指定がなければ .firebaserc の既定のプロジェクトを使い、空の値はエラーにする', async () => {
   assert.equal(resolveProjectId(undefined), 'flutter-reservation-app-cfe3b');
   assert.equal(resolveProjectId('another-project'), 'another-project');
+  assert.equal(resolveProjectId(' another-project \n'), 'another-project');
   assert.throws(() => resolveProjectId(''), /--project/);
   assert.throws(() => resolveProjectId('  '), /--project/);
 
@@ -102,7 +104,6 @@ test('入力を受け付けられない場所では、本番の確認を待た�
 });
 
 test('確認できない場所で本番を指定したら、接続して操作を調べる前に止める', async () => {
-  // テストの標準入力は端末ではないので、--yes がなければ確認できない。
   let prepared = false;
   await assert.rejects(
     openSession(
@@ -111,8 +112,32 @@ test('確認できない場所で本番を指定したら、接続して操作�
         prepared = true;
         return { description: '', context: undefined };
       },
+      { isInteractive: false },
     ),
     /--yes/,
   );
   assert.equal(prepared, false);
+});
+
+/** 確認のプロンプトに `typed` を入力して、入力を終える。 */
+function confirmWithInput(typed: string): Promise<void> {
+  const input = new PassThrough();
+  input.end(typed);
+  return confirmProduction({
+    projectId: 'some-project',
+    action: 'x',
+    yes: false,
+    isInteractive: true,
+    input,
+    output: new PassThrough(),
+  });
+}
+
+test('本番の確認は、プロジェクト ID を入力したときだけ通る', async () => {
+  await assert.doesNotReject(confirmWithInput('some-project\n'));
+  await assert.rejects(confirmWithInput('other-project\n'), /一致しない/);
+});
+
+test('答えの前に入力が終わったら（Ctrl+D など）、待ち続けずに中止する', async () => {
+  await assert.rejects(confirmWithInput(''), /入力が終わった/);
 });

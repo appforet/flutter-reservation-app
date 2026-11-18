@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { Auth } from 'firebase-admin/auth';
 import {
+  type DocumentData,
   type DocumentReference,
   type Firestore,
   Timestamp,
@@ -123,9 +124,10 @@ export async function deleteAllAccounts(
  *
  * 初期値のメールアドレスを別のアカウントが使っていたら、そのアカウントを削除する。
  *
- * 途中のどこかで失敗したら（削除と作成の間にメールアドレスを取られた、一時的な通信のエラーなど）、
- * 少し待って削除からやり直す。それでも失敗したときは、アカウントがない状態で終わることがあるので、
- * そのことをエラーで伝える。
+ * アカウントを削除したあとで失敗したら（削除と作成の間にメールアドレスを取られた、
+ * 一時的な通信のエラーなど）、少し待って削除からやり直す。それでも失敗したときは、
+ * アカウントがない状態で終わるので、そのことをエラーで伝える。
+ * 最初の削除より前に失敗したとき（接続できないなど）は、何も変えていないので、やり直さない。
  *
  * @returns 削除した、デモ用スタッフ以外のアカウントの数。
  */
@@ -135,11 +137,14 @@ async function recreateDemoStaffAccount(
 ): Promise<number> {
   const { uid, email, password, displayName } = DEMO_STAFF;
   let deletedEmailHolders = 0;
+  // デモ用スタッフアカウントがない状態になったか（削除した、または最初からなかった）。
+  let isAccountAbsent = false;
   for (let attempt = 1; ; attempt++) {
     try {
       await ignoringAuthError('auth/user-not-found', () =>
         auth.deleteUser(uid),
       );
+      isAccountAbsent = true;
       const holder = await ignoringAuthError('auth/user-not-found', () =>
         auth.getUserByEmail(email),
       );
@@ -152,6 +157,11 @@ async function recreateDemoStaffAccount(
       await auth.createUser({ uid, email, password, displayName });
       return deletedEmailHolders;
     } catch (error) {
+      if (!isAccountAbsent) {
+        // まだ何も変えていない（接続できない、認証情報がないなど）。やり直しても直らないので、
+        // 元のエラーをそのまま伝える。
+        throw error;
+      }
       if (attempt === MAX_STAFF_ACCOUNT_ATTEMPTS) {
         const deletedNote =
           deletedEmailHolders > 0
@@ -159,7 +169,7 @@ async function recreateDemoStaffAccount(
             : 'ほかの';
         throw new Error(
           `デモ用スタッフアカウントの作り直しに ${MAX_STAFF_ACCOUNT_ATTEMPTS} 回続けて失敗したので、中止しました。` +
-            'デモ用スタッフアカウントがなく、スタッフとしてログインできない状態かもしれません。' +
+            '今はデモ用スタッフアカウントがなく、スタッフとしてログインできません。' +
             `${deletedNote}アカウントと店舗のデータには手を付けていません。原因を確かめて、もう一度実行してください。`,
           { cause: error },
         );
@@ -200,6 +210,11 @@ async function ignoringAuthError<T>(
  * 3. サンプル予約は「まだ存在しないこと」を条件に入れる（create）。訪問者の予約と同じ時間で
  *    ぶつかったら、少し待って 1. からやり直す。最後まで失敗しても、店舗は使える状態で終わる。
  *
+ * 訪問者の書き込みそのものは止めていない。1. で確かめたあとに書かれて、サンプル予約と
+ * ぶつからなかった予約や、スタッフによる設定の変更は、次のリセットまで残ることがある。
+ * 書き込みを止めるには、予約のルールが「リセット中」の印を見る形が要るので、
+ * 予約のルールを作る作業項目で扱う。
+ *
  * @returns 入れ直したサンプル予約の数。
  */
 async function resetStore(
@@ -230,19 +245,36 @@ async function resetStore(
   }
 }
 
-/** 初期データが持つドキュメント。リセットでは消さずに、初期値で上書きする。 */
-function settingsDocuments(store: DocumentReference): DocumentReference[] {
+/**
+ * 初期データが持つドキュメントと、その初期値。リセットでは消さずに、初期値で上書きする。
+ * 「残すドキュメント」と「書き込むドキュメント」の両方を、この一覧から決める。
+ */
+function initialSettings(
+  store: DocumentReference,
+): (readonly [DocumentReference, DocumentData])[] {
+  const { id: staffMemberId, ...staffMember } = STAFF_MEMBER;
   return [
-    store,
-    store.collection('members').doc(DEMO_STAFF.uid),
-    store.collection('settings').doc('businessHours'),
-    ...MENUS.map(({ id }) => store.collection('menus').doc(id)),
-    store.collection('staffMembers').doc(STAFF_MEMBER.id),
+    [store, STORE],
+    [store.collection('members').doc(DEMO_STAFF.uid), { role: 'staff' }],
+    [store.collection('settings').doc('businessHours'), BUSINESS_HOURS],
+    ...MENUS.map(
+      ({ id, ...menu }, index) =>
+        [
+          store.collection('menus').doc(id),
+          {
+            ...menu,
+            isPublished: true,
+            // 並び順（追加した順）が配列の順になるよう、1 分ずつずらす。
+            createdAt: Timestamp.fromDate(addMinutes(SEED_CREATED_AT, index)),
+          },
+        ] as const,
+    ),
+    [store.collection('staffMembers').doc(staffMemberId), staffMember],
   ];
 }
 
 /**
- * 店舗の下のドキュメントのうち、初期データが持つもの（{@link settingsDocuments}）以外を、
+ * 店舗の下のドキュメントのうち、初期データが持つもの（{@link initialSettings}）以外を、
  * 下にぶら下がるものごと消す。
  *
  * 削除は、ドキュメントを少しずつ調べながら進む。その途中で訪問者が予約と占有の記録を
@@ -256,18 +288,25 @@ async function deleteExtraDocuments(
   firestore: Firestore,
   store: DocumentReference,
 ): Promise<boolean> {
-  const kept = new Set(settingsDocuments(store).map((doc) => doc.path));
+  const kept = initialSettings(store).map(([doc]) => doc.path);
   for (let pass = 1; pass <= MAX_DELETE_PASSES; pass++) {
     const writer = firestore.bulkWriter();
-    let found = 0;
+    let deleted = 0;
+    writer.onWriteResult(() => {
+      deleted += 1;
+    });
     const visit = async (doc: DocumentReference): Promise<void> => {
       for (const collection of await doc.listCollections()) {
+        if (!kept.some((path) => path.startsWith(`${collection.path}/`))) {
+          // 残すドキュメントを持たないコレクション（予約・占有の記録・休業日など）は、まとめて消す。
+          await firestore.recursiveDelete(collection, writer);
+          continue;
+        }
         // 親のドキュメントがなく、下にだけデータが残っているものも見つかる。
         for (const child of await collection.listDocuments()) {
-          if (kept.has(child.path)) {
+          if (kept.includes(child.path)) {
             await visit(child);
           } else {
-            found += 1;
             await firestore.recursiveDelete(child, writer);
           }
         }
@@ -275,35 +314,22 @@ async function deleteExtraDocuments(
     };
     await visit(store);
     await writer.close();
-    if (found === 0) {
+    if (deleted === 0) {
       return true;
     }
   }
   return false;
 }
 
-/**
- * 初期データが持つドキュメント（{@link settingsDocuments}）を、初期値で上書きする。
- * ここで書くドキュメントを変えたときは、settingsDocuments も合わせる（テストで突き合わせている）。
- */
+/** 初期データが持つドキュメント（{@link initialSettings}）を、1 回の書き込みで初期値に上書きする。 */
 async function writeSettings(
   firestore: Firestore,
   store: DocumentReference,
 ): Promise<void> {
   const batch = firestore.batch();
-  batch.set(store, STORE);
-  batch.set(store.collection('members').doc(DEMO_STAFF.uid), { role: 'staff' });
-  batch.set(store.collection('settings').doc('businessHours'), BUSINESS_HOURS);
-  MENUS.forEach(({ id, ...menu }, index) => {
-    batch.set(store.collection('menus').doc(id), {
-      ...menu,
-      isPublished: true,
-      // 並び順（追加した順）が配列の順になるよう、1 分ずつずらす。
-      createdAt: Timestamp.fromDate(addMinutes(SEED_CREATED_AT, index)),
-    });
-  });
-  const { id: staffMemberId, ...staffMember } = STAFF_MEMBER;
-  batch.set(store.collection('staffMembers').doc(staffMemberId), staffMember);
+  for (const [doc, data] of initialSettings(store)) {
+    batch.set(doc, data);
+  }
   await batch.commit();
 }
 

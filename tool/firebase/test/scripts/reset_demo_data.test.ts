@@ -364,6 +364,30 @@ describe('初期データの投入・リセット', () => {
     assert.equal(signedIn.localId, DEMO_STAFF.uid);
   });
 
+  test('アカウントに触れる前の失敗（接続できないなど）は、やり直さずに、元のエラーをそのまま伝える', async () => {
+    await resetDemoData({ auth, firestore, now: NOW });
+    let attempts = 0;
+    const unreachableAuth = withOverrides(auth, {
+      deleteUser: async () => {
+        attempts += 1;
+        throw new Error('接続できない');
+      },
+    });
+
+    await assert.rejects(
+      resetDemoData({
+        auth: unreachableAuth,
+        firestore,
+        now: NOW,
+        retryDelayMs: 0,
+      }),
+      (error: Error) => error.message === '接続できない',
+    );
+
+    assert.equal(attempts, 1);
+    assert.equal((await auth.getUser(DEMO_STAFF.uid)).email, DEMO_STAFF.email);
+  });
+
   test('デモ用スタッフアカウントを作れないままなら、ほかのデータに手を付けずに、アカウントがないことを伝えて止まる', async () => {
     await resetDemoData({ auth, firestore, now: NOW });
     const initial = await dumpStore();

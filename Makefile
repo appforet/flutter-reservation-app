@@ -51,6 +51,12 @@ setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールの�
 node-modules:
 	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs
 	@if [ -n "$(FORCE_NPM_CI)" ] || [ "$$(cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json)" != "$$(cat $(NODE_MODULES_STAMP) 2>/dev/null)" ]; then \
+		if pgrep -f "$(FIREBASE_LOCAL) [e]mulators:start" > /dev/null; then \
+			echo "依存パッケージを入れ直す必要がありますが、エミュレータ（make emulators）が動いています。"; \
+			echo "入れ直すと、動いているエミュレータが使っているファイルが消えて、終了時のデータの保存に失敗することがあります。"; \
+			echo "エミュレータを止めてから、もう一度実行してください。"; \
+			exit 1; \
+		fi; \
 		echo "npm --prefix $(FIREBASE_TOOLS_DIR) ci"; \
 		npm --prefix $(FIREBASE_TOOLS_DIR) ci && cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json > $(NODE_MODULES_STAMP); \
 	fi
@@ -104,7 +110,7 @@ check-firebase: typecheck-node test-firebase ## ルールと開発者用のス�
 build-web: ## 本物の Firebase に接続する Web 版をビルドする（build/web）
 	$(FLUTTER) build web
 
-preview: build-web $(FIREBASE_CLI) ## Web 版を Hosting のプレビュー用 URL（7 日間有効）に公開する。公開中のデモは置き換えない
+preview: $(FIREBASE_CLI) build-web ## Web 版を Hosting のプレビュー用 URL（7 日間有効）に公開する。公開中のデモは置き換えない
 	$(FIREBASE) hosting:channel:deploy preview --expires 7d --project $(FIREBASE_PROJECT)
 
 preview-list: $(FIREBASE_CLI) ## 公開中のプレビュー用 URL と有効期限の一覧を表示する

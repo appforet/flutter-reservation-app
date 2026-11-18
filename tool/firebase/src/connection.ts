@@ -51,18 +51,20 @@ export interface Operation<T> {
  * 本番のときは、接続を返す前に必ず確認を済ませる（{@link confirmProduction}）。
  * 確認を各スクリプトが別に呼ぶ形にすると、呼び忘れても気づけないためである。
  *
+ * @param options.isInteractive 入力を受け付けられる端末かどうか（テストで指定する）。
  * @param prepare これから行う操作を決めて返す。操作を決めるのに読み取りが必要なとき
  *   （メールアドレスから UID を調べるなど）のために、接続を受け取る。ここでは書き込まない。
  */
 export async function openSession<T>(
   values: { target: string; project?: string | undefined; yes: boolean },
   prepare: (connection: Connection) => Operation<T> | Promise<Operation<T>>,
+  { isInteractive = process.stdin.isTTY === true }: { isInteractive?: boolean } = {},
 ): Promise<Session<T>> {
   const target = parseTarget(values.target);
   const projectId = resolveProjectId(values.project);
   if (target === 'production') {
     // 確認できない場所では必ず中止するので、本番に接続して読みにいく前に止める。
-    requireConfirmable({ projectId, yes: values.yes });
+    requireConfirmable({ projectId, yes: values.yes, isInteractive });
   }
   const connection = connect({ target, projectId });
   const { description, context } = await prepare(connection);
@@ -71,6 +73,7 @@ export async function openSession<T>(
       projectId,
       action: description,
       yes: values.yes,
+      isInteractive,
     });
   }
   return { ...connection, target, projectId, context };
@@ -87,10 +90,12 @@ export function resolveProjectId(project: string | undefined): string {
   if (project === undefined) {
     return defaultProjectId();
   }
-  if (project.trim() === '') {
+  // 前後の空白は取り除く。付いたままだと、確認で入力した値と一致しない。
+  const projectId = project.trim();
+  if (projectId === '') {
     throw new Error('--project の値が空です。プロジェクト ID を指定してください。');
   }
-  return project;
+  return projectId;
 }
 
 /** スクリプトの本体を実行する。失敗したらエラーを表示して、終了コードを 1 にする。 */
@@ -185,24 +190,37 @@ export async function confirmProduction({
   action,
   yes,
   isInteractive = process.stdin.isTTY === true,
+  input = process.stdin,
+  output = process.stdout,
 }: {
   projectId: string;
   action: string;
   yes: boolean;
   isInteractive?: boolean;
+  input?: NodeJS.ReadableStream;
+  output?: NodeJS.WritableStream;
 }): Promise<void> {
   requireConfirmable({ projectId, yes, isInteractive });
   if (yes) {
     return;
   }
-  const readline = createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
+  const readline = createInterface({ input, output });
   try {
-    const answer = await readline.question(
-      `本番（${projectId}）で次を行います: ${action}\n続けるには、プロジェクト ID を入力してください: `,
-    );
+    // 答えの前に入力が終わると（Ctrl+D など）、question() はいつまでも決着しない。
+    // そのままだと Node.js が説明なしに終了する（終了コード 13）ので、入力の終わりを中止として扱う。
+    const answer = await new Promise<string>((resolve, reject) => {
+      readline.once('close', () => {
+        // 最後の行と入力の終わりが同時に届いたときに、答えのほうを先に受け取れるよう、少し後に回す。
+        setImmediate(() => {
+          reject(new Error('入力が終わったので、中止しました。'));
+        });
+      });
+      readline
+        .question(
+          `本番（${projectId}）で次を行います: ${action}\n続けるには、プロジェクト ID を入力してください: `,
+        )
+        .then(resolve, reject);
+    });
     if (answer.trim() !== projectId) {
       throw new Error('プロジェクト ID が一致しないので、中止しました。');
     }
