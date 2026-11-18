@@ -163,6 +163,21 @@ describe('初期データの投入・リセット', () => {
       .collection('reservations')
       .orderBy('startAt')
       .get();
+    // 「これからの予約は 1 人 3 件まで」（要件 21）を超えないよう、お客さんは 2 人。
+    const countByCustomer = new Map<string, number>();
+    for (const doc of reservations.docs) {
+      const { customerUid, customerName } = doc.data();
+      const key = `${customerUid} ${customerName}`;
+      countByCustomer.set(key, (countByCustomer.get(key) ?? 0) + 1);
+    }
+    assert.deepEqual(
+      [...countByCustomer].sort(),
+      [
+        ['sample-customer-1 山田 花子', 2],
+        ['sample-customer-2 佐藤 健一', 2],
+      ],
+    );
+
     assert.deepEqual(
       reservations.docs.map((doc) => {
         const data = doc.data();
@@ -194,7 +209,6 @@ describe('初期データの投入・リセット', () => {
     for (const doc of reservations.docs) {
       const data = doc.data();
       assert.equal(data.status, 'booked');
-      assert.equal(data.customerName, '山田 花子');
       assert.equal(data.staffMemberId, staffMember.id);
       assert.ok(menuIds.includes(data.menuId));
       assert.ok(data.createdAt instanceof Timestamp);
@@ -689,20 +703,22 @@ function isReservationData(path: string): boolean {
  * サンプル予約を入れる直前（消すものがないことを確かめて、設定を上書きしたあと）に
  * `hook` を呼ぶ Firestore を返す。訪問者がその間に予約した状況を作るために使う。
  *
- * リセットは 1 回の試行で、設定の上書き・サンプル予約の順に 2 回の一括書き込み（batch）を作る。
+ * サンプル予約の書き込みは、「まだ存在しないこと」を条件にする（create を使う）一括書き込みで見分ける。
  */
 function beforeSampleReservations(hook: () => Promise<void>): Firestore {
-  let batches = 0;
   return withOverrides(firestore, {
     batch: () => {
       const batch = firestore.batch();
-      batches += 1;
-      if (batches % 2 === 1) {
-        return batch;
-      }
+      let hasCreate = false;
       return withOverrides(batch, {
+        create: (ref, data) => {
+          hasCreate = true;
+          return batch.create(ref, data);
+        },
         commit: async () => {
-          await hook();
+          if (hasCreate) {
+            await hook();
+          }
           return batch.commit();
         },
       });

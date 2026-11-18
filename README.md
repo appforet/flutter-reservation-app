@@ -54,8 +54,8 @@ make setup-node
 `make emulators`・`make seed`・`make test-firebase` など、Node.js の依存パッケージを使う Makefile のコマンドは、実行のたびに次の 2 つを確かめます。そのため、ふだんは `make setup-node` を実行する必要はありません。
 
 - Node.js の版。合わないときは、エラーで止まります（`tool/firebase/check_node_version.cjs`）。
-- 入れ直しが必要なのに `make emulators` が動いているときは、入れ直さずに止まります（動いているエミュレータのファイルを消さないためです）。
 - 入れてある依存パッケージが、今の `package-lock.json` のものか。違うときと、まだ入っていないときだけ、自動で入れ直します（中身で比べるので、ブランチを切り替えて戻っただけでは入れ直しません）。
+  - 入れ直しが必要なのに、この作業フォルダのエミュレータ（`make emulators` や `make test-firebase`）が動いているときは、入れ直さずに止まります。動いているエミュレータのファイルを消さないためです。
 
 Flutter だけの作業（`make setup`・`make check`）には、Node.js は要りません。
 

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   applyTarget,
   confirmProduction,
+  describeError,
   openSession,
   parseTarget,
   resolveProjectId,
@@ -140,4 +141,25 @@ test('本番の確認は、プロジェクト ID を入力したときだけ通�
 
 test('答えの前に入力が終わったら（Ctrl+D など）、待ち続けずに中止する', async () => {
   await assert.rejects(confirmWithInput(''), /入力が終わった/);
+});
+
+test('エラーは、メッセージと原因だけを出す。接続できないときは、エミュレータの起動を案内する', () => {
+  const plain = describeError(new Error('--project の値が空です。'), false);
+  assert.match(plain, /^エラー: --project の値が空です。/);
+  assert.doesNotMatch(plain, /\n\s+at /);
+  assert.doesNotMatch(plain, /make emulators/);
+
+  const refused = describeError(
+    new Error('Error while making request: connect ECONNREFUSED 127.0.0.1:9099.'),
+    false,
+  );
+  assert.match(refused, /make emulators/);
+
+  const wrapped = describeError(
+    new Error('作り直しに失敗した', { cause: new Error('元のエラー') }),
+    false,
+  );
+  assert.match(wrapped, /原因: 元のエラー/);
+
+  assert.match(describeError(new Error('x'), true), /\n\s+at /);
 });

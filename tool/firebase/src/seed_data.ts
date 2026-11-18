@@ -113,11 +113,12 @@ export const STAFF_MEMBER: SeedStaffMember = {
   isActive: true,
 };
 
-/** サンプル予約の架空のお客さん。`uid` は Auth に存在しない固定の値。 */
-export const SAMPLE_CUSTOMER = {
-  uid: 'sample-customer',
-  name: '山田 花子',
-} as const;
+/**
+ * サンプル予約の架空のお客さん。`uid` は Auth に存在しない固定の値。
+ * 「これからの予約は 1 人 3 件まで」（要件 21）を超えないよう、2 人に分ける。
+ */
+const SAMPLE_CUSTOMER_YAMADA = { uid: 'sample-customer-1', name: '山田 花子' };
+const SAMPLE_CUSTOMER_SATO = { uid: 'sample-customer-2', name: '佐藤 健一' };
 
 /**
  * 初期データの `createdAt` に使う固定の時刻。
@@ -130,11 +131,12 @@ const SAMPLE_PLAN: readonly {
   dayIndex: number;
   time: TimeOfDay;
   menu: SeedMenu;
+  customer: { uid: string; name: string };
 }[] = [
-  { dayIndex: 0, time: '10:00', menu: ZENSHIN_60 },
-  { dayIndex: 0, time: '14:00', menu: KATA_KUBI_30 },
-  { dayIndex: 1, time: '11:00', menu: ZENSHIN_90 },
-  { dayIndex: 2, time: '15:30', menu: ZENSHIN_60 },
+  { dayIndex: 0, time: '10:00', menu: ZENSHIN_60, customer: SAMPLE_CUSTOMER_YAMADA },
+  { dayIndex: 0, time: '14:00', menu: KATA_KUBI_30, customer: SAMPLE_CUSTOMER_SATO },
+  { dayIndex: 1, time: '11:00', menu: ZENSHIN_90, customer: SAMPLE_CUSTOMER_SATO },
+  { dayIndex: 2, time: '15:30', menu: ZENSHIN_60, customer: SAMPLE_CUSTOMER_YAMADA },
 ];
 
 /** 翌日以降の営業する日（日本時間 0:00）を、近い順に `count` 日ぶん返す。 */
@@ -158,7 +160,7 @@ function upcomingOpenDays(now: Date, count: number): Date[] {
 export function buildSampleReservations(now: Date): SampleReservation[] {
   const dayCount = Math.max(...SAMPLE_PLAN.map((plan) => plan.dayIndex)) + 1;
   const days = upcomingOpenDays(now, dayCount);
-  return SAMPLE_PLAN.map(({ dayIndex, time, menu }, index) => {
+  return SAMPLE_PLAN.map(({ dayIndex, time, menu, customer }, index) => {
     const day = days[dayIndex];
     if (!day) {
       throw new Error(`サンプル予約を入れる日がありません: ${dayIndex}`);
@@ -167,8 +169,8 @@ export function buildSampleReservations(now: Date): SampleReservation[] {
     return {
       id: `sample-${index + 1}`,
       data: {
-        customerUid: SAMPLE_CUSTOMER.uid,
-        customerName: SAMPLE_CUSTOMER.name,
+        customerUid: customer.uid,
+        customerName: customer.name,
         staffMemberId: STAFF_MEMBER.id,
         menuId: menu.id,
         menuName: menu.name,

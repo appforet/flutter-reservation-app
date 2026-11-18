@@ -236,6 +236,22 @@ describe('書けるデータの項目と大きさの制限', () => {
     await assertSucceeds(write({ displayName: '⠁', isActive: true }));
   });
 
+  test('表示を崩す文字（改行・タブ・文字の並びの向きを変える文字）を含む文字列を書けない', async () => {
+    for (const text of [
+      '副\n院長',
+      '\n'.repeat(29) + 'a',
+      '副\t院長',
+      '副院長\r',
+      '\u202E副院長',
+      '副\u2066院長\u2069',
+      '副\u200F院長',
+    ]) {
+      await assertFails(write({ displayName: text, isActive: true }));
+    }
+    // 空白（半角・全角）は、見える文字と一緒なら書ける。
+    await assertSucceeds(write({ displayName: '副 院長　補佐', isActive: true }));
+  });
+
   test('型の違うデータを書けない', async () => {
     await assertFails(write({ displayName: 123, isActive: true }));
     await assertFails(write({ displayName: '副院長', isActive: 'true' }));

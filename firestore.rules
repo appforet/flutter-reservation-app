@@ -47,10 +47,23 @@ service cloud.firestore {
     // アプリの入力チェックも String.length でそろえる（エミュレータで確認。本番では未確認）。
     //
     // 空白と、見えない文字だけのものは空として扱う（blankPattern）。
+    // 名前などの 1 行の文字列に使う。表示を崩す文字（改行・タブなどの制御文字、文字の並びの向きを
+    // 変える文字）は、1 つでも含んでいたら書けない（disruptivePattern）。
+    //
+    // アプリの入力チェックを作るときは、ここと同じ条件にする。アプリのほうが緩いと、
+    // 画面では通るのに保存が拒否されて、原因の分からないエラーになる。
     function isText(value, maxLength) {
       return value is string
         && value.size() <= maxLength
-        && !value.matches(blankPattern());
+        && !value.matches(blankPattern())
+        && !value.matches(disruptivePattern());
+    }
+
+    // 「表示を崩す文字を 1 つでも含む」文字列に一致する正規表現。
+    // - 制御文字（Cc。改行・タブを含む）
+    // - 文字の並びの向きを変える文字（U+061C・U+200E・U+200F・U+202A〜U+202E・U+2066〜U+2069）
+    function disruptivePattern() {
+      return '(?s).*[\\p{Cc}\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}].*';
     }
 
     // 「空に見える文字だけ」の文字列に一致する正規表現。弾くのは次のもので、ここで打ち切る。

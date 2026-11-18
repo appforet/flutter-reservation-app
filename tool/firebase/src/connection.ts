@@ -103,9 +103,36 @@ export async function runScript(main: () => Promise<void>): Promise<void> {
   try {
     await main();
   } catch (error) {
-    console.error(error);
+    console.error(describeError(error, process.env.DEBUG !== undefined));
     process.exitCode = 1;
   }
+}
+
+/**
+ * エラーを、スクリプトを実行した人に見せる文章にする。
+ *
+ * 入力の誤りや確認の中止など、読めば対処が分かるものが多いので、ふだんはメッセージだけを出す。
+ * 呼び出しの履歴（スタックトレース）は、`verbose` のときだけ付ける。
+ */
+export function describeError(error: unknown, verbose: boolean): string {
+  if (!(error instanceof Error)) {
+    return `エラー: ${String(error)}`;
+  }
+  const lines = [`エラー: ${error.message}`];
+  if (error.cause instanceof Error) {
+    lines.push(`原因: ${error.cause.message}`);
+  }
+  if (/ECONNREFUSED/.test(`${error.message} ${String(error.cause ?? '')}`)) {
+    lines.push(
+      '接続できませんでした。エミュレータに実行するときは、先に別のターミナルで make emulators を起動してください。',
+    );
+  }
+  lines.push(
+    verbose
+      ? (error.stack ?? '')
+      : '（呼び出しの履歴も見るには、環境変数 DEBUG=1 を付けて実行してください）',
+  );
+  return lines.join('\n');
 }
 
 /** `.firebaserc` の既定のプロジェクト。アプリ（firebase_options.dart）の接続先と同じ。 */
