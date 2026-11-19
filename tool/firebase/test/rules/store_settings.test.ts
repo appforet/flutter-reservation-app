@@ -31,8 +31,10 @@ const HOURS_PATH = `${STORE_PATH}/settings/businessHours`;
  * 日本時間の今日から [days] 日後の日付（yyyy-MM-dd）。ルールは本物の現在時刻
  * （request.time）で過去の日付を判定するので、テストの日付も今日から求める。
  */
-function jstDate(days: number): string {
-  const jstNow = new Date(Date.now() + JST_OFFSET_MINUTES * 60 * 1000);
+function jstDate(days: number, { hoursAgo = 0 } = {}): string {
+  const jstNow = new Date(
+    Date.now() + (JST_OFFSET_MINUTES - hoursAgo * 60) * 60 * 1000,
+  );
   jstNow.setUTCDate(jstNow.getUTCDate() + days);
   return jstNow.toISOString().slice(0, 10);
 }
@@ -334,13 +336,36 @@ describe('休業日（dateOverrides）', () => {
     await assertFails(setDoc(doc(db, CLOSED_DAY_PATH), { date: CLOSED_DAY }));
   });
 
-  test('日本時間の今日は追加できる。昨日（過去の日付）は追加できない', async () => {
+  test('日本時間の今日は追加できる。過去の日付は追加できない（今日は 1 時間前の時刻の日付で決める）', async () => {
     const db = staffDb();
+    // ルールの「今日」は、1 時間前の時刻の日付（0:00〜1:00 は前日）。
+    const ruleToday = jstDate(0, { hoursAgo: 1 });
+    const ruleYesterday = jstDate(-1, { hoursAgo: 1 });
     await assertSucceeds(
       setDoc(doc(db, closedDayPath(jstDate(0))), closedDay(jstDate(0))),
     );
+    await assertSucceeds(
+      setDoc(doc(db, closedDayPath(ruleToday)), closedDay(ruleToday)),
+    );
     await assertFails(
-      setDoc(doc(db, closedDayPath(jstDate(-1))), closedDay(jstDate(-1))),
+      setDoc(doc(db, closedDayPath(ruleYesterday)), closedDay(ruleYesterday)),
+    );
+    await assertFails(
+      setDoc(doc(db, closedDayPath(jstDate(-2))), closedDay(jstDate(-2))),
+    );
+  });
+
+  test('「今日」の余裕は 1 時間だけで、昨日は日本時間の 1:00 を過ぎると追加できない', async () => {
+    // 日本時間の 1:00 より後に実行したときだけ確かめられる（0:00〜1:00 は余裕の内側なので通る）。
+    const jstHour = new Date(
+      Date.now() + JST_OFFSET_MINUTES * 60 * 1000,
+    ).getUTCHours();
+    if (jstHour < 1) return;
+    await assertFails(
+      setDoc(
+        doc(staffDb(), closedDayPath(jstDate(-1))),
+        closedDay(jstDate(-1)),
+      ),
     );
   });
 
