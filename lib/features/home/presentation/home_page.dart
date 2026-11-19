@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
@@ -67,7 +69,8 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage> with SingleNavigation {
+class _HomePageState extends ConsumerState<HomePage>
+    with SingleNavigation, DayChangeTimer {
   /// 「予約する」タブのメニュー選択に進む（#33 要件 4）。下部タブの「予約する」と
   /// 同じく、予約の流れはメニュー選択からやり直す（要件 29）。
   void _startReservation() => navigateOnce(() {
@@ -89,6 +92,13 @@ class _HomePageState extends ConsumerState<HomePage> with SingleNavigation {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // 開いたまま日付が変わったら、休業日の範囲（今日〜30 日後）を求め直す
+    // （#33 要件 10。昨日の休業日を出し続けない）。
+    callOnDayChange(
+      today: ref.watch(homeClosedDaysRangeProvider).from,
+      now: ref.read(clockProvider).now(),
+      onDayChange: () => ref.invalidate(homeClosedDaysRangeProvider),
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.homeTitle),

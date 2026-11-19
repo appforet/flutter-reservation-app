@@ -35,6 +35,7 @@ Future<AppHarness> _openHome(
   WidgetTester tester, {
   FakeMenuRepository? menus,
   FakeStoreSettingsRepository? storeSettings,
+  DateTime? now,
   bool settle = true,
 }) async {
   final app = await AppHarness.pump(
@@ -42,6 +43,7 @@ Future<AppHarness> _openHome(
     auth: FakeAuthRepository(signedInUser: _customer),
     menus: menus,
     storeSettings: storeSettings,
+    now: now,
     settle: settle,
   );
   if (!settle) {
@@ -400,6 +402,33 @@ void main() {
   });
 
   group('開いている間の変更', () {
+    testWidgets('開いたまま日付が変わると、休業日の範囲を求め直す（昨日の休業日を出し続けない）', (
+      tester,
+    ) async {
+      // 日本時間 2026-11-12 23:50。範囲は 12 日〜12 月 12 日。
+      final app = await _openHome(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_today, _nov25, _dec13},
+        ),
+        now: DateTime.utc(2026, 11, 12, 14, 50),
+      );
+      expect(_closedDayTexts(tester), [
+        '11月12日（木）はお休みです',
+        '11月25日（水）はお休みです',
+      ]);
+
+      // 日本時間 11-13 0:00 を過ぎた。範囲は 13 日〜12 月 13 日になる。
+      app.clock.current = DateTime.utc(2026, 11, 12, 15, 0, 1);
+      await tester.pump(const Duration(minutes: 10));
+      await tester.pumpAndSettle();
+
+      expect(_closedDayTexts(tester), [
+        '11月25日（水）はお休みです',
+        '12月13日（日）はお休みです',
+      ]);
+    });
+
     testWidgets('メニューが変わると、表示も変わる', (tester) async {
       final menus = FakeMenuRepository();
       await _openHome(tester, menus: menus);

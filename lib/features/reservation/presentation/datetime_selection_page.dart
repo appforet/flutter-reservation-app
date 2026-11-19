@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -12,7 +13,6 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/week_grid.dart';
@@ -52,38 +52,12 @@ class DatetimeSelectionPage extends ConsumerStatefulWidget {
 }
 
 class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
-    with SingleNavigation {
+    with SingleNavigation, DayChangeTimer {
   /// 表に出している週の最初の日。`null` なら、まだ決めていない。
   ///
   /// 週（[BookingWeek]）そのものではなく日付で持つ。開いたまま日付が変わって
   /// 予約できる期間が求め直されたときに、新しい期間で週を決め直すため。
   JstDate? _weekStart;
-
-  /// 日本時間の次の日の 0:00 に、予約できる期間を求め直させるタイマー。
-  Timer? _dayChange;
-
-  /// [_dayChange] を、どの期間のために仕掛けたか。
-  BookingPeriod? _dayChangeFor;
-
-  /// 開いたまま日付が変わったら、予約できる期間を求め直す（要件 18。当日になった
-  /// 日を ○ のまま残さない）。タイマーは画面が持ち、画面を閉じたら止める。
-  void _watchDayChange(BookingPeriod period) {
-    if (_dayChangeFor == period) return;
-    _dayChange?.cancel();
-    _dayChangeFor = period;
-    final now = ref.read(clockProvider).now();
-    final nextDay = period.today.addDays(1).at(const JstTime(0, 0));
-    _dayChange = Timer(
-      nextDay.difference(now),
-      () => ref.invalidate(bookingPeriodProvider),
-    );
-  }
-
-  @override
-  void dispose() {
-    _dayChange?.cancel();
-    super.dispose();
-  }
 
   void _select(JstDate date, JstTime time) => navigateOnce(() {
     ref.read(reservationFlowProvider.notifier).selectStartAt(date.at(time));
@@ -96,7 +70,13 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     final draft = ref.watch(reservationFlowProvider);
     final menu = draft.menu;
     final period = ref.watch(bookingPeriodProvider);
-    _watchDayChange(period);
+    // 開いたまま日付が変わったら、予約できる期間を求め直す（要件 18。当日になった
+    // 日を ○ のまま残さない）。
+    callOnDayChange(
+      today: period.today,
+      now: ref.read(clockProvider).now(),
+      onDayChange: () => ref.invalidate(bookingPeriodProvider),
+    );
     final week = BookingWeek.containing(
       period,
       _weekStart ??=

@@ -12,7 +12,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'home_providers.g.dart';
 
 /// ホームに出す休業日の範囲（今日〜今日の 30 日後）。今日は時計から得る
-/// （#33 技術的な決定 6）。ホームが開いている間は同じ値を使う。
+/// （#33 技術的な決定 6）。ホームが開いている間は同じ値を使い、開いたまま
+/// 日本時間の日付が変わったときは、ホームの画面がこれを読み直させる。
 @riverpod
 UpcomingClosedDays homeClosedDaysRange(Ref ref) =>
     UpcomingClosedDays.at(ref.watch(clockProvider).now());
