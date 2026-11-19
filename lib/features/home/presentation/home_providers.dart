@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/store/store_id.dart';
@@ -43,22 +44,10 @@ typedef HomeHours = ({BusinessHours hours, List<JstDate> closedDays});
 AsyncValue<HomeHours> homeHours(Ref ref) {
   final hours = ref.watch(businessHoursProvider);
   final closedDays = ref.watch(homeClosedDaysProvider);
-  for (final value in <AsyncValue<Object?>>[hours, closedDays]) {
-    // 再試行で読み直している間は、失敗ではなく読み込み中として扱う。
-    if (value.hasError && !value.isLoading) {
-      return AsyncError(value.error!, value.stackTrace ?? StackTrace.empty);
-    }
-  }
-  if (!hours.hasValue ||
-      !closedDays.hasValue ||
-      hours.isLoading ||
-      closedDays.isLoading) {
-    return const AsyncLoading();
-  }
-  return AsyncData((
-    hours: hours.requireValue,
-    closedDays: closedDays.requireValue,
-  ));
+  return combineAsync(
+    [hours, closedDays],
+    () => (hours: hours.requireValue, closedDays: closedDays.requireValue),
+  );
 }
 
 /// ホームの営業時間の部分を読み直す（「再試行」）。
