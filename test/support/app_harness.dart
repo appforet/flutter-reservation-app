@@ -38,6 +38,7 @@ class AppHarness {
     required this.container,
     required this.auth,
     required this.members,
+    required this.logger,
     required this.menus,
     required this.storeSettings,
     required this.availability,
@@ -49,6 +50,7 @@ class AppHarness {
   final ProviderContainer container;
   final FakeAuthRepository auth;
   final FakeMemberRepository members;
+  final RecordingLogger logger;
   final FakeMenuRepository menus;
   final FakeStoreSettingsRepository storeSettings;
   final FakeAvailabilityRepository availability;
@@ -87,6 +89,7 @@ class AppHarness {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     }
+    final logger = RecordingLogger();
     final container = ProviderContainer.test(
       overrides: [
         authRepositoryProvider.overrideWithValue(authRepository),
@@ -104,7 +107,7 @@ class AppHarness {
           AppEnvironment(useEmulator: useEmulator),
         ),
         randomProvider.overrideWithValue(random ?? SequenceRandom([0])),
-        appLoggerProvider.overrideWithValue(RecordingLogger()),
+        appLoggerProvider.overrideWithValue(logger),
       ],
     );
     await tester.pumpWidget(
@@ -116,6 +119,7 @@ class AppHarness {
       container: container,
       auth: authRepository,
       members: memberRepository,
+      logger: logger,
       menus: menuRepository,
       storeSettings: storeSettingsRepository,
       availability: availabilityRepository,

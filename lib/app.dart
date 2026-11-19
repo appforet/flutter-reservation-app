@@ -6,6 +6,7 @@ import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/demo_staff_notice.dart';
+import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// アプリの根元のウィジェット。
@@ -45,32 +46,115 @@ class _SessionGate extends ConsumerWidget {
         key: SessionGateKeys.loading,
         body: Center(child: CircularProgressIndicator()),
       ),
-      SessionFailed() => Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 16,
-            children: [
-              Text(AppLocalizations.of(context).loadFailed),
-              OutlinedButton(
-                key: SessionGateKeys.retry,
-                // 失敗はログイン状態と役割のどちらからも来るので、両方を読み直す。
-                onPressed: () => ref
-                  ..invalidate(authUserProvider)
-                  ..invalidate(userRoleProvider),
-                child: Text(AppLocalizations.of(context).retry),
-              ),
-            ],
-          ),
-        ),
-      ),
+      SessionFailed() => const _SessionFailedNavigator(),
       SignedOut() || SignedIn() => DemoStaffNoticeFrame(child: child),
     };
   }
 }
 
-/// テストから、進行表示と再試行のボタンを見分けるための Key。
+/// 読み込めなかったときの画面を包むナビゲータ。
+///
+/// この画面はナビゲータ（Router）より上にあるので、ログアウトの確認のダイアログを
+/// 出せるよう、この画面だけのナビゲータを置く。Router がないと端末の戻る（Android）を
+/// 誰も受け取らないので、ここで受け取って確認を閉じる。
+class _SessionFailedNavigator extends StatefulWidget {
+  const _SessionFailedNavigator();
+
+  @override
+  State<_SessionFailedNavigator> createState() =>
+      _SessionFailedNavigatorState();
+}
+
+class _SessionFailedNavigatorState extends State<_SessionFailedNavigator>
+    with WidgetsBindingObserver {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 確認を出していれば閉じる。出していなければ受け取らず、いつもどおりアプリを閉じる。
+  @override
+  Future<bool> didPopRoute() async {
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null || !navigator.canPop()) return false;
+    return navigator.maybePop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Navigator(
+      key: _navigatorKey,
+      pages: const [MaterialPage<void>(child: _SessionFailedView())],
+      onDidRemovePage: (_) {},
+    );
+  }
+}
+
+/// 役割（またはログイン状態）を読み込めなかったときの画面（要件 58）。
+class _SessionFailedView extends ConsumerStatefulWidget {
+  const _SessionFailedView();
+
+  @override
+  ConsumerState<_SessionFailedView> createState() => _SessionFailedViewState();
+}
+
+class _SessionFailedViewState extends ConsumerState<_SessionFailedView> {
+  /// ログアウトの途中か。途中は「ログアウト」を押せないようにして、2 回ログアウトしない。
+  var _loggingOut = false;
+
+  Future<void> _logout() async {
+    setState(() => _loggingOut = true);
+    try {
+      await logout(context, ref);
+    } finally {
+      // ログアウトできたときは、振り分けでこの画面がなくなっている。
+      if (mounted) setState(() => _loggingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            Text(l10n.loadFailed),
+            OutlinedButton(
+              key: SessionGateKeys.retry,
+              // 失敗はログイン状態と役割のどちらからも来るので、両方を読み直す。
+              onPressed: () => ref
+                ..invalidate(authUserProvider)
+                ..invalidate(userRoleProvider),
+              child: Text(l10n.retry),
+            ),
+            // 読み直しても失敗が続くときに、別のアカウントでやり直せるようにする。
+            TextButton(
+              key: SessionGateKeys.logout,
+              onPressed: _loggingOut ? null : _logout,
+              child: Text(l10n.logout),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// テストから、進行表示と失敗の画面のボタンを見分けるための Key。
 abstract final class SessionGateKeys {
   static const loading = Key('session.loading');
   static const retry = Key('session.retry');
+  static const logout = Key('session.logout');
 }

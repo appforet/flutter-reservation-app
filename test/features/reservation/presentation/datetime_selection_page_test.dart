@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -17,7 +16,6 @@ import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
-import '../../../support/recording_logger.dart';
 
 const _customer = AuthUser(uid: 'c1', isAnonymous: true, displayName: 'ゲスト');
 
@@ -194,7 +192,6 @@ void main() {
       tester,
     ) async {
       final app = await _openDatetime(tester);
-      final logger = app.container.read(appLoggerProvider) as RecordingLogger;
 
       app.urlOpener.result = false;
       await app.tap(DatetimeSelectionKeys.phoneLink);
@@ -202,7 +199,7 @@ void main() {
       await app.tap(DatetimeSelectionKeys.phoneLink);
 
       expect(tester.takeException(), isNull);
-      expect(logger.errors, hasLength(2));
+      expect(app.logger.errors, hasLength(2));
       expect(app.location, '/reserve/datetime');
     });
   });
