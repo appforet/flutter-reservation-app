@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -145,5 +146,20 @@ void main() {
 
     expect(app.location, '/reserve/datetime');
     expect(find.text('肩・首集中ケア'), findsOneWidget);
+  });
+
+  testWidgets('日時選択から「予約する」タブでメニュー選択に戻ったあとも、カードで先へ進める', (
+    tester,
+  ) async {
+    final app = await _openMenuSelection(tester);
+    await app.tap(MenuSelectionKeys.card('kata-kubi-30'));
+    expect(app.location, '/reserve/datetime');
+
+    // 「予約する」タブでは、メニュー選択の画面は作り直されずに残る。
+    await app.tap(AppTabKeys.customerReserve);
+    expect(app.location, '/reserve');
+
+    await app.tap(MenuSelectionKeys.card('kata-kubi-30'));
+    expect(app.location, '/reserve/datetime');
   });
 }

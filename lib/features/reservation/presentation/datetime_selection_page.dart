@@ -10,6 +10,7 @@ import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/url/url_opener.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/domain/booking_period.dart';
@@ -51,15 +52,13 @@ class DatetimeSelectionPage extends ConsumerStatefulWidget {
       _DatetimeSelectionPageState();
 }
 
-class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage> {
+class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
+    with SingleNavigation {
   /// 表に出している週の最初の日。`null` なら、まだ決めていない。
   ///
   /// 週（[BookingWeek]）そのものではなく日付で持つ。開いたまま日付が変わって
   /// 予約できる期間が求め直されたときに、新しい期間で週を決め直すため。
   JstDate? _weekStart;
-
-  /// 内容の確認を開いている間は `true`。二度押しで画面を 2 枚積まないため。
-  bool _opening = false;
 
   /// 日本時間の次の日の 0:00 に、予約できる期間を求め直させるタイマー。
   Timer? _dayChange;
@@ -87,17 +86,10 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage> {
     super.dispose();
   }
 
-  Future<void> _select(JstDate date, JstTime time) async {
-    if (_opening) return;
-    _opening = true;
+  void _select(JstDate date, JstTime time) => navigateOnce(() {
     ref.read(reservationFlowProvider.notifier).selectStartAt(date.at(time));
-    try {
-      // 戻ってくるまで（push の Future が終わるまで）、次の操作を受け付けない。
-      await context.push(AppRoutes.reserveConfirm);
-    } finally {
-      if (mounted) _opening = false;
-    }
-  }
+    unawaited(context.push(AppRoutes.reserveConfirm));
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +126,7 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage> {
                   week: week,
                   onWeekChanged: (week) =>
                       setState(() => _weekStart = week.dates.first),
-                  onSelect: (date, time) => unawaited(_select(date, time)),
+                  onSelect: _select,
                 ),
               ),
             ),

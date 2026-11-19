@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
@@ -58,22 +59,12 @@ class _MenuList extends ConsumerStatefulWidget {
   ConsumerState<_MenuList> createState() => _MenuListState();
 }
 
-class _MenuListState extends ConsumerState<_MenuList> {
-  /// 日時選択を開いている間は `true`。二度押しで画面を 2 枚積まないため。
-  bool _opening = false;
-
-  Future<void> _open(Menu menu) async {
-    if (_opening) return;
-    _opening = true;
+class _MenuListState extends ConsumerState<_MenuList> with SingleNavigation {
+  void _open(Menu menu) => navigateOnce(() {
     ref.read(reservationFlowProvider.notifier).selectMenu(menu);
-    try {
-      // 積み重ねて開き、日時選択の「戻る」でメニュー選択に戻れるようにする。
-      // 戻ってくるまで（push の Future が終わるまで）、次の操作を受け付けない。
-      await context.push(AppRoutes.reserveDatetime);
-    } finally {
-      if (mounted) _opening = false;
-    }
-  }
+    // 積み重ねて開き、日時選択の「戻る」でメニュー選択に戻れるようにする。
+    unawaited(context.push(AppRoutes.reserveDatetime));
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +94,7 @@ class _MenuListState extends ConsumerState<_MenuList> {
             padding: const EdgeInsets.only(bottom: 12),
             child: _MenuCard(
               menu: menu,
-              onTap: () => unawaited(_open(menu)),
+              onTap: () => _open(menu),
             ),
           ),
       ],
