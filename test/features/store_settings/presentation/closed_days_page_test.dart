@@ -1,0 +1,376 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
+
+import '../../../support/app_harness.dart';
+import '../../../support/fake_auth_repository.dart';
+import '../../../support/fake_store_settings_repository.dart';
+import '../../../support/fixed_clock.dart';
+
+const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
+
+// 既定の今日は 2026-11-12（木）。
+const _today = JstDate(2026, 11, 12);
+const _nov25 = JstDate(2026, 11, 25);
+const _dec30 = JstDate(2026, 12, 30);
+
+/// スタッフでログインして、休業日の画面を開く。
+Future<AppHarness> _openClosedDays(
+  WidgetTester tester, {
+  FakeStoreSettingsRepository? storeSettings,
+  bool settle = true,
+}) async {
+  final app = await AppHarness.pump(
+    tester,
+    auth: FakeAuthRepository(signedInUser: _staff),
+    storeSettings: storeSettings,
+  );
+  app.router.go(AppRoutes.staffClosedDays);
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+  return app;
+}
+
+bool _enabled(WidgetTester tester, Key key) {
+  final widget = tester.widget(find.byKey(key));
+  return switch (widget) {
+    ButtonStyleButton(:final onPressed) => onPressed != null,
+    IconButton(:final onPressed) => onPressed != null,
+    _ => throw StateError('ボタンではありません: $widget'),
+  };
+}
+
+/// 一覧の行の文言を、上から順に並べる。
+List<String> _rowLabels(WidgetTester tester) => tester
+    .widgetList<Text>(
+      find.descendant(
+        of: find.byKey(ClosedDaysKeys.list),
+        matching: find.byType(Text),
+      ),
+    )
+    .map((text) => text.data!)
+    .toList();
+
+/// 日付の選択で [day] 日を選んで「OK」を押す。
+///
+/// [settle] が `false` のときは、進行表示が回り続けるので、閉じる動きだけを待つ。
+Future<void> _pickDay(
+  WidgetTester tester,
+  int day, {
+  bool settle = true,
+}) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(DatePickerDialog),
+      matching: find.text('$day'),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+}
+
+void main() {
+  group('表示', () {
+    testWidgets('見出し「休業日」と「休業日を追加」、今日以降の休業日を早い順に出す', (tester) async {
+      await _openClosedDays(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_dec30, _nov25, _today, _today.addDays(-1)},
+        ),
+      );
+
+      expect(find.widgetWithText(AppBar, '休業日'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(ClosedDaysKeys.add),
+          matching: find.text('休業日を追加'),
+        ),
+        findsOneWidget,
+      );
+      // 過ぎた休業日（昨日）は出さない。
+      expect(_rowLabels(tester), [
+        '2026年11月12日（木）',
+        '2026年11月25日（水）',
+        '2026年12月30日（水）',
+      ]);
+      expect(find.byKey(ClosedDaysKeys.remove(_nov25)), findsOneWidget);
+    });
+
+    testWidgets('削除のボタンには「○を削除」の説明（読み上げ）が付く', (tester) async {
+      await _openClosedDays(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(closedDates: {_nov25}),
+      );
+
+      expect(find.byTooltip('2026年11月25日（水）を削除'), findsOneWidget);
+    });
+
+    testWidgets('休業日がない（空）ときは、一覧に何も出さず、追加できる', (tester) async {
+      await _openClosedDays(tester);
+
+      expect(find.byKey(ClosedDaysKeys.list), findsOneWidget);
+      expect(_rowLabels(tester), isEmpty);
+      expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
+    });
+
+    testWidgets('読み込み中は、一覧の部分に進行表示を出す', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.closed.hold = true;
+      await _openClosedDays(
+        tester,
+        storeSettings: storeSettings,
+        settle: false,
+      );
+
+      expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
+      expect(find.byKey(ClosedDaysKeys.list), findsNothing);
+    });
+
+    testWidgets('読み込みに失敗したら「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25});
+      storeSettings.closed.error = StateError('読めない');
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      expect(find.text('読み込めませんでした'), findsOneWidget);
+      expect(find.byKey(ClosedDaysKeys.list), findsNothing);
+
+      storeSettings.closed.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+
+      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+    });
+  });
+
+  group('追加', () {
+    testWidgets('日付を選ぶと休業日に追加され、元の画面のまま「保存しました」が出る', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.add);
+      await _pickDay(tester, 25);
+
+      expect(storeSettings.writes, ['addClosedDate:2026-11-25']);
+      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+      expect(
+        find.descendant(
+          of: find.byKey(WriteFeedbackKeys.succeeded),
+          matching: find.text('保存しました'),
+          matchRoot: true,
+        ),
+        findsOneWidget,
+      );
+      expect(app.location, AppRoutes.staffClosedDays);
+    });
+
+    testWidgets('日付の選択は今日から始まり、過去の日付は選べない', (tester) async {
+      final app = await _openClosedDays(tester);
+
+      await app.tap(ClosedDaysKeys.add);
+
+      final dialog = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(dialog.firstDate, DateTime(2026, 11, 12));
+      expect(dialog.currentDate, isNotNull);
+      expect(dialog.initialDate, DateTime(2026, 11, 12));
+    });
+
+    testWidgets('日付の選択をやめたら、何も書かない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.add);
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+
+      expect(storeSettings.writes, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('開いたまま日本時間の 0 時をまたぐと、過ぎた日は一覧から外れ、日付の選択も新しい今日から始まる', (
+      tester,
+    ) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_today, _nov25},
+        ),
+        // 日本時間 2026-11-12 23:50。
+        now: DateTime.utc(2026, 11, 12, 14, 50),
+      );
+      await app.open(AppRoutes.staffClosedDays);
+      expect(_rowLabels(tester), ['2026年11月12日（木）', '2026年11月25日（水）']);
+
+      // 日本時間 2026-11-13 0:00 を過ぎる。
+      app.clock.current = DateTime.utc(2026, 11, 12, 15, 0, 1);
+      await tester.pump(const Duration(minutes: 10));
+      await tester.pumpAndSettle();
+
+      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+      await app.tap(ClosedDaysKeys.add);
+      expect(
+        tester
+            .widget<DatePickerDialog>(find.byType(DatePickerDialog))
+            .firstDate,
+        DateTime(2026, 11, 13),
+      );
+    });
+
+    testWidgets('処理中は、追加と削除のボタンを押せず、進行表示が出る', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_dec30})
+        ..writeGate = Completer<void>();
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.add);
+      await _pickDay(tester, 25, settle: false);
+
+      expect(find.byKey(ClosedDaysKeys.adding), findsOneWidget);
+      expect(_enabled(tester, ClosedDaysKeys.add), isFalse);
+      expect(_enabled(tester, ClosedDaysKeys.remove(_dec30)), isFalse);
+
+      storeSettings.writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ClosedDaysKeys.adding), findsNothing);
+      expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
+      expect(_enabled(tester, ClosedDaysKeys.remove(_dec30)), isTrue);
+    });
+
+    testWidgets('追加に失敗したら、書き込みの失敗の表示を出し、一覧は変わらない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_dec30})
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.add);
+      await _pickDay(tester, 25);
+
+      expect(
+        find.text('保存できませんでした。通信状況を確認して、もう一度お試しください'),
+        findsOneWidget,
+      );
+      expect(_rowLabels(tester), ['2026年12月30日（水）']);
+      expect(app.location, AppRoutes.staffClosedDays);
+      expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
+    });
+  });
+
+  group('削除', () {
+    testWidgets('削除のボタンで休業日から外れ、「保存しました」が出る', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository(
+        closedDates: {_nov25, _dec30},
+      );
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.remove(_nov25));
+
+      expect(storeSettings.writes, ['removeClosedDate:2026-11-25']);
+      expect(_rowLabels(tester), ['2026年12月30日（水）']);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+    });
+
+    testWidgets('削除に失敗したら、書き込みの失敗の表示を出し、一覧は変わらない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25})
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.remove(_nov25));
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+    });
+
+    testWidgets('書き込みのエラーでない失敗でも、書き込みの失敗の表示を出し、また押せるようになる', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25})
+        ..nextWriteError = const FormatException('想定していない失敗');
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.remove(_nov25));
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
+      expect(_enabled(tester, ClosedDaysKeys.remove(_nov25)), isTrue);
+      expect(app.location, AppRoutes.staffClosedDays);
+    });
+
+    testWidgets('認証の失効で書けなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25})
+        ..nextWriteError = const WriteSessionExpiredException();
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.remove(_nov25));
+
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, AppRoutes.login);
+    });
+  });
+
+  group('ClosedDaysEditor', () {
+    ProviderContainer containerWith(FakeStoreSettingsRepository repository) =>
+        ProviderContainer.test(
+          overrides: [
+            storeSettingsRepositoryProvider.overrideWithValue(repository),
+            // 日本時間 2026-11-12 9:00。
+            clockProvider.overrideWithValue(FixedClock(defaultTestNow)),
+          ],
+        );
+
+    test('「今日」は追加する時点の時計で決める（0 時をまたいだら、前日は追加しない）', () async {
+      final repository = FakeStoreSettingsRepository();
+      final clock = FixedClock(DateTime.utc(2026, 11, 12, 14, 50));
+      final container = ProviderContainer.test(
+        overrides: [
+          storeSettingsRepositoryProvider.overrideWithValue(repository),
+          clockProvider.overrideWithValue(clock),
+        ],
+      );
+      // 日本時間 11-12 23:50 の時点で、画面の「今日」を読んでおく。
+      expect(container.read(closedDaysTodayProvider), _today);
+      final editor = container.read(closedDaysEditorProvider.notifier);
+
+      // 日本時間 11-13 0:10。
+      clock.current = DateTime.utc(2026, 11, 12, 15, 10);
+      await editor.add(_today);
+
+      expect(repository.writes, isEmpty);
+    });
+
+    test('過去の日付（昨日）は追加しない。今日は追加する', () async {
+      final repository = FakeStoreSettingsRepository();
+      final container = containerWith(repository);
+      final editor = container.read(closedDaysEditorProvider.notifier);
+
+      await editor.add(_today.addDays(-1));
+      expect(repository.writes, isEmpty);
+
+      await editor.add(_today);
+      expect(repository.writes, ['addClosedDate:2026-11-12']);
+    });
+  });
+}

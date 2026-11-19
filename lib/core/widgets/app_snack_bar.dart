@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 画面下部の通知（SnackBar、画面に共通の決まり 4）。
 ///
 /// 前の通知が出ていれば消してから出す。[error] のときはエラーの色にする
 /// （「キャンセルしました」「保存しました」のほかは、すべてエラーの色）。
+/// 書き込みの成功・失敗の共通の表示は `write_feedback.dart` にある。
 void showAppSnackBar(
   BuildContext context,
   String message, {
@@ -28,13 +28,3 @@ void showAppSnackBarOn(
       SnackBar(content: Text(message), backgroundColor: errorColor),
     );
 }
-
-/// 書き込みの失敗・15 秒のタイムアウトのとき、画面を移動せずに出す
-/// 「保存できませんでした。通信状況を確認して、もう一度お試しください」（要件 59・61）。
-///
-/// 予約の確定・キャンセル・設定の保存で共通に使う。
-void showSaveFailedSnackBar(BuildContext context) => showAppSnackBar(
-  context,
-  AppLocalizations.of(context).saveFailed,
-  error: true,
-);

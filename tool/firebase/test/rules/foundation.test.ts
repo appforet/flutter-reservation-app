@@ -419,15 +419,9 @@ describe('お客さんが予約の流れで読むデータ（メニュー・営�
     await assertFails(getDoc(doc(customerDb(), `${STORE_PATH}/settings/other`)));
   });
 
-  test('まだ書き込みのルールがないので、スタッフでも書けない（#10・#12・#13 で足す）', async () => {
+  test('まだ書き込みのルールがないので、スタッフでも書けない（#10・#12 で足す）', async () => {
     const db = staffDb();
     await assertFails(updateDoc(doc(db, MENU_PATH), { priceYen: 7000 }));
-    await assertFails(
-      updateDoc(doc(db, HOURS_PATH), {
-        monday: { isOpen: true, openTime: '10:00', closeTime: '19:00' },
-      }),
-    );
-    await assertFails(deleteDoc(doc(db, CLOSED_DAY_PATH)));
     // 占有の記録の作成は、予約と同じ書き込みでだけできる（reservations.test.ts）。
     await assertFails(deleteDoc(doc(customerDb(), SLOT_PATH)));
   });

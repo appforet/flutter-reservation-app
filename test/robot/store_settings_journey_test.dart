@@ -1,0 +1,138 @@
+// ロボットテスト 2（テスト方針 5）: スタッフが休業日を追加 → お客さんの日時選択の
+// 週の表で、その日の列がすべて「-」になる。あわせて、営業時間の保存も同じように
+// お客さんの週の表に届くことと、どちらもお客さんのホームに出ることを確かめる。
+//
+// 偽物のリポジトリと固定の時計で、アプリ全体を `flutter test` で動かす。操作の対象は
+// 文言の変更で壊れない Key で探す。スタッフの操作で偽物のリポジトリに書いた休業日が、
+// お客さんの日時選択に反映されることを確かめる。
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
+import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/home/presentation/home_page.dart';
+import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/week_table.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
+
+import '../support/app_harness.dart';
+
+// 既定の今日は 2026-11-12（木）。最初の週は 13 日（金）〜19 日（木）。
+// 11 月 18 日（水）は営業日（10:00〜19:00）で、休業日にする日。
+const _closedDay = JstDate(2026, 11, 18);
+const _otherOpenDay = JstDate(2026, 11, 17);
+
+/// [date] の列の、行の時刻ごとの印。
+List<String> _columnMarks(WidgetTester tester, JstDate date) {
+  final cells = find.byWidgetPredicate(
+    (widget) =>
+        widget.key is ValueKey<String> &&
+        (widget.key! as ValueKey<String>).value.startsWith(
+          'slotCell:${date.toIsoString()}T',
+        ),
+  );
+  return [
+    for (final cell in cells.evaluate())
+      tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byWidget(cell.widget),
+              matching: find.byType(Text),
+            ),
+          )
+          .single
+          .data!,
+  ];
+}
+
+void main() {
+  testWidgets('スタッフが休業日を追加すると、お客さんの週の表で、その日の列がすべて「-」になる', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(tester);
+
+    // スタッフとしてログインし、休業日の画面で 11 月 18 日を追加する。
+    await app.tap(LoginPage.tryAsStaffKey);
+    expect(app.location, AppRoutes.staffReservations);
+    // 設定の項目一覧はメニュー管理（#12）で作るので、URL で開く。
+    await app.open(AppRoutes.staffClosedDays);
+    await app.tap(ClosedDaysKeys.add);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DatePickerDialog),
+        matching: find.text('${_closedDay.day}'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ClosedDaysKeys.row(_closedDay)), findsOneWidget);
+
+    // ログアウトして、お客さんとして試す。
+    await app.tap(AccountMenuButton.buttonKey);
+    await app.tap(AccountMenuButton.logoutItemKey);
+    expect(app.location, AppRoutes.login);
+    await app.tap(LoginPage.tryAsCustomerKey);
+
+    // ホームの休業日の行にも出る。
+    expect(app.location, AppRoutes.home);
+    await tester.ensureVisible(find.byKey(HomeKeys.closedDays));
+    expect(
+      find.descendant(
+        of: find.byKey(HomeKeys.closedDays),
+        matching: find.text('11月18日（水）はお休みです'),
+      ),
+      findsOneWidget,
+    );
+
+    // メニューを選んで、日時選択の週の表を開く。
+    await app.tap(AppTabKeys.customerReserve);
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+    expect(app.location, AppRoutes.reserveDatetime);
+    expect(find.byKey(WeekTableKeys.header(_closedDay)), findsOneWidget);
+
+    final closedMarks = _columnMarks(tester, _closedDay);
+    expect(closedMarks, isNotEmpty);
+    expect(closedMarks.every((mark) => mark == '-'), isTrue);
+    // ほかの営業日は、休業日にしていないので ○ が残る。
+    expect(_columnMarks(tester, _otherOpenDay), contains('○'));
+  });
+
+  testWidgets('スタッフが水曜を定休日にして保存すると、お客さんの週の表で水曜の列がすべて「-」になる', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(tester);
+
+    await app.tap(LoginPage.tryAsStaffKey);
+    await app.open(AppRoutes.staffHours);
+    await app.tap(BusinessHoursKeys.openSwitch(DateTime.wednesday));
+    await app.tap(BusinessHoursKeys.save);
+    expect(
+      find.byKey(BusinessHoursKeys.regularHoliday(DateTime.wednesday)),
+      findsOneWidget,
+    );
+
+    await app.tap(AccountMenuButton.buttonKey);
+    await app.tap(AccountMenuButton.logoutItemKey);
+    await app.tap(LoginPage.tryAsCustomerKey);
+
+    // ホームの営業時間の表の水曜の行にも「定休日」が出る。
+    final wednesdayRow = find.byKey(HomeKeys.hoursRow(DateTime.wednesday));
+    await tester.ensureVisible(wednesdayRow);
+    expect(
+      find.descendant(of: wednesdayRow, matching: find.text('定休日')),
+      findsOneWidget,
+    );
+
+    await app.tap(AppTabKeys.customerReserve);
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+
+    final wednesdayMarks = _columnMarks(tester, _closedDay);
+    expect(wednesdayMarks, isNotEmpty);
+    expect(wednesdayMarks.every((mark) => mark == '-'), isTrue);
+    expect(_columnMarks(tester, _otherOpenDay), contains('○'));
+  });
+}

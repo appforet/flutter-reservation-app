@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約の内容のカードの Key（文言の変更で壊れないもの）。

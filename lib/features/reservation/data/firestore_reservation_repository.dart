@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
-import 'package:reservation_app/core/firebase/firestore_write_error.dart';
+import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
@@ -90,10 +90,10 @@ class FirestoreReservationRepository implements ReservationRepository {
             );
         if (alreadyCreated) return;
         occupied = true;
-        throw const SlotConflictException();
-      }, timeout: writeTimeout);
+        throw const WriteConflictException();
+      }, timeout: firestoreWriteTimeout);
     } on Object catch (error) {
-      if (occupied) throw SlotConflictException(error);
+      if (occupied) throw WriteConflictException(error);
       throw mapFirestoreWriteError(error, permissionDeniedIsConflict: true);
     }
   }

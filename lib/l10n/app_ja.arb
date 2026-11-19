@@ -10,7 +10,7 @@
   },
   "storeName": "[店舗名]",
   "@storeName": {
-    "description": "店舗名。ログイン画面に出す。ログイン前は店舗のドキュメントを読めないので ARB で持つ（店舗名が決まったら初期データと 2 か所を直す）。"
+    "description": "店舗名。ログイン画面とホームに出す。ログイン前は店舗のドキュメントを読めないので ARB で持つ（店舗名が決まったら初期データと 2 か所を直す）。"
   },
   "emailLabel": "メールアドレス",
   "@emailLabel": {
@@ -330,7 +330,7 @@
   },
   "storePhoneNumber": "00-0000-0000",
   "@storePhoneNumber": {
-    "description": "店舗の電話番号（架空の、実在しない番号）。押すと電話をかけるリンクにする。ハイフンを除いた数字を tel: の URL に使う。"
+    "description": "店舗の電話番号（架空の、実在しない番号）。日時選択の案内とホームのアクセスに出し、押すと電話をかけるリンクにする。ハイフンを除いた数字を tel: の URL に使う。"
   },
   "noAvailabilityThisWeek": "この週は空きがありません",
   "@noAvailabilityThisWeek": {
@@ -339,6 +339,143 @@
   "noBookableDates": "現在予約できる日がありません",
   "@noBookableDates": {
     "description": "予約できる期間の全部で ○ が 1 つもないとき、表の上に出す（#33 要件 39）。"
+  },
+  "storeCatchphrase": "からだの不調に、ていねいに向き合う整体院です",
+  "@storeCatchphrase": {
+    "description": "ホームの店舗名の下の、ひとことの紹介（#33 要件 10・14。架空の店舗の文言で、スタッフは直せない）。"
+  },
+  "storeIntroduction": "肩こりや腰の重さなど、日々の不調をうかがいながら、一人ひとりに合わせた施術を行います。完全予約制で、待ち時間なくご案内します。",
+  "@storeIntroduction": {
+    "description": "ホームの店舗の紹介文（2〜3 行、#33 要件 10・14）。"
+  },
+  "storePhotoLabel": "施術室の写真",
+  "@storePhotoLabel": {
+    "description": "ホームの見出しの写真の読み上げ用の名前。"
+  },
+  "storePostalCode": "〒000-0000",
+  "@storePostalCode": {
+    "description": "ホームのアクセスの郵便番号（架空のもの、#33 要件 14）。"
+  },
+  "storeAddress": "東京都架空区みどり町 1-2-3 さくらビル 2F",
+  "@storeAddress": {
+    "description": "ホームのアクセスの住所（架空のもの、#33 要件 14）。"
+  },
+  "storeDirections": "みどり町駅 東口から徒歩 3 分。\n駅前の大通りを右へ進み、2 つ目の角です。",
+  "@storeDirections": {
+    "description": "ホームのアクセスの、最寄り駅からの道のり（架空のもの、#33 要件 14）。"
+  },
+  "homeMenuHeading": "メニュー",
+  "@homeMenuHeading": {
+    "description": "ホームのメニューの部分の見出し。"
+  },
+  "homeHoursHeading": "営業時間",
+  "@homeHoursHeading": {
+    "description": "ホームの営業時間の部分の見出し。"
+  },
+  "homeAccessHeading": "アクセス",
+  "@homeAccessHeading": {
+    "description": "ホームのアクセスの部分の見出し。"
+  },
+  "addressLabel": "住所",
+  "@addressLabel": {
+    "description": "ホームのアクセスの、住所の印の読み上げ用の名前。"
+  },
+  "directionsLabel": "道のり",
+  "@directionsLabel": {
+    "description": "ホームのアクセスの、道のりの印の読み上げ用の名前。"
+  },
+  "phoneNumberLabel": "電話番号",
+  "@phoneNumberLabel": {
+    "description": "ホームのアクセスの、電話番号の印の読み上げ用の名前。"
+  },
+  "regularHoliday": "定休日",
+  "@regularHoliday": {
+    "description": "営業しない曜日に出す。ホームの営業時間の表と、スタッフの営業時間の画面で使う。"
+  },
+  "businessHoursRange": "{open}〜{close}",
+  "@businessHoursRange": {
+    "description": "ホームの営業時間の表の時刻。例: 10:00〜19:00",
+    "placeholders": {
+      "open": {
+        "type": "String"
+      },
+      "close": {
+        "type": "String"
+      }
+    }
+  },
+  "upcomingClosedDaysLabel": "これからのお休み",
+  "@upcomingClosedDaysLabel": {
+    "description": "ホームの休業日の行の並びの読み上げ用の名前。"
+  },
+  "closedDayNotice": "{date}はお休みです",
+  "@closedDayNotice": {
+    "description": "ホームの営業時間の下に、今日から 30 日後までの休業日を 1 日 1 行で出す（#33 要件 10）。例: 11月25日（水）はお休みです",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "saveButton": "保存する",
+  "@saveButton": {
+    "description": "営業時間・メニューの編集の画面の、保存のボタン。"
+  },
+  "saved": "保存しました",
+  "@saved": {
+    "description": "設定の保存が成功したときに、画面下部に出す（要件 62）。"
+  },
+  "openTimeLabel": "開始時刻",
+  "@openTimeLabel": {
+    "description": "営業時間の画面の、開始時刻の選択の読み上げ用の名前。"
+  },
+  "closeTimeLabel": "終了時刻",
+  "@closeTimeLabel": {
+    "description": "営業時間の画面の、終了時刻の選択の読み上げ用の名前。"
+  },
+  "businessHoursOpenSwitch": "{weekday}曜日に営業する",
+  "@businessHoursOpenSwitch": {
+    "description": "営業時間の画面の、曜日ごとのスイッチの読み上げ用の名前。例: 月曜日に営業する",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "addClosedDay": "休業日を追加",
+  "@addClosedDay": {
+    "description": "休業日の画面の、日付を選んで休業日を追加するボタン。"
+  },
+  "yearMonthDayWeekday": "{year}年{month}月{day}日（{weekday}）",
+  "@yearMonthDayWeekday": {
+    "description": "年・日付と曜日。休業日の一覧と、内容の確認・完了の日時に使う。例: 2026年11月25日（水）",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "removeClosedDay": "{date}を削除",
+  "@removeClosedDay": {
+    "description": "休業日の一覧の、行ごとの削除のボタンの読み上げ用の名前。例: 2026年11月25日（水）を削除",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "businessHoursSeparator": "〜",
+  "@businessHoursSeparator": {
+    "description": "スタッフの営業時間の画面の、開始時刻と終了時刻の選択の間に置く記号。"
   },
   "confirmHeading": "予約の内容を確認してください",
   "@confirmHeading": {
@@ -359,24 +496,6 @@
   "reservationContentLabel": "予約の内容",
   "@reservationContentLabel": {
     "description": "内容の確認・完了の、予約の内容のまとまりの読み上げ。"
-  },
-  "yearMonthDayWeekday": "{year}年{month}月{day}日（{weekday}）",
-  "@yearMonthDayWeekday": {
-    "description": "年月日と曜日。内容の確認・完了の日時。例: 2026年11月13日（金）",
-    "placeholders": {
-      "year": {
-        "type": "int"
-      },
-      "month": {
-        "type": "int"
-      },
-      "day": {
-        "type": "int"
-      },
-      "weekday": {
-        "type": "String"
-      }
-    }
   },
   "timeRange": "{start}〜{end}",
   "@timeRange": {

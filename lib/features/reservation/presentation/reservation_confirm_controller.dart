@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -61,14 +62,17 @@ class ReservationConfirmController extends _$ReservationConfirmController {
         // 15 秒で完了しなければ失敗として扱う（要件 59）。タイムアウトの後に
         // 書き込みが成立していたときは、空き枠や予約一覧の更新で反映される
         // （技術的な決定 9）。もう一度押したときは、同じ ID で送り直す。
-        await _create(menu: menu, startAt: startAt).timeout(writeTimeout);
+        await _create(
+          menu: menu,
+          startAt: startAt,
+        ).timeout(firestoreWriteTimeout);
       } on ReservationRejection {
         rethrow;
       } on WriteException {
         rethrow;
       } on Object catch (error) {
         // リポジトリの外（担当者やメニューの読み込みなど）の失敗も、書き込みの失敗として扱う。
-        throw WriteFailedException(error);
+        throw WriteNetworkException(error);
       }
     });
     if (!ref.mounted) return;
@@ -133,7 +137,7 @@ class ReservationConfirmController extends _$ReservationConfirmController {
     }
     // 予約を受け付ける担当者がいなくなった。その時間は予約できないので、
     // 枠の競合と同じく日時を選び直してもらう。
-    if (staff == null) throw const SlotConflictException();
+    if (staff == null) throw const WriteConflictException();
     await repository.createReservation(
       storeId: storeId,
       reservationId: reservationId,

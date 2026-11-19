@@ -4,11 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
-import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
+import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
 import 'package:reservation_app/features/reservation/presentation/availability_providers.dart';
@@ -114,7 +113,7 @@ class ReservationConfirmPage extends ConsumerWidget {
   ) async {
     final l10n = AppLocalizations.of(context);
     switch (error) {
-      case SlotConflictException():
+      case WriteConflictException():
         _backToDatetime(context, ref, l10n.slotConflict);
       case OutsideBookingPeriodRejection():
         _backToDatetime(context, ref, l10n.outsideBookingPeriod);
@@ -126,22 +125,10 @@ class ReservationConfirmPage extends ConsumerWidget {
         showAppSnackBarOn(messenger, l10n.menuChanged, errorColor: errorColor);
       case UpcomingLimitRejection():
         showAppSnackBar(context, l10n.upcomingLimitReached, error: true);
-      case WriteSessionExpiredException():
-        // ログアウトすると、行き先の振り分けでログイン画面に移る（要件 63）。
-        final auth = ref.read(authRepositoryProvider);
-        final logger = ref.read(appLoggerProvider);
-        try {
-          await auth.signOut();
-        } on Object catch (error, stackTrace) {
-          logger.error(
-            '認証の失効のあと、ログアウトできませんでした',
-            error: error,
-            stackTrace: stackTrace,
-          );
-        }
       default:
-        // 画面を移動せず、選んだ内容も消さない（要件 59）。
-        showSaveFailedSnackBar(context);
+        // 認証の失効はログアウトしてログイン画面へ（要件 63）。それ以外は、画面を
+        // 移動せず、選んだ内容も消さずに「保存できませんでした。…」を出す（要件 59）。
+        await handleWriteFailure(context, ref, error);
     }
   }
 

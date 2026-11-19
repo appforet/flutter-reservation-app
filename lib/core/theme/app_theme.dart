@@ -14,6 +14,12 @@ abstract final class AppTheme {
   /// [todayBadge] の上の文字の色。
   static const Color onTodayBadge = Color(0xFF5C1130);
 
+  /// ホームの「11月25日（水）はお休みです」の行の背景（デザイン案のホーム）。
+  static const Color closedDayNotice = Color(0xFFFFDDE6);
+
+  /// [closedDayNotice] の上の文字の色。
+  static const Color onClosedDayNotice = Color(0xFF3E0016);
+
   /// メニューの料金の文字。
   static const Color price = Color(0xFF1F5E8A);
 

@@ -304,7 +304,7 @@ void main() {
       // 2 週目（20 日〜26 日）の日を選ぶ。
       const date = JstDate(2026, 11, 24);
       final reservations = FakeReservationRepository()
-        ..nextCreateError = const SlotConflictException();
+        ..nextCreateError = const WriteConflictException();
       final app = await _openConfirm(
         tester,
         date: date,
@@ -332,7 +332,7 @@ void main() {
       final reservations = FakeReservationRepository();
       final app = await _openConfirm(tester, reservations: reservations);
       // 確認している間に、他の人が同じ時間を予約した。
-      reservations.nextCreateError = const SlotConflictException();
+      reservations.nextCreateError = const WriteConflictException();
       app.availability.book(_friday.at(_ten), 60, reservationId: 'other');
 
       await _confirm(app);
@@ -351,7 +351,7 @@ void main() {
   group('書き込みの失敗（要件 59）', () {
     testWidgets('失敗すると、画面を移動せず案内を出し、選んだ内容は消えない', (tester) async {
       final reservations = FakeReservationRepository()
-        ..nextCreateError = const WriteFailedException();
+        ..nextCreateError = const WriteNetworkException();
       final app = await _openConfirm(tester, reservations: reservations);
 
       await _confirm(app);
@@ -390,7 +390,7 @@ void main() {
 
     testWidgets('同時 3 件の上限を確かめる読み込みの失敗も、同じ案内を出す', (tester) async {
       final reservations = FakeReservationRepository()
-        ..nextFetchError = const WriteFailedException();
+        ..nextFetchError = const WriteNetworkException();
       final app = await _openConfirm(tester, reservations: reservations);
 
       await _confirm(app);
@@ -510,7 +510,7 @@ void main() {
     testWidgets('前の流れの確定が失敗しても、新しい内容の確認には案内も移動も出ない', (tester) async {
       final reservations = FakeReservationRepository()
         ..createGate = Completer<void>()
-        ..nextCreateError = const SlotConflictException();
+        ..nextCreateError = const WriteConflictException();
       final app = await reselect(tester, reservations);
 
       reservations.createGate!.complete();

@@ -11,12 +11,15 @@ import 'package:reservation_app/features/auth/presentation/account_menu_button.d
 import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
+import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -73,7 +76,11 @@ GoRouter appRouter(Ref ref) {
     _tabShell(
       _customerTabs,
       [
-        _placeholder(AppRoutes.home, (l10n) => l10n.homeTitle),
+        GoRoute(
+          path: AppRoutes.home,
+          builder: (context, state) =>
+              HomePage(key: AppPageKeys.of(AppRoutes.home)),
+        ),
         GoRoute(
           path: AppRoutes.reserve,
           builder: (context, state) =>
@@ -124,15 +131,18 @@ GoRouter appRouter(Ref ref) {
         AppRoutes.staffSettings,
         (l10n) => l10n.settingsTitle,
         routes: [
-          _placeholder(
-            AppRoutes.staffHours,
-            (l10n) => l10n.businessHoursTitle,
-            relativeTo: AppRoutes.staffSettings,
+          GoRoute(
+            path: _childPath(AppRoutes.staffHours, AppRoutes.staffSettings),
+            builder: (context, state) =>
+                BusinessHoursPage(key: AppPageKeys.of(AppRoutes.staffHours)),
           ),
-          _placeholder(
-            AppRoutes.staffClosedDays,
-            (l10n) => l10n.closedDaysTitle,
-            relativeTo: AppRoutes.staffSettings,
+          GoRoute(
+            path: _childPath(
+              AppRoutes.staffClosedDays,
+              AppRoutes.staffSettings,
+            ),
+            builder: (context, state) =>
+                ClosedDaysPage(key: AppPageKeys.of(AppRoutes.staffClosedDays)),
           ),
           _placeholder(
             AppRoutes.staffMenus,

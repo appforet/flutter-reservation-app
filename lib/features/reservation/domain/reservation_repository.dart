@@ -26,7 +26,7 @@ abstract interface class ReservationRepository {
   /// 予約本体と、所要時間ぶんの占有の記録を、1 回のトランザクションで書く
   /// （技術的な決定 4・56）。ID は [newReservationId] で決めたものを渡す。
   ///
-  /// 占有の記録がすでにあれば、何も書かずに `SlotConflictException` を投げる。
+  /// 占有の記録がすでにあれば、何も書かずに `WriteConflictException` を投げる。
   /// ただし、占有の記録がすべて [reservationId] を指しているときは、同じ予約が
   /// すでにできている（前の確定がタイムアウトのあとに成立していた）ので、
   /// 何も書かずに成功とする。同じ ID で送り直しても、予約は 2 件にならない。

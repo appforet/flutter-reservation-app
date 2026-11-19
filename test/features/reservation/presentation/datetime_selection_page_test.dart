@@ -425,11 +425,12 @@ void main() {
       expect(find.text('全身整体'), findsOneWidget, reason: '画面全体は切り替えない');
 
       storeSettings.businessHours.error = null;
+      final listened = storeSettings.businessHours.listenCount;
       await app.tap(AsyncSectionKeys.retry);
 
       expect(find.text('読み込めませんでした'), findsNothing);
       expect(find.byType(WeekTable), findsOneWidget);
-      expect(storeSettings.businessHours.listenCount, 2);
+      expect(storeSettings.businessHours.listenCount, listened + 1);
     });
 
     testWidgets('担当者が替わったら、新しい担当者の占有の記録が届くまで読み込み中にする（前の担当者の記録で ○ を出さない）', (
@@ -464,13 +465,19 @@ void main() {
         availability: availability,
       );
 
+      // 最初に開くホームも営業時間と休業日を読むので、日時選択を開いたあとの
+      // 回数と比べる。
+      int hoursListened() => storeSettings.businessHours.listenCount;
+      int closedListened() => storeSettings.closed.listenCount;
+      final (hours, closed) = (hoursListened(), closedListened());
+
       await app.tap(DatetimeSelectionKeys.nextWeek);
       await app.tap(DatetimeSelectionKeys.nextWeek);
       await app.tap(DatetimeSelectionKeys.previousWeek);
 
       expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
-      expect(storeSettings.businessHours.listenCount, 1);
-      expect(storeSettings.closed.listenCount, 1);
+      expect(hoursListened(), hours);
+      expect(closedListened(), closed);
       expect(availability.staff.listenCount, 1);
       expect(availability.occupied.listenCount, 1);
       expect(availability.watchedStaffMemberIds, ['incho']);
