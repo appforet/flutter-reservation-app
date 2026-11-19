@@ -29,6 +29,12 @@ class FakeAuthRepository implements AuthRepository {
   /// [reloadCurrentUser] で投げるエラー。
   AuthException? reloadError;
 
+  /// [signOut] で投げるエラー。投げたときは、ログイン状態を変えない。
+  AuthException? signOutError;
+
+  /// [signOut] を止めておくための仕掛け。完了させるまでログアウトが終わらない。
+  Completer<void>? signOutGate;
+
   /// 呼ばれた操作の記録。
   final calls = <String>[];
 
@@ -126,6 +132,9 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     calls.add('signOut');
+    await signOutGate?.future;
+    final error = signOutError;
+    if (error != null) throw error;
     emit(null);
   }
 }

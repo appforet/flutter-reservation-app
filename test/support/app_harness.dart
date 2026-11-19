@@ -19,12 +19,19 @@ import 'sequence_random.dart';
 
 /// 偽物のリポジトリでアプリ全体を動かすテストの土台。
 class AppHarness {
-  AppHarness._(this.tester, this.container, this.auth, this.members);
+  AppHarness._(
+    this.tester,
+    this.container,
+    this.auth,
+    this.members,
+    this.logger,
+  );
 
   final WidgetTester tester;
   final ProviderContainer container;
   final FakeAuthRepository auth;
   final FakeMemberRepository members;
+  final RecordingLogger logger;
 
   /// アプリを起動する。
   static Future<AppHarness> pump(
@@ -43,6 +50,7 @@ class AppHarness {
 
     final authRepository = auth ?? FakeAuthRepository();
     final memberRepository = members ?? FakeMemberRepository();
+    final logger = RecordingLogger();
     final container = ProviderContainer.test(
       overrides: [
         authRepositoryProvider.overrideWithValue(authRepository),
@@ -51,14 +59,20 @@ class AppHarness {
           AppEnvironment(useEmulator: useEmulator),
         ),
         randomProvider.overrideWithValue(random ?? SequenceRandom([0])),
-        appLoggerProvider.overrideWithValue(RecordingLogger()),
+        appLoggerProvider.overrideWithValue(logger),
       ],
     );
     await tester.pumpWidget(
       UncontrolledProviderScope(container: container, child: const App()),
     );
     if (settle) await tester.pumpAndSettle();
-    return AppHarness._(tester, container, authRepository, memberRepository);
+    return AppHarness._(
+      tester,
+      container,
+      authRepository,
+      memberRepository,
+      logger,
+    );
   }
 
   GoRouter get router => container.read(appRouterProvider);
