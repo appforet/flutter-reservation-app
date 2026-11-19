@@ -333,6 +333,7 @@ ${sections}
 const SCREEN_FLOW = {
   screens: {
     'Main.dc.html': 'ログイン',
+    'Home.dc.html': 'ホーム',
     'ReserveMenu.dc.html': 'メニュー選択',
     'ReserveDatetime.dc.html': '日時選択',
     'ReserveConfirm.dc.html': '内容の確認',
@@ -347,6 +348,7 @@ const SCREEN_FLOW = {
   },
   excluded: {
     'Signup.dc.html': '開発環境だけの画面のため',
+    'HomeAll.dc.html': 'ホームを下までスクロールした全体のため（図には、最初に見える部分の Home.dc.html を載せる）',
     'States.dc.html': '画面ではなく、状態・ダイアログ・通知の一覧のため',
   },
   diagrams: [
@@ -354,25 +356,32 @@ const SCREEN_FLOW = {
       id: 'customer',
       heading: 'お客さんの画面のつながり',
       notes: [
+        'ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
         '完了の画面からは、予約一覧に進むことも、下のタブの「予約する」から続けて次の予約をすることもできます。',
-        '下のタブ（「予約する」「予約一覧」）で、いつでも行き来できます。',
+        '下のタブ（「ホーム」「予約する」「予約一覧」）で、いつでも行き来できます。',
         'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
         '予約一覧で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
       ],
       flow: {
         screen: 'Main.dc.html',
         next: [{ action: { button: 'お客さんとして試す' }, to: {
-          screen: 'ReserveMenu.dc.html',
-          next: [{ action: { act: 'メニューを選ぶ' }, to: {
-            screen: 'ReserveDatetime.dc.html',
-            next: [{ action: { act: '空いている時間を選ぶ' }, to: {
-              screen: 'ReserveConfirm.dc.html',
-              next: [{ action: { button: '予約を確定する' }, to: {
-                screen: 'ReserveComplete.dc.html',
-                next: [{ action: { button: '予約一覧を見る' }, to: { screen: 'Reservations.dc.html' } }],
+          screen: 'Home.dc.html',
+          next: [
+            { action: { act: '右下の「予約する」を押す' }, to: {
+              screen: 'ReserveMenu.dc.html',
+              next: [{ action: { act: 'メニューを選ぶ' }, to: {
+                screen: 'ReserveDatetime.dc.html',
+                next: [{ action: { act: '空いている時間（○）を選ぶ' }, to: {
+                  screen: 'ReserveConfirm.dc.html',
+                  next: [{ action: { button: '予約を確定する' }, to: {
+                    screen: 'ReserveComplete.dc.html',
+                    next: [{ action: { button: '予約一覧を見る' }, to: { screen: 'Reservations.dc.html' } }],
+                  } }],
+                } }],
               } }],
-            } }],
-          } }],
+            } },
+            { action: { act: 'メニューのカードを押す' }, to: { screen: 'ReserveDatetime.dc.html' } },
+          ],
         } }],
       },
     },
@@ -404,10 +413,13 @@ const SCREEN_FLOW = {
   ],
 };
 
-/** 図の寸法（px）。お客さん用の 6 枚と矢印 5 本が、説明資料の本文の幅（1040px）に収まるように決めている。 */
+/**
+ * 図の寸法（px）。お客さん用の横 1 列（7 枚・矢印 6 本・枝分かれ 1 か所）が、
+ * 説明資料の本文の幅（1040px）に収まるように決めている。
+ */
 const FLOW_SIZE = {
-  screen: 128, // 縮小した画面の幅（実物 390px の約 3 割。160px では矢印の言葉が入らないため小さくした）
-  arrow: 50, // 矢印 1 本の幅
+  screen: 104, // 縮小した画面の幅（実物 390px の約 27%。ホームを足して 7 枚になったので、128px から小さくした）
+  arrow: 46, // 矢印 1 本の幅
   fork: 16, // 枝分かれの縦線までの幅
   caption: 28, // 画面の名前の行の高さ
   pad: 8, // 図のまわりの余白（キーボードで移動したときの枠が切れないようにする）

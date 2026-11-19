@@ -224,27 +224,42 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   <section id="flow">
     <div class="sec-head">
       <h2>お客さんの予約の流れ</h2>
-      <p class="lead">4 つの画面を順に進みます。「予約を確定する」を押すまでは何も保存されないので、途中でやめても枠を押さえたままになることはありません。</p>
+      <p class="lead">ログインするとホームが開き、そこから 4 つの画面を順に進みます。「予約を確定する」を押すまでは何も保存されないので、途中でやめても枠を押さえたままになることはありません。</p>
       <p><a href="screen-flow.html#customer">お客さんの画面のつながりを図で見る（画面遷移図）</a></p>
+    </div>
+    <div class="phones" style="margin-bottom:12px">
+      <div class="step">
+        <div class="step-label">ホーム</div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/Home.html" title="ホームの画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/HomeAll.html">下まで全部を見る</a>
+      </div>
+      <div class="step" style="align-content:center">
+        <div class="card">
+          <h3>ホームでわかること</h3>
+          <p>店舗の写真と紹介、メニュー（画像・所要時間・料金）、曜日ごとの営業時間とこれからのお休み、住所・道のり・電話番号を 1 画面で確かめられます。電話番号は押すと電話をかけられます。</p>
+          <p>予約は、右下の「予約する」ボタンか、下のタブの「予約する」から始めます。ホームでメニューを押すと、そのメニューを選んだ状態で日時選択が開きます。</p>
+          <p>メニュー・営業時間・お休みは、スタッフが設定で変えた内容がそのまま出ます。</p>
+        </div>
+      </div>
     </div>
     <div class="phones">
       <div class="step">
         <div class="step-label"><span class="n">1</span>メニューを選ぶ</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/ReserveMenu.html" title="メニュー選択の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/ReserveMenu.html">拡大して見る</a>
-        <p>公開中のメニューを、名前・所要時間・料金で見比べて 1 つ選びます。</p>
+        <p>公開中のメニューを、画像・名前・所要時間・料金のカードで見比べて 1 つ選びます。</p>
       </div>
       <div class="step">
         <div class="step-label"><span class="n">2</span>日時を選ぶ</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/ReserveDatetime.html" title="日時選択の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/ReserveDatetime.html">拡大して見る</a>
-        <p>選べる日と空いている時間だけが出ます。開いている間に他の人が予約すると、その時間は画面から消えます。</p>
+        <p>縦が時刻・横が 7 日の表で、1 週間ぶんの空きを ○（予約できる）・×（予約できない）・-（受け付けていない）で見比べ、○ を押すとすぐ確認に進みます。「前の週へ」「次の週へ」で翌日から 30 日後までを移動でき、開いている間に他の人が予約すると、その ○ は × に変わります。</p>
       </div>
       <div class="step">
         <div class="step-label"><span class="n">3</span>内容を確かめる</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/ReserveConfirm.html" title="内容の確認の画面例" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/ReserveConfirm.html">拡大して見る</a>
-        <p>確定ボタンは処理中は押せなくなるので、二度押ししても予約は 1 件だけです。</p>
+        <p>メニューの画像と名前の下に、日時と料金がまとまっています。確定ボタンは処理中は押せなくなるので、二度押ししても予約は 1 件だけです。</p>
       </div>
       <div class="step">
         <div class="step-label"><span class="n">4</span>完了</div>
@@ -285,7 +300,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
           <span><i style="background:var(--off)"></i>選べない（期間外・定休日・休業日）</span>
           <span><i style="background:var(--busy)"></i>空きなし</span>
         </div>
-        <p>例は今日が 11 月 12 日（木）の場合です。当日の予約はできません。月曜の定休日、臨時の休業日（例: 11/25）、空きが 1 つもない日は選べない状態で表示します。</p>
+        <p>例は今日が 11 月 12 日（木）の場合です。当日の予約はできません。日時選択の表では、月曜の定休日と臨時の休業日（例: 11/25）の列は「-」、予約が入っている時間は「×」で表示します。</p>
       </div>
       <div class="card">
         <h3>キャンセルできる期限</h3>
@@ -357,7 +372,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
           <li><span class="tm">10:00:01</span><span>11/13 14:00 を選ぶ</span></li>
           <li><span class="tm">10:00:06</span><span>「予約を確定する」を押す</span></li>
           <li class="lose"><span class="tm">10:00:07</span><span class="msg">「この時間は他の予約が入りました。別の時間をお選びください」</span></li>
-          <li><span class="tm"></span><span>日時選択の画面に戻る。選んでいたメニューと日付はそのまま、空き時間は最新の状態</span></li>
+          <li><span class="tm"></span><span>日時選択の画面に戻る。選んでいたメニューはそのまま、その日を含む週の表を最新の状態で開く</span></li>
         </ol>
       </div>
     </div>
