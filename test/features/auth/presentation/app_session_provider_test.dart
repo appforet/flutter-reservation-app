@@ -210,6 +210,44 @@ void main() {
     expect(container.read(appSessionProvider), isA<SessionFailed>());
   });
 
+  test('同じアカウントが流れ直しても（トークンの更新など）、状態の変化を伝えない', () async {
+    final auth = FakeAuthRepository(signedInUser: _customer);
+    final (:container, :sessions) = _listen(auth, FakeMemberRepository());
+    await _settle();
+    final count = sessions.length;
+
+    auth.emit(_customer);
+    await _settle();
+
+    expect(sessions, hasLength(count));
+  });
+
+  test('同じ役割が流れ直しても、状態の変化を伝えない', () async {
+    final members = FakeMemberRepository();
+    final (:container, :sessions) = _listen(
+      FakeAuthRepository(signedInUser: _customer),
+      members,
+    );
+    await _settle();
+    final count = sessions.length;
+
+    members.releaseRoles();
+    await _settle();
+
+    expect(sessions, hasLength(count));
+  });
+
+  test('表示名が変わったときは、状態の変化を伝える', () async {
+    final auth = FakeAuthRepository(signedInUser: _customer);
+    final (:container, :sessions) = _listen(auth, FakeMemberRepository());
+    await _settle();
+
+    auth.emit(_customer.copyWith(displayName: 'ゲスト-A1B2'));
+    await _settle();
+
+    expect((sessions.last as SignedIn).user.displayName, 'ゲスト-A1B2');
+  });
+
   test('ログインし直すと、新しいアカウントの役割を読む', () async {
     final auth = FakeAuthRepository(signedInUser: _customer);
     final members = FakeMemberRepository();

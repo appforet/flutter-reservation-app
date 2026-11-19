@@ -79,7 +79,8 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> _saveDisplayName(User user, String name) async {
     try {
       await user.updateDisplayName(name);
-    } on FirebaseAuthException catch (error, stackTrace) {
+      // FirebaseAuthException 以外（PlatformException など）でも、ログインは成功のままにする。
+    } on Object catch (error, stackTrace) {
       _logger.error(
         'お名前を表示名に保存できませんでした',
         error: error,

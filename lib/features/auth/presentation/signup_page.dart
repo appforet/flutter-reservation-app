@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/signup_controller.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -63,7 +65,13 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     });
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.signupTitle)),
+      appBar: AppBar(
+        // URL で直接開いたときは戻る先がないので、ログイン画面に移る戻るを置く。
+        leading: context.canPop()
+            ? null
+            : BackButton(onPressed: () => context.go(AppRoutes.login)),
+        title: Text(l10n.signupTitle),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

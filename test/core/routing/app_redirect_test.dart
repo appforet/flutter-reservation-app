@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_redirect.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -13,112 +15,113 @@ const _staff = SignedIn(
   role: UserRole.staff,
 );
 
-const _customerPaths = [
-  '/home',
-  '/reserve',
-  '/reserve/datetime',
-  '/reserve/confirm',
-  '/reserve/complete',
-  '/reservations',
-];
-const _staffPaths = [
-  '/staff/reservations',
-  '/staff/settings',
-  '/staff/settings/hours',
-  '/staff/settings/closed-days',
-  '/staff/settings/menus',
-  '/staff/settings/menus/new',
-  '/staff/settings/menus/menu-1',
-];
-const _unknownPaths = [
-  '/',
-  '/nowhere',
-  '/home/extra',
-  '/staff',
-  '/staff/settings/menus/menu-1/extra',
-];
-
-String? _redirect(
-  String path,
-  AppSession session, {
-  bool signupEnabled = true,
-}) => redirectFor(
+GoRoute _route(String path, {List<RouteBase> routes = const []}) => GoRoute(
   path: path,
-  session: session,
-  signupEnabled: signupEnabled,
+  builder: (context, state) => const SizedBox(),
+  routes: routes,
+);
+
+ShellRoute _shell(List<RouteBase> routes) => ShellRoute(
+  builder: (context, state, child) => child,
+  routes: routes,
 );
 
 void main() {
-  group('役割の読み込みが終わるまでは', () {
-    for (final path in ['/login', '/home', '/staff/settings', '/nowhere']) {
-      test('$path を開いても行き先を決めない', () {
-        expect(_redirect(path, const SessionLoading()), isNull);
+  group('routeAccessOf', () {
+    test('経路の木から、URL の形ごとの開ける人を求める（シェルの中と子の経路を含む）', () {
+      final access = routeAccessOf({
+        RouteAccess.signedOut: [_route('/login')],
+        RouteAccess.customer: [
+          _shell([
+            _route('/reserve', routes: [_route('datetime')]),
+          ]),
+        ],
+        RouteAccess.staff: [
+          _shell([
+            _route(
+              '/staff/settings',
+              routes: [
+                _route('menus', routes: [_route(':menuId')]),
+              ],
+            ),
+          ]),
+        ],
       });
-    }
+
+      expect(access, {
+        '/login': RouteAccess.signedOut,
+        '/reserve': RouteAccess.customer,
+        '/reserve/datetime': RouteAccess.customer,
+        '/staff/settings': RouteAccess.staff,
+        '/staff/settings/menus': RouteAccess.staff,
+        '/staff/settings/menus/:menuId': RouteAccess.staff,
+      });
+    });
+
+    test('同じ形の URL を 2 つの開ける人に入れると、エラーにする', () {
+      expect(
+        () => routeAccessOf({
+          RouteAccess.customer: [_route('/home')],
+          RouteAccess.staff: [_route('/home')],
+        }),
+        throwsStateError,
+      );
+    });
   });
 
-  group('ログインしていない人は', () {
-    test('/login を開ける', () {
-      expect(_redirect('/login', const SignedOut()), isNull);
+  group('redirectFor', () {
+    test('役割の読み込みが終わるまでは、どの URL でも行き先を決めない', () {
+      for (final access in [null, ...RouteAccess.values]) {
+        expect(
+          redirectFor(access: access, session: const SessionLoading()),
+          isNull,
+        );
+      }
     });
 
-    test('新規登録の入口があるときは /signup を開ける', () {
-      expect(_redirect('/signup', const SignedOut()), isNull);
-    });
-
-    test('新規登録の入口がないビルドでは、/signup を開くと /login に移る', () {
+    test('役割の読み込みに失敗したときも、行き先を決めない', () {
       expect(
-        _redirect('/signup', const SignedOut(), signupEnabled: false),
-        '/login',
+        redirectFor(
+          access: RouteAccess.customer,
+          session: SessionFailed(Exception('x')),
+        ),
+        isNull,
       );
     });
 
-    for (final path in [..._customerPaths, ..._staffPaths, ..._unknownPaths]) {
-      test('$path を開くと /login に移る', () {
-        expect(_redirect(path, const SignedOut()), '/login');
-      });
-    }
-  });
+    test('ログインしていない人は、ログインしていない人の画面だけを開け、それ以外は /login に移る', () {
+      const session = SignedOut();
+      expect(
+        redirectFor(access: RouteAccess.signedOut, session: session),
+        isNull,
+      );
+      for (final access in [null, RouteAccess.customer, RouteAccess.staff]) {
+        expect(redirectFor(access: access, session: session), '/login');
+      }
+    });
 
-  group('お客さんは', () {
-    for (final path in _customerPaths) {
-      test('$path を開ける', () {
-        expect(_redirect(path, _customer), isNull);
-      });
-    }
+    test('お客さんは、お客さんの画面だけを開け、それ以外は /home に移る', () {
+      expect(
+        redirectFor(access: RouteAccess.customer, session: _customer),
+        isNull,
+      );
+      for (final access in [null, RouteAccess.signedOut, RouteAccess.staff]) {
+        expect(redirectFor(access: access, session: _customer), '/home');
+      }
+    });
 
-    for (final path in [
-      '/login',
-      '/signup',
-      ..._staffPaths,
-      ..._unknownPaths,
-    ]) {
-      test('$path を開くと /home に移る', () {
-        expect(_redirect(path, _customer), '/home');
-      });
-    }
-  });
-
-  group('スタッフは', () {
-    for (final path in _staffPaths) {
-      test('$path を開ける', () {
-        expect(_redirect(path, _staff), isNull);
-      });
-    }
-
-    for (final path in [
-      '/login',
-      '/signup',
-      ..._customerPaths,
-      ..._unknownPaths,
-    ]) {
-      test('$path を開くと /staff/reservations に移る', () {
-        expect(_redirect(path, _staff), '/staff/reservations');
-      });
-    }
-  });
-
-  test('役割の読み込みに失敗したときも、行き先を決めない', () {
-    expect(_redirect('/home', SessionFailed(Exception('x'))), isNull);
+    test('スタッフは、スタッフの画面だけを開け、それ以外は /staff/reservations に移る', () {
+      expect(redirectFor(access: RouteAccess.staff, session: _staff), isNull);
+      for (final access in [
+        null,
+        RouteAccess.signedOut,
+        RouteAccess.customer,
+      ]) {
+        expect(
+          redirectFor(access: access, session: _staff),
+          '/staff/reservations',
+        );
+      }
+    });
   });
 }

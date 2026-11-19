@@ -38,8 +38,13 @@ class FakeAuthRepository implements AuthRepository {
   @override
   AuthUser? get currentUser => _user;
 
+  /// [watchUser] の購読で流すエラー。
+  AuthException? watchUserError;
+
   @override
   Stream<AuthUser?> watchUser() async* {
+    final error = watchUserError;
+    if (error != null) throw error;
     yield _user;
     yield* _controller.stream;
   }

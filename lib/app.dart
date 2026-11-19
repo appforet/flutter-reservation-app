@@ -54,7 +54,10 @@ class _SessionGate extends ConsumerWidget {
               Text(AppLocalizations.of(context).loadFailed),
               OutlinedButton(
                 key: SessionGateKeys.retry,
-                onPressed: () => ref.invalidate(userRoleProvider),
+                // 失敗はログイン状態と役割のどちらからも来るので、両方を読み直す。
+                onPressed: () => ref
+                  ..invalidate(authUserProvider)
+                  ..invalidate(userRoleProvider),
                 child: Text(AppLocalizations.of(context).retry),
               ),
             ],

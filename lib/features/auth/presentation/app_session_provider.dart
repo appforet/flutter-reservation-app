@@ -33,7 +33,7 @@ Future<void> startupAuthCheck(Ref ref) async {
 }
 
 /// ログイン中のアカウント。
-@Riverpod(keepAlive: true)
+@Riverpod(keepAlive: true, retry: _noRetry)
 Stream<AuthUser?> authUser(Ref ref) =>
     ref.watch(authRepositoryProvider).watchUser();
 
@@ -80,11 +80,15 @@ AppSession appSession(Ref ref) {
     case AsyncData(value: final user?):
       return switch (ref.watch(userRoleProvider(user.uid))) {
         AsyncData(value: final role) => SignedIn(user: user, role: role),
+        // 再試行で読み直している間は、前の失敗が残っていても読み込み中にする。
+        AsyncError(isLoading: true) => const SessionLoading(),
         // ログアウトして、ログインの状態がなくなるのを待つ。
         AsyncError(error: SessionExpiredException()) => const SessionLoading(),
         AsyncError(:final error) => SessionFailed(error),
         AsyncLoading() => const SessionLoading(),
       };
+    case AsyncError(isLoading: true):
+      return const SessionLoading();
     case AsyncError(:final error):
       return SessionFailed(error);
     case AsyncLoading():

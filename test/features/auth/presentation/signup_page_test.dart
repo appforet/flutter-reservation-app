@@ -117,4 +117,14 @@ void main() {
 
     expect(app.location, '/login');
   });
+
+  testWidgets('URL で直接開いたときも、上部バーの戻るでログイン画面に移る', (tester) async {
+    final app = await AppHarness.pump(tester, useEmulator: true);
+    await app.open('/signup');
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/login');
+  });
 }
