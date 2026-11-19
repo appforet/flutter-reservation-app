@@ -36,7 +36,7 @@ Future<AppHarness> _openHome(
   FakeMenuRepository? menus,
   FakeStoreSettingsRepository? storeSettings,
   DateTime? now,
-  bool settle = true,
+  Finder? waitFor,
 }) async {
   final app = await AppHarness.pump(
     tester,
@@ -44,16 +44,23 @@ Future<AppHarness> _openHome(
     menus: menus,
     storeSettings: storeSettings,
     now: now,
-    settle: settle,
+    settle: waitFor == null,
   );
-  if (!settle) {
-    // 進行表示が回り続けるので pumpAndSettle は使えない。画面の組み立てを待つ。
-    // 部分ごとの値（営業時間と休業日は別々の購読）が届き、描き直すまでを待つ。
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
+  if (waitFor != null) {
+    // 読み込み中のまま止めている部分の進行表示が回り続けるので、pumpAndSettle は
+    // 使えない。ほかの部分の値が届いて [waitFor] が出るまで描き直す。
+    await _pumpUntil(tester, waitFor);
   }
   return app;
+}
+
+/// [finder] が出るまで描き直す。出なければ失敗にする。
+Future<void> _pumpUntil(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 100; i++) {
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  fail('出るのを待ちましたが、出ませんでした: $finder');
 }
 
 Finder _inSection(Key section, Finder matching) =>
@@ -262,7 +269,11 @@ void main() {
   group('読み込み中・失敗・メニューなし', () {
     testWidgets('メニューの読み込み中は、メニューの部分だけに進行表示を出す', (tester) async {
       final menus = FakeMenuRepository()..published.hold = true;
-      await _openHome(tester, menus: menus, settle: false);
+      await _openHome(
+        tester,
+        menus: menus,
+        waitFor: find.byKey(HomeKeys.hoursRow(DateTime.monday)),
+      );
 
       expect(
         _inSection(HomeKeys.menuSection, find.byKey(AsyncSectionKeys.loading)),
@@ -283,7 +294,11 @@ void main() {
     ) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25});
       storeSettings.businessHours.hold = true;
-      await _openHome(tester, storeSettings: storeSettings, settle: false);
+      await _openHome(
+        tester,
+        storeSettings: storeSettings,
+        waitFor: find.byKey(HomeKeys.menuCard('zenshin-60')),
+      );
 
       expect(
         _inSection(HomeKeys.hoursSection, find.byKey(AsyncSectionKeys.loading)),
@@ -305,7 +320,11 @@ void main() {
     testWidgets('休業日の読み込み中も、営業時間の部分を読み込み中にする', (tester) async {
       final storeSettings = FakeStoreSettingsRepository();
       storeSettings.closed.hold = true;
-      await _openHome(tester, storeSettings: storeSettings, settle: false);
+      await _openHome(
+        tester,
+        storeSettings: storeSettings,
+        waitFor: find.byKey(HomeKeys.menuCard('zenshin-60')),
+      );
 
       expect(
         _inSection(HomeKeys.hoursSection, find.byKey(AsyncSectionKeys.loading)),
