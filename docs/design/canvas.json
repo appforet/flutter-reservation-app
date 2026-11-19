@@ -2,6 +2,20 @@
   "v": 3,
   "attachments": {},
   "boards": {
+    "Home.dc.html": {
+      "h": 844,
+      "title": "ホーム /home",
+      "w": 390,
+      "x": 940,
+      "y": 300
+    },
+    "HomeAll.dc.html": {
+      "h": 1720,
+      "title": "ホーム（下までスクロールした全体） /home",
+      "w": 390,
+      "x": 3760,
+      "y": 300
+    },
     "Main.dc.html": {
       "h": 844,
       "title": "ログイン /login",
@@ -13,35 +27,35 @@
       "h": 844,
       "title": "予約一覧 /reservations",
       "w": 390,
-      "x": 2820,
+      "x": 3290,
       "y": 300
     },
     "ReserveComplete.dc.html": {
       "h": 844,
       "title": "4 完了 /reserve/complete",
       "w": 390,
-      "x": 2350,
+      "x": 2820,
       "y": 300
     },
     "ReserveConfirm.dc.html": {
       "h": 844,
       "title": "3 内容の確認 /reserve/confirm",
       "w": 390,
-      "x": 1880,
+      "x": 2350,
       "y": 300
     },
     "ReserveDatetime.dc.html": {
       "h": 844,
       "title": "2 日時選択 /reserve/datetime",
       "w": 390,
-      "x": 1410,
+      "x": 1880,
       "y": 300
     },
     "ReserveMenu.dc.html": {
       "h": 844,
       "title": "1 メニュー選択 /reserve",
       "w": 390,
-      "x": 940,
+      "x": 1410,
       "y": 300
     },
     "Signup.dc.html": {
@@ -115,6 +129,7 @@
     "rowStates",
     "noteLogin",
     "noteTheme",
+    "noteHome",
     "noteStaff"
   ],
   "notes": {
@@ -134,14 +149,14 @@
     },
     "noteTheme": {
       "fill": "blue",
-      "text": "見た目の方針\n・Material 3 の標準の部品\n・水色ベースのパステルに、ミント・イエロー・ピンクを少し足して、子どもも大人も安心できる明るさにする\n　水色 #2A75AA / #D3ECFB: 主な操作（基調色）\n　ミント #CFF0DF: 予約済み・完了・選択中\n　イエロー #FFF1C2: スタッフ向けの案内\n　ピンク #FFDDE6: スタッフの予約一覧の「今日」の差し色\n・スマホ幅基準。Web の広い画面では中央寄せ・最大 480px\n・下部タブは予約の流れ・設定の各画面でも表示したまま",
+      "text": "見た目の方針\n・Material 3 の標準の部品\n・水色ベースのパステルに、ミント・イエロー・ピンクを少し足して、子どもも大人も安心できる明るさにする\n　水色 #2A75AA / #D3ECFB: 主な操作（基調色）\n　ミント #CFF0DF: 予約済み・完了・選択中\n　イエロー #FFF1C2: スタッフ向けの案内\n　ピンク #FFDDE6: スタッフの予約一覧の「今日」の差し色\n・スマホ幅基準。Web の広い画面では中央寄せ・最大 480px\n・下部タブは予約の流れ・設定の各画面でも表示したまま\n・下部タブは、画面の下に浮いた角の丸いガラス風のタブバー（#33 要件 45〜49）。後ろの画面が透け、選んでいるタブにレンズのような印を付ける。デザイン案は Web と同じ軽い表現（すりガラスのぼかし・半透明・縁の光）で描いている\n・画面の中身は、タブバーの高さぶんの余白をとって、最後の行まで見られるようにする",
       "w": 360,
       "x": -440,
       "y": 640
     },
     "rowCustomer": {
       "kind": "title1",
-      "maxW": 3210,
+      "maxW": 4150,
       "text": "お客さんの画面",
       "w": 240,
       "x": 0,
@@ -162,16 +177,25 @@
       "w": 240,
       "x": 0,
       "y": 2528
+    },
+    "noteHome": {
+      "fill": "blue",
+      "text": "ホームとメニューの画像（#33）\n・ホームは「ホーム /home」が最初に見える部分、「ホーム（下までスクロールした全体）」が下までの全体。中身は同じで、高さだけが違う（片方を直したら、もう片方も直す）\n・並び: 見出しの写真・店舗名・ひとことの紹介 → 紹介文 → メニュー → 営業時間（曜日の表と休業日の行）→ アクセス。右下に浮いた「予約する」ボタン（ホームだけ）\n・紹介文・住所・道のり・電話番号は架空の値。電話番号は実在しない番号\n・見出しの写真とメニューの画像は、仮の絵で描いている。本物の画像は、アプリに同梱する画像（#34）に置き換わる\n・メニューの画像は 5 種類（全身・肩と首・腰・足・ストレッチ）と既定の 1 枚。予約一覧には出さない",
+      "w": 360,
+      "x": -440,
+      "y": 1060
     }
   },
   "order": [
     "Main.dc.html",
     "Signup.dc.html",
+    "Home.dc.html",
     "ReserveMenu.dc.html",
     "ReserveDatetime.dc.html",
     "ReserveConfirm.dc.html",
     "ReserveComplete.dc.html",
     "Reservations.dc.html",
+    "HomeAll.dc.html",
     "StaffReservations.dc.html",
     "StaffSettings.dc.html",
     "StaffHours.dc.html",
