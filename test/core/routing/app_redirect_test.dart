@@ -1,0 +1,127 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:reservation_app/core/routing/app_redirect.dart';
+import 'package:reservation_app/core/routing/app_session.dart';
+import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/auth/domain/user_role.dart';
+
+const _customer = SignedIn(
+  user: AuthUser(uid: 'c1', isAnonymous: false),
+  role: UserRole.customer,
+);
+const _staff = SignedIn(
+  user: AuthUser(uid: 's1', isAnonymous: false),
+  role: UserRole.staff,
+);
+
+GoRoute _route(String path, {List<RouteBase> routes = const []}) => GoRoute(
+  path: path,
+  builder: (context, state) => const SizedBox(),
+  routes: routes,
+);
+
+ShellRoute _shell(List<RouteBase> routes) => ShellRoute(
+  builder: (context, state, child) => child,
+  routes: routes,
+);
+
+void main() {
+  group('routeAccessOf', () {
+    test('経路の木から、URL の形ごとの開ける人を求める（シェルの中と子の経路を含む）', () {
+      final access = routeAccessOf({
+        RouteAccess.signedOut: [_route('/login')],
+        RouteAccess.customer: [
+          _shell([
+            _route('/reserve', routes: [_route('datetime')]),
+          ]),
+        ],
+        RouteAccess.staff: [
+          _shell([
+            _route(
+              '/staff/settings',
+              routes: [
+                _route('menus', routes: [_route(':menuId')]),
+              ],
+            ),
+          ]),
+        ],
+      });
+
+      expect(access, {
+        '/login': RouteAccess.signedOut,
+        '/reserve': RouteAccess.customer,
+        '/reserve/datetime': RouteAccess.customer,
+        '/staff/settings': RouteAccess.staff,
+        '/staff/settings/menus': RouteAccess.staff,
+        '/staff/settings/menus/:menuId': RouteAccess.staff,
+      });
+    });
+
+    test('同じ形の URL を 2 つの開ける人に入れると、エラーにする', () {
+      expect(
+        () => routeAccessOf({
+          RouteAccess.customer: [_route('/home')],
+          RouteAccess.staff: [_route('/home')],
+        }),
+        throwsStateError,
+      );
+    });
+  });
+
+  group('redirectFor', () {
+    test('役割の読み込みが終わるまでは、どの URL でも行き先を決めない', () {
+      for (final access in [null, ...RouteAccess.values]) {
+        expect(
+          redirectFor(access: access, session: const SessionLoading()),
+          isNull,
+        );
+      }
+    });
+
+    test('役割の読み込みに失敗したときも、行き先を決めない', () {
+      expect(
+        redirectFor(
+          access: RouteAccess.customer,
+          session: SessionFailed(Exception('x')),
+        ),
+        isNull,
+      );
+    });
+
+    test('ログインしていない人は、ログインしていない人の画面だけを開け、それ以外は /login に移る', () {
+      const session = SignedOut();
+      expect(
+        redirectFor(access: RouteAccess.signedOut, session: session),
+        isNull,
+      );
+      for (final access in [null, RouteAccess.customer, RouteAccess.staff]) {
+        expect(redirectFor(access: access, session: session), '/login');
+      }
+    });
+
+    test('お客さんは、お客さんの画面だけを開け、それ以外は /home に移る', () {
+      expect(
+        redirectFor(access: RouteAccess.customer, session: _customer),
+        isNull,
+      );
+      for (final access in [null, RouteAccess.signedOut, RouteAccess.staff]) {
+        expect(redirectFor(access: access, session: _customer), '/home');
+      }
+    });
+
+    test('スタッフは、スタッフの画面だけを開け、それ以外は /staff/reservations に移る', () {
+      expect(redirectFor(access: RouteAccess.staff, session: _staff), isNull);
+      for (final access in [
+        null,
+        RouteAccess.signedOut,
+        RouteAccess.customer,
+      ]) {
+        expect(
+          redirectFor(access: access, session: _staff),
+          '/staff/reservations',
+        );
+      }
+    });
+  });
+}

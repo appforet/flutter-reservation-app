@@ -6,6 +6,130 @@
   },
   "placeholderMessage": "準備中です",
   "@placeholderMessage": {
-    "description": "仮の画面に表示する文言。ルーティングと各画面は後の作業項目で作る。"
+    "description": "仮の画面に表示する文言。各画面は後の作業項目で作る。"
+  },
+  "storeName": "[店舗名]",
+  "@storeName": {
+    "description": "店舗名。ログイン画面に出す。ログイン前は店舗のドキュメントを読めないので ARB で持つ（店舗名が決まったら初期データと 2 か所を直す）。"
+  },
+  "emailLabel": "メールアドレス",
+  "@emailLabel": {
+    "description": "ログイン・新規登録の入力欄の名前。"
+  },
+  "passwordLabel": "パスワード",
+  "@passwordLabel": {
+    "description": "ログイン・新規登録の入力欄の名前。"
+  },
+  "nameLabel": "お名前",
+  "@nameLabel": {
+    "description": "新規登録の入力欄の名前。"
+  },
+  "loginButton": "ログイン",
+  "@loginButton": {
+    "description": "ログイン画面のボタン。"
+  },
+  "loginFailed": "メールアドレスまたはパスワードが違います",
+  "@loginFailed": {
+    "description": "ログインの失敗時に入力欄の下に出す（要件 7）。"
+  },
+  "demoDivider": "デモ",
+  "@demoDivider": {
+    "description": "ログイン画面の、お試しのボタンの前の区切り。"
+  },
+  "signupClosedNotice": "このデモでは新規登録を受け付けていません。下のボタンからお試しください",
+  "@signupClosedNotice": {
+    "description": "公開デモ用のビルドで、ログイン画面に出す案内（要件 12）。"
+  },
+  "tryAsCustomer": "お客さんとして試す",
+  "@tryAsCustomer": {
+    "description": "ログイン画面のお試しのボタン。匿名アカウントでログインする（要件 8）。"
+  },
+  "tryAsStaff": "スタッフとして試す",
+  "@tryAsStaff": {
+    "description": "ログイン画面のお試しのボタン。デモ用スタッフアカウントでログインする（要件 8）。"
+  },
+  "signupTitle": "新規登録",
+  "@signupTitle": {
+    "description": "新規登録画面の上部バーの見出しと、ログイン画面の新規登録の入口（エミュレータ接続時のみ）。"
+  },
+  "signupNameNote": "お名前は、予約したときにスタッフの予約一覧に表示されます。",
+  "@signupNameNote": {
+    "description": "新規登録画面の、お名前の説明。"
+  },
+  "signupButton": "登録する",
+  "@signupButton": {
+    "description": "新規登録画面のボタン。"
+  },
+  "emailAlreadyInUse": "このメールアドレスはすでに登録されています",
+  "@emailAlreadyInUse": {
+    "description": "新規登録で使用済みのメールアドレスのとき、入力欄の下に出す（要件 7）。"
+  },
+  "saveFailed": "保存できませんでした。通信状況を確認して、もう一度お試しください",
+  "@saveFailed": {
+    "description": "書き込みの失敗時に画面下部に出す（要件 59）。"
+  },
+  "tooManyRequests": "しばらく時間をおいてから、もう一度お試しください",
+  "@tooManyRequests": {
+    "description": "ログインや新規登録の失敗が続き、Firebase が一時的に止めているときに画面下部に出す。"
+  },
+  "demoStaffNotice": "デモ用の共用アカウントです。他の方が変更した設定が反映されることがあります",
+  "@demoStaffNotice": {
+    "description": "デモ用スタッフアカウントでログインしている間、画面の最上部の帯に出す（要件 11）。"
+  },
+  "logout": "ログアウト",
+  "@logout": {
+    "description": "右上のメニューの項目と、ログアウトの確認の選択肢。"
+  },
+  "logoutAnonymousConfirm": "ログアウトすると、このデモで入れた予約は見られなくなります",
+  "@logoutAnonymousConfirm": {
+    "description": "匿名アカウントのお客さんがログアウトするときの確認（要件 10）。"
+  },
+  "back": "戻る",
+  "@back": {
+    "description": "確認のダイアログの、操作をやめる選択肢。"
+  },
+  "loadFailed": "読み込めませんでした",
+  "@loadFailed": {
+    "description": "読み込みに失敗したときに、その部分に出す（要件 58）。"
+  },
+  "retry": "再試行",
+  "@retry": {
+    "description": "読み込みに失敗したときのボタン（要件 58）。"
+  },
+  "homeTitle": "ホーム",
+  "@homeTitle": {
+    "description": "お客さんの下部タブと、ホームの上部バーの見出し。"
+  },
+  "reserveTitle": "予約する",
+  "@reserveTitle": {
+    "description": "お客さんの下部タブと、予約の流れの上部バーの見出し。"
+  },
+  "reservationsTitle": "予約一覧",
+  "@reservationsTitle": {
+    "description": "下部タブと、予約一覧の上部バーの見出し。"
+  },
+  "settingsTitle": "設定",
+  "@settingsTitle": {
+    "description": "スタッフの下部タブと、設定の上部バーの見出し。"
+  },
+  "businessHoursTitle": "営業時間",
+  "@businessHoursTitle": {
+    "description": "営業時間の画面の上部バーの見出し。"
+  },
+  "closedDaysTitle": "休業日",
+  "@closedDaysTitle": {
+    "description": "休業日の画面の上部バーの見出し。"
+  },
+  "menusTitle": "メニュー",
+  "@menusTitle": {
+    "description": "メニュー一覧の画面の上部バーの見出し。"
+  },
+  "menuNewTitle": "メニューの追加",
+  "@menuNewTitle": {
+    "description": "メニューの追加の画面の上部バーの見出し。"
+  },
+  "menuEditTitle": "メニューの編集",
+  "@menuEditTitle": {
+    "description": "メニューの編集の画面の上部バーの見出し。"
   }
 }
