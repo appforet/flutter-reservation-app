@@ -8,6 +8,8 @@ ACT workflow semantics, Workflow Storage selection, artifact vocabulary, and dom
 
 - ACT の質問・仕様書・作業項目の本文は日本語で書く（見出し・Status 等のキーワード・L# の ID は英語のまま）
 - 仕様書・作業項目の見出しには、英語の後ろに全角かっこで日本語を併記する（例: `## Requirements（要件）`）。ただし `## Interview Ledger` は ACT が区切りとして読むので、文字を変えない
+- ACT で Issue を作ったら、人が一覧で見分けられるように、仕様書には `spec`、作業項目には `work-item` のラベルを付ける（ACT はラベルを読まないので、ACT の動きには影響しない。ラベルはリポジトリにあるものを使い、新しく作らない）
+- 作業項目は、本文の `Parent: #N` の仕様書の子の Issue（sub-issue）にもする（`gh issue create --parent N`。あとから付けるときは `gh issue edit <番号> --parent N`）
 - ユーザーストーリーは「〜として、〜したい。〜のためである。」の直訳調にせず、「誰が、何をできるか（その結果どうなるか）」の自然な日本語で書く（例: 「お客さんは、予定が変わったとき、前日までなら自分の予約をキャンセルして枠を空けられる。」）
 - コミットメッセージは Conventional Commits 形式。種類（feat/fix など）とスコープは英語、要約と本文は日本語で書く
 - 検証コマンド: fvm flutter analyze / fvm flutter test（Flutter の版は `.fvmrc` で 3.47.5 に固定している。fvm を通さない `flutter` では動かない）
