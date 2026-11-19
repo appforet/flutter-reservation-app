@@ -492,6 +492,33 @@ void main() {
       expect(app.location, '/reserve');
       expect(find.byType(MenuSelectionPage), findsOneWidget);
       expect(find.byType(DatetimeSelectionPage), findsNothing);
+      expect(
+        app.container.read(reservationFlowProvider),
+        const ReservationDraft(),
+      );
+    });
+
+    testWidgets('ログアウトすると選択が消え、次の人は前の人の選択で先の画面を開けない', (
+      tester,
+    ) async {
+      final app = await _openDatetime(tester);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      expect(app.location, '/reserve/confirm');
+
+      app.auth.emit(null);
+      await tester.pumpAndSettle();
+      expect(app.location, '/login');
+      app.auth.emit(
+        const AuthUser(uid: 'c2', isAnonymous: true, displayName: 'ゲスト2'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        app.container.read(reservationFlowProvider),
+        const ReservationDraft(),
+      );
+      await app.open('/reserve/confirm');
+      expect(app.location, '/reserve');
     });
 
     testWidgets('選んでいた日時があれば、その日を含む週を開く', (tester) async {

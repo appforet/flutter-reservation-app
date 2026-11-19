@@ -13,6 +13,7 @@ import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -40,7 +41,14 @@ abstract final class AppPageKeys {
 GoRouter appRouter(Ref ref) {
   final session = ValueNotifier<AppSession>(ref.read(appSessionProvider));
   ref
-    ..listen(appSessionProvider, (_, next) => session.value = next)
+    ..listen(appSessionProvider, (previous, next) {
+      // ログアウト・別の人のログイン・役割の変更では、予約の流れの選択を消す
+      // （同じ端末を次に使う人に、前の人の選択を引き継がない）。
+      if (!_isSameSignedInUser(previous, next)) {
+        ref.invalidate(reservationFlowProvider);
+      }
+      session.value = next;
+    })
     ..onDispose(session.dispose);
   // 公開デモ用のビルドでは、新規登録の経路を作らない（一覧にない URL になる）。
   final signupEnabled = ref.read(appEnvironmentProvider).useEmulator;
@@ -57,37 +65,42 @@ GoRouter appRouter(Ref ref) {
       ),
   ];
   final customerRoutes = <RouteBase>[
-    _tabShell(_customerTabs, [
-      _placeholder(AppRoutes.home, (l10n) => l10n.homeTitle),
-      GoRoute(
-        path: AppRoutes.reserve,
-        builder: (context, state) =>
-            MenuSelectionPage(key: AppPageKeys.of(AppRoutes.reserve)),
-        routes: [
-          GoRoute(
-            path: _childPath(AppRoutes.reserveDatetime, AppRoutes.reserve),
-            redirect: (context, state) =>
-                _reserveGuard(ref, requiresStartAt: false),
-            builder: (context, state) => DatetimeSelectionPage(
-              key: AppPageKeys.of(AppRoutes.reserveDatetime),
+    _tabShell(
+      _customerTabs,
+      [
+        _placeholder(AppRoutes.home, (l10n) => l10n.homeTitle),
+        GoRoute(
+          path: AppRoutes.reserve,
+          builder: (context, state) =>
+              MenuSelectionPage(key: AppPageKeys.of(AppRoutes.reserve)),
+          routes: [
+            GoRoute(
+              path: _childPath(AppRoutes.reserveDatetime, AppRoutes.reserve),
+              builder: (context, state) => DatetimeSelectionPage(
+                key: AppPageKeys.of(AppRoutes.reserveDatetime),
+              ),
             ),
-          ),
-          // 内容の確認と完了は、作業項目「予約の流れ後半」（#9）で作る。
-          for (final path in [
-            AppRoutes.reserveConfirm,
-            AppRoutes.reserveComplete,
-          ])
-            _placeholder(
-              path,
-              (l10n) => l10n.reserveTitle,
-              relativeTo: AppRoutes.reserve,
-              redirect: (context, state) =>
-                  _reserveGuard(ref, requiresStartAt: true),
-            ),
-        ],
-      ),
-      _placeholder(AppRoutes.reservations, (l10n) => l10n.reservationsTitle),
-    ]),
+            // 内容の確認と完了は、作業項目「予約の流れ後半」（#9）で作る。
+            for (final path in [
+              AppRoutes.reserveConfirm,
+              AppRoutes.reserveComplete,
+            ])
+              _placeholder(
+                path,
+                (l10n) => l10n.reserveTitle,
+                relativeTo: AppRoutes.reserve,
+              ),
+          ],
+        ),
+        _placeholder(AppRoutes.reservations, (l10n) => l10n.reservationsTitle),
+      ],
+      // 「予約する」タブを押したら、メニュー選択からやり直す（要件 29）。
+      onTabSelected: (location) {
+        if (location == AppRoutes.reserve) {
+          ref.invalidate(reservationFlowProvider);
+        }
+      },
+    ),
   ];
   final staffRoutes = <RouteBase>[
     _tabShell(_staffTabs, [
@@ -144,8 +157,12 @@ GoRouter appRouter(Ref ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.login,
     refreshListenable: session,
-    redirect: (context, state) =>
-        redirectFor(access: access[state.fullPath], session: session.value),
+    redirect: (context, state) => redirectFor(
+      access: access[state.fullPath],
+      session: session.value,
+      fullPath: state.fullPath,
+      reserveProgress: _reserveProgressOf(ref.read(reservationFlowProvider)),
+    ),
     // 一覧にない URL は redirect で移すので、ここは役割の読み込み中にしか使わない
     // （読み込み中は、アプリの外枠が進行表示を出している）。
     errorBuilder: (context, state) => const Scaffold(),
@@ -161,10 +178,8 @@ GoRoute _placeholder(
   String Function(AppLocalizations l10n) title, {
   String? relativeTo,
   List<RouteBase> routes = const [],
-  GoRouterRedirect? redirect,
 }) => GoRoute(
   path: relativeTo == null ? location : _childPath(location, relativeTo),
-  redirect: redirect,
   builder: (context, state) => PlaceholderPage(
     key: AppPageKeys.of(location),
     title: title,
@@ -173,14 +188,20 @@ GoRoute _placeholder(
   routes: routes,
 );
 
-/// 予約の流れの 2〜4 の画面の行き先。選んだ内容が足りなければ（URL から直接
-/// 開いたときや、再読み込みしたとき）メニュー選択に戻す（要件 67）。
-String? _reserveGuard(Ref ref, {required bool requiresStartAt}) {
-  final draft = ref.read(reservationFlowProvider);
-  final ready =
-      draft.menu != null && (!requiresStartAt || draft.startAt != null);
-  return ready ? null : AppRoutes.reserve;
-}
+/// [previous] と [next] が、どちらも同じ人が同じ役割でログインしている状態か。
+bool _isSameSignedInUser(AppSession? previous, AppSession next) =>
+    previous is SignedIn &&
+    next is SignedIn &&
+    previous.user.uid == next.user.uid &&
+    previous.role == next.role;
+
+/// 予約の流れで、どこまで選んだか。
+ReserveProgress _reserveProgressOf(ReservationDraft draft) =>
+    switch ((draft.menu, draft.startAt)) {
+      (null, _) => ReserveProgress.none,
+      (_, null) => ReserveProgress.menu,
+      _ => ReserveProgress.dateTime,
+    };
 
 /// [parent] の下の経路として書くときの、[location] の相対の path。
 String _childPath(String location, String parent) =>
@@ -233,23 +254,34 @@ final List<_TabDefinition> _staffTabs = [
 ];
 
 /// [tabs] の下部タブを持つ外枠（シェル）の経路。
-ShellRoute _tabShell(List<_TabDefinition> tabs, List<RouteBase> routes) =>
-    ShellRoute(
-      builder: (context, state, child) =>
-          _TabShell(tabs: tabs, location: state.uri.path, child: child),
-      routes: routes,
-    );
+///
+/// [onTabSelected] は、タブを押して、そのタブの最初の画面に移る前に呼ぶ。
+ShellRoute _tabShell(
+  List<_TabDefinition> tabs,
+  List<RouteBase> routes, {
+  ValueChanged<String>? onTabSelected,
+}) => ShellRoute(
+  builder: (context, state, child) => _TabShell(
+    tabs: tabs,
+    location: state.uri.path,
+    onTabSelected: onTabSelected,
+    child: child,
+  ),
+  routes: routes,
+);
 
 /// 下部タブのある画面の外枠。タブを押すと、そのタブの最初の画面に移る。
 class _TabShell extends StatelessWidget {
   const _TabShell({
     required this.tabs,
     required this.location,
+    required this.onTabSelected,
     required this.child,
   });
 
   final List<_TabDefinition> tabs;
   final String location;
+  final ValueChanged<String>? onTabSelected;
   final Widget child;
 
   @override
@@ -270,7 +302,10 @@ class _TabShell extends StatelessWidget {
           ),
       ],
       selectedIndex: selected < 0 ? 0 : selected,
-      onSelected: (index) => context.go(tabs[index].location),
+      onSelected: (index) {
+        onTabSelected?.call(tabs[index].location);
+        context.go(tabs[index].location);
+      },
       child: child,
     );
   }
