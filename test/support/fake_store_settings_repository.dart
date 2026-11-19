@@ -36,8 +36,8 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
   /// 呼ばれた書き込みの記録（`saveBusinessHours` など）。
   final writes = <String>[];
 
-  /// 次の書き込みで投げるエラー。投げたときは、値を変えない。
-  WriteException? nextWriteError;
+  /// 次の書き込みで投げるエラー（ふつうは [WriteException]）。投げたときは、値を変えない。
+  Exception? nextWriteError;
 
   /// 書き込みを止めておくための仕掛け。完了させるまで書き込みが終わらない。
   Completer<void>? writeGate;

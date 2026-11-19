@@ -237,6 +237,35 @@ void main() {
       expect(_textIn(BusinessHoursKeys.closeTime(_tuesday), '20:00'), findsOne);
     });
 
+    testWidgets('定休日に 30 分単位でない時刻が入っていても保存できる。営業にすると、その時刻のままでは保存できない', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(
+        hours: seedBusinessHours.withDay(
+          _monday,
+          const DayHours(
+            isOpen: false,
+            openTime: JstTime(10, 15),
+            closeTime: JstTime(19, 0),
+          ),
+        ),
+      );
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      expect(_saveEnabled(tester), isTrue);
+
+      await app.tap(BusinessHoursKeys.openSwitch(_monday));
+      expect(_textIn(BusinessHoursKeys.openTime(_monday), '10:15'), findsOne);
+      expect(_saveEnabled(tester), isFalse);
+
+      await _selectTime(
+        tester,
+        BusinessHoursKeys.openTime(_monday),
+        const JstTime(10, 30),
+      );
+      expect(_saveEnabled(tester), isTrue);
+    });
+
     testWidgets('終了時刻が開始時刻と同じか前のときは、「保存する」を押せない', (tester) async {
       await _openHours(tester);
 

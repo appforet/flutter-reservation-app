@@ -52,16 +52,25 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
   /// [_draft] の元にした、保存済みの営業時間。
   BusinessHours? _saved;
 
+  @override
+  void initState() {
+    super.initState();
+    // 届いた値の反映は、描画（build）ではなく、届いたときに行う。
+    ref.listenManual(editingBusinessHoursProvider, (_, next) {
+      if (next case AsyncData(:final value)) _receive(value);
+    }, fireImmediately: true);
+  }
+
   /// 保存済みの営業時間 [hours] が届いたら、編集の元にする。
   ///
   /// 編集していなければ、届いた値をそのまま出す（他の方が変えた設定も反映する）。
   /// 編集の途中なら、入力した内容を消さない。
-  BusinessHours _draftFor(BusinessHours hours) {
+  void _receive(BusinessHours hours) {
     final saved = BusinessHours.editable(hours);
-    final draft = _draft;
-    if (draft == null || draft == _saved) _draft = saved;
-    _saved = saved;
-    return _draft!;
+    setState(() {
+      if (_draft == null || _draft == _saved) _draft = saved;
+      _saved = saved;
+    });
   }
 
   void _update(int weekday, DayHours hours) =>
@@ -92,8 +101,10 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       body: AsyncSection(
         value: ref.watch(editingBusinessHoursProvider),
         onRetry: () => ref.invalidate(editingBusinessHoursProvider),
-        data: (hours) {
-          final draft = _draftFor(hours);
+        data: (_) {
+          // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
+          final draft = _draft;
+          if (draft == null) return const LoadingSection();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

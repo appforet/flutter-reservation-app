@@ -1,6 +1,7 @@
 import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -18,9 +19,12 @@ Stream<BusinessHours> editingBusinessHours(Ref ref) => ref
     .watchBusinessHours(storeId: ref.watch(storeIdProvider));
 
 /// 休業日の画面の「今日」（日本時間）。これより前の日付は追加できない（要件 50）。
+///
+/// 開いたまま日本時間の日付が変わったときは、休業日の画面がこれを読み直させる
+/// （過ぎた日を一覧と日付の選択に残さない）。
 @riverpod
 JstDate closedDaysToday(Ref ref) =>
-    closedDaysTodayOf(ref.watch(clockProvider).now());
+    JstDate.fromInstant(ref.watch(clockProvider).now());
 
 /// 今日以降の休業日（早い順）。過ぎた休業日は一覧に出さない。
 @Riverpod(retry: noRetry)
@@ -62,11 +66,13 @@ class ClosedDaysEditor extends _$ClosedDaysEditor {
   FutureOr<void> build() {}
 
   /// [date] を休業日に追加する。過去の日付（要件 50）や、処理中の二度目は何もしない。
+  ///
+  /// 「今日」は、画面を開いたときではなく、追加する時点の時計から求める
+  /// （開いたまま 0 時をまたいでも、前日を追加しない）。
   Future<void> add(JstDate date) async {
     if (state.isLoading) return;
-    if (!canAddClosedDate(date, today: ref.read(closedDaysTodayProvider))) {
-      return;
-    }
+    final today = JstDate.fromInstant(ref.read(clockProvider).now());
+    if (!canAddClosedDate(date, today: today)) return;
     state = const AsyncLoading();
     final result = await _write(
       ref,
@@ -106,12 +112,15 @@ Future<AsyncValue<void>> _write(
   try {
     await write(repository, storeId);
     return const AsyncData(null);
-  } on WriteException catch (error, stackTrace) {
+  } on Object catch (error, stackTrace) {
+    // リポジトリは WriteException に変えて投げるが、それ以外の失敗でも処理中のまま
+    // 止まらないよう、すべて捕まえてドメインのエラーにする（通信の失敗として扱う）。
+    final writeError = mapFirestoreWriteError(error);
     logger.error(
       failureMessage,
-      error: error.cause ?? error,
+      error: writeError.cause ?? writeError,
       stackTrace: stackTrace,
     );
-    return AsyncError(error, stackTrace);
+    return AsyncError(writeError, stackTrace);
   }
 }

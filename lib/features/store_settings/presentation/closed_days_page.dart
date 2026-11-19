@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -34,11 +35,43 @@ const closedDaysSelectableDays = 365;
 ///
 /// 「休業日を追加」（押すと日付を選ぶ）と、今日以降の休業日の一覧
 /// （「2026年11月25日（水）」の形。行ごとに削除のボタン）を出す。
-class ClosedDaysPage extends ConsumerWidget {
+class ClosedDaysPage extends ConsumerStatefulWidget {
   const ClosedDaysPage({super.key});
 
-  Future<void> _pickAndAdd(BuildContext context, WidgetRef ref) async {
-    final today = ref.read(closedDaysTodayProvider);
+  @override
+  ConsumerState<ClosedDaysPage> createState() => _ClosedDaysPageState();
+}
+
+class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage> {
+  /// 日本時間の次の日の 0:00 に、「今日」を求め直させるタイマー。
+  Timer? _dayChange;
+
+  /// [_dayChange] を、どの「今日」のために仕掛けたか。
+  JstDate? _dayChangeFor;
+
+  /// 開いたまま日付が変わったら、「今日」を求め直す（過ぎた日を一覧に残さない）。
+  /// タイマーは画面が持ち、画面を閉じたら止める。
+  void _watchDayChange(JstDate today) {
+    if (_dayChangeFor == today) return;
+    _dayChange?.cancel();
+    _dayChangeFor = today;
+    final now = ref.read(clockProvider).now();
+    final nextDay = today.addDays(1).at(const JstTime(0, 0));
+    _dayChange = Timer(
+      nextDay.difference(now),
+      () => ref.invalidate(closedDaysTodayProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _dayChange?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _pickAndAdd() async {
+    // 押した時点の時計から今日を求める（開いたまま 0 時をまたいでも、前日を選ばせない）。
+    final today = JstDate.fromInstant(ref.read(clockProvider).now());
     // 日付の選択は端末のタイムゾーンの DateTime で扱うので、日本時間の日付の
     // 年月日をそのまま写す（時刻は使わない）。
     final picked = await showDatePicker(
@@ -52,16 +85,17 @@ class ClosedDaysPage extends ConsumerWidget {
         today.day + closedDaysSelectableDays,
       ),
     );
-    if (picked == null || !context.mounted) return;
+    if (picked == null || !mounted) return;
     await ref
         .read(closedDaysEditorProvider.notifier)
         .add(JstDate(picked.year, picked.month, picked.day));
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final busy = ref.watch(closedDaysEditorProvider).isLoading;
+    _watchDayChange(ref.watch(closedDaysTodayProvider));
 
     ref.listen(closedDaysEditorProvider, (previous, next) {
       if (previous?.isLoading != true || next.isLoading) return;
@@ -89,9 +123,7 @@ class ClosedDaysPage extends ConsumerWidget {
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
                 key: ClosedDaysKeys.add,
-                onPressed: busy
-                    ? null
-                    : () => unawaited(_pickAndAdd(context, ref)),
+                onPressed: busy ? null : () => unawaited(_pickAndAdd()),
                 icon: busy
                     ? const SizedBox.square(
                         key: ClosedDaysKeys.adding,

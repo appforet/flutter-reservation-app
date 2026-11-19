@@ -18,7 +18,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 
-import { STORE_ID } from '../../src/constants.ts';
+import { JST_OFFSET_MINUTES, STORE_ID } from '../../src/constants.ts';
 import { BUSINESS_HOURS } from '../../src/seed_data.ts';
 import { TEST_PROJECT_ID } from '../../test_support/emulator_project.ts';
 
@@ -26,9 +26,23 @@ const STAFF_UID = 'staff-uid';
 const CUSTOMER_UID = 'customer-uid';
 const STORE_PATH = `stores/${STORE_ID}`;
 const HOURS_PATH = `${STORE_PATH}/settings/businessHours`;
-const CLOSED_DAY = '2026-11-25';
-const CLOSED_DAY_PATH = `${STORE_PATH}/dateOverrides/${CLOSED_DAY}`;
-const VALID_CLOSED_DAY = { date: CLOSED_DAY, isClosed: true };
+
+/**
+ * 日本時間の今日から [days] 日後の日付（yyyy-MM-dd）。ルールは本物の現在時刻
+ * （request.time）で過去の日付を判定するので、テストの日付も今日から求める。
+ */
+function jstDate(days: number): string {
+  const jstNow = new Date(Date.now() + JST_OFFSET_MINUTES * 60 * 1000);
+  jstNow.setUTCDate(jstNow.getUTCDate() + days);
+  return jstNow.toISOString().slice(0, 10);
+}
+
+const closedDayPath = (date: string) => `${STORE_PATH}/dateOverrides/${date}`;
+const closedDay = (date: string) => ({ date, isClosed: true });
+
+const CLOSED_DAY = jstDate(7);
+const CLOSED_DAY_PATH = closedDayPath(CLOSED_DAY);
+const VALID_CLOSED_DAY = closedDay(CLOSED_DAY);
 
 /** ルールのテスト用の Firestore（SDK の Firestore と同じように使える）。 */
 type TestFirestore = ReturnType<
@@ -158,6 +172,32 @@ describe('営業時間（settings/businessHours）', () => {
     }
   });
 
+  test('定休日の時刻は "HH:mm" の形だけを確かめ、30 分単位でなくても書ける（アプリと同じ条件）', async () => {
+    const db = staffDb();
+    await assertSucceeds(
+      setDoc(
+        doc(db, HOURS_PATH),
+        hoursWith('monday', {
+          isOpen: false,
+          openTime: '10:15',
+          closeTime: '18:45',
+        }),
+      ),
+    );
+    for (const time of ['9:00', '24:00', '10:00:00', 1000]) {
+      await assertFails(
+        setDoc(
+          doc(db, HOURS_PATH),
+          hoursWith('monday', {
+            isOpen: false,
+            openTime: time,
+            closeTime: '19:00',
+          }),
+        ),
+      );
+    }
+  });
+
   test('営業する日は、終了時刻が開始時刻と同じか前なら書けない。定休日なら書ける', async () => {
     const db = staffDb();
     await assertFails(
@@ -273,7 +313,7 @@ describe('休業日（dateOverrides）', () => {
   test('date が ID と違う、または isClosed が true でないものは書けない', async () => {
     const db = staffDb();
     await assertFails(
-      setDoc(doc(db, CLOSED_DAY_PATH), { date: '2026-11-26', isClosed: true }),
+      setDoc(doc(db, CLOSED_DAY_PATH), { date: jstDate(8), isClosed: true }),
     );
     await assertFails(
       setDoc(doc(db, CLOSED_DAY_PATH), { date: CLOSED_DAY, isClosed: false }),
@@ -294,9 +334,36 @@ describe('休業日（dateOverrides）', () => {
     await assertFails(setDoc(doc(db, CLOSED_DAY_PATH), { date: CLOSED_DAY }));
   });
 
-  test('ID が yyyy-MM-dd の日付の形でなければ書けない', async () => {
+  test('日本時間の今日は追加できる。昨日（過去の日付）は追加できない', async () => {
     const db = staffDb();
-    for (const id of ['2026-11-5', '2026-13-01', '2026-11-32', 'tomorrow']) {
+    await assertSucceeds(
+      setDoc(doc(db, closedDayPath(jstDate(0))), closedDay(jstDate(0))),
+    );
+    await assertFails(
+      setDoc(doc(db, closedDayPath(jstDate(-1))), closedDay(jstDate(-1))),
+    );
+  });
+
+  test('過ぎた休業日も、スタッフは削除できる', async () => {
+    const yesterday = jstDate(-1);
+    await asAdmin((db) =>
+      setDoc(doc(db, closedDayPath(yesterday)), closedDay(yesterday)),
+    );
+    await assertSucceeds(deleteDoc(doc(staffDb(), closedDayPath(yesterday))));
+  });
+
+  test('ID が存在する日付の yyyy-MM-dd の形でなければ書けない', async () => {
+    const db = staffDb();
+    const nextYear = Number(jstDate(0).slice(0, 4)) + 1;
+    for (const id of [
+      `${nextYear}-11-5`,
+      `${nextYear}-13-01`,
+      `${nextYear}-11-32`,
+      `${nextYear}-02-31`,
+      `${nextYear}-04-31`,
+      `${nextYear}-00-10`,
+      'tomorrow',
+    ]) {
       await assertFails(
         setDoc(doc(db, `${STORE_PATH}/dateOverrides/${id}`), {
           date: id,

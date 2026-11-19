@@ -211,6 +211,36 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    testWidgets('開いたまま日本時間の 0 時をまたぐと、過ぎた日は一覧から外れ、日付の選択も新しい今日から始まる', (
+      tester,
+    ) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_today, _nov25},
+        ),
+        // 日本時間 2026-11-12 23:50。
+        now: DateTime.utc(2026, 11, 12, 14, 50),
+      );
+      await app.open(AppRoutes.staffClosedDays);
+      expect(_rowLabels(tester), ['2026年11月12日（木）', '2026年11月25日（水）']);
+
+      // 日本時間 2026-11-13 0:00 を過ぎる。
+      app.clock.current = DateTime.utc(2026, 11, 12, 15, 0, 1);
+      await tester.pump(const Duration(minutes: 10));
+      await tester.pumpAndSettle();
+
+      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+      await app.tap(ClosedDaysKeys.add);
+      expect(
+        tester
+            .widget<DatePickerDialog>(find.byType(DatePickerDialog))
+            .firstDate,
+        DateTime(2026, 11, 13),
+      );
+    });
+
     testWidgets('処理中は、追加と削除のボタンを押せず、進行表示が出る', (tester) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_dec30})
         ..writeGate = Completer<void>();
@@ -274,6 +304,21 @@ void main() {
       expect(_rowLabels(tester), ['2026年11月25日（水）']);
     });
 
+    testWidgets('書き込みのエラーでない失敗でも、書き込みの失敗の表示を出し、また押せるようになる', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25})
+        ..nextWriteError = const FormatException('想定していない失敗');
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await app.tap(ClosedDaysKeys.remove(_nov25));
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
+      expect(_enabled(tester, ClosedDaysKeys.remove(_nov25)), isTrue);
+      expect(app.location, AppRoutes.staffClosedDays);
+    });
+
     testWidgets('認証の失効で書けなかったら、ログアウトしてログイン画面に戻す', (tester) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25})
         ..nextWriteError = const WriteSessionExpiredException();
@@ -295,6 +340,26 @@ void main() {
             clockProvider.overrideWithValue(FixedClock(defaultTestNow)),
           ],
         );
+
+    test('「今日」は追加する時点の時計で決める（0 時をまたいだら、前日は追加しない）', () async {
+      final repository = FakeStoreSettingsRepository();
+      final clock = FixedClock(DateTime.utc(2026, 11, 12, 14, 50));
+      final container = ProviderContainer.test(
+        overrides: [
+          storeSettingsRepositoryProvider.overrideWithValue(repository),
+          clockProvider.overrideWithValue(clock),
+        ],
+      );
+      // 日本時間 11-12 23:50 の時点で、画面の「今日」を読んでおく。
+      expect(container.read(closedDaysTodayProvider), _today);
+      final editor = container.read(closedDaysEditorProvider.notifier);
+
+      // 日本時間 11-13 0:10。
+      clock.current = DateTime.utc(2026, 11, 12, 15, 10);
+      await editor.add(_today);
+
+      expect(repository.writes, isEmpty);
+    });
 
     test('過去の日付（昨日）は追加しない。今日は追加する', () async {
       final repository = FakeStoreSettingsRepository();

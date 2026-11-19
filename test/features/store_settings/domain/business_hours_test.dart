@@ -28,6 +28,17 @@ void main() {
       expect(closed.canSave, true);
     });
 
+    test('定休日なら、30 分単位でない時刻でも保存できる（定休日の時刻は使わない。ルールと同じ条件）', () {
+      const closed = DayHours(
+        isOpen: false,
+        openTime: JstTime(10, 15),
+        closeTime: JstTime(18, 45),
+      );
+      expect(closed.canSave, true);
+      // 営業する日にすると、その時刻のままでは保存できない。
+      expect(closed.copyWith(isOpen: true).canSave, false);
+    });
+
     test('30 分単位でない時刻は保存できない', () {
       expect(_open(const JstTime(10, 15), const JstTime(19, 0)).canSave, false);
       expect(_open(const JstTime(10, 0), const JstTime(18, 45)).canSave, false);

@@ -36,7 +36,7 @@ abstract class DayHours with _$DayHours {
   );
 
   /// 保存できるか（要件 49）。営業する日は、時刻が 30 分単位で、終了が開始より後。
-  /// 定休日は時刻を使わないので、いつでも保存できる。
+  /// 定休日は時刻を使わないので、いつでも保存できる（ルールも定休日の時刻は形だけを確かめる）。
   bool get canSave =>
       !isOpen ||
       (_isOnStep(openTime) &&

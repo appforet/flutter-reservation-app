@@ -28,19 +28,6 @@ void main() {
     });
   });
 
-  group('closedDaysTodayOf（「過去」を決める今日の日付）', () {
-    test('日本時間で決める（UTC では前日の 15:00 が、日本時間の 0:00）', () {
-      expect(
-        closedDaysTodayOf(DateTime.utc(2026, 11, 11, 14, 59)),
-        const JstDate(2026, 11, 11),
-      );
-      expect(
-        closedDaysTodayOf(DateTime.utc(2026, 11, 11, 15)),
-        const JstDate(2026, 11, 12),
-      );
-    });
-  });
-
   group('sortedClosedDates', () {
     test('早い順に並べる', () {
       expect(
