@@ -7,6 +7,7 @@ import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
@@ -17,7 +18,6 @@ import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_card.dart';
 import 'package:reservation_app/features/reservation/presentation/availability_providers.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 

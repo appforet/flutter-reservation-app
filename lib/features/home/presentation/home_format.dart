@@ -1,5 +1,5 @@
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
+import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// ホームで使う文言の形。文言は ARB から作る。
