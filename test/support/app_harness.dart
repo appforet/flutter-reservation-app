@@ -15,12 +15,14 @@ import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/member_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
+import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 
 import 'fake_auth_repository.dart';
 import 'fake_availability_repository.dart';
 import 'fake_member_repository.dart';
 import 'fake_menu_repository.dart';
+import 'fake_reservation_repository.dart';
 import 'fake_store_settings_repository.dart';
 import 'fixed_clock.dart';
 import 'recording_logger.dart';
@@ -42,6 +44,7 @@ class AppHarness {
     required this.menus,
     required this.storeSettings,
     required this.availability,
+    required this.reservations,
     required this.clock,
     required this.urlOpener,
   });
@@ -54,6 +57,7 @@ class AppHarness {
   final FakeMenuRepository menus;
   final FakeStoreSettingsRepository storeSettings;
   final FakeAvailabilityRepository availability;
+  final FakeReservationRepository reservations;
   final FixedClock clock;
   final RecordingUrlOpener urlOpener;
 
@@ -65,6 +69,7 @@ class AppHarness {
     FakeMenuRepository? menus,
     FakeStoreSettingsRepository? storeSettings,
     FakeAvailabilityRepository? availability,
+    FakeReservationRepository? reservations,
     DateTime? now,
     double textScale = 1,
     bool useEmulator = false,
@@ -83,6 +88,13 @@ class AppHarness {
     final storeSettingsRepository =
         storeSettings ?? FakeStoreSettingsRepository();
     final availabilityRepository = availability ?? FakeAvailabilityRepository();
+    // 予約を作ったら、その時間を埋める（本物では、占有の記録が同時に作られる）。
+    final reservationRepository = (reservations ?? FakeReservationRepository())
+      ..onCreated ??= (reservation) => availabilityRepository.book(
+        reservation.startAt,
+        reservation.menu.durationMinutes,
+        reservationId: 'created',
+      );
     final clock = FixedClock(now ?? defaultTestNow);
     final urlOpener = RecordingUrlOpener();
     if (textScale != 1) {
@@ -101,6 +113,7 @@ class AppHarness {
         availabilityRepositoryProvider.overrideWithValue(
           availabilityRepository,
         ),
+        reservationRepositoryProvider.overrideWithValue(reservationRepository),
         clockProvider.overrideWithValue(clock),
         urlOpenerProvider.overrideWithValue(urlOpener),
         appEnvironmentProvider.overrideWithValue(
@@ -123,6 +136,7 @@ class AppHarness {
       menus: menuRepository,
       storeSettings: storeSettingsRepository,
       availability: availabilityRepository,
+      reservations: reservationRepository,
       clock: clock,
       urlOpener: urlOpener,
     );

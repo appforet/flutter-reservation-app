@@ -59,6 +59,15 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
   /// 予約できる期間が求め直されたときに、新しい期間で週を決め直すため。
   JstDate? _weekStart;
 
+  @override
+  void didUpdateWidget(DatetimeSelectionPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 内容の確認から戻されたとき（#33 要件 40）は、開いていた画面のまま
+    // 新しい日が渡されるので、その日を含む週に替える。
+    final date = widget.initialDate;
+    if (date != null && date != oldWidget.initialDate) _weekStart = date;
+  }
+
   void _select(JstDate date, JstTime time) => navigateOnce(() {
     ref.read(reservationFlowProvider.notifier).selectStartAt(date.at(time));
     unawaited(context.push(AppRoutes.reserveConfirm));

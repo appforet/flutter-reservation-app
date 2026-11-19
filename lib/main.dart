@@ -14,7 +14,9 @@ import 'package:reservation_app/features/auth/domain/member_repository.dart';
 import 'package:reservation_app/features/menu/data/firestore_menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 import 'package:reservation_app/features/reservation/data/firestore_availability_repository.dart';
+import 'package:reservation_app/features/reservation/data/firestore_reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
+import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
 import 'package:reservation_app/features/store_settings/data/firestore_store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 
@@ -51,6 +53,12 @@ Future<void> main() async {
       ),
       availabilityRepositoryProvider.overrideWith(
         (ref) => FirestoreAvailabilityRepository(
+          firestore: FirebaseFirestore.instance,
+          logger: ref.watch(appLoggerProvider),
+        ),
+      ),
+      reservationRepositoryProvider.overrideWith(
+        (ref) => FirestoreReservationRepository(
           firestore: FirebaseFirestore.instance,
           logger: ref.watch(appLoggerProvider),
         ),

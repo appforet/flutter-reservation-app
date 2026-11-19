@@ -448,7 +448,7 @@
   },
   "yearMonthDayWeekday": "{year}年{month}月{day}日（{weekday}）",
   "@yearMonthDayWeekday": {
-    "description": "年・日付と曜日。休業日の一覧に使う。例: 2026年11月25日（水）",
+    "description": "年・日付と曜日。休業日の一覧と、内容の確認・完了の日時に使う。例: 2026年11月25日（水）",
     "placeholders": {
       "year": {
         "type": "int"
@@ -476,5 +476,65 @@
   "businessHoursSeparator": "〜",
   "@businessHoursSeparator": {
     "description": "スタッフの営業時間の画面の、開始時刻と終了時刻の選択の間に置く記号。"
+  },
+  "confirmHeading": "予約の内容を確認してください",
+  "@confirmHeading": {
+    "description": "内容の確認の見出し（要件 25）。"
+  },
+  "confirmButton": "予約を確定する",
+  "@confirmButton": {
+    "description": "内容の確認のボタン（要件 25・30）。"
+  },
+  "reservationDateTimeLabel": "日時",
+  "@reservationDateTimeLabel": {
+    "description": "内容の確認・完了の、日時の項目の名前。"
+  },
+  "reservationPriceLabel": "料金",
+  "@reservationPriceLabel": {
+    "description": "内容の確認・完了の、料金の項目の名前。"
+  },
+  "reservationContentLabel": "予約の内容",
+  "@reservationContentLabel": {
+    "description": "内容の確認・完了の、予約の内容のまとまりの読み上げ。"
+  },
+  "timeRange": "{start}〜{end}",
+  "@timeRange": {
+    "description": "開始〜終了の時刻。例: 10:00〜11:00",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationCompleted": "予約が完了しました",
+  "@reservationCompleted": {
+    "description": "完了画面の見出し（要件 25）。"
+  },
+  "viewReservations": "予約一覧を見る",
+  "@viewReservations": {
+    "description": "完了画面のボタン。予約一覧に移る（要件 25）。"
+  },
+  "backToMenuSelection": "メニュー選択に戻る",
+  "@backToMenuSelection": {
+    "description": "完了画面の「戻る」の読み上げ。メニュー選択に戻る（要件 28）。"
+  },
+  "slotConflict": "この時間は他の予約が入りました。別の時間をお選びください",
+  "@slotConflict": {
+    "description": "確定の時点で枠が埋まっていたときに、日時選択に戻して画面下部に出す（要件 31）。"
+  },
+  "upcomingLimitReached": "予約できるのは同時に 3 件までです",
+  "@upcomingLimitReached": {
+    "description": "これからの予約が 3 件あるときに、確定させずに画面下部に出す（要件 21）。"
+  },
+  "outsideBookingPeriod": "選んだ日時は予約できなくなりました。別の日時をお選びください",
+  "@outsideBookingPeriod": {
+    "description": "内容の確認を開いたまま日付が変わり、選んだ日が予約できる期間の外になったときに、日時選択に戻して画面下部に出す（#9 で決めたこと）。"
+  },
+  "menuChanged": "メニューの内容が変わりました。もう一度お選びください",
+  "@menuChanged": {
+    "description": "確定の時点で、選んだメニューの名前・所要時間・料金が変わっていた、または非公開になっていたときに、メニュー選択に戻して画面下部に出す（PR #48 のレビューで決めたこと）。"
   }
 }

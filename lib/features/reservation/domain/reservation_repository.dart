@@ -1,0 +1,43 @@
+import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
+import 'package:reservation_app/features/reservation/domain/reservation.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'reservation_repository.g.dart';
+
+/// 予約の読み書き。
+///
+/// 失敗は `WriteException` の各クラスで投げる（技術的な決定 52）。
+abstract interface class ReservationRepository {
+  /// [customerUid] のお客さんの「これからの予約」（予約済みで、開始時刻が [now] より後）を、
+  /// 開始時刻の早い順に [limit] 件まで読む。
+  ///
+  /// 予約の確定の前に、同時 3 件の上限（要件 21）を確かめるために使う。
+  /// 確定の一部なので、失敗は書き込みの失敗と同じく `WriteException` で投げる。
+  Future<List<Reservation>> fetchUpcomingReservations({
+    required String storeId,
+    required String customerUid,
+    required DateTime now,
+    required int limit,
+  });
+
+  /// 新しい予約の ID を決める（`doc().id`、技術的な決定 56）。通信はしない。
+  String newReservationId({required String storeId});
+
+  /// 予約本体と、所要時間ぶんの占有の記録を、1 回のトランザクションで書く
+  /// （技術的な決定 4・56）。ID は [newReservationId] で決めたものを渡す。
+  ///
+  /// 占有の記録がすでにあれば、何も書かずに `WriteConflictException` を投げる。
+  /// ただし、占有の記録がすべて [reservationId] を指しているときは、同じ予約が
+  /// すでにできている（前の確定がタイムアウトのあとに成立していた）ので、
+  /// 何も書かずに成功とする。同じ ID で送り直しても、予約は 2 件にならない。
+  Future<void> createReservation({
+    required String storeId,
+    required String reservationId,
+    required NewReservation reservation,
+  });
+}
+
+/// 予約のリポジトリ。`main.dart` で Firestore の実装に、テストでは偽物に差し替える。
+@Riverpod(keepAlive: true)
+ReservationRepository reservationRepository(Ref ref) =>
+    throw UnimplementedError('main.dart またはテストで差し替える');

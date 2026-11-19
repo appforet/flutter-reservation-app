@@ -114,7 +114,7 @@ MVP では 1 人だけです（技術的な決定 54）。アプリは `isActive
 | --- | --- |
 | ログイン済みの人 | 作成・変更: その店舗のスタッフ<br>削除: できない（予約と占有の記録が参照するため、`isActive` を false にする） |
 
-#### 占有の記録 `stores/{storeId}/staffMembers/{staffMemberId}/slots/{slotId}`（アプリでの実装: [firestore_availability_repository.dart](../lib/features/reservation/data/firestore_availability_repository.dart) が読む。書くのは予定（#9・#10））
+#### 占有の記録 `stores/{storeId}/staffMembers/{staffMemberId}/slots/{slotId}`（アプリでの実装: [firestore_availability_repository.dart](../lib/features/reservation/data/firestore_availability_repository.dart) が読む。[firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart) が予約と一緒に作る。削除は予定（#10））
 
 ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字列です（技術的な決定 48）。お客さんの名前などは入れません（技術的な決定 5）。日時選択は、予約できる期間（翌日〜今日の 30 日後）の分を `startAt` の範囲でまとめて購読し、空き枠を計算します（[slot_availability.dart](../lib/features/reservation/domain/slot_availability.dart)）。
 
@@ -125,7 +125,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| ログイン済みの人 | 作成: 未実装（#9 で追加）<br>削除: 未実装（#10 で追加） |
+| ログイン済みの人 | 作成: 予約本体と同じ書き込みの中でだけ。予約の持ち主がログイン中のアカウントで、パスの担当者が予約の `staffMemberId` と同じで、時刻がその予約の占有する時間の中の 30 分の区切りにあるとき（技術的な決定 51）<br>更新: できない<br>削除: 未実装（#10 で追加） |
 
 #### メニュー `stores/{storeId}/menus/{menuId}`（アプリでの実装: [firestore_menu_repository.dart](../lib/features/menu/data/firestore_menu_repository.dart) が読む。書くのは予定（#12））
 
@@ -172,7 +172,15 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 | --- | --- |
 | ログイン済みの人 | 作成・変更: その店舗のスタッフ（ID が存在する日付の `yyyy-MM-dd` の形で日本時間の今日（1 時間の余裕あり）以降、`date` が ID と同じ、`isClosed` が `true` のものだけ）<br>削除: その店舗のスタッフ（過ぎた休業日も削除できる） |
 
-#### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: 予定（#9・#10・#11））
+#### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: [firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart) が作成と、お客さんの自分の予約の読み込みを行う。キャンセルと一覧は予定（#10・#11））
+
+予約 ID はアプリが `doc().id` で先に決め、予約本体と所要時間ぶんの占有の記録を 1 回の `runTransaction` で書きます（技術的な決定 4・56）。トランザクションの中で占有の記録がすでにあれば、何も書かずに「枠の競合」にします。ただし、占有の記録がすべて同じ予約 ID を指しているときは、前の確定（15 秒のタイムアウトのあとに成立したもの）でできた予約なので、何も書かずに成功とします。同じ内容で確定し直すときは同じ ID で送るので、予約は 2 件になりません。
+
+確定の直前に、アプリは次の 3 つを同時に読みます。
+
+- メニュー: 名前・所要時間・料金が選んだときと同じで、公開中かを確かめる。
+- 自分の「これからの予約」: `customerUid`・`status`・`startAt` の複合インデックスを使い、4 件まで読んで、同時 3 件の上限を数える（技術的な決定 7）。
+- 予約を受け付ける担当者。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -186,13 +194,13 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 | `startAt` | timestamp | 開始時刻 |
 | `endAt` | timestamp | 終了時刻（`startAt` に所要時間を足した値） |
 | `status` | string | `booked`（予約済み）か `cancelled`（キャンセル済み） |
-| `createdAt` | timestamp | 予約した日時 |
+| `createdAt` | timestamp | 予約した日時（サーバーの時刻） |
 | `cancelledAt` | 未定（#10 で決まる） | キャンセルした日時 |
 | `cancelledBy` | string | 誰がキャンセルしたか。`customer` か `staff` |
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| お客さん（自分の予約だけ）: 未実装（#9 で追加）<br>その店舗のスタッフ: 未実装（#11 で追加） | 作成: 未実装（#9 で追加）<br>キャンセル（変更）: 未実装（#10 で追加） |
+| お客さん（自分の予約だけ）<br>その店舗のスタッフ: 未実装（#11 で追加） | 作成: お客さん（スタッフのアカウントではない）が自分の予約だけ。`status` が `booked`、`menuName`・`durationMinutes`・`priceYen` がメニューと同じでメニューが公開中、担当者が存在して `isActive` が true、`endAt` が `startAt` に所要時間を足した値、所要時間ぶんの占有の記録が同じ書き込みの中で作られてこの予約を指す（技術的な決定 50）。項目は上の表の `cancelledAt`・`cancelledBy` を除くものだけ<br>キャンセル（変更）: 未実装（#10 で追加）<br>削除: できない |
 
 ## 4. シーケンス図
 

@@ -31,4 +31,18 @@ void main() {
 
     expect(container.read(reservationFlowProvider).startAt, isNull);
   });
+
+  test('予約が完了したあとにメニューを選ぶと、同じメニューでも新しい予約の流れになる', () {
+    final container = ProviderContainer.test();
+    container.read(reservationFlowProvider.notifier)
+      ..selectMenu(seedMenus[0])
+      ..selectStartAt(startAt)
+      ..complete()
+      ..selectMenu(seedMenus[0]);
+
+    expect(
+      container.read(reservationFlowProvider),
+      ReservationDraft(menu: seedMenus[0]),
+    );
+  });
 }

@@ -134,12 +134,33 @@ void main() {
           );
 
       expect(redirect('/reserve', ReserveProgress.none), isNull);
+      expect(redirect('/reserve', ReserveProgress.completed), isNull);
       expect(redirect('/reserve/datetime', ReserveProgress.none), '/reserve');
       expect(redirect('/reserve/datetime', ReserveProgress.menu), isNull);
-      for (final path in ['/reserve/confirm', '/reserve/complete']) {
-        expect(redirect(path, ReserveProgress.none), '/reserve');
-        expect(redirect(path, ReserveProgress.menu), '/reserve');
-        expect(redirect(path, ReserveProgress.dateTime), isNull);
+      expect(redirect('/reserve/datetime', ReserveProgress.dateTime), isNull);
+      expect(redirect('/reserve/confirm', ReserveProgress.none), '/reserve');
+      expect(redirect('/reserve/confirm', ReserveProgress.menu), '/reserve');
+      expect(redirect('/reserve/confirm', ReserveProgress.dateTime), isNull);
+      expect(redirect('/reserve/complete', ReserveProgress.none), '/reserve');
+      expect(redirect('/reserve/complete', ReserveProgress.menu), '/reserve');
+      expect(
+        redirect('/reserve/complete', ReserveProgress.dateTime),
+        '/reserve',
+      );
+      expect(redirect('/reserve/complete', ReserveProgress.completed), isNull);
+    });
+
+    test('予約が完了したあとは、日時選択と内容の確認を開けない（要件 28）', () {
+      for (final path in ['/reserve/datetime', '/reserve/confirm']) {
+        expect(
+          redirectFor(
+            access: RouteAccess.customer,
+            session: _customer,
+            fullPath: path,
+            reserveProgress: ReserveProgress.completed,
+          ),
+          '/reserve',
+        );
       }
     });
 

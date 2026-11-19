@@ -4,6 +4,7 @@ import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/routing/app_redirect.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
+import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_tab_scaffold.dart';
 import 'package:reservation_app/core/widgets/placeholder_page.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
@@ -13,6 +14,9 @@ import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
@@ -47,7 +51,9 @@ GoRouter appRouter(Ref ref) {
       // ログアウト・別の人のログイン・役割の変更では、予約の流れの選択を消す
       // （同じ端末を次に使う人に、前の人の選択を引き継がない）。
       if (!_isSameSignedInUser(previous, next)) {
-        ref.invalidate(reservationFlowProvider);
+        ref
+          ..invalidate(reservationFlowProvider)
+          ..invalidate(reservationConfirmControllerProvider);
       }
       session.value = next;
     })
@@ -84,18 +90,25 @@ GoRouter appRouter(Ref ref) {
               path: _childPath(AppRoutes.reserveDatetime, AppRoutes.reserve),
               builder: (context, state) => DatetimeSelectionPage(
                 key: AppPageKeys.of(AppRoutes.reserveDatetime),
+                // 確定の時点で埋まっていたときに、その日を含む週を開く（#33 要件 40）。
+                initialDate: switch (state.extra) {
+                  final JstDate date => date,
+                  _ => null,
+                },
               ),
             ),
-            // 内容の確認と完了は、作業項目「予約の流れ後半」（#9）で作る。
-            for (final path in [
-              AppRoutes.reserveConfirm,
-              AppRoutes.reserveComplete,
-            ])
-              _placeholder(
-                path,
-                (l10n) => l10n.reserveTitle,
-                relativeTo: AppRoutes.reserve,
+            GoRoute(
+              path: _childPath(AppRoutes.reserveConfirm, AppRoutes.reserve),
+              builder: (context, state) => ReservationConfirmPage(
+                key: AppPageKeys.of(AppRoutes.reserveConfirm),
               ),
+            ),
+            GoRoute(
+              path: _childPath(AppRoutes.reserveComplete, AppRoutes.reserve),
+              builder: (context, state) => ReservationCompletePage(
+                key: AppPageKeys.of(AppRoutes.reserveComplete),
+              ),
+            ),
           ],
         ),
         _placeholder(AppRoutes.reservations, (l10n) => l10n.reservationsTitle),
@@ -204,9 +217,10 @@ bool _isSameSignedInUser(AppSession? previous, AppSession next) =>
     previous.user.uid == next.user.uid &&
     previous.role == next.role;
 
-/// 予約の流れで、どこまで選んだか。
+/// 予約の流れで、どこまで進んだか。
 ReserveProgress _reserveProgressOf(ReservationDraft draft) =>
     switch ((draft.menu, draft.startAt)) {
+      _ when draft.completed => ReserveProgress.completed,
       (null, _) => ReserveProgress.none,
       (_, null) => ReserveProgress.menu,
       _ => ReserveProgress.dateTime,
