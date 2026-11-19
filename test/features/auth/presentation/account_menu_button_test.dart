@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
+import 'package:reservation_app/features/auth/presentation/logout.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -70,7 +71,7 @@ void main() {
       expect(find.text(_confirm), findsOneWidget);
       expect(app.auth.calls, isNot(contains('signOut')));
 
-      await app.tap(AccountMenuButton.confirmLogoutKey);
+      await app.tap(AnonymousLogoutDialog.confirmKey);
 
       expect(app.auth.calls.last, 'signOut');
       expect(app.location, '/login');
@@ -85,7 +86,7 @@ void main() {
       );
 
       await _openLogout(app);
-      await app.tap(AccountMenuButton.cancelLogoutKey);
+      await app.tap(AnonymousLogoutDialog.cancelKey);
 
       expect(find.text(_confirm), findsNothing);
       expect(app.auth.calls, isNot(contains('signOut')));
