@@ -38,16 +38,21 @@ Future<void> main() async {
             FirestoreMemberRepository(firestore: FirebaseFirestore.instance),
       ),
       menuRepositoryProvider.overrideWith(
-        (ref) => FirestoreMenuRepository(firestore: FirebaseFirestore.instance),
+        (ref) => FirestoreMenuRepository(
+          firestore: FirebaseFirestore.instance,
+          logger: ref.watch(appLoggerProvider),
+        ),
       ),
       storeSettingsRepositoryProvider.overrideWith(
         (ref) => FirestoreStoreSettingsRepository(
           firestore: FirebaseFirestore.instance,
+          logger: ref.watch(appLoggerProvider),
         ),
       ),
       availabilityRepositoryProvider.overrideWith(
         (ref) => FirestoreAvailabilityRepository(
           firestore: FirebaseFirestore.instance,
+          logger: ref.watch(appLoggerProvider),
         ),
       ),
     ],

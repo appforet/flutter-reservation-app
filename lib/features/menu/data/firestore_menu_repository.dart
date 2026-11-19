@@ -1,13 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 
 /// [MenuRepository] を Firestore で実装したもの。
 class FirestoreMenuRepository implements MenuRepository {
-  FirestoreMenuRepository({required FirebaseFirestore firestore})
-    : _firestore = firestore;
+  FirestoreMenuRepository({
+    required FirebaseFirestore firestore,
+    required AppLogger logger,
+  }) : _firestore = firestore,
+       _logger = logger;
 
   final FirebaseFirestore _firestore;
+  final AppLogger _logger;
 
   @override
   Stream<List<Menu>> watchPublishedMenus({required String storeId}) =>
@@ -20,28 +25,55 @@ class FirestoreMenuRepository implements MenuRepository {
           .map(
             (snapshot) => publishedMenusFromFirestore([
               for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
-            ]),
+            ], onInvalid: _logger.error),
           );
 }
 
 /// `createdAt` の順に読んだメニューのドキュメントから、公開中のものだけを順に残す。
+///
+/// 形のおかしいメニューは外して [onInvalid] に知らせる。1 件のために、ほかの
+/// メニューまで読めなくしない。
 List<Menu> publishedMenusFromFirestore(
-  List<({String id, Map<String, Object?> data})> docs,
-) => [
+  List<({String id, Map<String, Object?> data})> docs, {
+  void Function(String message) onInvalid = _ignore,
+}) => [
   for (final doc in docs)
-    if (doc.data['isPublished'] == true) menuFromFirestore(doc.id, doc.data),
+    if (doc.data['isPublished'] == true)
+      ?_menuOrNull(doc.id, doc.data, onInvalid),
 ];
 
-/// Firestore のメニューのドキュメントを [Menu] に変換する。
-Menu menuFromFirestore(String id, Map<String, Object?> data) => Menu(
-  id: id,
-  name: data['name']! as String,
-  durationMinutes: (data['durationMinutes']! as num).toInt(),
-  priceYen: (data['priceYen']! as num).toInt(),
-  isPublished: data['isPublished']! as bool,
-  // 文字列でない値は、知らない値として既定の画像にする（#33 要件 20）。
-  imageKey: switch (data['imageKey']) {
-    final String key => key,
-    _ => null,
-  },
-);
+Menu? _menuOrNull(
+  String id,
+  Map<String, Object?> data,
+  void Function(String message) onInvalid,
+) {
+  final menu = menuFromFirestore(id, data);
+  if (menu == null) onInvalid('メニュー $id の形が正しくないので、表示しません');
+  return menu;
+}
+
+/// Firestore のメニューのドキュメントを [Menu] に変換する。形が正しくなければ `null`。
+Menu? menuFromFirestore(String id, Map<String, Object?> data) {
+  if (data case {
+    'name': final String name,
+    'durationMinutes': final num durationMinutes,
+    'priceYen': final num priceYen,
+    'isPublished': final bool isPublished,
+  }) {
+    return Menu(
+      id: id,
+      name: name,
+      durationMinutes: durationMinutes.toInt(),
+      priceYen: priceYen.toInt(),
+      isPublished: isPublished,
+      // 文字列でない値は、知らない値として既定の画像にする（#33 要件 20）。
+      imageKey: switch (data['imageKey']) {
+        final String key => key,
+        _ => null,
+      },
+    );
+  }
+  return null;
+}
+
+void _ignore(String message) {}

@@ -44,10 +44,23 @@ void main() {
   });
 
   test('項目を Menu に写す', () {
-    final menu = menuFromFirestore('zenshin-60', _menu('全身整体'));
+    final menu = menuFromFirestore('zenshin-60', _menu('全身整体'))!;
     expect(menu.name, '全身整体');
     expect(menu.durationMinutes, 60);
     expect(menu.priceYen, 6000);
     expect(menu.isPublished, isTrue);
+  });
+
+  test('項目の足りないメニューや型の違うメニューは外し、ほかのメニューは出す', () {
+    final invalid = <String>[];
+    final menus = publishedMenusFromFirestore([
+      (id: 'a', data: _menu('A')),
+      (id: 'no-price', data: {..._menu('B')}..remove('priceYen')),
+      (id: 'bad-name', data: {..._menu('C'), 'name': 3}),
+      (id: 'd', data: _menu('D')),
+    ], onInvalid: invalid.add);
+
+    expect([for (final menu in menus) menu.id], ['a', 'd']);
+    expect(invalid, hasLength(2));
   });
 }
