@@ -11,6 +11,12 @@ import 'package:reservation_app/features/auth/data/firebase_auth_repository.dart
 import 'package:reservation_app/features/auth/data/firestore_member_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/member_repository.dart';
+import 'package:reservation_app/features/menu/data/firestore_menu_repository.dart';
+import 'package:reservation_app/features/menu/domain/menu_repository.dart';
+import 'package:reservation_app/features/reservation/data/firestore_availability_repository.dart';
+import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
+import 'package:reservation_app/features/store_settings/data/firestore_store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +36,19 @@ Future<void> main() async {
       memberRepositoryProvider.overrideWith(
         (ref) =>
             FirestoreMemberRepository(firestore: FirebaseFirestore.instance),
+      ),
+      menuRepositoryProvider.overrideWith(
+        (ref) => FirestoreMenuRepository(firestore: FirebaseFirestore.instance),
+      ),
+      storeSettingsRepositoryProvider.overrideWith(
+        (ref) => FirestoreStoreSettingsRepository(
+          firestore: FirebaseFirestore.instance,
+        ),
+      ),
+      availabilityRepositoryProvider.overrideWith(
+        (ref) => FirestoreAvailabilityRepository(
+          firestore: FirebaseFirestore.instance,
+        ),
       ),
     ],
   );

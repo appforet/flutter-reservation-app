@@ -1,0 +1,127 @@
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/reservation/domain/booking_period.dart';
+import 'package:reservation_app/features/reservation/domain/slot_minutes.dart';
+import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+
+/// 日時選択の表のます目の印（#33 要件 35）。
+enum SlotMark {
+  /// ○: その時刻から選んだメニューを予約できる（空き枠）。
+  available,
+
+  /// ×: 営業時間内で予約できる期間内だが、予約が入っている、所要時間ぶんが
+  /// 空いていない、または営業時間の終わりまでに収まらない。
+  unavailable,
+
+  /// -: 定休日・休業日・営業時間外・予約できる期間の外。
+  notAccepting,
+}
+
+/// 空き枠の判定（要件 14〜18、技術的な決定 55）。
+///
+/// 担当者 1 人分の占有の記録を入力に取る。空き枠の一覧（[allAvailableSlots]）も、
+/// 日時選択の表のます目（[markAt]）も、この 1 か所の判定を使う
+/// （#33 技術的な決定 4）。Flutter にも Firebase にも依存しない。
+class SlotAvailability {
+  SlotAvailability({
+    required this.period,
+    required this.hours,
+    required this.closedDates,
+    required Iterable<DateTime> occupiedSlotStarts,
+    required this.durationMinutes,
+  }) : _occupiedByDate = _groupByDate(occupiedSlotStarts);
+
+  /// 予約できる期間。
+  final BookingPeriod period;
+
+  /// 曜日ごとの営業時間。
+  final BusinessHours hours;
+
+  /// 休業日（`dateOverrides`）。
+  final Set<JstDate> closedDates;
+
+  /// 選んだメニューの所要時間（分）。
+  final int durationMinutes;
+
+  /// 占有の記録の開始時刻（日本時間の 0:00 からの分）を、日付ごとに分けたもの。
+  final Map<JstDate, List<int>> _occupiedByDate;
+
+  /// [date] の営業時間。定休日・休業日・期間の外の日は `null`。
+  DayHours? acceptingHoursOf(JstDate date) {
+    if (!period.contains(date) || closedDates.contains(date)) return null;
+    return hours.of(date);
+  }
+
+  /// [date] の [time] から予約できるかの印。
+  SlotMark markAt(JstDate date, JstTime time) {
+    final dayHours = acceptingHoursOf(date);
+    if (dayHours == null) return SlotMark.notAccepting;
+    final open = dayHours.openTime.minutesSinceMidnight;
+    final close = dayHours.closeTime.minutesSinceMidnight;
+    final start = time.minutesSinceMidnight;
+    // 予約枠は営業時間の開始時刻から 30 分おきに並ぶ（要件 16）。
+    if (start < open || start >= close || (start - open) % slotMinutes != 0) {
+      return SlotMark.notAccepting;
+    }
+    final end = start + durationMinutes;
+    if (end > close) return SlotMark.unavailable;
+    final overlaps = (_occupiedByDate[date] ?? const <int>[]).any(
+      (occupied) => occupied < end && start < occupied + slotMinutes,
+    );
+    return overlaps ? SlotMark.unavailable : SlotMark.available;
+  }
+
+  /// [date] の予約枠の開始時刻（営業時間の開始時刻から 30 分おき）。
+  List<JstTime> slotTimesOf(JstDate date) {
+    final dayHours = acceptingHoursOf(date);
+    if (dayHours == null) return const [];
+    final close = dayHours.closeTime.minutesSinceMidnight;
+    return [
+      for (
+        var minutes = dayHours.openTime.minutesSinceMidnight;
+        minutes < close;
+        minutes += slotMinutes
+      )
+        JstTime.fromMinutes(minutes),
+    ];
+  }
+
+  /// [dates] の中に空き枠が 1 つでもあるか。
+  bool hasAvailableIn(Iterable<JstDate> dates) => dates.any(
+    (date) => slotTimesOf(
+      date,
+    ).any((time) => markAt(date, time) == SlotMark.available),
+  );
+
+  /// 予約できる期間の全部の空き枠の開始時刻を、早い順に返す。
+  List<DateTime> allAvailableSlots() => [
+    for (final date in period.dates)
+      for (final time in slotTimesOf(date))
+        if (markAt(date, time) == SlotMark.available) date.at(time),
+  ];
+
+  static Map<JstDate, List<int>> _groupByDate(Iterable<DateTime> starts) {
+    final result = <JstDate, List<int>>{};
+    for (final start in starts) {
+      result
+          .putIfAbsent(JstDate.fromInstant(start), () => [])
+          .add(JstTime.fromInstant(start).minutesSinceMidnight);
+    }
+    return result;
+  }
+}
+
+/// 空き枠の計算（テスト方針 1）。入力は営業時間、休業日、担当者 1 人分の占有の
+/// 記録、メニューの所要時間、現在時刻で、出力は空き枠の開始時刻の一覧である。
+List<DateTime> availableSlots({
+  required BusinessHours hours,
+  required Set<JstDate> closedDates,
+  required Iterable<DateTime> occupiedSlotStarts,
+  required int durationMinutes,
+  required DateTime now,
+}) => SlotAvailability(
+  period: BookingPeriod.at(now),
+  hours: hours,
+  closedDates: closedDates,
+  occupiedSlotStarts: occupiedSlotStarts,
+  durationMinutes: durationMinutes,
+).allAvailableSlots();

@@ -10,6 +10,9 @@ import 'package:reservation_app/features/auth/presentation/account_menu_button.d
 import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
+import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -56,12 +59,21 @@ GoRouter appRouter(Ref ref) {
   final customerRoutes = <RouteBase>[
     _tabShell(_customerTabs, [
       _placeholder(AppRoutes.home, (l10n) => l10n.homeTitle),
-      _placeholder(
-        AppRoutes.reserve,
-        (l10n) => l10n.reserveTitle,
+      GoRoute(
+        path: AppRoutes.reserve,
+        builder: (context, state) =>
+            MenuSelectionPage(key: AppPageKeys.of(AppRoutes.reserve)),
         routes: [
+          GoRoute(
+            path: _childPath(AppRoutes.reserveDatetime, AppRoutes.reserve),
+            redirect: (context, state) =>
+                _reserveGuard(ref, requiresStartAt: false),
+            builder: (context, state) => DatetimeSelectionPage(
+              key: AppPageKeys.of(AppRoutes.reserveDatetime),
+            ),
+          ),
+          // 内容の確認と完了は、作業項目「予約の流れ後半」（#9）で作る。
           for (final path in [
-            AppRoutes.reserveDatetime,
             AppRoutes.reserveConfirm,
             AppRoutes.reserveComplete,
           ])
@@ -69,6 +81,8 @@ GoRouter appRouter(Ref ref) {
               path,
               (l10n) => l10n.reserveTitle,
               relativeTo: AppRoutes.reserve,
+              redirect: (context, state) =>
+                  _reserveGuard(ref, requiresStartAt: true),
             ),
         ],
       ),
@@ -147,10 +161,10 @@ GoRoute _placeholder(
   String Function(AppLocalizations l10n) title, {
   String? relativeTo,
   List<RouteBase> routes = const [],
+  GoRouterRedirect? redirect,
 }) => GoRoute(
-  path: relativeTo == null
-      ? location
-      : location.substring(relativeTo.length + 1),
+  path: relativeTo == null ? location : _childPath(location, relativeTo),
+  redirect: redirect,
   builder: (context, state) => PlaceholderPage(
     key: AppPageKeys.of(location),
     title: title,
@@ -158,6 +172,19 @@ GoRoute _placeholder(
   ),
   routes: routes,
 );
+
+/// 予約の流れの 2〜4 の画面の行き先。選んだ内容が足りなければ（URL から直接
+/// 開いたときや、再読み込みしたとき）メニュー選択に戻す（要件 67）。
+String? _reserveGuard(Ref ref, {required bool requiresStartAt}) {
+  final draft = ref.read(reservationFlowProvider);
+  final ready =
+      draft.menu != null && (!requiresStartAt || draft.startAt != null);
+  return ready ? null : AppRoutes.reserve;
+}
+
+/// [parent] の下の経路として書くときの、[location] の相対の path。
+String _childPath(String location, String parent) =>
+    location.substring(parent.length + 1);
 
 /// 下部タブの 1 つ分の定義。
 typedef _TabDefinition = ({

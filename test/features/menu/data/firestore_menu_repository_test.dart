@@ -1,0 +1,53 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/features/menu/data/firestore_menu_repository.dart';
+import 'package:reservation_app/features/menu/domain/menu_image.dart';
+
+Map<String, Object?> _menu(
+  String name, {
+  bool isPublished = true,
+  Object? imageKey,
+}) => {
+  'name': name,
+  'durationMinutes': 60,
+  'priceYen': 6000,
+  'isPublished': isPublished,
+  'createdAt': DateTime.utc(2026),
+  'imageKey': ?imageKey,
+};
+
+void main() {
+  test('公開中のメニューだけを、読んだ順（追加した順）のまま残す', () {
+    final menus = publishedMenusFromFirestore([
+      (id: 'a', data: _menu('A')),
+      (id: 'b', data: _menu('B', isPublished: false)),
+      (id: 'c', data: _menu('C')),
+    ]);
+    expect([for (final menu in menus) menu.id], ['a', 'c']);
+  });
+
+  test('imageKey がない・知らない値・文字列でないメニューは、既定の画像になる', () {
+    final menus = publishedMenusFromFirestore([
+      (id: 'known', data: _menu('A', imageKey: 'legs')),
+      (id: 'none', data: _menu('B')),
+      (id: 'unknown', data: _menu('C', imageKey: 'neck_v2')),
+      (id: 'number', data: _menu('D', imageKey: 3)),
+    ]);
+    expect(
+      [for (final menu in menus) menu.image],
+      [
+        MenuImage.legs,
+        MenuImage.fallback,
+        MenuImage.fallback,
+        MenuImage.fallback,
+      ],
+    );
+  });
+
+  test('項目を Menu に写す', () {
+    final menu = menuFromFirestore('zenshin-60', _menu('全身整体'));
+    expect(menu.name, '全身整体');
+    expect(menu.durationMinutes, 60);
+    expect(menu.priceYen, 6000);
+    expect(menu.isPublished, isTrue);
+  });
+}

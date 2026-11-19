@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/l10n/gen/app_localizations.dart';
+
+/// 読み込み中・失敗の表示の Key（文言の変更で壊れないもの）。
+abstract final class AsyncSectionKeys {
+  static const loading = Key('asyncSection.loading');
+  static const failed = Key('asyncSection.failed');
+  static const retry = Key('asyncSection.retry');
+}
+
+/// 一覧や空き枠の部分だけに出す、読み込み中の進行表示（要件 57）。
+class LoadingSection extends StatelessWidget {
+  const LoadingSection({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    key: AsyncSectionKeys.loading,
+    child: Padding(
+      padding: EdgeInsets.all(24),
+      child: CircularProgressIndicator(),
+    ),
+  );
+}
+
+/// その部分だけに出す「読み込めませんでした」と「再試行」（要件 58）。
+/// 画面全体は別のエラー画面に切り替えない。
+class LoadFailedSection extends StatelessWidget {
+  const LoadFailedSection({required this.onRetry, super.key});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Center(
+      key: AsyncSectionKeys.failed,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            Text(l10n.loadFailed, textAlign: TextAlign.center),
+            OutlinedButton(
+              key: AsyncSectionKeys.retry,
+              onPressed: onRetry,
+              child: Text(l10n.retry),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// [value] に合わせて、読み込み中・失敗・成功（[data]）の表示を切り替える部品。
+///
+/// 再試行で読み直している間（失敗のあとの読み込み中）は、進行表示を出す。
+/// 成功のあとの更新（リアルタイムの更新）では、進行表示を出さずに前の値を出し続ける。
+class AsyncSection<T> extends StatelessWidget {
+  const AsyncSection({
+    required this.value,
+    required this.data,
+    required this.onRetry,
+    super.key,
+  });
+
+  final AsyncValue<T> value;
+  final Widget Function(T data) data;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = this.value;
+    if (value.hasError && !value.isLoading) {
+      return LoadFailedSection(onRetry: onRetry);
+    }
+    if (value.hasValue && !value.hasError) {
+      return data(value.requireValue);
+    }
+    return const LoadingSection();
+  }
+}

@@ -1,0 +1,42 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'reservation_flow.freezed.dart';
+part 'reservation_flow.g.dart';
+
+/// 予約の流れの途中で選んだ内容。「予約を確定する」を押すまで、Firestore には
+/// 何も書かない（要件 27）。
+@freezed
+abstract class ReservationDraft with _$ReservationDraft {
+  const factory ReservationDraft({
+    /// メニュー選択で選んだメニュー。
+    Menu? menu,
+
+    /// 日時選択で選んだ開始時刻（UTC）。
+    DateTime? startAt,
+  }) = _ReservationDraft;
+}
+
+/// 予約の流れの状態。1 つ前の画面に戻っても、選んだ内容を保持する（要件 28）。
+///
+/// メモリにだけ持つので、再読み込みすると消える。そのとき 2〜4 の画面は
+/// メニュー選択に戻す（要件 67。経路の `redirect` で行う）。
+@Riverpod(keepAlive: true)
+class ReservationFlow extends _$ReservationFlow {
+  @override
+  ReservationDraft build() => const ReservationDraft();
+
+  /// メニューを選ぶ。別のメニューにしたときは、選んでいた日時を外す。
+  void selectMenu(Menu menu) {
+    state = ReservationDraft(
+      menu: menu,
+      startAt: state.menu == menu ? state.startAt : null,
+    );
+  }
+
+  /// 日時を選ぶ。
+  void selectStartAt(DateTime startAt) {
+    state = state.copyWith(startAt: startAt);
+  }
+}
