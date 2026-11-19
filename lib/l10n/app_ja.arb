@@ -131,5 +131,213 @@
   "menuEditTitle": "メニューの編集",
   "@menuEditTitle": {
     "description": "メニューの編集の画面の上部バーの見出し。"
+  },
+  "reserveStepsLabel": "予約の手順",
+  "@reserveStepsLabel": {
+    "description": "予約の流れの 1〜3 の画面の上の、手順の表示の読み上げ用の名前。"
+  },
+  "reserveStepMenu": "メニュー",
+  "@reserveStepMenu": {
+    "description": "予約の手順の表示の 1 つ目（画面に共通の決まり 2）。"
+  },
+  "reserveStepDatetime": "日時",
+  "@reserveStepDatetime": {
+    "description": "予約の手順の表示の 2 つ目。"
+  },
+  "reserveStepConfirm": "確認",
+  "@reserveStepConfirm": {
+    "description": "予約の手順の表示の 3 つ目。"
+  },
+  "reserveStepDone": "済み",
+  "@reserveStepDone": {
+    "description": "予約の手順の表示で、済んだ手順の読み上げに足す。"
+  },
+  "selectMenuHeading": "メニューを選んでください",
+  "@selectMenuHeading": {
+    "description": "メニュー選択の見出し（#33 要件 27）。"
+  },
+  "noMenusAvailable": "現在予約できるメニューはありません",
+  "@noMenusAvailable": {
+    "description": "公開中のメニューが 1 つもないとき、メニュー選択に出す（要件 25-1）。"
+  },
+  "menuDuration": "{minutes}分",
+  "@menuDuration": {
+    "description": "メニューの所要時間。例: 60分",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "menuPrice": "{price}円（税込）",
+  "@menuPrice": {
+    "description": "メニューの料金。例: 6,000円（税込）",
+    "placeholders": {
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "previousWeek": "前の週へ",
+  "@previousWeek": {
+    "description": "日時選択の、表を 7 日前に動かすボタン（#33 要件 33）。"
+  },
+  "nextWeek": "次の週へ",
+  "@nextWeek": {
+    "description": "日時選択の、表を 7 日後に動かすボタン（#33 要件 33）。"
+  },
+  "yearMonth": "{year}年{month}月",
+  "@yearMonth": {
+    "description": "日時選択の表の上の年月（#33 要件 30）。例: 2026年11月",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "yearMonthSpan": "{year}年{startMonth}月〜{endMonth}月",
+  "@yearMonthSpan": {
+    "description": "表の 7 日が月をまたぐときの年月。例: 2026年11月〜12月",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "startMonth": {
+        "type": "int"
+      },
+      "endMonth": {
+        "type": "int"
+      }
+    }
+  },
+  "yearMonthSpanYears": "{startYear}年{startMonth}月〜{endYear}年{endMonth}月",
+  "@yearMonthSpanYears": {
+    "description": "表の 7 日が年をまたぐときの年月。例: 2026年12月〜2027年1月",
+    "placeholders": {
+      "startYear": {
+        "type": "int"
+      },
+      "startMonth": {
+        "type": "int"
+      },
+      "endYear": {
+        "type": "int"
+      },
+      "endMonth": {
+        "type": "int"
+      }
+    }
+  },
+  "weekdayShort": "{weekday, select, mon{月} tue{火} wed{水} thu{木} fri{金} sat{土} sun{日} other{}}",
+  "@weekdayShort": {
+    "description": "曜日の 1 文字。表の列の見出しと、ます目の読み上げに使う。",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "monthDayWeekday": "{month}月{day}日（{weekday}）",
+  "@monthDayWeekday": {
+    "description": "日付と曜日。ます目の読み上げに使う。例: 11月20日（金）",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "timeColumnLabel": "時刻",
+  "@timeColumnLabel": {
+    "description": "日時選択の表の、時刻の列の読み上げ用の名前。"
+  },
+  "slotAvailableLabel": "{date}{time}、予約できます",
+  "@slotAvailableLabel": {
+    "description": "○ のますの読み上げ用の名前（#33 要件 42）。例: 11月20日（金）10:00、予約できます",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "slotUnavailableLabel": "{date}{time}、予約できません",
+  "@slotUnavailableLabel": {
+    "description": "× のますの読み上げ用の名前（#33 要件 42）。",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "slotNotAcceptingLabel": "{date}{time}、受け付けていません",
+  "@slotNotAcceptingLabel": {
+    "description": "- のますの読み上げ用の名前（#33 要件 42）。",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "slotMarkAvailable": "○",
+  "@slotMarkAvailable": {
+    "description": "ます目の印: 予約できる（#33 要件 35）。"
+  },
+  "slotMarkUnavailable": "×",
+  "@slotMarkUnavailable": {
+    "description": "ます目の印: 予約できない（#33 要件 35）。"
+  },
+  "slotMarkNotAccepting": "-",
+  "@slotMarkNotAccepting": {
+    "description": "ます目の印: 受け付けていない（#33 要件 35）。"
+  },
+  "legendAvailable": "予約できます",
+  "@legendAvailable": {
+    "description": "凡例の ○ の説明（#33 要件 37）。"
+  },
+  "legendUnavailable": "予約できません",
+  "@legendUnavailable": {
+    "description": "凡例の × の説明（#33 要件 37）。"
+  },
+  "legendNotAccepting": "受け付けていません",
+  "@legendNotAccepting": {
+    "description": "凡例の - の説明（#33 要件 37）。"
+  },
+  "legendLabel": "印の意味",
+  "@legendLabel": {
+    "description": "凡例の読み上げ用の名前。"
+  },
+  "sameDayReservationNotice": "当日のご予約は、お電話でお問い合わせください",
+  "@sameDayReservationNotice": {
+    "description": "日時選択の表の下の案内（#33 要件 37）。後ろに電話番号のリンクを置く。"
+  },
+  "storePhoneNumber": "00-0000-0000",
+  "@storePhoneNumber": {
+    "description": "店舗の電話番号（架空の、実在しない番号）。押すと電話をかけるリンクにする。ハイフンを除いた数字を tel: の URL に使う。"
+  },
+  "noAvailabilityThisWeek": "この週は空きがありません",
+  "@noAvailabilityThisWeek": {
+    "description": "表の 7 日に ○ が 1 つもないとき、表を出したまま表の上に出す（#33 要件 39）。"
+  },
+  "noBookableDates": "現在予約できる日がありません",
+  "@noBookableDates": {
+    "description": "予約できる期間の全部で ○ が 1 つもないとき、表の上に出す（#33 要件 39）。"
   }
 }

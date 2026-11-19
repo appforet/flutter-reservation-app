@@ -188,7 +188,30 @@ void main() {
     });
 
     group('お客さんは', () {
-      for (final path in customerPaths) {
+      // 予約の流れの 2〜4 は、URL から直接開くとメニュー選択に戻る（要件 67）。
+      // 開けることは test/features/reservation/presentation/ の流れのテストで確かめる。
+      const reserveFlowPaths = [
+        '/reserve/datetime',
+        '/reserve/confirm',
+        '/reserve/complete',
+      ];
+      for (final path in reserveFlowPaths) {
+        testWidgets('$path を URL から直接開くと /reserve に移る', (tester) async {
+          final app = await AppHarness.pump(
+            tester,
+            auth: FakeAuthRepository(signedInUser: _customer),
+          );
+
+          await app.open(path);
+
+          expect(app.location, '/reserve');
+          expect(find.byKey(AppPageKeys.of('/reserve')), findsOneWidget);
+        });
+      }
+
+      for (final path in customerPaths.where(
+        (path) => !reserveFlowPaths.contains(path),
+      )) {
         testWidgets('$path を開ける', (tester) async {
           final app = await AppHarness.pump(
             tester,

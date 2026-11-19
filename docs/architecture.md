@@ -101,9 +101,9 @@ ID はアカウント（Firebase Auth）の ID です。ドキュメントがあ
 | --- | --- |
 | 本人（自分のドキュメントだけ） | アプリからは書けない |
 
-#### 担当者 `stores/{storeId}/staffMembers/{staffMemberId}`（アプリでの実装: 予定（#8））
+#### 担当者 `stores/{storeId}/staffMembers/{staffMemberId}`（アプリでの実装: [firestore_availability_repository.dart](../lib/features/reservation/data/firestore_availability_repository.dart)。読むだけ）
 
-MVP では 1 人だけです（技術的な決定 54）。
+MVP では 1 人だけです（技術的な決定 54）。アプリは `isActive` が true の担当者を ID の順で読み、先頭の 1 人を予約の担当者にします（お客さんは担当者を選びません。要件 15）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -114,9 +114,9 @@ MVP では 1 人だけです（技術的な決定 54）。
 | --- | --- |
 | ログイン済みの人 | 作成・変更: その店舗のスタッフ<br>削除: できない（予約と占有の記録が参照するため、`isActive` を false にする） |
 
-#### 占有の記録 `stores/{storeId}/staffMembers/{staffMemberId}/slots/{slotId}`（アプリでの実装: 予定（#8・#9・#10））
+#### 占有の記録 `stores/{storeId}/staffMembers/{staffMemberId}/slots/{slotId}`（アプリでの実装: [firestore_availability_repository.dart](../lib/features/reservation/data/firestore_availability_repository.dart) が読む。書くのは予定（#9・#10））
 
-ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字列です（技術的な決定 48）。お客さんの名前などは入れません（技術的な決定 5）。
+ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字列です（技術的な決定 48）。お客さんの名前などは入れません（技術的な決定 5）。日時選択は、予約できる期間（翌日〜今日の 30 日後）の分を `startAt` の範囲でまとめて購読し、空き枠を計算します（[slot_availability.dart](../lib/features/reservation/domain/slot_availability.dart)）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -125,9 +125,11 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| 未実装（#8 で追加） | 作成: 未実装（#9 で追加）<br>削除: 未実装（#10 で追加） |
+| ログイン済みの人 | 作成: 未実装（#9 で追加）<br>削除: 未実装（#10 で追加） |
 
-#### メニュー `stores/{storeId}/menus/{menuId}`（アプリでの実装: 予定（#8・#12））
+#### メニュー `stores/{storeId}/menus/{menuId}`（アプリでの実装: [firestore_menu_repository.dart](../lib/features/menu/data/firestore_menu_repository.dart) が読む。書くのは予定（#12））
+
+アプリは `createdAt` の順に全件を読み、`isPublished` が true のものだけをお客さんに出します（`where` と `orderBy` を別の項目にかけると複合インデックスが要るため、絞り込みは読んだあとに行います）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -140,11 +142,11 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| 未実装（#8 で追加） | 未実装（#12 で追加） |
+| ログイン済みの人（非公開のメニューも読める。画面に出さないのはアプリの側で行う） | 未実装（#12 で追加） |
 
-#### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: 予定（#8・#13））
+#### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart) が読む。書くのは予定（#13））
 
-曜日ごとの営業時間を、1 つのドキュメントに持ちます。
+曜日ごとの営業時間を、1 つのドキュメントに持ちます。ドキュメントがないとき、または曜日の項目がないときは、アプリはその曜日を定休日として扱います。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -155,9 +157,9 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| 未実装（#8 で追加） | 未実装（#13 で追加） |
+| ログイン済みの人 | 未実装（#13 で追加） |
 
-#### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: 予定（#8・#13））
+#### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart) が読む。書くのは予定（#13））
 
 ID は日本時間の日付です。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。
 
@@ -168,7 +170,7 @@ ID は日本時間の日付です。将来「特定の日だけ営業時間を�
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| 未実装（#8 で追加） | 未実装（#13 で追加） |
+| ログイン済みの人 | 未実装（#13 で追加） |
 
 #### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: 予定（#9・#10・#11））
 

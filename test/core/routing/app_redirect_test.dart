@@ -123,5 +123,36 @@ void main() {
         );
       }
     });
+
+    test('予約の流れの 2〜4 は、そこまでの選択がなければ /reserve に移る（要件 67）', () {
+      String? redirect(String fullPath, ReserveProgress progress) =>
+          redirectFor(
+            access: RouteAccess.customer,
+            session: _customer,
+            fullPath: fullPath,
+            reserveProgress: progress,
+          );
+
+      expect(redirect('/reserve', ReserveProgress.none), isNull);
+      expect(redirect('/reserve/datetime', ReserveProgress.none), '/reserve');
+      expect(redirect('/reserve/datetime', ReserveProgress.menu), isNull);
+      for (final path in ['/reserve/confirm', '/reserve/complete']) {
+        expect(redirect(path, ReserveProgress.none), '/reserve');
+        expect(redirect(path, ReserveProgress.menu), '/reserve');
+        expect(redirect(path, ReserveProgress.dateTime), isNull);
+      }
+    });
+
+    test('役割の振り分けが先で、スタッフが予約の流れを開くとスタッフの最初の画面に移る', () {
+      expect(
+        redirectFor(
+          access: RouteAccess.customer,
+          session: _staff,
+          fullPath: '/reserve/datetime',
+          reserveProgress: ReserveProgress.dateTime,
+        ),
+        '/staff/reservations',
+      );
+    });
   });
 }

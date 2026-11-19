@@ -13,9 +13,13 @@ import {
   doc,
   getDoc,
   getDocs,
+  orderBy,
+  query,
   setDoc,
   setLogLevel,
+  Timestamp,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 
 import { STORE_ID } from '../../src/constants.ts';
@@ -331,6 +335,106 @@ describe('店舗（stores）', () => {
       setDoc(doc(staffDb(), 'stores/new-store'), { name: '新しい店舗' }),
     );
     await assertFails(deleteDoc(doc(staffDb(), STORE_PATH)));
+  });
+});
+
+describe('お客さんが予約の流れで読むデータ（メニュー・営業時間・休業日・占有の記録）', () => {
+  const MENU_PATH = `${STORE_PATH}/menus/zenshin-60`;
+  const HOURS_PATH = `${STORE_PATH}/settings/businessHours`;
+  const CLOSED_DAY_PATH = `${STORE_PATH}/dateOverrides/2026-11-25`;
+  // 日本時間 2026-11-13 10:00（技術的な決定 48 の形の ID）。
+  const SLOT_START = new Date('2026-11-13T10:00:00+09:00');
+  const SLOT_PATH = `${STAFF_MEMBER_PATH}/slots/${SLOT_START.getTime() / 1000}`;
+
+  beforeEach(async () => {
+    await asAdmin(async (db) => {
+      await setDoc(doc(db, MENU_PATH), {
+        name: '全身整体',
+        durationMinutes: 60,
+        priceYen: 6000,
+        isPublished: true,
+        createdAt: Timestamp.fromDate(new Date('2026-01-01T00:00:00+09:00')),
+        imageKey: 'full_body',
+      });
+      await setDoc(doc(db, HOURS_PATH), {
+        monday: { isOpen: false, openTime: '10:00', closeTime: '19:00' },
+      });
+      await setDoc(doc(db, CLOSED_DAY_PATH), {
+        date: '2026-11-25',
+        isClosed: true,
+      });
+      await setDoc(doc(db, SLOT_PATH), {
+        startAt: Timestamp.fromDate(SLOT_START),
+        reservationId: 'sample-1',
+      });
+    });
+  });
+
+  test('お客さんは、アプリと同じ読み方で読める', async () => {
+    const db = customerDb();
+    await assertSucceeds(
+      getDocs(query(collection(db, `${STORE_PATH}/menus`), orderBy('createdAt'))),
+    );
+    await assertSucceeds(getDoc(doc(db, HOURS_PATH)));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, `${STORE_PATH}/dateOverrides`),
+          where('date', '>=', '2026-11-13'),
+          where('date', '<=', '2026-12-12'),
+        ),
+      ),
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, `${STORE_PATH}/staffMembers`),
+          where('isActive', '==', true),
+        ),
+      ),
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, `${STAFF_MEMBER_PATH}/slots`),
+          where('startAt', '>=', Timestamp.fromDate(new Date('2026-11-13T00:00:00+09:00'))),
+          where('startAt', '<', Timestamp.fromDate(new Date('2026-12-13T00:00:00+09:00'))),
+        ),
+      ),
+    );
+  });
+
+  test('ログインしていなければ読めない', async () => {
+    const db = signedOutDb();
+    await assertFails(getDoc(doc(db, MENU_PATH)));
+    await assertFails(getDoc(doc(db, HOURS_PATH)));
+    await assertFails(getDoc(doc(db, CLOSED_DAY_PATH)));
+    await assertFails(getDoc(doc(db, SLOT_PATH)));
+  });
+
+  test('営業時間のほかの設定のドキュメントは読めない', async () => {
+    await asAdmin((db) =>
+      setDoc(doc(db, `${STORE_PATH}/settings/other`), { any: 'data' }),
+    );
+    await assertFails(getDoc(doc(customerDb(), `${STORE_PATH}/settings/other`)));
+  });
+
+  test('まだ書き込みのルールがないので、スタッフでも書けない（#9・#10・#12・#13 で足す）', async () => {
+    const db = staffDb();
+    await assertFails(updateDoc(doc(db, MENU_PATH), { priceYen: 7000 }));
+    await assertFails(
+      updateDoc(doc(db, HOURS_PATH), {
+        monday: { isOpen: true, openTime: '10:00', closeTime: '19:00' },
+      }),
+    );
+    await assertFails(deleteDoc(doc(db, CLOSED_DAY_PATH)));
+    await assertFails(
+      setDoc(doc(db, `${STAFF_MEMBER_PATH}/slots/1794448800`), {
+        startAt: Timestamp.fromDate(new Date('2026-11-13T11:00:00+09:00')),
+        reservationId: 'x',
+      }),
+    );
+    await assertFails(deleteDoc(doc(customerDb(), SLOT_PATH)));
   });
 });
 

@@ -1,8 +1,8 @@
 rules_version = '2';
 
-// セキュリティルールの土台。
-// ここに書いていないパス（メニュー・営業時間・休業日・予約・占有の記録）は、
-// それぞれの作業項目でルールを足すまで、アプリから読み書きできない。
+// セキュリティルール。
+// ここに書いていない操作（メニュー・営業時間・休業日の書き込み、予約の読み書き、
+// 占有の記録の作成・削除）は、それぞれの作業項目でルールを足すまで、アプリからできない。
 service cloud.firestore {
   match /databases/{database}/documents {
     // ---- 定数 ----
@@ -117,6 +117,29 @@ service cloud.firestore {
             && isText(request.resource.data.displayName, 30)
             && request.resource.data.isActive is bool;
         }
+
+        // 占有の記録。お客さんのアプリが読んで空き枠を計算する（技術的な決定 5）。
+        // 日時と予約 ID だけを持ち、お客さんの名前などは入れないので、ログインしていれば読める。
+        // 作成は予約の確定（#9）、削除はキャンセル（#10）で足す。
+        match /slots/{slotId} {
+          allow read: if isSignedIn();
+        }
+      }
+
+      // メニュー。お客さんはメニュー選択で読む。非公開のメニューを画面に出さないのはアプリの側で行う
+      // （非公開のメニューの中身は、知られても困るものではない）。書き込みはメニュー管理（#12）で足す。
+      match /menus/{menuId} {
+        allow read: if isSignedIn();
+      }
+
+      // 営業時間。お客さんは日時選択で読む。書き込みは営業時間の設定（#13）で足す。
+      match /settings/businessHours {
+        allow get: if isSignedIn();
+      }
+
+      // 休業日。お客さんは日時選択で読む。書き込みは休業日の設定（#13）で足す。
+      match /dateOverrides/{date} {
+        allow read: if isSignedIn();
       }
     }
   }

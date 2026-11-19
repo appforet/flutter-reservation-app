@@ -1,0 +1,67 @@
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/reservation/domain/booking_week.dart';
+import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
+
+/// 日時選択の週の表（#33 要件 28〜35、技術的な決定 4）。
+class WeekGrid {
+  const WeekGrid._({
+    required this.dates,
+    required this.times,
+    required this.marks,
+  });
+
+  /// [week] の 7 日の表を、[availability] の判定で作る。
+  factory WeekGrid.build({
+    required BookingWeek week,
+    required SlotAvailability availability,
+  }) {
+    final dates = week.dates;
+    final times = _rowTimes(dates, availability);
+    return WeekGrid._(
+      dates: dates,
+      times: times,
+      marks: [
+        for (final time in times)
+          [for (final date in dates) availability.markAt(date, time)],
+      ],
+    );
+  }
+
+  /// 列の日付（7 日）。
+  final List<JstDate> dates;
+
+  /// 行の時刻（30 分刻み）。営業する日のない週は空。
+  final List<JstTime> times;
+
+  /// ます目の印。`marks[行][列]`。
+  final List<List<SlotMark>> marks;
+
+  /// この 7 日に ○ が 1 つでもあるか。
+  bool get hasAvailable => marks.any((row) => row.contains(SlotMark.available));
+
+  /// 行の範囲（#33 要件 34）。その 7 日のうち予約できる期間内で営業する日の中で、
+  /// いちばん早い開始時刻から、いちばん遅い終了時刻の 30 分前まで。
+  ///
+  /// 開始時刻が 30 分の区切りからずれている日（10:15 開店など）があっても、
+  /// その日の枠が表に出るよう、各日の予約枠の開始時刻も行に足す。
+  static List<JstTime> _rowTimes(
+    List<JstDate> dates,
+    SlotAvailability availability,
+  ) {
+    final accepting = [
+      for (final date in dates) ?availability.acceptingHoursOf(date),
+    ];
+    if (accepting.isEmpty) return const [];
+    final earliest = accepting
+        .map((hours) => hours.openTime)
+        .reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+    final latest = accepting
+        .map((hours) => hours.closeTime)
+        .reduce((a, b) => a.compareTo(b) >= 0 ? a : b);
+    return {
+      ...slotStartsBetween(earliest, latest),
+      for (final hours in accepting)
+        ...slotStartsBetween(hours.openTime, hours.closeTime),
+    }.toList()..sort();
+  }
+}

@@ -5,39 +5,68 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/app.dart';
+import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/random/random.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/url/url_opener.dart';
 import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/member_repository.dart';
+import 'package:reservation_app/features/menu/domain/menu_repository.dart';
+import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 
 import 'fake_auth_repository.dart';
+import 'fake_availability_repository.dart';
 import 'fake_member_repository.dart';
+import 'fake_menu_repository.dart';
+import 'fake_store_settings_repository.dart';
+import 'fixed_clock.dart';
 import 'recording_logger.dart';
+import 'recording_url_opener.dart';
 import 'sequence_random.dart';
+
+/// テストの既定の現在時刻。日本時間 2026-11-12（木）9:00
+/// （デザイン案の日時選択と同じ日。表は 13 日（金）〜19 日（木）、16 日（月）は定休日）。
+final defaultTestNow = DateTime.utc(2026, 11, 12);
 
 /// 偽物のリポジトリでアプリ全体を動かすテストの土台。
 class AppHarness {
-  AppHarness._(
-    this.tester,
-    this.container,
-    this.auth,
-    this.members,
-    this.logger,
-  );
+  AppHarness._({
+    required this.tester,
+    required this.container,
+    required this.auth,
+    required this.members,
+    required this.logger,
+    required this.menus,
+    required this.storeSettings,
+    required this.availability,
+    required this.clock,
+    required this.urlOpener,
+  });
 
   final WidgetTester tester;
   final ProviderContainer container;
   final FakeAuthRepository auth;
   final FakeMemberRepository members;
   final RecordingLogger logger;
+  final FakeMenuRepository menus;
+  final FakeStoreSettingsRepository storeSettings;
+  final FakeAvailabilityRepository availability;
+  final FixedClock clock;
+  final RecordingUrlOpener urlOpener;
 
   /// アプリを起動する。
   static Future<AppHarness> pump(
     WidgetTester tester, {
     FakeAuthRepository? auth,
     FakeMemberRepository? members,
+    FakeMenuRepository? menus,
+    FakeStoreSettingsRepository? storeSettings,
+    FakeAvailabilityRepository? availability,
+    DateTime? now,
+    double textScale = 1,
     bool useEmulator = false,
     Random? random,
     Size size = const Size(390, 844),
@@ -50,11 +79,30 @@ class AppHarness {
 
     final authRepository = auth ?? FakeAuthRepository();
     final memberRepository = members ?? FakeMemberRepository();
+    final menuRepository = menus ?? FakeMenuRepository();
+    final storeSettingsRepository =
+        storeSettings ?? FakeStoreSettingsRepository();
+    final availabilityRepository = availability ?? FakeAvailabilityRepository();
+    final clock = FixedClock(now ?? defaultTestNow);
+    final urlOpener = RecordingUrlOpener();
+    if (textScale != 1) {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
     final logger = RecordingLogger();
     final container = ProviderContainer.test(
       overrides: [
         authRepositoryProvider.overrideWithValue(authRepository),
         memberRepositoryProvider.overrideWithValue(memberRepository),
+        menuRepositoryProvider.overrideWithValue(menuRepository),
+        storeSettingsRepositoryProvider.overrideWithValue(
+          storeSettingsRepository,
+        ),
+        availabilityRepositoryProvider.overrideWithValue(
+          availabilityRepository,
+        ),
+        clockProvider.overrideWithValue(clock),
+        urlOpenerProvider.overrideWithValue(urlOpener),
         appEnvironmentProvider.overrideWithValue(
           AppEnvironment(useEmulator: useEmulator),
         ),
@@ -67,11 +115,16 @@ class AppHarness {
     );
     if (settle) await tester.pumpAndSettle();
     return AppHarness._(
-      tester,
-      container,
-      authRepository,
-      memberRepository,
-      logger,
+      tester: tester,
+      container: container,
+      auth: authRepository,
+      members: memberRepository,
+      logger: logger,
+      menus: menuRepository,
+      storeSettings: storeSettingsRepository,
+      availability: availabilityRepository,
+      clock: clock,
+      urlOpener: urlOpener,
     );
   }
 
