@@ -2,8 +2,9 @@
 ///
 /// Firestore のメニューの `imageKey`（任意の文字列）と、同梱の画像のファイルの
 /// 対応は、この列挙型だけで持つ。`imageKey` の 5 つの値は、開発者用のスクリプト
-/// （`tool/firebase/src/seed_data.ts`）と、セキュリティルール（`menus` のルールと
-/// 一緒に #12 で作る。いまはまだ値を限っていない）でも同じ綴りで使うので、変えない。
+/// （`tool/firebase/src/seed_data.ts`）と、セキュリティルール（`firestore.rules` の
+/// `isMenuImageKey`）でも同じ綴りで使うので、変えない（3 か所が同じことは
+/// `tool/firebase/test/unit/constants.test.ts` で確かめている）。
 enum MenuImage {
   /// 全身
   fullBody(imageKey: 'full_body', assetPath: '$_dir/full_body.webp'),

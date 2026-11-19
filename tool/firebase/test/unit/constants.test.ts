@@ -36,7 +36,7 @@ test('初期のメニューの所要時間は、30 分の単位の倍数', () =>
 });
 
 test('メニューの画像の種類（imageKey）が、アプリ（Dart）の値と同じ', () => {
-  // #33 要件 19: 5 つの値は Dart・ルール（#12 で作る）・スクリプトで同じ綴りを使う。
+  // #33 要件 19: 5 つの値は Dart・ルール・スクリプトで同じ綴りを使う。
   // Dart の列挙型に書いた順に読み取る。書き方そのものを変えたとき（定数に切り出すなど）は、ここも直す。
   const dart = readFileSync(
     new URL('../../../../lib/features/menu/domain/menu_image.dart', import.meta.url),
@@ -46,6 +46,45 @@ test('メニューの画像の種類（imageKey）が、アプリ（Dart）の�
   assert.ok(keys.length > 0, 'menu_image.dart から imageKey を読み取れない');
   assert.deepEqual(keys, [...MENU_IMAGE_KEYS]);
 });
+
+test('メニューの画像の種類（imageKey）が、セキュリティルールの値と同じ', () => {
+  // ルールが許す値がアプリより少ないと、画面で選べる画像の保存が拒否される。
+  const match = /function isMenuImageKey\(value\)\s*\{[^}]*\bin\s*\[([^\]]*)\]/.exec(readRules());
+  assert.ok(match, 'firestore.rules から isMenuImageKey の値を読み取れない');
+  assert.deepEqual(stringsIn(match[1] ?? ''), [...MENU_IMAGE_KEYS]);
+});
+
+test('メニューの所要時間の選択肢と名前の最大の長さが、アプリ（Dart）とセキュリティルールで同じ', () => {
+  // アプリとルールで違うと、画面で選べる値の保存が拒否される（要件 54）。
+  const dart = readFileSync(
+    new URL('../../../../lib/features/menu/domain/menu_input.dart', import.meta.url),
+    'utf8',
+  );
+  const rules = readRules();
+  const dartDurations = /const menuDurationOptions = \[([^\]]*)\]/.exec(dart);
+  const rulesDurations = /data\.durationMinutes in \[([^\]]*)\]/.exec(rules);
+  assert.ok(dartDurations, 'menu_input.dart から menuDurationOptions を読み取れない');
+  assert.ok(rulesDurations, 'firestore.rules から所要時間の選択肢を読み取れない');
+  assert.deepEqual(numbersIn(rulesDurations[1] ?? ''), numbersIn(dartDurations[1] ?? ''));
+
+  const dartMax = /const menuNameMaxLength = (\d+);/.exec(dart);
+  const rulesMax = /isText\(data\.name, (\d+)\)/.exec(rules);
+  assert.ok(dartMax, 'menu_input.dart から menuNameMaxLength を読み取れない');
+  assert.ok(rulesMax, 'firestore.rules からメニューの名前の長さを読み取れない');
+  assert.equal(Number(rulesMax[1]), Number(dartMax[1]));
+});
+
+function readRules(): string {
+  return readFileSync(new URL('../../../../firestore.rules', import.meta.url), 'utf8');
+}
+
+function stringsIn(list: string): string[] {
+  return [...list.matchAll(/'([^']+)'/g)].map((match) => match[1] ?? '');
+}
+
+function numbersIn(list: string): number[] {
+  return list.split(',').map((item) => Number(item.trim())).filter((n) => !Number.isNaN(n));
+}
 
 test('初期のメニューの画像は、#33 要件 23 のとおり', () => {
   assert.deepEqual(

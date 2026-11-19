@@ -268,7 +268,7 @@ void main() {
 
   group('読み込み中・失敗・メニューなし', () {
     testWidgets('メニューの読み込み中は、メニューの部分だけに進行表示を出す', (tester) async {
-      final menus = FakeMenuRepository()..published.hold = true;
+      final menus = FakeMenuRepository()..all.hold = true;
       await _openHome(
         tester,
         menus: menus,
@@ -283,7 +283,7 @@ void main() {
       expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsOneWidget);
       expect(find.byKey(HomeKeys.phoneLink), findsOneWidget);
 
-      menus.published.release();
+      menus.all.release();
       await tester.pumpAndSettle();
       expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
       expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
@@ -340,7 +340,7 @@ void main() {
       tester,
     ) async {
       final menus = FakeMenuRepository();
-      menus.published.error = Exception('offline');
+      menus.all.error = Exception('offline');
       final app = await _openHome(tester, menus: menus);
 
       expect(_textIn(HomeKeys.menuSection, '読み込めませんでした'), findsOneWidget);
@@ -348,8 +348,8 @@ void main() {
       expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsOneWidget);
       expect(_textIn(HomeKeys.intro, '[店舗名]'), findsOneWidget);
 
-      menus.published.error = null;
-      final listened = menus.published.listenCount;
+      menus.all.error = null;
+      final listened = menus.all.listenCount;
       await tester.tap(
         _inSection(HomeKeys.menuSection, find.byKey(AsyncSectionKeys.retry)),
       );
@@ -357,7 +357,7 @@ void main() {
 
       expect(find.text('読み込めませんでした'), findsNothing);
       expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
-      expect(menus.published.listenCount, listened + 1);
+      expect(menus.all.listenCount, listened + 1);
       expect(app.location, '/home');
     });
 
@@ -452,7 +452,7 @@ void main() {
       final menus = FakeMenuRepository();
       await _openHome(tester, menus: menus);
 
-      menus.published.emit([
+      menus.all.emit([
         seedMenus.first.copyWith(priceYen: 6500),
         const Menu(
           id: 'koshi-60',
@@ -469,7 +469,7 @@ void main() {
       expect(find.byKey(HomeKeys.menuCard('koshi-60')), findsOneWidget);
       expect(find.byKey(HomeKeys.menuCard('kata-kubi-30')), findsNothing);
 
-      menus.published.emit(const []);
+      menus.all.emit(const []);
       await tester.pumpAndSettle();
       expect(find.byKey(HomeKeys.noMenus), findsOneWidget);
     });

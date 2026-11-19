@@ -29,8 +29,8 @@ export type BusinessHours = Readonly<Record<Weekday, DayHours>>;
 
 /**
  * メニューの画像の種類（#33 要件 19）。アプリ（`lib/features/menu/domain/menu_image.dart` の
- * `MenuImage`）と、セキュリティルール（`menus` のルールと一緒に #12 で作る。いまはまだ
- * 値を限っていない）でも同じ綴りを使うので、変えない。
+ * `MenuImage`）と、セキュリティルール（`firestore.rules` の `isMenuImageKey`）でも同じ綴りを
+ * 使うので、変えない（test/unit/constants.test.ts で確かめている）。
  */
 export const MENU_IMAGE_KEYS = [
   'full_body',

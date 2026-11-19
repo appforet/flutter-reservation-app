@@ -17,6 +17,7 @@ import 'package:reservation_app/features/reservation/presentation/menu_selection
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
 
 import '../support/app_harness.dart';
 
@@ -57,8 +58,9 @@ void main() {
     // スタッフとしてログインし、休業日の画面で 11 月 18 日を追加する。
     await app.tap(LoginPage.tryAsStaffKey);
     expect(app.location, AppRoutes.staffReservations);
-    // 設定の項目一覧はメニュー管理（#12）で作るので、URL で開く。
-    await app.open(AppRoutes.staffClosedDays);
+    await app.tap(AppTabKeys.staffSettings);
+    await app.tap(SettingsKeys.closedDays);
+    expect(app.location, AppRoutes.staffClosedDays);
     await app.tap(ClosedDaysKeys.add);
     await tester.tap(
       find.descendant(

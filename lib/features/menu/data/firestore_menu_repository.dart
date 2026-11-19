@@ -1,9 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/menu/domain/menu_input.dart';
 import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 
 /// [MenuRepository] を Firestore で実装したもの。
+///
+/// 書き込みは `runTransaction` で行う（技術的な決定 9）。オフラインでは失敗し、
+/// あとで送り直されない。
 class FirestoreMenuRepository implements MenuRepository {
   FirestoreMenuRepository({
     required FirebaseFirestore firestore,
@@ -29,6 +34,48 @@ class FirestoreMenuRepository implements MenuRepository {
           );
 
   @override
+  Stream<List<Menu>> watchAllMenus({required String storeId}) => _firestore
+      .collection('stores/$storeId/menus')
+      .orderBy('createdAt')
+      .snapshots()
+      .map(
+        (snapshot) => menusFromFirestore([
+          for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
+        ], onInvalid: _logger.error),
+      );
+
+  @override
+  Future<String> addMenu({
+    required String storeId,
+    required MenuInput menu,
+  }) async {
+    // ID はアプリが先に決める（自動で振られる ID と同じ形。ルールの isId を満たす）。
+    final ref = _firestore.collection('stores/$storeId/menus').doc();
+    await _runTransaction(
+      (transaction) => transaction.set(ref, {
+        ...menuToFirestore(menu),
+        // ルールは request.time と同じであることを確かめる。
+        'createdAt': FieldValue.serverTimestamp(),
+      }),
+    );
+    return ref.id;
+  }
+
+  @override
+  Future<void> updateMenu({
+    required String storeId,
+    required String menuId,
+    required MenuInput menu,
+  }) {
+    final ref = _firestore.doc('stores/$storeId/menus/$menuId');
+    // update は、書かない項目（createdAt と、画像を選んでいないときの imageKey）を残す。
+    // ないメニューの更新は失敗する（not-found。書き込みの失敗として扱う）。
+    return _runTransaction(
+      (transaction) => transaction.update(ref, menuToFirestore(menu)),
+    );
+  }
+
+  @override
   Future<Menu?> fetchMenu({
     required String storeId,
     required String menuId,
@@ -37,7 +84,36 @@ class FirestoreMenuRepository implements MenuRepository {
     final data = doc.data();
     return data == null ? null : _menuOrNull(doc.id, data, _logger.error);
   }
+
+  /// 書き込みを 1 回のトランザクションで行う。失敗はドメインのエラーにして投げる。
+  Future<void> _runTransaction(void Function(Transaction transaction) write) =>
+      runFirestoreWrite(
+        () => _firestore.runTransaction<void>(
+          (transaction) async => write(transaction),
+          timeout: firestoreWriteTimeout,
+        ),
+      );
 }
+
+/// [MenuInput] を、Firestore のメニューのドキュメントの項目にする（`createdAt` を除く）。
+///
+/// 画像を選んでいなければ `imageKey` を書かない（#33 要件 21）。
+Map<String, Object?> menuToFirestore(MenuInput menu) => {
+  'name': menu.name,
+  'durationMinutes': menu.durationMinutes,
+  'priceYen': menu.priceYen,
+  'isPublished': menu.isPublished,
+  'imageKey': ?menu.image?.imageKey,
+};
+
+/// `createdAt` の順に読んだメニューのドキュメントを、非公開のものも含めて順に残す。
+/// スタッフのメニュー一覧に使う。形のおかしいメニューは外して [onInvalid] に知らせる。
+List<Menu> menusFromFirestore(
+  List<({String id, Map<String, Object?> data})> docs, {
+  void Function(String message) onInvalid = _ignore,
+}) => [
+  for (final doc in docs) ?_menuOrNull(doc.id, doc.data, onInvalid),
+];
 
 /// `createdAt` の順に読んだメニューのドキュメントから、公開中のものだけを順に残す。
 ///

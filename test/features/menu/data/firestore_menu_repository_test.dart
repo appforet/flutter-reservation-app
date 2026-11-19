@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/features/menu/data/firestore_menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu_image.dart';
+import 'package:reservation_app/features/menu/domain/menu_input.dart';
 
 Map<String, Object?> _menu(
   String name, {
@@ -62,5 +63,43 @@ void main() {
 
     expect([for (final menu in menus) menu.id], ['a', 'd']);
     expect(invalid, hasLength(2));
+  });
+
+  test('スタッフ向けには、非公開のものも含めて、読んだ順（追加した順）のまま出す', () {
+    final invalid = <String>[];
+    final menus = menusFromFirestore([
+      (id: 'a', data: _menu('A')),
+      (id: 'b', data: _menu('B', isPublished: false)),
+      (id: 'bad', data: {..._menu('C'), 'name': 3}),
+      (id: 'c', data: _menu('C')),
+    ], onInvalid: invalid.add);
+    expect([for (final menu in menus) menu.id], ['a', 'b', 'c']);
+    expect(menus[1].isPublished, isFalse);
+    expect(invalid, hasLength(1));
+  });
+
+  group('menuToFirestore', () {
+    const input = MenuInput(
+      name: '全身整体',
+      durationMinutes: 90,
+      priceYen: 8500,
+      isPublished: false,
+      image: MenuImage.lowerBack,
+    );
+
+    test('ルールが許す項目だけを書く（createdAt は作成のときだけ足す）', () {
+      expect(menuToFirestore(input), {
+        'name': '全身整体',
+        'durationMinutes': 90,
+        'priceYen': 8500,
+        'isPublished': false,
+        'imageKey': 'lower_back',
+      });
+    });
+
+    test('画像を選んでいなければ、imageKey を書かない（#33 要件 21）', () {
+      final data = menuToFirestore(input.copyWith(image: null));
+      expect(data.containsKey('imageKey'), isFalse);
+    });
   });
 }

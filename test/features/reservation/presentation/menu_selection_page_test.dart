@@ -111,13 +111,13 @@ void main() {
   });
 
   testWidgets('読み込み中は一覧の部分に進行表示を出す', (tester) async {
-    final menus = FakeMenuRepository()..published.hold = true;
+    final menus = FakeMenuRepository()..all.hold = true;
     await _openMenuSelection(tester, menus: menus, settle: false);
 
     expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
     expect(find.text('予約する'), findsWidgets, reason: '上部バーと下部タブは出したまま');
 
-    menus.published.release();
+    menus.all.release();
     await tester.pumpAndSettle();
     expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
     expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
@@ -126,17 +126,17 @@ void main() {
   testWidgets('失敗したら一覧の部分に「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
     tester,
   ) async {
-    final menus = FakeMenuRepository()..published.error = Exception('offline');
+    final menus = FakeMenuRepository()..all.error = Exception('offline');
     final app = await _openMenuSelection(tester, menus: menus);
 
     expect(find.text('読み込めませんでした'), findsOneWidget);
     expect(find.text('再試行'), findsOneWidget);
     expect(find.byKey(const ValueKey('page:/reserve')), findsOneWidget);
 
-    menus.published.error = null;
+    menus.all.error = null;
     await app.tap(AsyncSectionKeys.retry);
 
-    expect(menus.published.listenCount, 2);
+    expect(menus.all.listenCount, 2);
     expect(find.text('読み込めませんでした'), findsNothing);
     expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
   });
