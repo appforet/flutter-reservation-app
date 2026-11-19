@@ -46,23 +46,83 @@ class _SessionGate extends ConsumerWidget {
         key: SessionGateKeys.loading,
         body: Center(child: CircularProgressIndicator()),
       ),
-      // この画面はナビゲータ（Router）より上にあるので、ログアウトの確認の
-      // ダイアログを出せるよう、この画面だけを包むナビゲータを置く。
-      SessionFailed() => Navigator(
-        pages: const [MaterialPage<void>(child: _SessionFailedView())],
-        onDidRemovePage: (_) {},
-      ),
+      SessionFailed() => const _SessionFailedNavigator(),
       SignedOut() || SignedIn() => DemoStaffNoticeFrame(child: child),
     };
   }
 }
 
+/// 読み込めなかったときの画面を包むナビゲータ。
+///
+/// この画面はナビゲータ（Router）より上にあるので、ログアウトの確認のダイアログを
+/// 出せるよう、この画面だけのナビゲータを置く。Router がないと端末の戻る（Android）を
+/// 誰も受け取らないので、ここで受け取って確認を閉じる。
+class _SessionFailedNavigator extends StatefulWidget {
+  const _SessionFailedNavigator();
+
+  @override
+  State<_SessionFailedNavigator> createState() =>
+      _SessionFailedNavigatorState();
+}
+
+class _SessionFailedNavigatorState extends State<_SessionFailedNavigator>
+    with WidgetsBindingObserver {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 確認を出していれば閉じる。出していなければ受け取らず、いつもどおりアプリを閉じる。
+  @override
+  Future<bool> didPopRoute() async {
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null || !navigator.canPop()) return false;
+    return navigator.maybePop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Navigator(
+      key: _navigatorKey,
+      pages: const [MaterialPage<void>(child: _SessionFailedView())],
+      onDidRemovePage: (_) {},
+    );
+  }
+}
+
 /// 役割（またはログイン状態）を読み込めなかったときの画面（要件 58）。
-class _SessionFailedView extends ConsumerWidget {
+class _SessionFailedView extends ConsumerStatefulWidget {
   const _SessionFailedView();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SessionFailedView> createState() => _SessionFailedViewState();
+}
+
+class _SessionFailedViewState extends ConsumerState<_SessionFailedView> {
+  /// ログアウトの途中か。途中は「ログアウト」を押せないようにして、2 回ログアウトしない。
+  var _loggingOut = false;
+
+  Future<void> _logout() async {
+    setState(() => _loggingOut = true);
+    try {
+      await logout(context, ref);
+    } finally {
+      // ログアウトできたときは、振り分けでこの画面がなくなっている。
+      if (mounted) setState(() => _loggingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: Center(
@@ -82,7 +142,7 @@ class _SessionFailedView extends ConsumerWidget {
             // 読み直しても失敗が続くときに、別のアカウントでやり直せるようにする。
             TextButton(
               key: SessionGateKeys.logout,
-              onPressed: () => logout(context, ref),
+              onPressed: _loggingOut ? null : _logout,
               child: Text(l10n.logout),
             ),
           ],

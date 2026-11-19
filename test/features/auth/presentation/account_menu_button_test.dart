@@ -7,8 +7,6 @@ import 'package:reservation_app/features/auth/presentation/logout.dart';
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 
-const _confirm = 'ログアウトすると、このデモで入れた予約は見られなくなります';
-
 Future<void> _openLogout(AppHarness app) async {
   await app.tap(AccountMenuButton.buttonKey);
   await app.tap(AccountMenuButton.logoutItemKey);
@@ -39,7 +37,7 @@ void main() {
 
     await _openLogout(app);
 
-    expect(find.text(_confirm), findsNothing);
+    expect(find.byType(AnonymousLogoutDialog), findsNothing);
     expect(app.auth.calls.last, 'signOut');
     expect(app.location, '/login');
   });
@@ -68,7 +66,7 @@ void main() {
       );
 
       await _openLogout(app);
-      expect(find.text(_confirm), findsOneWidget);
+      expect(find.byType(AnonymousLogoutDialog), findsOneWidget);
       expect(app.auth.calls, isNot(contains('signOut')));
 
       await app.tap(AnonymousLogoutDialog.confirmKey);
@@ -88,7 +86,7 @@ void main() {
       await _openLogout(app);
       await app.tap(AnonymousLogoutDialog.cancelKey);
 
-      expect(find.text(_confirm), findsNothing);
+      expect(find.byType(AnonymousLogoutDialog), findsNothing);
       expect(app.auth.calls, isNot(contains('signOut')));
       expect(app.location, '/home');
     });
