@@ -35,6 +35,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # 画面のデザイン案と画面遷移図（web/client/）が、元データから生成し直したものと一致しているか確かめる。
+      # ランナーに入っている Node.js（18 以上）で動く。依存パッケージはない。make check には含まれないので、個別に呼ぶ。
+      - name: デザイン案と画面遷移図の生成結果を確かめる
+        run: make check-design
+
       # Flutter の版は .fvmrc で固定している。CI でも同じ版を入れる。
       # .fvmrc が読めないとき（壊れた JSON・flutter のキーがない）は、このステップで失敗させる。
       - name: Flutter の版を .fvmrc から読む

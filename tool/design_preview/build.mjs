@@ -7,12 +7,16 @@
 // 入力:
 //   docs/design/canvas.json   画面の並び順・グループ（見出しメモ）・メモ
 //   docs/design/*.dc.html     Artifact の Design 形式の画面（1 ファイル 1 画面）
+//   このファイルの SCREEN_FLOW  画面遷移図に載せる画面・つながり・矢印の言葉
 // 出力:
 //   web/client/design/index.html          画面一覧（canvas.json の並びどおり）
 //   web/client/design/screens/<名前>.html  画面ごとの静的 HTML（単体で開ける）
+//   web/client/screen-flow.html           画面遷移図（素人向けのページ。SCREEN_FLOW から作る）
 //
 // 一覧ページのレイアウトはこのスクリプトだけで決まる。生成のたびに形が変わることはない。
 // 出力ファイルは直接編集せず、元データを直してから生成し直すこと。
+// web/client/design/ は丸ごと作り直すが、web/client/ の直下は screen-flow.html だけを書く
+// （手書きの index.html と reservation-overview.html には触らない）。
 // 依存パッケージなし（Node.js 18 以上）。
 
 import fs from 'node:fs';
@@ -23,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC_DIR = path.join(ROOT, 'docs/design');
 const OUT_DIR = path.join(ROOT, 'web/client/design');
+const FLOW_FILE = path.join(ROOT, 'web/client/screen-flow.html');
 const GENERATED_NOTE =
   '<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ から作成。直接編集しないこと。 -->';
 
@@ -308,6 +313,368 @@ ${sections}
 }
 
 // ---------------------------------------------------------------------------
+// 画面遷移図（web/client/screen-flow.html）
+// ---------------------------------------------------------------------------
+
+/**
+ * 画面のつながりの定義。図と、図の下の番号付きの手順の文章は、どちらもこの定義から作る。
+ *
+ * - screens:  載せる画面（canvas.json のファイル名 → 図に出す名前）。canvas.json の title には
+ *             番号と URL が入っているので、そのままは使わない（このページには URL を載せない）。
+ * - excluded: 載せない画面と、その理由。canvas.json の画面は、screens か excluded のどちらかに必ず入れる
+ *             （どちらにもない画面があると、生成も --check もエラーにする）。
+ * - diagrams: 図ごとの見出し・補足・つながり。flow は出発点の画面から始まる木で、
+ *             next の矢印が 2 本以上あると、そこで枝分かれして縦に並ぶ。
+ *             矢印の言葉（action）は次のどれか。
+ *               { button: 'X' }  画面のボタン「X」を押す
+ *               { tab: 'X' }     下のタブの「X」を押す
+ *               { act: '…' }     ボタン以外の操作（例: メニューを選ぶ）
+ */
+const SCREEN_FLOW = {
+  screens: {
+    'Main.dc.html': 'ログイン',
+    'ReserveMenu.dc.html': 'メニュー選択',
+    'ReserveDatetime.dc.html': '日時選択',
+    'ReserveConfirm.dc.html': '内容の確認',
+    'ReserveComplete.dc.html': '完了',
+    'Reservations.dc.html': '予約一覧',
+    'StaffReservations.dc.html': 'スタッフの予約一覧',
+    'StaffSettings.dc.html': '設定',
+    'StaffHours.dc.html': '営業時間',
+    'StaffClosedDays.dc.html': '休業日',
+    'StaffMenus.dc.html': 'メニュー一覧',
+    'StaffMenuEdit.dc.html': 'メニューの編集',
+  },
+  excluded: {
+    'Signup.dc.html': '開発環境だけの画面のため',
+    'States.dc.html': '画面ではなく、状態・ダイアログ・通知の一覧のため',
+  },
+  diagrams: [
+    {
+      id: 'customer',
+      heading: 'お客さんの画面のつながり',
+      notes: [
+        '完了の画面からは、予約一覧に進むことも、下のタブの「予約する」から続けて次の予約をすることもできます。',
+        '下のタブ（「予約する」「予約一覧」）で、いつでも行き来できます。',
+        'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
+        '予約一覧で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
+      ],
+      flow: {
+        screen: 'Main.dc.html',
+        next: [{ action: { button: 'お客さんとして試す' }, to: {
+          screen: 'ReserveMenu.dc.html',
+          next: [{ action: { act: 'メニューを選ぶ' }, to: {
+            screen: 'ReserveDatetime.dc.html',
+            next: [{ action: { act: '空いている時間を選ぶ' }, to: {
+              screen: 'ReserveConfirm.dc.html',
+              next: [{ action: { button: '予約を確定する' }, to: {
+                screen: 'ReserveComplete.dc.html',
+                next: [{ action: { button: '予約一覧を見る' }, to: { screen: 'Reservations.dc.html' } }],
+              } }],
+            } }],
+          } }],
+        } }],
+      },
+    },
+    {
+      id: 'staff',
+      heading: 'スタッフの画面のつながり',
+      notes: [
+        '下のタブ（「予約一覧」「設定」）で、いつでも行き来できます。',
+        'スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。',
+      ],
+      flow: {
+        screen: 'Main.dc.html',
+        next: [{ action: { button: 'スタッフとして試す' }, to: {
+          screen: 'StaffReservations.dc.html',
+          next: [{ action: { tab: '設定' }, to: {
+            screen: 'StaffSettings.dc.html',
+            next: [
+              { action: { button: '営業時間' }, to: { screen: 'StaffHours.dc.html' } },
+              { action: { button: '休業日' }, to: { screen: 'StaffClosedDays.dc.html' } },
+              { action: { button: 'メニュー' }, to: {
+                screen: 'StaffMenus.dc.html',
+                next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'StaffMenuEdit.dc.html' } }],
+              } },
+            ],
+          } }],
+        } }],
+      },
+    },
+  ],
+};
+
+/** 図の寸法（px）。お客さん用の 6 枚と矢印 5 本が、説明資料の本文の幅（1040px）に収まるように決めている。 */
+const FLOW_SIZE = {
+  screen: 128, // 縮小した画面の幅（実物 390px の約 3 割。160px では矢印の言葉が入らないため小さくした）
+  arrow: 50, // 矢印 1 本の幅
+  fork: 16, // 枝分かれの縦線までの幅
+  caption: 28, // 画面の名前の行の高さ
+  pad: 8, // 図のまわりの余白（キーボードで移動したときの枠が切れないようにする）
+};
+
+const arrowText = (action) =>
+  action.button ? `「${action.button}」` : action.tab ? `下のタブ「${action.tab}」` : action.act;
+const stepText = (action) =>
+  action.button
+    ? `「${action.button}」を押す`
+    : action.tab
+      ? `下のタブの「${action.tab}」を押す`
+      : action.act;
+
+/** 定義の誤りを探す。canvas.json の画面がどちらの一覧にもない・存在しない画面を指しているなど。 */
+function validateScreenFlow(canvas) {
+  const errors = [];
+  const exists = (file) => Object.hasOwn(canvas.boards, file) && canvas.order.includes(file);
+  for (const file of Object.keys(SCREEN_FLOW.screens)) {
+    if (!exists(file)) errors.push(`載せる画面の ${file} が canvas.json にありません`);
+    if (Object.hasOwn(SCREEN_FLOW.excluded, file)) {
+      errors.push(`${file} が、載せる画面と載せない画面の両方にあります`);
+    }
+  }
+  for (const file of Object.keys(SCREEN_FLOW.excluded)) {
+    if (!exists(file)) errors.push(`載せない画面の ${file} が canvas.json にありません`);
+  }
+  for (const file of canvas.order) {
+    if (!Object.hasOwn(SCREEN_FLOW.screens, file) && !Object.hasOwn(SCREEN_FLOW.excluded, file)) {
+      errors.push(
+        `canvas.json の ${file} が、画面遷移図の載せる画面（SCREEN_FLOW.screens）にも載せない画面（SCREEN_FLOW.excluded）にもありません`,
+      );
+    }
+  }
+  const used = new Set();
+  const visit = (node, where) => {
+    if (!Object.hasOwn(SCREEN_FLOW.screens, node.screen)) {
+      errors.push(`${where}: 矢印の先の ${node.screen} が、載せる画面（SCREEN_FLOW.screens）にありません`);
+    }
+    used.add(node.screen);
+    for (const edge of node.next ?? []) {
+      const kinds = ['button', 'tab', 'act'].filter((k) => edge.action?.[k]);
+      if (kinds.length !== 1) errors.push(`${where}: ${node.screen} から出る矢印の言葉（action）が正しくありません`);
+      visit(edge.to, where);
+    }
+  };
+  for (const d of SCREEN_FLOW.diagrams) visit(d.flow, d.heading);
+  for (const file of Object.keys(SCREEN_FLOW.screens)) {
+    if (!used.has(file)) errors.push(`載せる画面の ${file} が、どの図にも出てきません`);
+  }
+  if (errors.length) {
+    throw new Error(`画面遷移図の定義（SCREEN_FLOW）に誤りがあります:\n  ${errors.join('\n  ')}`);
+  }
+}
+
+/** 図の幅（px）。これより狭いときは、図だけを横にスクロールして見る。 */
+function flowWidth(node) {
+  const next = node.next ?? [];
+  if (next.length === 0) return FLOW_SIZE.screen;
+  const rest = Math.max(...next.map((e) => FLOW_SIZE.arrow + flowWidth(e.to)));
+  return FLOW_SIZE.screen + (next.length > 1 ? FLOW_SIZE.fork : 0) + rest;
+}
+
+function flowNode(file, screens, indent) {
+  const name = SCREEN_FLOW.screens[file];
+  const page = `design/screens/${file.replace(/\.dc\.html$/, '.html')}`;
+  const screen = screens.get(file);
+  return `${indent}<figure class="node">
+${indent}  <figcaption>${escapeHtml(name)}</figcaption>
+${indent}  <div class="shot" style="--w: ${screen.width}"><iframe src="${page}" title="${escapeHtml(name)}の画面" width="${screen.width}" height="${screen.height}" loading="lazy" tabindex="-1" inert></iframe></div>
+${indent}  <a class="open" href="${page}" aria-label="${escapeHtml(name)}の画面を実物の大きさで開く"></a>
+${indent}</figure>`;
+}
+
+function flowArrow(action, indent) {
+  return `${indent}<div class="arrow"><span class="label">${escapeHtml(arrowText(action))}</span><span class="line" aria-hidden="true"></span></div>`;
+}
+
+/** 画面と、そこから出る矢印・その先を 1 行に並べる。枝分かれは縦に並べる。 */
+function flowRow(node, screens, indent) {
+  const next = node.next ?? [];
+  const parts = [flowNode(node.screen, screens, `${indent}  `)];
+  if (next.length === 1) {
+    parts.push(flowArrow(next[0].action, `${indent}  `));
+    parts.push(flowRow(next[0].to, screens, `${indent}  `));
+  } else if (next.length > 1) {
+    const branches = next.map(
+      (e) => `${indent}    <div class="branch">
+${flowArrow(e.action, `${indent}      `)}
+${flowRow(e.to, screens, `${indent}      `)}
+${indent}    </div>`,
+    );
+    parts.push(`${indent}  <div class="branches">\n${branches.join('\n')}\n${indent}  </div>`);
+  }
+  return `${indent}<div class="row">\n${parts.join('\n')}\n${indent}</div>`;
+}
+
+/** 図と同じつながりを、出発点から順に「〜の画面で…する → 次の画面」の文章にする。 */
+function flowSteps(node) {
+  return (node.next ?? []).flatMap((e) => [
+    `${SCREEN_FLOW.screens[node.screen]}の画面で、${stepText(e.action)} → ${SCREEN_FLOW.screens[e.to.screen]}`,
+    ...flowSteps(e.to),
+  ]);
+}
+
+function buildScreenFlow(screens) {
+  const s = FLOW_SIZE;
+  const shotHeight = (file) => {
+    const screen = screens.get(file);
+    return Math.round((s.screen * screen.height) / screen.width);
+  };
+  // 縮小した画面の高さは、どの画面も同じ（390 × 844）前提で 1 つにそろえる
+  const heights = new Set(Object.keys(SCREEN_FLOW.screens).map(shotHeight));
+  if (heights.size !== 1) throw new Error('画面遷移図に載せる画面の縦横の比がそろっていません');
+  const [height] = heights;
+
+  const diagrams = SCREEN_FLOW.diagrams.map((d) => {
+    const width = flowWidth(d.flow) + s.pad * 2;
+    return {
+      ...d,
+      width,
+      // 図が収まらない幅になったら、「横に動かして見られます」を出す
+      css: `@container flow-${d.id} (max-width: ${width - 1}px) { .flow-${d.id} .hint { display: block; } }`,
+      html: `  <section id="${d.id}" aria-labelledby="${d.id}-heading">
+    <div class="sec-head">
+      <h2 id="${d.id}-heading">${escapeHtml(d.heading)}</h2>
+    </div>
+    <div class="flow flow-${d.id}">
+      <p class="hint">横に動かして見られます</p>
+      <div class="flow-scroll">
+        <div class="diagram">
+${flowRow(d.flow, screens, '          ')}
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>手順で見る</h3>
+      <ol class="steps">
+${flowSteps(d.flow).map((t) => `        <li>${escapeHtml(t)}</li>`).join('\n')}
+      </ol>
+    </div>
+    <ul class="notes">
+${d.notes.map((t) => `      <li>${escapeHtml(t)}</li>`).join('\n')}
+    </ul>
+  </section>`,
+    };
+  });
+
+  // 見た目の値（色・フォント・文字の大きさ・余白・本文の幅・暗い表示）は、
+  // web/client/reservation-overview.html の <style> から写したもの。共有の CSS ファイルには切り出していない。
+  // 説明資料の見た目を変えたときは、ここも手で合わせること（逆に、ここだけを変えて説明資料とずらさない）。
+  return `<!doctype html>
+<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>画面のつながり（画面遷移図） | 整体院 予約アプリ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8;
+  --surface: #fdfdfe;
+  --ink: #2b3440;
+  --muted: #5f6b78;
+  --line: #dde3ea;
+  --accent: #3466a8;
+  --accent-ink: #ffffff;
+  --accent-soft: #e4ecf6;
+  --font-display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --sw: ${s.screen}px;
+  --sh: ${height}px;
+  --aw: ${s.arrow}px;
+  --fork: ${s.fork}px;
+  --cap: ${s.caption}px;
+  --pad: ${s.pad}px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --surface: #1e232a; --ink: #dfe4ea; --muted: #9aa5b1; --line: #2f3742;
+    --accent: #84aee0; --accent-ink: #111823; --accent-soft: #24334a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --surface: #1e232a; --ink: #dfe4ea; --muted: #9aa5b1; --line: #2f3742;
+  --accent: #84aee0; --accent-ink: #111823; --accent-soft: #24334a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.8;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+  font-feature-settings: "palt" 1;
+}
+.wrap { max-width: 1040px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 900; letter-spacing: .02em; }
+h2 { font-size: clamp(22px, 3.4vw, 28px); font-weight: 700; }
+h3 { font-size: 18px; font-weight: 700; }
+p { margin: 0; }
+.lead { color: var(--muted); max-width: 40em; }
+.eyebrow { font-size: 12px; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+header.hero { padding-block: 56px 32px; display: grid; gap: 20px; }
+.back { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+section { padding-block: 56px 0; display: grid; gap: 24px; scroll-margin-top: 16px; }
+.sec-head { display: grid; gap: 10px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+
+/* 図: 幅が足りないときは並べ替えず、図の部分だけを横にスクロールする（ページ全体は横に動かさない） */
+.flow { min-width: 0; display: grid; gap: 8px; }
+.hint { display: none; color: var(--muted); font-size: 13px; }
+.flow-scroll { overflow-x: auto; padding: var(--pad); margin: calc(var(--pad) * -1); }
+.diagram { width: max-content; }
+.row { display: flex; align-items: center; }
+/* 画面: 説明資料の .shot と同じく、design/screens/ の画面を iframe で埋め込んで縮小する */
+.node { position: relative; margin: 0; width: var(--sw); }
+.node figcaption { height: var(--cap); line-height: var(--cap); font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot { position: relative; width: var(--sw); height: var(--sh); overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #FBFDFF; box-shadow: 0 10px 24px -18px rgba(0,0,0,.35); }
+.shot iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; transform: scale(calc(${s.screen} / var(--w))); pointer-events: none; }
+/* 縮小した画面そのものをリンクにする（iframe は a の中に入れられないので、上に重ねる） */
+.open { position: absolute; inset: 0; border-radius: 12px; }
+.node:hover .shot { border-color: var(--accent); }
+/* 矢印: 言葉は矢印の上に置いて折り返す。線の高さを、縮小した画面の真ん中にそろえる */
+.arrow { width: var(--aw); height: calc(var(--cap) + var(--sh)); padding-top: var(--cap); display: grid; grid-template-rows: 1fr auto 1fr; padding-inline: 4px; flex: none; }
+.arrow .label { align-self: end; padding-bottom: 4px; font-size: 12px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+.arrow .line { position: relative; height: 2px; margin-right: 6px; background: var(--muted); }
+.arrow .line::after { content: ""; position: absolute; right: -6px; top: -5px; border-left: 8px solid var(--muted); border-block: 6px solid transparent; }
+/* 枝分かれ: 縦線から、それぞれの画面へ矢印を出す */
+.branches { position: relative; margin-left: var(--fork); display: grid; }
+.branches::before { content: ""; position: absolute; left: calc(var(--fork) * -1); width: var(--fork); top: calc(50% + var(--cap) / 2 - 1px); height: 2px; background: var(--muted); }
+.branch { position: relative; display: flex; align-items: center; padding-block: 12px; }
+.branch::before { content: ""; position: absolute; left: 0; width: 2px; top: 0; bottom: 0; background: var(--muted); }
+.branch:first-child::before { top: calc(50% + var(--cap) / 2 - 1px); }
+.branch:last-child::before { bottom: calc(50% - var(--cap) / 2 - 1px); }
+.branch > .arrow { padding-left: 6px; }
+.steps { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; font-size: 15px; }
+.notes { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
+${diagrams.map((d) => `.flow-${d.id} { container: flow-${d.id} / inline-size; }\n${d.css}`).join('\n')}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <span class="eyebrow">画面遷移図</span>
+    <h1>画面のつながり</h1>
+    <p class="lead">お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案をつないだ図で示します。画面を押すと、その画面を実物の大きさで開けます。</p>
+    <p class="back"><a href="reservation-overview.html">仕様の説明資料へ戻る</a><a href="./">資料の一覧へ</a></p>
+  </header>
+${diagrams.map((d) => d.html).join('\n')}
+
+  <footer>画面はデザイン案で、実際のアプリと細かい点が違うことがあります。</footer>
+</div>
+</body>
+</html>
+`;
+}
+
+// ---------------------------------------------------------------------------
 
 function build() {
   const canvas = JSON.parse(fs.readFileSync(path.join(SRC_DIR, 'canvas.json'), 'utf8'));
@@ -324,7 +691,8 @@ function build() {
     .filter((f) => f.endsWith('.dc.html') && !canvas.order.includes(f));
   if (unused.length) throw new Error(`canvas.json の order にない画面があります: ${unused.join(', ')}`);
   files.set('index.html', buildIndex(canvas, screens));
-  return files;
+  validateScreenFlow(canvas);
+  return { files, flow: buildScreenFlow(screens) };
 }
 
 function listFiles(dir, base = dir) {
@@ -335,9 +703,12 @@ function listFiles(dir, base = dir) {
   });
 }
 
-const files = build();
+const { files, flow } = build();
+const FLOW_REL = path.relative(ROOT, FLOW_FILE);
 
 if (process.argv.includes('--check')) {
+  // web/client/design/ は、中の不要なファイルも検査する。
+  // screen-flow.html は 1 ファイルだけを比べる（web/client/ の直下のほかのファイルは見ない）。
   const existing = listFiles(OUT_DIR).sort();
   const expected = [...files.keys()].sort();
   const stale = expected.filter((rel) => {
@@ -345,13 +716,15 @@ if (process.argv.includes('--check')) {
     return !fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== files.get(rel);
   });
   const extra = existing.filter((rel) => !files.has(rel));
-  if (stale.length || extra.length) {
-    console.error('web/client/design/ が元データと一致しません。生成し直してください:');
-    for (const rel of stale) console.error(`  更新が必要: ${rel}`);
-    for (const rel of extra) console.error(`  不要なファイル: ${rel}`);
+  const flowStale = !fs.existsSync(FLOW_FILE) || fs.readFileSync(FLOW_FILE, 'utf8') !== flow;
+  if (stale.length || extra.length || flowStale) {
+    console.error('生成結果が元データと一致しません。node tool/design_preview/build.mjs で生成し直してください:');
+    for (const rel of stale) console.error(`  更新が必要: web/client/design/${rel}`);
+    for (const rel of extra) console.error(`  不要なファイル: web/client/design/${rel}`);
+    if (flowStale) console.error(`  更新が必要: ${FLOW_REL}`);
     process.exit(1);
   }
-  console.log(`web/client/design/ は最新です（${files.size} ファイル）`);
+  console.log(`web/client/design/（${files.size} ファイル）と ${FLOW_REL} は最新です`);
 } else {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   for (const [rel, content] of files) {
@@ -359,5 +732,6 @@ if (process.argv.includes('--check')) {
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
   }
-  console.log(`web/client/design/ に ${files.size} ファイルを生成しました`);
+  fs.writeFileSync(FLOW_FILE, flow);
+  console.log(`web/client/design/ に ${files.size} ファイルと、${FLOW_REL} を生成しました`);
 }
