@@ -29,8 +29,11 @@ class MenuImageView extends StatelessWidget {
 
   final MenuImage image;
 
-  /// 表示したい幅。親が狭いときは、親の幅に収める。親が幅を強制して広げる場所
-  /// （`AlertDialog` の `content` など）では、その幅で表示する。
+  /// 表示したい幅。親が狭いときや、高さが足りないときは、縦横の比を保って縮める。
+  ///
+  /// 親が幅を強制して広げる場所（`AlertDialog` の `content` など）では、その幅で
+  /// 表示する。ただし画像は渡した幅に合わせて読み込むので、広げられると少し
+  /// ぼやける。ダイアログでは `Center` などで包み、渡した幅のまま出す。
   ///
   /// `null` のときは、親が許す幅いっぱいに広げる（親が幅を決めないときは
   /// [defaultWidth]）。高さだけが決まる場所では、縦横の比を保って高さに収める。
@@ -46,8 +49,9 @@ class MenuImageView extends StatelessWidget {
     final width = this.width;
     if (width != null) {
       // LayoutBuilder を使わないので、ダイアログなどの中にも置ける。
-      return SizedBox(
-        width: width,
+      // 幅の上限だけを決め、AspectRatio に高さの上限も見させて比を保つ。
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
         child: AspectRatio(
           aspectRatio: aspectRatio,
           child: _image(context, width),

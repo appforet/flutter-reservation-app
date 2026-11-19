@@ -123,6 +123,23 @@ void main() {
     expect(viewSize(tester), const Size(200, 150));
   });
 
+  testWidgets('width を渡しても、高さだけが決まる Row の中では比を保って高さに収める', (tester) async {
+    await pumpAndLoad(
+      tester,
+      const Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          height: 60,
+          child: Row(
+            children: [MenuImageView(image: MenuImage.legs, width: 160)],
+          ),
+        ),
+      ),
+    );
+
+    expect(viewSize(tester), const Size(80, 60));
+  });
+
   testWidgets(
     'width を渡せば、中身の大きさを先に問い合わせる AlertDialog の中にも置ける',
     (tester) async {
