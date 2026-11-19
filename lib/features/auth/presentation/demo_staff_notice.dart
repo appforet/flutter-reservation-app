@@ -20,46 +20,49 @@ class DemoStaffNoticeFrame extends ConsumerWidget {
       SignedIn(:final user) => user.email == DemoStaffAccount.email,
       _ => false,
     };
-    if (!isDemoStaff) return child;
-
     final theme = Theme.of(context);
+    // 帯の出し入れで下の画面（Router）が作り直されないよう、木の形はいつも同じにする。
     return Column(
       children: [
-        Material(
-          key: noticeKey,
-          color: theme.colorScheme.tertiaryContainer,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    size: 18,
-                    color: theme.colorScheme.onTertiaryContainer,
-                  ),
-                  Expanded(
-                    child: Text(
-                      AppLocalizations.of(context).demoStaffNotice,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        height: 1.5,
-                        color: theme.colorScheme.onTertiaryContainer,
+        if (isDemoStaff)
+          Material(
+            key: noticeKey,
+            color: theme.colorScheme.tertiaryContainer,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 18,
+                      color: theme.colorScheme.onTertiaryContainer,
+                    ),
+                    Expanded(
+                      child: Text(
+                        AppLocalizations.of(context).demoStaffNotice,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          height: 1.5,
+                          color: theme.colorScheme.onTertiaryContainer,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
         Expanded(
-          // 上の余白（ステータスバー）は帯が使ったので、下の画面には渡さない。
+          // 帯があるときは、上の余白（ステータスバー）を帯が使うので、下の画面には渡さない。
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: true,
+            removeTop: isDemoStaff,
             child: child,
           ),
         ),

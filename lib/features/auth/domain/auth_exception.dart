@@ -20,6 +20,11 @@ final class EmailAlreadyInUseException extends AuthException {
   const EmailAlreadyInUseException([super.cause]);
 }
 
+/// 失敗が続いたため、Firebase が一時的にログインや登録を止めている。
+final class TooManyRequestsException extends AuthException {
+  const TooManyRequestsException([super.cause]);
+}
+
 /// 認証の失効。ログインの期限切れやアカウントの削除など（要件 63）。
 final class SessionExpiredException extends AuthException {
   const SessionExpiredException([super.cause]);

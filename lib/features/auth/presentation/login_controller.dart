@@ -45,15 +45,19 @@ class LoginController extends _$LoginController {
   LoginState build() => const LoginState();
 
   Future<void> signIn({required String email, required String password}) =>
-      _run(
-        LoginAction.email,
-        () => ref
+      _run(LoginAction.email, () async {
+        // iOS と Android の SDK は、空の入力に入力の不備ではなく channel-error を
+        // 返すので、送らずに「違います」にする。
+        if (email.trim().isEmpty || password.isEmpty) {
+          throw const InvalidCredentialException();
+        }
+        await ref
             .read(authRepositoryProvider)
             .signInWithEmailAndPassword(
               email: email.trim(),
               password: password,
-            ),
-      );
+            );
+      });
 
   /// 新しい匿名アカウントでログインし、`ゲスト-` に 4 桁の英数字を続けたお名前を付ける。
   Future<void> tryAsCustomer() => _run(

@@ -57,6 +57,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       // 入力欄の下に出せない失敗は、画面下部に出す。
       final message = switch (error) {
         InvalidCredentialException() => l10n.loginFailed,
+        TooManyRequestsException() => l10n.tooManyRequests,
         _ => l10n.saveFailed,
       };
       ScaffoldMessenger.of(context)

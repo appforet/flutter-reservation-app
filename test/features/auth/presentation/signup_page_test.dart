@@ -109,6 +109,24 @@ void main() {
     );
   });
 
+  testWidgets('一時的にロックされたら、画面下部に「しばらく時間をおいて…」を出す', (tester) async {
+    final auth = FakeAuthRepository()
+      ..nextError = const TooManyRequestsException();
+    final app = await _openSignup(tester, auth: auth);
+
+    await _fill(app);
+    await app.tap(SignupPage.submitButtonKey);
+
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('しばらく時間をおいてから、もう一度お試しください'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('このメールアドレスはすでに登録されています'), findsNothing);
+  });
+
   testWidgets('上部バーの戻るで、ログイン画面に戻る', (tester) async {
     final app = await _openSignup(tester);
 

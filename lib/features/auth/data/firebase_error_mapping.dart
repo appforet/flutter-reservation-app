@@ -13,6 +13,7 @@ AuthException mapSignInError(FirebaseAuthException error) =>
       'invalid-email' ||
       'missing-password' ||
       'user-disabled' => InvalidCredentialException(error),
+      'too-many-requests' => TooManyRequestsException(error),
       _ => AuthNetworkException(error),
     };
 
@@ -20,6 +21,7 @@ AuthException mapSignInError(FirebaseAuthException error) =>
 AuthException mapSignUpError(FirebaseAuthException error) =>
     switch (error.code) {
       'email-already-in-use' => EmailAlreadyInUseException(error),
+      'too-many-requests' => TooManyRequestsException(error),
       _ => AuthNetworkException(error),
     };
 

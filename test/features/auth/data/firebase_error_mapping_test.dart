@@ -23,6 +23,13 @@ void main() {
       });
     }
 
+    test('too-many-requests は、一時的なロックのエラーになる', () {
+      expect(
+        mapSignInError(_auth('too-many-requests')),
+        isA<TooManyRequestsException>(),
+      );
+    });
+
     test('通信の失敗は、通信の失敗のエラーになる', () {
       expect(
         mapSignInError(_auth('network-request-failed')),
@@ -36,6 +43,13 @@ void main() {
       expect(
         mapSignUpError(_auth('email-already-in-use')),
         isA<EmailAlreadyInUseException>(),
+      );
+    });
+
+    test('too-many-requests は、一時的なロックのエラーになる', () {
+      expect(
+        mapSignUpError(_auth('too-many-requests')),
+        isA<TooManyRequestsException>(),
       );
     });
 

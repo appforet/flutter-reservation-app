@@ -7,11 +7,11 @@ part 'signup_controller.g.dart';
 
 /// 新規登録の状態を持つ。成功すると、ログイン状態の変化で行き先が決まる。
 ///
-/// 状態の値は、最後の登録の失敗（なければ `null`）。
+/// 登録の失敗は、[AuthException] の [AsyncError] として持つ。
 @riverpod
 class SignupController extends _$SignupController {
   @override
-  FutureOr<AuthException?> build() => null;
+  FutureOr<void> build() {}
 
   Future<void> signUp({
     required String name,
@@ -35,7 +35,7 @@ class SignupController extends _$SignupController {
         stackTrace: stackTrace,
       );
       if (!ref.mounted) return;
-      state = AsyncData(error);
+      state = AsyncError(error, stackTrace);
     }
   }
 }

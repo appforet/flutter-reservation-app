@@ -14,21 +14,26 @@ part 'app_session_provider.g.dart';
 ///
 /// アカウントの削除などで失効していたらログアウトする。通信の失敗のときは、
 /// 確かめられなかったことを記録して、そのまま進む。
-@Riverpod(keepAlive: true)
+@Riverpod(keepAlive: true, retry: _noRetry)
 Future<void> startupAuthCheck(Ref ref) async {
   final repository = ref.watch(authRepositoryProvider);
-  if (repository.currentUser == null) return;
+  final logger = ref.read(appLoggerProvider);
   try {
+    // Web では保存済みのログイン状態があとから戻り、起動の直後の currentUser は
+    // null になる。最初のログイン状態が流れるのを待ってから確かめる。
+    final user = await repository.watchUser().first;
+    if (user == null) return;
     await repository.reloadCurrentUser();
   } on SessionExpiredException catch (error, stackTrace) {
-    ref
-        .read(appLoggerProvider)
-        .error('ログイン中のアカウントが無効です', error: error, stackTrace: stackTrace);
+    logger.error('ログイン中のアカウントが無効です', error: error, stackTrace: stackTrace);
     await repository.signOut();
-  } on AuthException catch (error, stackTrace) {
-    ref
-        .read(appLoggerProvider)
-        .error('ログイン中のアカウントを確かめられませんでした', error: error, stackTrace: stackTrace);
+  } on Object catch (error, stackTrace) {
+    // ログイン状態そのものが読めないときは、authUser の側で読み込みの失敗になる。
+    logger.error(
+      'ログイン中のアカウントを確かめられませんでした',
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 }
 

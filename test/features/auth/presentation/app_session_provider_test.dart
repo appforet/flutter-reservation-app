@@ -131,6 +131,21 @@ void main() {
     expect(container.read(appSessionProvider), isA<SignedIn>());
   });
 
+  test('保存済みのログイン状態があとから戻るとき（Web）も、起動時に確かめる', () async {
+    final auth = FakeAuthRepository(signedInUser: _customer)
+      ..restoring = Completer<void>()
+      ..reloadError = const SessionExpiredException();
+    final (:container, sessions: _) = _listen(auth, FakeMemberRepository());
+    await _settle();
+    expect(container.read(appSessionProvider), isA<SessionLoading>());
+
+    auth.restoring!.complete();
+    await _settle();
+
+    expect(auth.calls, ['reload', 'signOut']);
+    expect(container.read(appSessionProvider), isA<SignedOut>());
+  });
+
   test('ログインしていなければ、起動時の確認をしない', () async {
     final auth = FakeAuthRepository();
     _listen(auth, FakeMemberRepository());

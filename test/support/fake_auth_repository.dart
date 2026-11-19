@@ -35,8 +35,13 @@ class FakeAuthRepository implements AuthRepository {
   /// 操作を止めておくための仕掛け。完了させるまで操作が終わらない。
   Completer<void>? gate;
 
+  /// 保存済みのログイン状態を、あとから戻す仕掛け（Web の起動時の再現）。
+  ///
+  /// 完了させるまで、[currentUser] は null を返し、[watchUser] は何も流さない。
+  Completer<void>? restoring;
+
   @override
-  AuthUser? get currentUser => _user;
+  AuthUser? get currentUser => (restoring?.isCompleted ?? true) ? _user : null;
 
   /// [watchUser] の購読で流すエラー。
   AuthException? watchUserError;
@@ -45,6 +50,7 @@ class FakeAuthRepository implements AuthRepository {
   Stream<AuthUser?> watchUser() async* {
     final error = watchUserError;
     if (error != null) throw error;
+    await restoring?.future;
     yield _user;
     yield* _controller.stream;
   }

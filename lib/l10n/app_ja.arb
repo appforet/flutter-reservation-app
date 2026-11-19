@@ -68,6 +68,10 @@
   "@saveFailed": {
     "description": "書き込みの失敗時に画面下部に出す（要件 59）。"
   },
+  "tooManyRequests": "しばらく時間をおいてから、もう一度お試しください",
+  "@tooManyRequests": {
+    "description": "ログインや新規登録の失敗が続き、Firebase が一時的に止めているときに画面下部に出す。"
+  },
   "demoStaffNotice": "デモ用の共用アカウントです。他の方が変更した設定が反映されることがあります",
   "@demoStaffNotice": {
     "description": "デモ用スタッフアカウントでログインしている間、画面の最上部の帯に出す（要件 11）。"

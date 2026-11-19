@@ -102,12 +102,48 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    testWidgets('入力が空なら、送らずに「メールアドレスまたはパスワードが違います」を出す', (tester) async {
+      final app = await AppHarness.pump(tester);
+
+      await app.enterText(LoginPage.emailFieldKey, '  ');
+      await app.tap(LoginPage.loginButtonKey);
+
+      expect(app.auth.calls, isEmpty);
+      expect(find.text('メールアドレスまたはパスワードが違います'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('続けて失敗して一時的にロックされたら、画面下部に「しばらく時間をおいて…」を出す', (
+      tester,
+    ) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository()
+          ..nextError = const TooManyRequestsException(),
+      );
+
+      await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
+      await app.enterText(LoginPage.passwordFieldKey, 'wrong');
+      await app.tap(LoginPage.loginButtonKey);
+
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('しばらく時間をおいてから、もう一度お試しください'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('メールアドレスまたはパスワードが違います'), findsNothing);
+    });
+
     testWidgets('通信の失敗は、画面下部に「保存できませんでした…」を出す', (tester) async {
       final app = await AppHarness.pump(
         tester,
         auth: FakeAuthRepository()..nextError = const AuthNetworkException(),
       );
 
+      await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
+      await app.enterText(LoginPage.passwordFieldKey, 'password');
       await app.tap(LoginPage.loginButtonKey);
 
       expect(
@@ -124,6 +160,8 @@ void main() {
       final auth = FakeAuthRepository()..gate = Completer<void>();
       final app = await AppHarness.pump(tester, auth: auth);
 
+      await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
+      await app.enterText(LoginPage.passwordFieldKey, 'wrong');
       await tester.tap(find.byKey(LoginPage.loginButtonKey));
       await tester.pump();
       await tester.tap(find.byKey(LoginPage.loginButtonKey));
@@ -253,6 +291,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(notice), findsNothing);
+    });
+
+    testWidgets('帯が消えても、画面の木の形は変えない（Router を作り直さない）', (tester) async {
+      final app = await AppHarness.pump(tester);
+      await app.tap(LoginPage.tryAsStaffKey);
+      final router = find.byWidgetPredicate((widget) => widget is Router);
+      final before = tester.element(router);
+
+      await app.auth.signOut();
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/login');
+      expect(tester.element(router), same(before));
     });
   });
 }

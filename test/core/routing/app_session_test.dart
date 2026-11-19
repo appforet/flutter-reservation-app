@@ -29,4 +29,11 @@ void main() {
       ),
     );
   });
+
+  test('同じ失敗の SessionFailed は等しい', () {
+    final error = Exception('offline');
+
+    expect(SessionFailed(error), SessionFailed(error));
+    expect(SessionFailed(error).hashCode, SessionFailed(error).hashCode);
+  });
 }

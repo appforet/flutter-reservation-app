@@ -49,16 +49,24 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     final theme = Theme.of(context);
     final state = ref.watch(signupControllerProvider);
     final busy = state.isLoading;
-    final emailInUse = state.value is EmailAlreadyInUseException;
+    final emailInUse = state.error is EmailAlreadyInUseException;
 
     ref.listen(signupControllerProvider, (_, next) {
-      final error = next.value;
-      if (error == null || error is EmailAlreadyInUseException) return;
+      // 使用済みのメールアドレスは、入力欄の下に出す。
+      final message = switch (next) {
+        AsyncError(isLoading: false, error: EmailAlreadyInUseException()) =>
+          null,
+        AsyncError(isLoading: false, error: TooManyRequestsException()) =>
+          l10n.tooManyRequests,
+        AsyncError(isLoading: false) => l10n.saveFailed,
+        _ => null,
+      };
+      if (message == null) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(l10n.saveFailed),
+            content: Text(message),
             backgroundColor: theme.colorScheme.error,
           ),
         );
@@ -75,60 +83,61 @@ class _SignupPageState extends ConsumerState<SignupPage> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          // 3 つの入力欄がすべて埋まるまで「登録する」を押せなくする。
-          child: ListenableBuilder(
-            listenable: Listenable.merge([_name, _email, _password]),
-            builder: (context, _) {
-              final filled =
-                  _name.text.trim().isNotEmpty &&
-                  _email.text.trim().isNotEmpty &&
-                  _password.text.isNotEmpty;
-              return AutofillGroup(
-                child: Column(
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 24,
+              children: [
+                TextField(
+                  key: SignupPage.nameFieldKey,
+                  controller: _name,
+                  autofillHints: const [AutofillHints.name],
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(labelText: l10n.nameLabel),
+                ),
+                TextField(
+                  key: SignupPage.emailFieldKey,
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: l10n.emailLabel,
+                    errorText: emailInUse ? l10n.emailAlreadyInUse : null,
+                  ),
+                ),
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 24,
+                  spacing: 12,
                   children: [
                     TextField(
-                      key: SignupPage.nameFieldKey,
-                      controller: _name,
-                      autofillHints: const [AutofillHints.name],
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(labelText: l10n.nameLabel),
-                    ),
-                    TextField(
-                      key: SignupPage.emailFieldKey,
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
+                      key: SignupPage.passwordFieldKey,
+                      controller: _password,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.newPassword],
                       decoration: InputDecoration(
-                        labelText: l10n.emailLabel,
-                        errorText: emailInUse ? l10n.emailAlreadyInUse : null,
+                        labelText: l10n.passwordLabel,
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [
-                        TextField(
-                          key: SignupPage.passwordFieldKey,
-                          controller: _password,
-                          obscureText: true,
-                          autofillHints: const [AutofillHints.newPassword],
-                          decoration: InputDecoration(
-                            labelText: l10n.passwordLabel,
-                          ),
-                        ),
-                        Text(
-                          l10n.signupNameNote,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            height: 1.6,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      l10n.signupNameNote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        height: 1.6,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    FilledButton(
+                  ],
+                ),
+                // 3 つの入力欄がすべて埋まるまで「登録する」を押せなくする。
+                // 入力のたびに作り直すのは、このボタンだけにする。
+                ListenableBuilder(
+                  listenable: Listenable.merge([_name, _email, _password]),
+                  builder: (context, _) {
+                    final filled =
+                        _name.text.trim().isNotEmpty &&
+                        _email.text.trim().isNotEmpty &&
+                        _password.text.isNotEmpty;
+                    return FilledButton(
                       key: SignupPage.submitButtonKey,
                       style: const ButtonStyle(
                         minimumSize: WidgetStatePropertyAll(
@@ -142,11 +151,11 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : Text(l10n.signupButton),
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              );
-            },
+              ],
+            ),
           ),
         ),
       ),
