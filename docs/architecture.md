@@ -1,0 +1,220 @@
+# 設計資料
+
+開発者・PM 向けに、いまの実装の構成・データ・処理の順番を、図と短い説明でまとめた資料です。
+
+## 1. 読む人ごとの案内
+
+| 知りたいこと | 読む資料 |
+| --- | --- |
+| アプリの使い方（どんな画面で、どう予約するか） | `/client/` の 2 つの資料: [仕様の説明資料](../web/client/reservation-overview.html)（Hosting の `/client/reservation-overview.html`）と [画面遷移図](../web/client/screen-flow.html)（Hosting の `/client/screen-flow.html`） |
+| 要件と、決めた理由 | [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1) |
+| 公開とリセットの運用の手順 | [README](../README.md) |
+| 実際の案件でのリリースと鍵の管理の設計 | [docs/release-operations.md](release-operations.md)（このプロジェクトでは実施していない） |
+
+- この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。Issue #1 と食い違ったときは、コードに合っているほうを正とします。
+- 決めた理由は書き写しません。[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の番号付きの項目を「技術的な決定 4」のように番号で示します。
+- 画面遷移図は、この資料には載せません。上の [画面遷移図](../web/client/screen-flow.html) のページを見てください。
+
+## 2. 全体の構成とデータの流れ
+
+未作成。作業項目 #30（全体の構成図・毎日のリセットのシーケンス図・仕上げ）で書く。
+
+## 3. データモデル
+
+Firestore のデータは、すべて `stores/{storeId}` の下に置きます。MVP では店舗は固定の 1 件（`demo-store`）です（技術的な決定 1）。パスと項目は技術的な決定 47〜49 に従います。
+
+### コレクションどうしの関係
+
+```mermaid
+erDiagram
+    store["店舗"] {
+        string storeId PK "demo-store"
+    }
+    member["メンバー"] {
+        string uid PK "アカウントの ID"
+    }
+    staffMember["担当者"] {
+        string staffMemberId PK
+    }
+    slot["占有の記録"] {
+        string slotId PK "開始時刻の Unix 時間の秒数"
+        string reservationId FK "予約"
+    }
+    menu["メニュー"] {
+        string menuId PK
+    }
+    businessHours["営業時間"] {
+        string id PK "businessHours の 1 件だけ"
+    }
+    dateOverride["休業日"] {
+        string date PK "日本時間の日付 yyyy-MM-dd"
+    }
+    reservation["予約"] {
+        string reservationId PK
+        string staffMemberId FK "担当者"
+        string menuId FK "メニュー"
+        string customerUid "お客さんのアカウントの ID"
+    }
+
+    store ||--o{ member : "スタッフの役割"
+    store ||--o{ staffMember : "持つ"
+    store ||--o{ menu : "持つ"
+    store ||--o| businessHours : "持つ"
+    store ||--o{ dateOverride : "持つ"
+    store ||--o{ reservation : "持つ"
+    staffMember ||--o{ slot : "30 分ごとに持つ"
+    staffMember ||--o{ reservation : "担当する"
+    menu ||--o{ reservation : "予約される"
+    reservation ||--o{ slot : "時間を占有する"
+```
+
+- 予約は担当者の下ではなく、店舗の下に置きます（技術的な決定 47）。
+- 占有の記録は、予約が占有する時間を 30 分ずつに分けたものです。担当者の下に置き、ID を開始時刻にして、同じ担当者の同じ時間に 1 件しか存在できないようにします（技術的な決定 3・48）。キャンセルした予約の占有の記録は消します（技術的な決定 4）。
+- お客さんのコレクションは作りません。予約に、予約した時点のお客さんのお名前を写して持ちます（技術的な決定 49）。メニューの名前・料金も、予約に写して持ちます。
+
+### コレクションごとの項目と、誰が読める・書けるか
+
+- 型は Firestore の型で書きます。型の出どころは、技術的な決定 47〜49 と、初期データを書く開発者用スクリプト（[tool/firebase/src/](../tool/firebase/src/)）です。どちらからも決まらない項目は「未定（#N で決まる）」と書いています。
+- 「誰が読める」「誰が書ける」は、[firestore.rules](../firestore.rules) にあるルールだけを書いています。ルールがまだないところは「未実装（#N で追加）」と書いています。ルールがないパスは、アプリからは読むことも書くこともできません。
+- 文字数などの入力値の細かい制限は、ここには書きません。[firestore.rules](../firestore.rules) を見てください。
+- 開発者用スクリプト（Admin SDK）は、ルールに関係なくすべてを読み書きします（初期データの投入・リセット・スタッフの役割の付与。技術的な決定 19）。
+
+#### 店舗 `stores/{storeId}`（アプリでの実装: なし。開発者用スクリプトが書く）
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `name` | string | 店舗名 |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| ログイン済みの人（1 件ずつの読み取りだけ） | アプリからは書けない |
+
+#### メンバー `stores/{storeId}/members/{uid}`（アプリでの実装: 予定（#7））
+
+ID はアカウント（Firebase Auth）の ID です。ドキュメントがあればスタッフ、なければお客さんとして扱います（技術的な決定 10）。
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `role` | string | `staff` |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| 本人（自分のドキュメントだけ） | アプリからは書けない |
+
+#### 担当者 `stores/{storeId}/staffMembers/{staffMemberId}`（アプリでの実装: 予定（#8））
+
+MVP では 1 人だけです（技術的な決定 54）。
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `displayName` | string | 表示名 |
+| `isActive` | boolean | 予約の対象にするか |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| ログイン済みの人 | 作成・変更: その店舗のスタッフ<br>削除: できない（予約と占有の記録が参照するため、`isActive` を false にする） |
+
+#### 占有の記録 `stores/{storeId}/staffMembers/{staffMemberId}/slots/{slotId}`（アプリでの実装: 予定（#8・#9・#10））
+
+ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字列です（技術的な決定 48）。お客さんの名前などは入れません（技術的な決定 5）。
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `startAt` | timestamp | 30 分の開始時刻 |
+| `reservationId` | string | この時間を占有する予約の ID |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| 未実装（#8 で追加） | 作成: 未実装（#9 で追加）<br>削除: 未実装（#10 で追加） |
+
+#### メニュー `stores/{storeId}/menus/{menuId}`（アプリでの実装: 予定（#8・#12））
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `name` | string | メニューの名前 |
+| `durationMinutes` | number | 所要時間（分）。30・60・90・120 のどれか |
+| `priceYen` | number | 料金（円、税込） |
+| `isPublished` | boolean | 公開中か。非公開のメニューはお客さんに表示しない |
+| `createdAt` | timestamp | 追加した日時。並び順に使う |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| 未実装（#8 で追加） | 未実装（#12 で追加） |
+
+#### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: 予定（#8・#13））
+
+曜日ごとの営業時間を、1 つのドキュメントに持ちます。
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `monday`〜`sunday` | map | 曜日ごとの営業時間。中身は次の 3 項目 |
+| `<曜日>.isOpen` | boolean | 営業するか（false なら定休日） |
+| `<曜日>.openTime` | string | 開始時刻（`"10:00"` の形） |
+| `<曜日>.closeTime` | string | 終了時刻（`"19:00"` の形） |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| 未実装（#8 で追加） | 未実装（#13 で追加） |
+
+#### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: 予定（#8・#13））
+
+ID は日本時間の日付です。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `date` | string | 日本時間の日付。ID と同じ文字列 |
+| `isClosed` | boolean | 休業日か。MVP では常に `true` |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| 未実装（#8 で追加） | 未実装（#13 で追加） |
+
+#### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: 予定（#9・#10・#11））
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `customerUid` | string | 予約したお客さんのアカウントの ID |
+| `customerName` | string | 予約した時点のお客さんのお名前（技術的な決定 49） |
+| `staffMemberId` | string | 担当者の ID |
+| `menuId` | string | メニューの ID |
+| `menuName` | string | 予約した時点のメニューの名前 |
+| `durationMinutes` | number | 所要時間（分） |
+| `priceYen` | number | 予約した時点の料金（円、税込） |
+| `startAt` | timestamp | 開始時刻 |
+| `endAt` | timestamp | 終了時刻（`startAt` に所要時間を足した値） |
+| `status` | string | `booked`（予約済み）か `cancelled`（キャンセル済み） |
+| `createdAt` | timestamp | 予約した日時 |
+| `cancelledAt` | 未定（#10 で決まる） | キャンセルした日時 |
+| `cancelledBy` | string | 誰がキャンセルしたか。`customer` か `staff` |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| お客さん（自分の予約だけ）: 未実装（#9 で追加）<br>その店舗のスタッフ: 未実装（#11 で追加） | 作成: 未実装（#9 で追加）<br>キャンセル（変更）: 未実装（#10 で追加） |
+
+## 4. シーケンス図
+
+### 予約の確定と二重予約の防止
+
+未作成。作業項目 #29（シーケンス図: ログインと振り分け／予約の確定と二重予約の防止）で書く。
+
+### ログインと役割による画面の振り分け
+
+未作成。作業項目 #29（シーケンス図: ログインと振り分け／予約の確定と二重予約の防止）で書く。
+
+### 毎日のリセット
+
+未作成。作業項目 #30（全体の構成図・毎日のリセットのシーケンス図・仕上げ）で書く。
+
+## 5. 図を直すルール
+
+次のどれかを変える PR では、同じ PR で該当する図も直します。
+
+| 変えるもの | 直す図 |
+| --- | --- |
+| Firestore のコレクション・項目・型、`firestore.rules` の読み書きの条件 | データモデル |
+| 予約の確定・キャンセルの書き込みの順番、ログインと振り分けの流れ、リセットのスクリプトや定期実行 | 該当するシーケンス図 |
+| 層の分け方（画面・状態管理・リポジトリ）、CI のジョブ、開発者用スクリプトの種類 | 全体の構成 |
+| デザイン案の画面の追加・削除・名前の変更、画面のつながり | 画面遷移図（生成し直す） |
+
+- レビュー（`/code-review`）のときに、この表に当たる変更があれば、図の中身がコードと合っているかも見ます。
+- データモデルの「未実装」「未定」の欄と「予定」の印は、該当する作業項目の PR が直します。
