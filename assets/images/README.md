@@ -31,3 +31,28 @@ magick 元の画像.jpeg -gravity center -crop 2388x1791+0+0 +repage -resize 160
 
 `pubspec.yaml` では `assets/images/menu/` をフォルダごと登録しているので、画像を足したり名前を変えたりしたときに直すのは `MenuImage` だけです。
 この README を `menu/` の中に置かないのは、フォルダの中のファイルがすべてアプリに同梱されるためです。
+
+## ホームの見出しの写真（`home/`）
+
+ホームのいちばん上に出す、施術室の画像です（#33 要件 10）。パスは
+[lib/features/home/presentation/home_page.dart](../../lib/features/home/presentation/home_page.dart) の `HomePage.storePhotoAsset` だけで持ちます。
+
+| ファイル | 内容 |
+| --- | --- |
+| `home/store.webp` | 施術室（窓・施術台・照明・観葉植物）のイラスト |
+
+### 出どころとライセンス
+
+このリポジトリの作者が、デザイン案（`docs/design/Home.dc.html`）の見出しの絵を SVG で描いたものです。
+写真や、ほかの人の素材は使っていません。元の SVG は [home_store.svg](home_store.svg) です
+（`home/` の中に置くとアプリに同梱されるので、この直下に置いています）。
+
+### 形式と大きさ
+
+- 1432×784（デザイン案の 358×196 の 4 倍）の WebP（品質 90）。
+- 元の SVG から次のように書き出した（ImageMagick の内蔵の SVG の描画はグラデーションが崩れるので、`rsvg-convert` を使う）。
+
+```sh
+rsvg-convert -w 1432 -h 784 home_store.svg -o store.png
+magick store.png -strip -quality 90 -define webp:method=6 home/store.webp
+```

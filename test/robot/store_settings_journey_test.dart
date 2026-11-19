@@ -1,6 +1,6 @@
 // ロボットテスト 2（テスト方針 5）: スタッフが休業日を追加 → お客さんの日時選択の
 // 週の表で、その日の列がすべて「-」になる。あわせて、営業時間の保存も同じように
-// お客さんの週の表に届くことを確かめる。
+// お客さんの週の表に届くことと、どちらもお客さんのホームに出ることを確かめる。
 //
 // 偽物のリポジトリと固定の時計で、アプリ全体を `flutter test` で動かす。操作の対象は
 // 文言の変更で壊れない Key で探す。スタッフの操作で偽物のリポジトリに書いた休業日が、
@@ -12,6 +12,7 @@ import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
@@ -76,6 +77,17 @@ void main() {
     expect(app.location, AppRoutes.login);
     await app.tap(LoginPage.tryAsCustomerKey);
 
+    // ホームの休業日の行にも出る。
+    expect(app.location, AppRoutes.home);
+    await tester.ensureVisible(find.byKey(HomeKeys.closedDays));
+    expect(
+      find.descendant(
+        of: find.byKey(HomeKeys.closedDays),
+        matching: find.text('11月18日（水）はお休みです'),
+      ),
+      findsOneWidget,
+    );
+
     // メニューを選んで、日時選択の週の表を開く。
     await app.tap(AppTabKeys.customerReserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));
@@ -106,6 +118,15 @@ void main() {
     await app.tap(AccountMenuButton.buttonKey);
     await app.tap(AccountMenuButton.logoutItemKey);
     await app.tap(LoginPage.tryAsCustomerKey);
+
+    // ホームの営業時間の表の水曜の行にも「定休日」が出る。
+    final wednesdayRow = find.byKey(HomeKeys.hoursRow(DateTime.wednesday));
+    await tester.ensureVisible(wednesdayRow);
+    expect(
+      find.descendant(of: wednesdayRow, matching: find.text('定休日')),
+      findsOneWidget,
+    );
+
     await app.tap(AppTabKeys.customerReserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));
 

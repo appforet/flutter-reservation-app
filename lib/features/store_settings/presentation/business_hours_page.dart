@@ -215,7 +215,7 @@ class _DayRow extends StatelessWidget {
                             : null,
                       ),
                       Text(
-                        l10n.businessHoursRange,
+                        l10n.businessHoursSeparator,
                         style: TextStyle(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

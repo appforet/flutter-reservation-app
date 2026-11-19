@@ -19,19 +19,21 @@ Future<AppHarness> _openMenuSelection(
   FakeMenuRepository? menus,
   bool settle = true,
 }) async {
+  // 最初に開くホームもメニューを読むので、読み込み中のままのときは
+  // pumpAndSettle を使えない（進行表示が回り続ける）。
   final app = await AppHarness.pump(
     tester,
     auth: FakeAuthRepository(signedInUser: _customer),
     menus: menus,
+    settle: settle,
   );
   app.router.go('/reserve');
   if (settle) {
     await tester.pumpAndSettle();
   } else {
-    // 経路の切り替えと画面の組み立てで 2 回の描画がいる（進行表示が回り続けるので
-    // pumpAndSettle は使えない）。
+    // 経路の切り替えと画面の組み立てを待つ。
     await tester.pump();
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
   }
   return app;
 }

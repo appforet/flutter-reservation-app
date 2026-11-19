@@ -4,12 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_card.dart';
 import 'package:reservation_app/features/reservation/presentation/availability_providers.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_steps.dart';
@@ -92,96 +91,13 @@ class _MenuListState extends ConsumerState<_MenuList> with SingleNavigation {
         for (final menu in menus)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: _MenuCard(
+            child: MenuCard(
+              key: MenuSelectionKeys.card(menu.id),
               menu: menu,
               onTap: () => _open(menu),
             ),
           ),
       ],
-    );
-  }
-}
-
-/// メニューのカード。画像・名前・所要時間・料金を並べる。
-class _MenuCard extends StatelessWidget {
-  const _MenuCard({required this.menu, required this.onTap});
-
-  final Menu menu;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    const radius = BorderRadius.all(Radius.circular(20));
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: colors.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: MenuSelectionKeys.card(menu.id),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            spacing: 14,
-            children: [
-              MenuImageView(
-                image: menu.image,
-                width: 112,
-                borderRadius: const BorderRadius.all(Radius.circular(14)),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    Text(
-                      menu.name,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 2, 10, 2),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            const Icon(Icons.schedule, size: 15),
-                            Text(
-                              l10n.menuDuration(menu.durationMinutes),
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Text(
-                      l10n.menuPrice(menu.priceYen),
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.price,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: colors.outline),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

@@ -10,6 +10,7 @@ import 'package:reservation_app/features/auth/presentation/account_menu_button.d
 import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
+import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
@@ -69,7 +70,11 @@ GoRouter appRouter(Ref ref) {
     _tabShell(
       _customerTabs,
       [
-        _placeholder(AppRoutes.home, (l10n) => l10n.homeTitle),
+        GoRoute(
+          path: AppRoutes.home,
+          builder: (context, state) =>
+              HomePage(key: AppPageKeys.of(AppRoutes.home)),
+        ),
         GoRoute(
           path: AppRoutes.reserve,
           builder: (context, state) =>

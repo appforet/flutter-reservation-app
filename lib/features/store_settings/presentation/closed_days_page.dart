@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -42,33 +43,8 @@ class ClosedDaysPage extends ConsumerStatefulWidget {
   ConsumerState<ClosedDaysPage> createState() => _ClosedDaysPageState();
 }
 
-class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage> {
-  /// 日本時間の次の日の 0:00 に、「今日」を求め直させるタイマー。
-  Timer? _dayChange;
-
-  /// [_dayChange] を、どの「今日」のために仕掛けたか。
-  JstDate? _dayChangeFor;
-
-  /// 開いたまま日付が変わったら、「今日」を求め直す（過ぎた日を一覧に残さない）。
-  /// タイマーは画面が持ち、画面を閉じたら止める。
-  void _watchDayChange(JstDate today) {
-    if (_dayChangeFor == today) return;
-    _dayChange?.cancel();
-    _dayChangeFor = today;
-    final now = ref.read(clockProvider).now();
-    final nextDay = today.addDays(1).at(const JstTime(0, 0));
-    _dayChange = Timer(
-      nextDay.difference(now),
-      () => ref.invalidate(closedDaysTodayProvider),
-    );
-  }
-
-  @override
-  void dispose() {
-    _dayChange?.cancel();
-    super.dispose();
-  }
-
+class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
+    with DayChangeTimer {
   Future<void> _pickAndAdd() async {
     // 押した時点の時計から今日を求める（開いたまま 0 時をまたいでも、前日を選ばせない）。
     final today = JstDate.fromInstant(ref.read(clockProvider).now());
@@ -95,7 +71,12 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final busy = ref.watch(closedDaysEditorProvider).isLoading;
-    _watchDayChange(ref.watch(closedDaysTodayProvider));
+    // 開いたまま日付が変わったら、「今日」を求め直す（過ぎた日を一覧に残さない）。
+    callOnDayChange(
+      today: ref.watch(closedDaysTodayProvider),
+      now: ref.read(clockProvider).now(),
+      onDayChange: () => ref.invalidate(closedDaysTodayProvider),
+    );
 
     ref.listen(closedDaysEditorProvider, (previous, next) {
       if (previous?.isLoading != true || next.isLoading) return;
