@@ -32,8 +32,12 @@ abstract class BusinessHours with _$BusinessHours {
   static const allClosed = BusinessHours(byWeekday: {});
 
   /// [date] の曜日の営業時間。決まっていない曜日は `null`（定休日）。
-  DayHours? of(JstDate date) {
-    final hours = byWeekday[date.weekday];
+  DayHours? of(JstDate date) => onWeekday(date.weekday);
+
+  /// 曜日 [weekday]（`DateTime.monday`〜`DateTime.sunday`）の営業時間。
+  /// 営業しない曜日と、決まっていない曜日は `null`（定休日）。
+  DayHours? onWeekday(int weekday) {
+    final hours = byWeekday[weekday];
     return hours != null && hours.isOpen ? hours : null;
   }
 }

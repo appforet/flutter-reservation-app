@@ -344,15 +344,7 @@ class _HoursTable extends StatelessWidget {
                   DateTime.sunday => AppTheme.sundayText,
                   _ => colors.onSurface,
                 },
-                time: switch (hours.byWeekday[weekday]) {
-                  DayHours(isOpen: true, :final openTime, :final closeTime) =>
-                    l10n.businessHoursRange(
-                      formatTime(openTime),
-                      formatTime(closeTime),
-                    ),
-                  _ => l10n.regularHoliday,
-                },
-                isOpen: hours.byWeekday[weekday]?.isOpen ?? false,
+                openHours: hours.onWeekday(weekday),
                 showDivider: weekday != DateTime.sunday,
               ),
           ],
@@ -366,21 +358,23 @@ class _HoursRow extends StatelessWidget {
   const _HoursRow({
     required this.day,
     required this.dayColor,
-    required this.time,
-    required this.isOpen,
+    required this.openHours,
     required this.showDivider,
     super.key,
   });
 
   final String day;
   final Color dayColor;
-  final String time;
-  final bool isOpen;
+
+  /// その曜日の営業時間。営業しない曜日（定休日）は `null`。
+  final DayHours? openHours;
   final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    final openHours = this.openHours;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: showDivider
@@ -405,12 +399,17 @@ class _HoursRow extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  time,
+                  openHours == null
+                      ? l10n.regularHoliday
+                      : l10n.businessHoursRange(
+                          formatTime(openHours.openTime),
+                          formatTime(openHours.closeTime),
+                        ),
                   textAlign: TextAlign.right,
                   style: TextStyle(
                     fontSize: 15,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                    color: isOpen ? colors.onSurface : colors.error,
+                    color: openHours == null ? colors.error : colors.onSurface,
                   ),
                 ),
               ),
