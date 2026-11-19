@@ -51,49 +51,53 @@ class ReservationConfirmPage extends ConsumerWidget {
       }
     });
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.reserveTitle),
-        actions: const [AccountMenuButton()],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const ReservationSteps(current: ReservationStep.confirm),
-          // 日時まで選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
-          if (menu != null && startAt != null) ...[
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Text(
-                      l10n.confirmHeading,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+    // 処理中は「戻る」で閉じない（閉じても処理は続くが、結果が見えなくなる）。
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.reserveTitle),
+          actions: const [AccountMenuButton()],
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const ReservationSteps(current: ReservationStep.confirm),
+            // 日時まで選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
+            if (menu != null && startAt != null) ...[
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Text(
+                        l10n.confirmHeading,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                  ReservationSummaryCard(menu: menu, startAt: startAt),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: _ConfirmButton(
-                busy: busy,
-                onPressed: () => unawaited(
-                  ref
-                      .read(reservationConfirmControllerProvider.notifier)
-                      .confirm(),
+                    ReservationSummaryCard(menu: menu, startAt: startAt),
+                  ],
                 ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: _ConfirmButton(
+                  busy: busy,
+                  onPressed: () => unawaited(
+                    ref
+                        .read(reservationConfirmControllerProvider.notifier)
+                        .confirm(),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -110,6 +114,12 @@ class ReservationConfirmPage extends ConsumerWidget {
         _backToDatetime(context, ref, l10n.slotConflict);
       case OutsideBookingPeriodRejection():
         _backToDatetime(context, ref, l10n.outsideBookingPeriod);
+      case MenuChangedRejection():
+        // メニュー選択には最新のメニューが出ているので、選び直してもらう。
+        final messenger = ScaffoldMessenger.of(context);
+        final errorColor = Theme.of(context).colorScheme.error;
+        context.go(AppRoutes.reserve);
+        showAppSnackBarOn(messenger, l10n.menuChanged, errorColor: errorColor);
       case UpcomingLimitRejection():
         showAppSnackBar(context, l10n.upcomingLimitReached, error: true);
       case WriteSessionExpiredException():
@@ -132,16 +142,15 @@ class ReservationConfirmPage extends ConsumerWidget {
   }
 
   /// 選んでいたメニューのまま、選んだ日を含む週の表（日時選択）に戻し、
-  /// 表を最新の状態にしてから、画面下部に [message] を出す（要件 31、#33 要件 40）。
+  /// 画面下部に [message] を出す（要件 31、#33 要件 40）。表は占有の記録を
+  /// 購読しているので、最新の状態で出る。
   void _backToDatetime(BuildContext context, WidgetRef ref, String message) {
     final startAt = ref.read(reservationFlowProvider).startAt;
     final messenger = ScaffoldMessenger.of(context);
     final errorColor = Theme.of(context).colorScheme.error;
-    ref
-      // 開いたまま日付が変わっていたら、予約できる期間も求め直す。
-      ..invalidate(bookingPeriodProvider)
-      ..invalidate(assignedStaffMemberProvider)
-      ..invalidate(occupiedSlotsProvider);
+    // 開いたまま日付が変わっていたら、予約できる期間を求め直す。占有の記録と
+    // 担当者は購読しているので、競合の元になった記録はもう届いている。
+    ref.invalidate(bookingPeriodProvider);
     context.go(
       AppRoutes.reserveDatetime,
       extra: startAt == null ? null : JstDate.fromInstant(startAt),

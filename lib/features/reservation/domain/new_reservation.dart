@@ -4,6 +4,24 @@ import 'package:reservation_app/features/reservation/domain/slot_minutes.dart';
 
 part 'new_reservation.freezed.dart';
 
+/// 予約に写すお客さんのお名前の長さの上限（UTF-16 の単位。セキュリティルールと同じ）。
+const maxCustomerNameLength = 100;
+
+/// 予約に写すお客さんのお名前（技術的な決定 49）。表示名が長すぎるときは、
+/// [maxCustomerNameLength] までに切り詰める（サロゲートペアの途中では切らない）。
+/// 表示名がなければ空にする。
+String customerNameOf(String? displayName) {
+  final name = displayName ?? '';
+  if (name.length <= maxCustomerNameLength) return name;
+  final buffer = StringBuffer();
+  for (final rune in name.runes) {
+    final char = String.fromCharCode(rune);
+    if (buffer.length + char.length > maxCustomerNameLength) break;
+    buffer.write(char);
+  }
+  return buffer.toString();
+}
+
 /// これから作る予約（「予約を確定する」で書く内容）。
 @freezed
 abstract class NewReservation with _$NewReservation {

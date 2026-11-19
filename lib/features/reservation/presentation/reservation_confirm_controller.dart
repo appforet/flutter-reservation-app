@@ -7,11 +7,14 @@ import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
+import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
+import 'package:reservation_app/features/reservation/domain/staff_member.dart';
 import 'package:reservation_app/features/reservation/domain/upcoming_limit.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -24,8 +27,17 @@ part 'reservation_confirm_controller.g.dart';
 /// [ReservationRejection]（アプリが確かめて作らなかった）か
 /// [WriteException]（書き込みの失敗）のどちらか。成功すると、予約の流れを
 /// 完了にする（完了画面への移動は画面が行う）。
-@riverpod
+///
+/// 画面を閉じても破棄しない（keepAlive）。処理中に「予約する」タブなどで画面を
+/// 離れても、成功したら予約の流れを完了にし、失敗したら記録する。
+@Riverpod(keepAlive: true)
 class ReservationConfirmController extends _$ReservationConfirmController {
+  /// 確定しようとしている予約の ID と、その予約の内容。
+  ///
+  /// 失敗（15 秒のタイムアウトなど）のあとに同じ内容でもう一度確定するときは、
+  /// 同じ ID で送り直す。前の確定があとから成立していても、予約は 2 件にならない。
+  ({String id, String menuId, DateTime startAt})? _pending;
+
   @override
   FutureOr<void> build() {}
 
@@ -41,14 +53,14 @@ class ReservationConfirmController extends _$ReservationConfirmController {
       try {
         // 15 秒で完了しなければ失敗として扱う（要件 59）。タイムアウトの後に
         // 書き込みが成立していたときは、空き枠や予約一覧の更新で反映される
-        // （技術的な決定 9）。
+        // （技術的な決定 9）。もう一度押したときは、同じ ID で送り直す。
         await _create(menu: menu, startAt: startAt).timeout(writeTimeout);
       } on ReservationRejection {
         rethrow;
       } on WriteException {
         rethrow;
       } on Object catch (error) {
-        // リポジトリの外（担当者の読み込みなど）の失敗も、書き込みの失敗として扱う。
+        // リポジトリの外（担当者やメニューの読み込みなど）の失敗も、書き込みの失敗として扱う。
         throw WriteFailedException(error);
       }
     });
@@ -58,7 +70,12 @@ class ReservationConfirmController extends _$ReservationConfirmController {
           .read(appLoggerProvider)
           .error('予約を確定できませんでした', error: error, stackTrace: stackTrace);
     } else {
-      ref.read(reservationFlowProvider.notifier).complete();
+      _pending = null;
+      // 処理中に「予約する」タブで流れをやり直していたら、新しい流れは完了にしない。
+      final current = ref.read(reservationFlowProvider);
+      if (current.menu?.id == menu.id && current.startAt == startAt) {
+        ref.read(reservationFlowProvider.notifier).complete();
+      }
     }
     state = result;
   }
@@ -73,29 +90,67 @@ class ReservationConfirmController extends _$ReservationConfirmController {
     final user = ref.read(authRepositoryProvider).currentUser;
     if (user == null) throw const WriteSessionExpiredException();
     final repository = ref.read(reservationRepositoryProvider);
-    final reservations = await repository.fetchCustomerReservations(
-      storeId: storeId,
-      customerUid: user.uid,
-    );
-    if (hasReachedUpcomingLimit(reservations, now: now)) {
+    final pending = _pending;
+    final reservationId =
+        pending != null &&
+            pending.menuId == menu.id &&
+            pending.startAt == startAt
+        ? pending.id
+        : repository.newReservationId(storeId: storeId);
+    _pending = (id: reservationId, menuId: menu.id, startAt: startAt);
+
+    // 互いに関係しない読み込みなので、同時に読む。
+    final results = await Future.wait<Object?>([
+      ref
+          .read(menuRepositoryProvider)
+          .fetchMenu(storeId: storeId, menuId: menu.id),
+      // 送り直しで、前の確定の予約がすでにできていても数えられるよう、1 件多く読む。
+      repository.fetchUpcomingReservations(
+        storeId: storeId,
+        customerUid: user.uid,
+        now: now,
+        limit: maxUpcomingReservations + 1,
+      ),
+      ref
+          .read(availabilityRepositoryProvider)
+          .watchAssignedStaffMember(storeId: storeId)
+          .first,
+    ]);
+    final latestMenu = results[0] as Menu?;
+    final upcoming = results[1]! as List<Reservation>;
+    final staff = results[2] as StaffMember?;
+
+    // 選んでいる間に、スタッフがメニューを変えたり非公開にしたりした（要件 42・55）。
+    if (!_isSameMenu(menu, latestMenu)) throw const MenuChangedRejection();
+    final others = [
+      for (final reservation in upcoming)
+        if (reservation.id != reservationId) reservation,
+    ];
+    if (hasReachedUpcomingLimit(others, now: now)) {
       throw const UpcomingLimitRejection();
     }
-    final staff = await ref
-        .read(availabilityRepositoryProvider)
-        .watchAssignedStaffMember(storeId: storeId)
-        .first;
     // 予約を受け付ける担当者がいなくなった。その時間は予約できないので、
     // 枠の競合と同じく日時を選び直してもらう。
     if (staff == null) throw const SlotConflictException();
     await repository.createReservation(
       storeId: storeId,
+      reservationId: reservationId,
       reservation: NewReservation(
         customerUid: user.uid,
-        customerName: user.displayName ?? '',
+        customerName: customerNameOf(user.displayName),
         staffMemberId: staff.id,
         menu: menu,
         startAt: startAt,
       ),
     );
   }
+
+  /// 予約に写す内容（名前・所要時間・料金）と公開中であることが、選んだときと同じか。
+  /// セキュリティルールも同じことを確かめる。
+  static bool _isSameMenu(Menu selected, Menu? latest) =>
+      latest != null &&
+      latest.isPublished &&
+      latest.name == selected.name &&
+      latest.durationMinutes == selected.durationMinutes &&
+      latest.priceYen == selected.priceYen;
 }

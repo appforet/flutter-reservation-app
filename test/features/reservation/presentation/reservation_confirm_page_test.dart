@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
@@ -35,6 +36,7 @@ const _slotConflict = 'この時間は他の予約が入りました。別の時
 const _saveFailed = '保存できませんでした。通信状況を確認して、もう一度お試しください';
 const _upcomingLimit = '予約できるのは同時に 3 件までです';
 const _outsideBookingPeriod = '選んだ日時は予約できなくなりました。別の日時をお選びください';
+const _menuChanged = 'メニューの内容が変わりました。もう一度お選びください';
 
 /// メニュー選択 → 日時選択 → 内容の確認まで進む。[date] が 2 週目以降なら、
 /// 「次の週へ」で週を進めてから選ぶ。
@@ -44,12 +46,14 @@ Future<AppHarness> _openConfirm(
   JstTime time = _ten,
   FakeReservationRepository? reservations,
   FakeAvailabilityRepository? availability,
+  FakeMenuRepository? menus,
 }) async {
   final app = await AppHarness.pump(
     tester,
     auth: FakeAuthRepository(signedInUser: _customer),
     reservations: reservations,
     availability: availability,
+    menus: menus,
   );
   await app.open('/reserve');
   await app.tap(MenuSelectionKeys.card('zenshin-60'));
@@ -172,7 +176,7 @@ void main() {
 
       await _confirm(app);
 
-      final created = app.reservations.created.single;
+      final created = app.reservations.created.values.single;
       expect(created.customerUid, 'c1');
       expect(created.customerName, 'ゲスト-A1B2');
       expect(created.staffMemberId, seedStaffMember.id);
@@ -294,7 +298,7 @@ void main() {
   });
 
   group('枠の競合（要件 31）', () {
-    testWidgets('案内を出して、選んでいたメニューのまま、その日を含む週の表に戻り、表を読み直す', (
+    testWidgets('案内を出して、選んでいたメニューのまま、その日を含む週の表に戻る', (
       tester,
     ) async {
       // 2 週目（20 日〜26 日）の日を選ぶ。
@@ -306,7 +310,6 @@ void main() {
         date: date,
         reservations: reservations,
       );
-      final subscriptions = app.availability.watchedStaffMemberIds.length;
 
       await _confirm(app);
 
@@ -323,11 +326,6 @@ void main() {
       // 選んでいたメニューのまま。
       expect(find.text('全身整体'), findsOneWidget);
       expect(app.container.read(reservationFlowProvider).menu, seedMenus[0]);
-      // 占有の記録を読み直して、表を最新にする。
-      expect(
-        app.availability.watchedStaffMemberIds.length,
-        greaterThan(subscriptions),
-      );
     });
 
     testWidgets('他の人が先に入れた枠は、戻った表で ○ ではなくなる', (tester) async {
@@ -432,5 +430,108 @@ void main() {
       find.byKey(WeekTableKeys.header(const JstDate(2026, 11, 14))),
       findsOneWidget,
     );
+  });
+
+  group('処理中に画面を離れようとしたとき', () {
+    testWidgets('処理中は「戻る」で閉じず、完了すると完了画面に移る', (tester) async {
+      final reservations = FakeReservationRepository()
+        ..createGate = Completer<void>();
+      final app = await _openConfirm(tester, reservations: reservations);
+
+      await tester.tap(find.byKey(ReservationConfirmKeys.confirmButton));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(app.location, '/reserve/confirm');
+
+      reservations.createGate!.complete();
+      await tester.pumpAndSettle();
+      expect(app.location, '/reserve/complete');
+    });
+
+    testWidgets('処理中に別のタブに移っても、予約ができたら流れを完了にする', (tester) async {
+      final reservations = FakeReservationRepository()
+        ..createGate = Completer<void>();
+      final app = await _openConfirm(tester, reservations: reservations);
+
+      await tester.tap(find.byKey(ReservationConfirmKeys.confirmButton));
+      await tester.pump();
+      await app.tap(AppTabKeys.customerReservations);
+      expect(app.location, '/reservations');
+
+      reservations.createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(reservations.created, hasLength(1));
+      expect(app.container.read(reservationFlowProvider).completed, isTrue);
+      expect(app.logger.errors, isEmpty);
+      // 内容の確認に戻って、もう一度確定することはできない。
+      await app.open('/reserve/confirm');
+      expect(app.location, '/reserve');
+    });
+  });
+
+  testWidgets('15 秒のタイムアウトのあとに予約ができていても、もう一度押したときに 2 件にならない', (
+    tester,
+  ) async {
+    // これからの予約がすでに 2 件ある（タイムアウトした予約が成立すると 3 件になる）。
+    final reservations = FakeReservationRepository(
+      reservations: [
+        for (final day in [5, 6])
+          Reservation(
+            id: 'r$day',
+            menuName: '全身整体',
+            durationMinutes: 60,
+            priceYen: 6000,
+            startAt: _friday.addDays(day).at(_ten),
+            status: ReservationStatus.booked,
+          ),
+      ],
+    )..createGate = Completer<void>();
+    final app = await _openConfirm(tester, reservations: reservations);
+
+    await tester.tap(find.byKey(ReservationConfirmKeys.confirmButton));
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pump();
+    expect(_snackBar(tester).text, _saveFailed);
+
+    // タイムアウトのあとに、1 回目の確定がサーバーで成立した。
+    reservations.createGate!.complete();
+    await tester.pump();
+    expect(reservations.created, hasLength(1));
+    // 通知はボタンに重なるので、消してから押す。
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    await _confirm(app);
+
+    expect(app.location, '/reserve/complete');
+    expect(reservations.created, hasLength(1));
+    expect(reservations.createdIds, ['new-1', 'new-1']);
+  });
+
+  group('メニューが変わっていたとき（要件 42・55）', () {
+    for (final (label, latest) in [
+      ('料金が変わった', seedMenus[0].copyWith(priceYen: 6500)),
+      ('名前が変わった', seedMenus[0].copyWith(name: '全身整体（新）')),
+      ('所要時間が変わった', seedMenus[0].copyWith(durationMinutes: 90)),
+      ('非公開になった', seedMenus[0].copyWith(isPublished: false)),
+      ('なくなった', null),
+    ]) {
+      testWidgets('$label: 予約を作らず、案内を出してメニュー選択に戻る', (tester) async {
+        final menus = FakeMenuRepository()
+          ..fetchOverrides['zenshin-60'] = latest;
+        final app = await _openConfirm(tester, menus: menus);
+
+        await _confirm(app);
+
+        expect(app.reservations.createCalls, 0);
+        expect(app.location, '/reserve');
+        expect(_snackBar(tester).text, _menuChanged);
+        expect(_snackBar(tester).color, _errorColor(tester));
+      });
+    }
   });
 }

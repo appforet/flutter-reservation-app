@@ -16,3 +16,9 @@ final class OutsideBookingPeriodRejection extends ReservationRejection {
 final class UpcomingLimitRejection extends ReservationRejection {
   const UpcomingLimitRejection();
 }
+
+/// 選んだメニューが、確定の時点で変わっていた（名前・所要時間・料金が変わった、
+/// 非公開になった、なくなった。要件 42・55）。
+final class MenuChangedRejection extends ReservationRejection {
+  const MenuChangedRejection();
+}

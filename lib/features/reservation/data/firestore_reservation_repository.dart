@@ -18,31 +18,44 @@ class FirestoreReservationRepository implements ReservationRepository {
   final AppLogger _logger;
 
   @override
-  Future<List<Reservation>> fetchCustomerReservations({
+  Future<List<Reservation>> fetchUpcomingReservations({
     required String storeId,
     required String customerUid,
+    required DateTime now,
+    required int limit,
   }) async {
     try {
+      // 複合インデックス（customerUid・status・startAt）を使う（firestore.indexes.json）。
       final snapshot = await _firestore
           .collection('stores/$storeId/reservations')
           .where('customerUid', isEqualTo: customerUid)
+          .where('status', isEqualTo: ReservationStatus.booked.name)
+          .where('startAt', isGreaterThan: Timestamp.fromDate(now))
+          .orderBy('startAt')
+          .limit(limit)
           .get();
       return reservationsFromFirestore([
         for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
       ], onInvalid: _logger.error);
     } on Object catch (error) {
+      // 予約の作成ではないので、permission-denied は認証の失効にする（技術的な決定 52）。
       throw mapFirestoreWriteError(error);
     }
   }
 
   @override
-  Future<String> createReservation({
+  String newReservationId({required String storeId}) =>
+      _firestore.collection('stores/$storeId/reservations').doc().id;
+
+  @override
+  Future<void> createReservation({
     required String storeId,
+    required String reservationId,
     required NewReservation reservation,
   }) async {
-    final reservationRef = _firestore
-        .collection('stores/$storeId/reservations')
-        .doc();
+    final reservationRef = _firestore.doc(
+      'stores/$storeId/reservations/$reservationId',
+    );
     final slotsPath =
         'stores/$storeId/staffMembers/${reservation.staffMemberId}/slots';
     final slotRefs = [
@@ -54,28 +67,35 @@ class FirestoreReservationRepository implements ReservationRepository {
     var occupied = false;
     try {
       await _firestore.runTransaction((transaction) async {
-        for (final slotRef in slotRefs) {
-          if ((await transaction.get(slotRef)).exists) {
-            occupied = true;
-            throw const SlotConflictException();
+        occupied = false;
+        final slots = [
+          for (final slotRef in slotRefs) await transaction.get(slotRef),
+        ];
+        final existing = slots.where((slot) => slot.exists).toList();
+        if (existing.isEmpty) {
+          transaction.set(reservationRef, reservationToFirestore(reservation));
+          for (final (index, slotRef) in slotRefs.indexed) {
+            transaction.set(slotRef, {
+              'startAt': Timestamp.fromDate(reservation.slotStarts[index]),
+              'reservationId': reservationId,
+            });
           }
+          return;
         }
-        transaction.set(
-          reservationRef,
-          reservationToFirestore(reservation),
-        );
-        for (final (index, slotRef) in slotRefs.indexed) {
-          transaction.set(slotRef, {
-            'startAt': Timestamp.fromDate(reservation.slotStarts[index]),
-            'reservationId': reservationRef.id,
-          });
-        }
+        // 同じ ID の予約が、前の確定ですでにできている。
+        final alreadyCreated =
+            existing.length == slots.length &&
+            existing.every(
+              (slot) => slot.data()?['reservationId'] == reservationId,
+            );
+        if (alreadyCreated) return;
+        occupied = true;
+        throw const SlotConflictException();
       }, timeout: writeTimeout);
     } on Object catch (error) {
       if (occupied) throw SlotConflictException(error);
       throw mapFirestoreWriteError(error, permissionDeniedIsConflict: true);
     }
-    return reservationRef.id;
   }
 }
 

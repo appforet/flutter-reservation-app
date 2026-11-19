@@ -12,6 +12,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -280,6 +282,25 @@ describe('予約の作成', () => {
     );
   });
 
+  test('名前・料金がメニューと合わない予約や、非公開のメニューの予約を作れない', async () => {
+    await assertFails(
+      createReservation(customerDb(), {
+        data: reservationData({ priceYen: 0 }),
+      }),
+    );
+    await assertFails(
+      createReservation(customerDb(), {
+        data: reservationData({ menuName: '任意の名前' }),
+      }),
+    );
+    await asAdmin((db) =>
+      updateDoc(doc(db, `${STORE_PATH}/menus/zenshin-60`), {
+        isPublished: false,
+      }),
+    );
+    await assertFails(createReservation(customerDb()));
+  });
+
   test('endAt が startAt と所要時間に合わない予約を作れない', async () => {
     await assertFails(
       createReservation(customerDb(), {
@@ -382,16 +403,6 @@ describe('予約の作成', () => {
     await assertFails(
       createReservation(customerDb(), {
         data: reservationData({ ...at, customerName: 'あ'.repeat(101) }),
-      }),
-    );
-    await assertFails(
-      createReservation(customerDb(), {
-        data: reservationData({ ...at, menuName: 'あ'.repeat(101) }),
-      }),
-    );
-    await assertFails(
-      createReservation(customerDb(), {
-        data: reservationData({ ...at, priceYen: 1000001 }),
       }),
     );
     await assertFails(
@@ -506,11 +517,16 @@ describe('予約の読み込み', () => {
   test('お客さんは自分の予約を読める（アプリと同じ読み方）', async () => {
     const db = customerDb();
     await assertSucceeds(getDoc(doc(db, `${STORE_PATH}/reservations/mine`)));
+    // 同時 3 件の上限を確かめる読み方。
     await assertSucceeds(
       getDocs(
         query(
           collection(db, `${STORE_PATH}/reservations`),
           where('customerUid', '==', CUSTOMER_UID),
+          where('status', '==', 'booked'),
+          where('startAt', '>', Timestamp.fromDate(new Date('2026-11-12T09:00:00+09:00'))),
+          orderBy('startAt'),
+          limit(4),
         ),
       ),
     );

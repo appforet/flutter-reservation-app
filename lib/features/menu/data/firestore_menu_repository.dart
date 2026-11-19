@@ -27,6 +27,16 @@ class FirestoreMenuRepository implements MenuRepository {
               for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
             ], onInvalid: _logger.error),
           );
+
+  @override
+  Future<Menu?> fetchMenu({
+    required String storeId,
+    required String menuId,
+  }) async {
+    final doc = await _firestore.doc('stores/$storeId/menus/$menuId').get();
+    final data = doc.data();
+    return data == null ? null : _menuOrNull(doc.id, data, _logger.error);
+  }
 }
 
 /// `createdAt` の順に読んだメニューのドキュメントから、公開中のものだけを順に残す。

@@ -194,6 +194,14 @@ service cloud.firestore {
 
         function isNewReservation() {
           let data = request.resource.data;
+          return data.menuId is string
+            && isId(data.menuId)
+            && isNewReservationOf(data, get(menuPath(data.menuId)).data);
+        }
+
+        // メニューの名前・所要時間・料金は、予約した時点のメニューを写したものと一致し、
+        // メニューは公開中である（要件 42・55）。メニューは 1 回だけ読む。
+        function isNewReservationOf(data, menu) {
           return hasExactly(
               [
                 'customerUid', 'customerName', 'staffMemberId', 'menuId', 'menuName',
@@ -203,24 +211,22 @@ service cloud.firestore {
             )
             && data.customerUid == request.auth.uid
             // お名前は Firebase Auth の表示名を写す。表示名はアプリの外でも変えられるので、
-            // 入力欄と同じ確かめ方（isText）はせず、型と大きさだけを確かめる。
+            // 入力欄と同じ確かめ方（isText）はせず、型と大きさだけを確かめる
+            // （アプリは 100 文字に切り詰めて写す）。
             && data.customerName is string
             && data.customerName.size() <= 100
-            && data.menuName is string
-            && data.menuName.size() <= 100
+            && menu.isPublished == true
+            && data.menuName == menu.name
             && data.priceYen is int
-            && data.priceYen >= 0
-            && data.priceYen <= 1000000
+            && data.priceYen == menu.priceYen
             && data.status == 'booked'
             && data.createdAt == request.time
             && data.startAt is timestamp
             && data.startAt.toMillis() % slotMillis() == 0
             && data.staffMemberId is string
             && isId(data.staffMemberId)
-            && data.menuId is string
-            && isId(data.menuId)
             && data.durationMinutes is int
-            && data.durationMinutes == get(menuPath(data.menuId)).data.durationMinutes
+            && data.durationMinutes == menu.durationMinutes
             && data.endAt == data.startAt + duration.value(data.durationMinutes, 'm')
             && isActiveStaffMember(data.staffMemberId)
             && hasSlotsOf(data);

@@ -10,34 +10,41 @@ class FakeReservationRepository implements ReservationRepository {
   FakeReservationRepository({List<Reservation> reservations = const []})
     : reservations = [...reservations];
 
-  /// お客さんの予約（[fetchCustomerReservations] で返すもの）。
+  /// お客さんの予約（キャンセル済み・過去のものも含む）。
   final List<Reservation> reservations;
 
-  /// [createReservation] で作った予約。
-  final created = <NewReservation>[];
+  /// [createReservation] で作った予約（ID → 内容）。
+  final created = <String, NewReservation>{};
 
-  /// [createReservation] が呼ばれた回数（失敗したものも含む）。
+  /// [createReservation] が呼ばれた回数（失敗したもの・送り直しも含む）。
   int createCalls = 0;
 
-  /// [fetchCustomerReservations] が呼ばれた回数。
+  /// [createReservation] に渡された予約の ID（呼ばれた順）。
+  final createdIds = <String>[];
+
+  /// [fetchUpcomingReservations] が呼ばれた回数。
   int fetchCalls = 0;
 
   /// 次の [createReservation] で投げるエラー。
   WriteException? nextCreateError;
 
-  /// 次の [fetchCustomerReservations] で投げるエラー。
+  /// 次の [fetchUpcomingReservations] で投げるエラー。
   WriteException? nextFetchError;
 
-  /// [createReservation] を止めておくための仕掛け。完了させるまで終わらない。
+  /// 1 回目の [createReservation] を止めておくための仕掛け。完了させるまで終わらない。
   Completer<void>? createGate;
 
   /// 予約を作ったときに呼ぶ（占有の記録を流し直すなど）。
   void Function(NewReservation reservation)? onCreated;
 
+  var _nextId = 1;
+
   @override
-  Future<List<Reservation>> fetchCustomerReservations({
+  Future<List<Reservation>> fetchUpcomingReservations({
     required String storeId,
     required String customerUid,
+    required DateTime now,
+    required int limit,
   }) async {
     fetchCalls++;
     final error = nextFetchError;
@@ -45,26 +52,39 @@ class FakeReservationRepository implements ReservationRepository {
       nextFetchError = null;
       throw error;
     }
-    return [...reservations];
+    final upcoming = [
+      for (final reservation in reservations)
+        if (reservation.status == ReservationStatus.booked &&
+            reservation.startAt.isAfter(now))
+          reservation,
+    ]..sort((a, b) => a.startAt.compareTo(b.startAt));
+    return upcoming.take(limit).toList();
   }
 
   @override
-  Future<String> createReservation({
+  String newReservationId({required String storeId}) => 'new-${_nextId++}';
+
+  @override
+  Future<void> createReservation({
     required String storeId,
+    required String reservationId,
     required NewReservation reservation,
   }) async {
     createCalls++;
-    await createGate?.future;
+    createdIds.add(reservationId);
+    // 止めるのは 1 回目の呼び出しだけ。送り直しは止めない。
+    if (createCalls == 1) await createGate?.future;
     final error = nextCreateError;
     if (error != null) {
       nextCreateError = null;
       throw error;
     }
-    created.add(reservation);
-    final id = 'created-${created.length}';
+    // 同じ ID の予約がすでにあれば、何も書かずに成功とする（本物と同じ）。
+    if (created.containsKey(reservationId)) return;
+    created[reservationId] = reservation;
     reservations.add(
       Reservation(
-        id: id,
+        id: reservationId,
         menuName: reservation.menu.name,
         durationMinutes: reservation.menu.durationMinutes,
         priceYen: reservation.menu.priceYen,
@@ -73,6 +93,5 @@ class FakeReservationRepository implements ReservationRepository {
       ),
     );
     onCreated?.call(reservation);
-    return id;
   }
 }

@@ -14,6 +14,7 @@ import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -47,7 +48,9 @@ GoRouter appRouter(Ref ref) {
       // ログアウト・別の人のログイン・役割の変更では、予約の流れの選択を消す
       // （同じ端末を次に使う人に、前の人の選択を引き継がない）。
       if (!_isSameSignedInUser(previous, next)) {
-        ref.invalidate(reservationFlowProvider);
+        ref
+          ..invalidate(reservationFlowProvider)
+          ..invalidate(reservationConfirmControllerProvider);
       }
       session.value = next;
     })
