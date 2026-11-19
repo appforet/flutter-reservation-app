@@ -126,18 +126,21 @@ describe('初期データの投入・リセット', () => {
           name: '全身整体',
           durationMinutes: 60,
           priceYen: 6000,
+          imageKey: 'full_body',
           isPublished: true,
         },
         {
           name: '全身整体',
           durationMinutes: 90,
           priceYen: 8500,
+          imageKey: 'full_body',
           isPublished: true,
         },
         {
           name: '肩・首集中ケア',
           durationMinutes: 30,
           priceYen: 3500,
+          imageKey: 'shoulder_neck',
           isPublished: true,
         },
       ],
@@ -273,6 +276,7 @@ describe('初期データの投入・リセット', () => {
     await store.collection('menus').doc('added-by-visitor').set({ name: 'x' });
     await store.collection('menus').doc('zenshin-60').update({
       isPublished: false,
+      imageKey: 'legs',
     });
     await store.collection('settings').doc('businessHours').update({
       'tuesday.isOpen': false,

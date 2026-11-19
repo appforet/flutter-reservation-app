@@ -50,7 +50,15 @@
 　イエロー #FFF1C2: スタッフ向けの案内
 　ピンク #FFDDE6: スタッフの予約一覧の「今日」の差し色
 ・スマホ幅基準。Web の広い画面では中央寄せ・最大 480px
-・下部タブは予約の流れ・設定の各画面でも表示したまま</aside>
+・下部タブは予約の流れ・設定の各画面でも表示したまま
+・下部タブは、画面の下に浮いた角の丸いガラス風のタブバー（#33 要件 45〜49）。後ろの画面が透け、選んでいるタブにレンズのような印を付ける。デザイン案は Web と同じ軽い表現（すりガラスのぼかし・半透明・縁の光）で描いている
+・画面の中身は、タブバーの高さぶんの余白をとって、最後の行まで見られるようにする</aside>
+      <aside class="note note-blue">ホームとメニューの画像（#33）
+・ホームは「ホーム /home」が最初に見える部分、「ホーム（下までスクロールした全体）」が下までの全体。中身は同じで、高さだけが違う（片方を直したら、もう片方も直す）
+・並び: 見出しの写真・店舗名・ひとことの紹介 → 紹介文 → メニュー → 営業時間（曜日の表と休業日の行）→ アクセス。右下に浮いた「予約する」ボタン（ホームだけ）
+・紹介文・住所・道のり・電話番号は架空の値。電話番号は実在しない番号
+・見出しの写真とメニューの画像は、仮の絵で描いている。本物の画像は、アプリに同梱する画像（#34）に置き換わる
+・メニューの画像は 5 種類（全身・肩と首・腰・足・ストレッチ）と既定の 1 枚。予約一覧には出さない</aside>
     </div>
     <div class="grid">
       <figure class="card" style="--w: 390; --h: 844">
@@ -62,6 +70,11 @@
         <figcaption>新規登録 /signup（開発環境のみ）</figcaption>
         <div class="frame"><iframe src="screens/Signup.html" title="新規登録 /signup（開発環境のみ）" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
         <a class="open" href="screens/Signup.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>ホーム /home</figcaption>
+        <div class="frame"><iframe src="screens/Home.html" title="ホーム /home" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/Home.html">この画面だけ開く</a>
       </figure>
       <figure class="card" style="--w: 390; --h: 844">
         <figcaption>1 メニュー選択 /reserve</figcaption>
@@ -87,6 +100,11 @@
         <figcaption>予約一覧 /reservations</figcaption>
         <div class="frame"><iframe src="screens/Reservations.html" title="予約一覧 /reservations" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
         <a class="open" href="screens/Reservations.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1720">
+        <figcaption>ホーム（下までスクロールした全体） /home</figcaption>
+        <div class="frame"><iframe src="screens/HomeAll.html" title="ホーム（下までスクロールした全体） /home" width="390" height="1720" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/HomeAll.html">この画面だけ開く</a>
       </figure>
     </div>
   </section>

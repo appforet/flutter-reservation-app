@@ -136,6 +136,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 | `priceYen` | number | 料金（円、税込） |
 | `isPublished` | boolean | 公開中か。非公開のメニューはお客さんに表示しない |
 | `createdAt` | timestamp | 追加した日時。並び順に使う |
+| `imageKey` | string（任意） | メニューの画像の種類。`full_body`・`shoulder_neck`・`lower_back`・`legs`・`stretch` のどれか。ない、またはアプリが知らない値のときは既定の画像を出す。画像との対応はアプリの `MenuImage`（[lib/features/menu/domain/menu_image.dart](../lib/features/menu/domain/menu_image.dart)）が持つ。値をルールで限るのと、一度付けた値を消せないようにするのは #12 |
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
