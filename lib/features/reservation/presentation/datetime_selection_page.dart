@@ -4,11 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/core/url/url_opener.dart';
+import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
@@ -328,24 +327,6 @@ class _Legend extends StatelessWidget {
   }
 }
 
-/// 電話をかける。開けるアプリがない（タブレット・シミュレータなど）ときや
-/// 失敗したときは、記録だけをして画面はそのままにする（案内の文言は仕様にない）。
-Future<void> _call(WidgetRef ref, String phoneNumber) async {
-  final logger = ref.read(appLoggerProvider);
-  final uri = telUri(phoneNumber);
-  try {
-    if (!await ref.read(urlOpenerProvider).open(uri)) {
-      logger.error('電話をかけるアプリを開けませんでした: $uri');
-    }
-  } on Object catch (error, stackTrace) {
-    logger.error(
-      '電話をかけるアプリを開けませんでした: $uri',
-      error: error,
-      stackTrace: stackTrace,
-    );
-  }
-}
-
 /// 案内「当日のご予約は、お電話でお問い合わせください」と、電話番号のリンク（#33 要件 37）。
 class _SameDayNotice extends ConsumerWidget {
   const _SameDayNotice();
@@ -367,7 +348,7 @@ class _SameDayNotice extends ConsumerWidget {
           link: true,
           child: InkWell(
             key: DatetimeSelectionKeys.phoneLink,
-            onTap: () => unawaited(_call(ref, phoneNumber)),
+            onTap: () => unawaited(callPhone(ref, phoneNumber)),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(
