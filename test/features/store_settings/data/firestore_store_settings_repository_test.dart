@@ -64,4 +64,66 @@ void main() {
       expect(invalid, hasLength(2));
     });
   });
+
+  group('書き込むデータの形', () {
+    test('営業時間は、月〜日のすべてを isOpen・openTime・closeTime で書く', () {
+      final hours = BusinessHours.editable(
+        const BusinessHours(
+          byWeekday: {
+            DateTime.tuesday: DayHours(
+              isOpen: true,
+              openTime: JstTime(9, 30),
+              closeTime: JstTime(18, 0),
+            ),
+          },
+        ),
+      );
+
+      final data = businessHoursToFirestore(hours);
+
+      expect(data.keys, [
+        'monday',
+        'tuesday',
+        'wednesday',
+        'thursday',
+        'friday',
+        'saturday',
+        'sunday',
+      ]);
+      expect(data['tuesday'], {
+        'isOpen': true,
+        'openTime': '09:30',
+        'closeTime': '18:00',
+      });
+      expect(data['monday'], {
+        'isOpen': false,
+        'openTime': '10:00',
+        'closeTime': '19:00',
+      });
+    });
+
+    test('書いた営業時間を読むと、同じ営業時間になる', () {
+      final hours = BusinessHours.editable(BusinessHours.allClosed).withDay(
+        DateTime.friday,
+        const DayHours(
+          isOpen: true,
+          openTime: JstTime(11, 0),
+          closeTime: JstTime(20, 30),
+        ),
+      );
+
+      final read = businessHoursFromFirestore(businessHoursToFirestore(hours));
+
+      expect(read.of(const JstDate(2026, 11, 13)), hours.byWeekday[5]);
+      expect(read.of(const JstDate(2026, 11, 16)), isNull);
+    });
+
+    test('休業日は、ID と同じ日付の date と isClosed: true を書く', () {
+      expect(closedDateDocumentId(const JstDate(2026, 11, 25)), '2026-11-25');
+      expect(closedDateToFirestore(const JstDate(2026, 11, 25)), {
+        'date': '2026-11-25',
+        'isClosed': true,
+      });
+    });
+  });
 }

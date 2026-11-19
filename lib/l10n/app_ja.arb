@@ -339,5 +339,69 @@
   "noBookableDates": "現在予約できる日がありません",
   "@noBookableDates": {
     "description": "予約できる期間の全部で ○ が 1 つもないとき、表の上に出す（#33 要件 39）。"
+  },
+  "saveButton": "保存する",
+  "@saveButton": {
+    "description": "営業時間・メニューの編集の画面の、保存のボタン。"
+  },
+  "saved": "保存しました",
+  "@saved": {
+    "description": "設定の保存が成功したときに、画面下部に出す（要件 62）。"
+  },
+  "regularHoliday": "定休日",
+  "@regularHoliday": {
+    "description": "営業時間の画面で、営業しない曜日の行に出す。"
+  },
+  "businessHoursRange": "〜",
+  "@businessHoursRange": {
+    "description": "営業時間の画面の、開始時刻と終了時刻の間に置く記号。"
+  },
+  "openTimeLabel": "開始時刻",
+  "@openTimeLabel": {
+    "description": "営業時間の画面の、開始時刻の選択の読み上げ用の名前。"
+  },
+  "closeTimeLabel": "終了時刻",
+  "@closeTimeLabel": {
+    "description": "営業時間の画面の、終了時刻の選択の読み上げ用の名前。"
+  },
+  "businessHoursOpenSwitch": "{weekday}曜日に営業する",
+  "@businessHoursOpenSwitch": {
+    "description": "営業時間の画面の、曜日ごとのスイッチの読み上げ用の名前。例: 月曜日に営業する",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "addClosedDay": "休業日を追加",
+  "@addClosedDay": {
+    "description": "休業日の画面の、日付を選んで休業日を追加するボタン。"
+  },
+  "yearMonthDayWeekday": "{year}年{month}月{day}日（{weekday}）",
+  "@yearMonthDayWeekday": {
+    "description": "年・日付と曜日。休業日の一覧に使う。例: 2026年11月25日（水）",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "removeClosedDay": "{date}を削除",
+  "@removeClosedDay": {
+    "description": "休業日の一覧の、行ごとの削除のボタンの読み上げ用の名前。例: 2026年11月25日（水）を削除",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

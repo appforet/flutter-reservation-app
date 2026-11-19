@@ -144,24 +144,24 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 | --- | --- |
 | ログイン済みの人（非公開のメニューも読める。画面に出さないのはアプリの側で行う） | 未実装（#12 で追加） |
 
-#### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart) が読む。書くのは予定（#13））
+#### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart)。読み書き）
 
-曜日ごとの営業時間を、1 つのドキュメントに持ちます。ドキュメントがないとき、または曜日の項目がないときは、アプリはその曜日を定休日として扱います。
+曜日ごとの営業時間を、1 つのドキュメントに持ちます。ドキュメントがないとき、または曜日の項目がないときは、アプリはその曜日を定休日として扱います。スタッフの営業時間の画面は、月〜日のすべて（定休日の曜日も時刻を持つ）を、1 回のトランザクションでまとめて書きます（技術的な決定 9）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
 | `monday`〜`sunday` | map | 曜日ごとの営業時間。中身は次の 3 項目 |
 | `<曜日>.isOpen` | boolean | 営業するか（false なら定休日） |
-| `<曜日>.openTime` | string | 開始時刻（`"10:00"` の形） |
-| `<曜日>.closeTime` | string | 終了時刻（`"19:00"` の形） |
+| `<曜日>.openTime` | string | 開始時刻（`"10:00"` の形。30 分単位） |
+| `<曜日>.closeTime` | string | 終了時刻（`"19:00"` の形。30 分単位。営業する曜日は開始時刻より後） |
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| ログイン済みの人 | 未実装（#13 で追加） |
+| ログイン済みの人 | 作成・変更: その店舗のスタッフ（月〜日のすべてがそろったものだけ）<br>削除: できない |
 
-#### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart) が読む。書くのは予定（#13））
+#### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart)。読み書き）
 
-ID は日本時間の日付です。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。
+ID は日本時間の日付です。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。お客さんの日時選択は予約できる期間の分を、スタッフの休業日の画面は今日以降の分を、`date` の範囲で読みます。スタッフの休業日の画面は、1 日ずつ 1 回のトランザクションで追加・削除します。過去の日付を追加できないことはアプリで確かめ、ルールでは確かめません。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ ID は日本時間の日付です。将来「特定の日だけ営業時間を�
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| ログイン済みの人 | 未実装（#13 で追加） |
+| ログイン済みの人 | 作成・変更・削除: その店舗のスタッフ（`date` が ID と同じで、`isClosed` が `true` のものだけ） |
 
 #### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: 予定（#9・#10・#11））
 

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
@@ -17,6 +20,9 @@ final seedBusinessHours = BusinessHours(
 );
 
 /// 手書きの偽物の店舗設定。営業時間と休業日を流し直せる。
+///
+/// 書き込みは、購読している全員に新しい値を流す（スタッフの保存が、お客さんの
+/// 日時選択にすぐ届くことの再現）。
 class FakeStoreSettingsRepository implements StoreSettingsRepository {
   FakeStoreSettingsRepository({
     BusinessHours? hours,
@@ -26,6 +32,15 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
 
   final FakeValueStream<BusinessHours> businessHours;
   final FakeValueStream<Set<JstDate>> closed;
+
+  /// 呼ばれた書き込みの記録（`saveBusinessHours` など）。
+  final writes = <String>[];
+
+  /// 次の書き込みで投げるエラー。投げたときは、値を変えない。
+  WriteException? nextWriteError;
+
+  /// 書き込みを止めておくための仕掛け。完了させるまで書き込みが終わらない。
+  Completer<void>? writeGate;
 
   @override
   Stream<BusinessHours> watchBusinessHours({required String storeId}) =>
@@ -42,4 +57,52 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
         if (!date.isBefore(from) && !date.isAfter(to)) date,
     },
   );
+
+  @override
+  Stream<Set<JstDate>> watchClosedDatesFrom({
+    required String storeId,
+    required JstDate from,
+  }) => closed.stream().map(
+    (dates) => {
+      for (final date in dates)
+        if (!date.isBefore(from)) date,
+    },
+  );
+
+  @override
+  Future<void> saveBusinessHours({
+    required String storeId,
+    required BusinessHours hours,
+  }) async {
+    await _write('saveBusinessHours');
+    businessHours.emit(hours);
+  }
+
+  @override
+  Future<void> addClosedDate({
+    required String storeId,
+    required JstDate date,
+  }) async {
+    await _write('addClosedDate:${date.toIsoString()}');
+    closed.emit({...closed.value, date});
+  }
+
+  @override
+  Future<void> removeClosedDate({
+    required String storeId,
+    required JstDate date,
+  }) async {
+    await _write('removeClosedDate:${date.toIsoString()}');
+    closed.emit({...closed.value}..remove(date));
+  }
+
+  Future<void> _write(String call) async {
+    writes.add(call);
+    await writeGate?.future;
+    final error = nextWriteError;
+    if (error != null) {
+      nextWriteError = null;
+      throw error;
+    }
+  }
 }

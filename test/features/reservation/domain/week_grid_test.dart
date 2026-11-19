@@ -12,11 +12,7 @@ DayHours _open(int openHour, int closeHour) => DayHours(
   closeTime: JstTime(closeHour, 0),
 );
 
-const _closed = DayHours(
-  isOpen: false,
-  openTime: JstTime(10, 0),
-  closeTime: JstTime(19, 0),
-);
+const DayHours _closed = DayHours.defaultClosed;
 
 /// 月曜は定休日、火〜日は 10:00〜19:00（初期データと同じ）。
 final _standardHours = BusinessHours(

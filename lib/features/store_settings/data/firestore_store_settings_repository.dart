@@ -1,10 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 
 /// [StoreSettingsRepository] を Firestore で実装したもの。
+///
+/// 書き込みは `runTransaction` で行う（技術的な決定 9）。オフラインでは失敗し、
+/// あとで送り直されない。
 ///
 /// 形のおかしいデータがあっても、その部分だけを安全な側（定休日・休業日なし）に
 /// 倒して記録し、ストリーム全体は失敗させない。1 か所のために、すべての
@@ -47,6 +51,67 @@ class FirestoreStoreSettingsRepository implements StoreSettingsRepository {
           for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
         ], onInvalid: _logger.error),
       );
+
+  @override
+  Stream<Set<JstDate>> watchClosedDatesFrom({
+    required String storeId,
+    required JstDate from,
+  }) => _firestore
+      .collection('stores/$storeId/dateOverrides')
+      .where('date', isGreaterThanOrEqualTo: from.toIsoString())
+      .snapshots()
+      .map(
+        (snapshot) => closedDatesFromFirestore([
+          for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
+        ], onInvalid: _logger.error),
+      );
+
+  @override
+  Future<void> saveBusinessHours({
+    required String storeId,
+    required BusinessHours hours,
+  }) {
+    final ref = _firestore.doc('stores/$storeId/settings/businessHours');
+    return _runTransaction(
+      (transaction) => transaction.set(ref, businessHoursToFirestore(hours)),
+    );
+  }
+
+  @override
+  Future<void> addClosedDate({
+    required String storeId,
+    required JstDate date,
+  }) {
+    final ref = _closedDateRef(storeId, date);
+    return _runTransaction(
+      (transaction) => transaction.set(ref, closedDateToFirestore(date)),
+    );
+  }
+
+  @override
+  Future<void> removeClosedDate({
+    required String storeId,
+    required JstDate date,
+  }) {
+    final ref = _closedDateRef(storeId, date);
+    return _runTransaction((transaction) => transaction.delete(ref));
+  }
+
+  DocumentReference<Map<String, Object?>> _closedDateRef(
+    String storeId,
+    JstDate date,
+  ) => _firestore.doc(
+    'stores/$storeId/dateOverrides/${closedDateDocumentId(date)}',
+  );
+
+  /// 書き込みを 1 回のトランザクションで行う。失敗はドメインのエラーにして投げる。
+  Future<void> _runTransaction(void Function(Transaction transaction) write) =>
+      runFirestoreWrite(
+        () => _firestore.runTransaction<void>(
+          (transaction) async => write(transaction),
+          timeout: firestoreWriteTimeout,
+        ),
+      );
 }
 
 /// Firestore の曜日の項目名（`monday`〜`sunday`）。`DateTime.monday` の順。
@@ -59,6 +124,32 @@ const _weekdayFields = [
   'saturday',
   'sunday',
 ];
+
+/// [BusinessHours] を、Firestore の営業時間のドキュメントの形にする。
+///
+/// 月〜日のすべてを書く（定休日も時刻を持つ）。ルールは 7 曜日がそろっていることを確かめる。
+Map<String, Object?> businessHoursToFirestore(BusinessHours hours) {
+  final byWeekday = BusinessHours.editable(hours).byWeekday;
+  return {
+    for (var i = 0; i < _weekdayFields.length; i++)
+      _weekdayFields[i]: _dayHoursToFirestore(byWeekday[DateTime.monday + i]!),
+  };
+}
+
+Map<String, Object?> _dayHoursToFirestore(DayHours day) => {
+  'isOpen': day.isOpen,
+  'openTime': day.openTime.toHhMm(),
+  'closeTime': day.closeTime.toHhMm(),
+};
+
+/// 休業日のドキュメントの ID（日本時間の日付 `yyyy-MM-dd`）。
+String closedDateDocumentId(JstDate date) => date.toIsoString();
+
+/// 休業日のドキュメントの中身。MVP では `isClosed` は常に `true`（技術的な決定 47）。
+Map<String, Object?> closedDateToFirestore(JstDate date) => {
+  'date': date.toIsoString(),
+  'isClosed': true,
+};
 
 /// Firestore の営業時間のドキュメントを [BusinessHours] に変換する。
 ///

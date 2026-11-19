@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // セキュリティルール。
-// ここに書いていない操作（メニュー・営業時間・休業日の書き込み、予約の読み書き、
-// 占有の記録の作成・削除）は、それぞれの作業項目でルールを足すまで、アプリからできない。
+// ここに書いていない操作（メニューの書き込み、予約の読み書き、占有の記録の作成・削除）は、
+// それぞれの作業項目でルールを足すまで、アプリからできない。
 service cloud.firestore {
   match /databases/{database}/documents {
     // ---- 定数 ----
@@ -132,14 +132,57 @@ service cloud.firestore {
         allow read: if isSignedIn();
       }
 
-      // 営業時間。お客さんは日時選択で読む。書き込みは営業時間の設定（#13）で足す。
+      // 営業時間。お客さんは日時選択で読む。書けるのは、その店舗のスタッフだけ（技術的な決定 6）。
+      // アプリは月〜日のすべてを、毎回まとめて書く。削除はできない。
       match /settings/businessHours {
         allow get: if isSignedIn();
+        allow create, update: if isStaff(storeId) && isBusinessHoursData();
+
+        function isBusinessHoursData() {
+          let data = request.resource.data;
+          return hasExactly(
+              ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+              [])
+            && isDayHours(data.monday)
+            && isDayHours(data.tuesday)
+            && isDayHours(data.wednesday)
+            && isDayHours(data.thursday)
+            && isDayHours(data.friday)
+            && isDayHours(data.saturday)
+            && isDayHours(data.sunday);
+        }
+
+        // 1 つの曜日の営業時間。定休日も時刻を持つ。営業する日は、終了が開始より後（要件 49）。
+        // 時刻は "10:00" の形で、どちらも 0 埋めの 2 桁なので、文字列の大小が時刻の前後になる。
+        function isDayHours(day) {
+          return day is map
+            && day.keys().hasAll(['isOpen', 'openTime', 'closeTime'])
+            && day.keys().hasOnly(['isOpen', 'openTime', 'closeTime'])
+            && day.isOpen is bool
+            && isBusinessTime(day.openTime)
+            && isBusinessTime(day.closeTime)
+            && (!day.isOpen || day.closeTime > day.openTime);
+        }
+
+        // 30 分単位の "HH:mm"（00:00〜23:30）。単位は slotMinutes() にそろえる。
+        function isBusinessTime(value) {
+          return value is string
+            && value.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+            && int(value.split(':')[1]) % slotMinutes() == 0;
+        }
       }
 
-      // 休業日。お客さんは日時選択で読む。書き込みは休業日の設定（#13）で足す。
+      // 休業日。お客さんは日時選択で読む。書けるのは、その店舗のスタッフだけ（技術的な決定 6）。
+      // ID は日本時間の日付（yyyy-MM-dd）で、`date` は ID と同じ。MVP では `isClosed` は常に true。
+      // 過去の日付を追加できないことは、アプリで確かめる（ルールでは保証しない）。
       match /dateOverrides/{date} {
         allow read: if isSignedIn();
+        allow create, update: if isStaff(storeId)
+          && date.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+          && hasExactly(['date', 'isClosed'], [])
+          && request.resource.data.date == date
+          && request.resource.data.isClosed == true;
+        allow delete: if isStaff(storeId);
       }
     }
   }
