@@ -419,7 +419,7 @@ describe('お客さんが予約の流れで読むデータ（メニュー・営�
     await assertFails(getDoc(doc(customerDb(), `${STORE_PATH}/settings/other`)));
   });
 
-  test('まだ書き込みのルールがないので、スタッフでも書けない（#9・#10・#12・#13 で足す）', async () => {
+  test('まだ書き込みのルールがないので、スタッフでも書けない（#10・#12・#13 で足す）', async () => {
     const db = staffDb();
     await assertFails(updateDoc(doc(db, MENU_PATH), { priceYen: 7000 }));
     await assertFails(
@@ -428,12 +428,7 @@ describe('お客さんが予約の流れで読むデータ（メニュー・営�
       }),
     );
     await assertFails(deleteDoc(doc(db, CLOSED_DAY_PATH)));
-    await assertFails(
-      setDoc(doc(db, `${STAFF_MEMBER_PATH}/slots/1794448800`), {
-        startAt: Timestamp.fromDate(new Date('2026-11-13T11:00:00+09:00')),
-        reservationId: 'x',
-      }),
-    );
+    // 占有の記録の作成は、予約と同じ書き込みでだけできる（reservations.test.ts）。
     await assertFails(deleteDoc(doc(customerDb(), SLOT_PATH)));
   });
 });

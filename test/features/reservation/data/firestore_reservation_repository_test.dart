@@ -1,0 +1,102 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/reservation/data/firestore_reservation_repository.dart';
+import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
+import 'package:reservation_app/features/reservation/domain/reservation.dart';
+
+const _menu120 = Menu(
+  id: 'long',
+  name: 'じっくり全身整体',
+  durationMinutes: 120,
+  priceYen: 11000,
+  isPublished: true,
+);
+
+void main() {
+  final start = const JstDate(2026, 11, 13).at(const JstTime(10, 0));
+  final reservation = NewReservation(
+    customerUid: 'customer-1',
+    customerName: 'ゲスト-A1B2',
+    staffMemberId: 'incho',
+    menu: _menu120,
+    startAt: start,
+  );
+
+  test('占有の記録の ID は、30 分の開始時刻の Unix 時間の秒数（技術的な決定 48）', () {
+    // 日本時間 2026-11-12 10:00。
+    expect(
+      slotIdOf(const JstDate(2026, 11, 12).at(const JstTime(10, 0))),
+      '1794445200',
+    );
+  });
+
+  test('所要時間を 30 分ずつに分けた数だけ占有する（120 分なら 4 件）', () {
+    expect(reservation.slotStarts, [
+      start,
+      start.add(const Duration(minutes: 30)),
+      start.add(const Duration(minutes: 60)),
+      start.add(const Duration(minutes: 90)),
+    ]);
+    expect(reservation.endAt, start.add(const Duration(minutes: 120)));
+  });
+
+  test('予約には、予約した時点のメニューとお客さんのお名前を写し、予約済みで作る', () {
+    final data = reservationToFirestore(reservation);
+
+    expect(data, {
+      'customerUid': 'customer-1',
+      'customerName': 'ゲスト-A1B2',
+      'staffMemberId': 'incho',
+      'menuId': 'long',
+      'menuName': 'じっくり全身整体',
+      'durationMinutes': 120,
+      'priceYen': 11000,
+      'startAt': Timestamp.fromDate(start),
+      'endAt': Timestamp.fromDate(start.add(const Duration(minutes: 120))),
+      'status': 'booked',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  });
+
+  test('予約のドキュメントを読み、読めないものは外す', () {
+    final invalid = <String>[];
+    final reservations = reservationsFromFirestore([
+      (
+        id: 'r1',
+        data: {
+          'menuName': '全身整体',
+          'durationMinutes': 60,
+          'priceYen': 6000,
+          'startAt': Timestamp.fromDate(start),
+          'status': 'cancelled',
+        },
+      ),
+      (id: 'broken', data: {'status': 'booked'}),
+      (
+        id: 'unknown-status',
+        data: {
+          'menuName': '全身整体',
+          'durationMinutes': 60,
+          'priceYen': 6000,
+          'startAt': Timestamp.fromDate(start),
+          'status': 'pending',
+        },
+      ),
+    ], onInvalid: invalid.add);
+
+    expect(reservations, [
+      Reservation(
+        id: 'r1',
+        menuName: '全身整体',
+        durationMinutes: 60,
+        priceYen: 6000,
+        startAt: start,
+        status: ReservationStatus.cancelled,
+      ),
+    ]);
+    expect(reservations.single.startAt.isUtc, isTrue);
+    expect(invalid, hasLength(2));
+  });
+}

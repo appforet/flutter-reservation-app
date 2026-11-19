@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/signup_controller.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -62,14 +63,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
         _ => null,
       };
       if (message == null) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: theme.colorScheme.error,
-          ),
-        );
+      showAppSnackBar(context, message, error: true);
     });
 
     return Scaffold(

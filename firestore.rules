@@ -1,8 +1,9 @@
 rules_version = '2';
 
 // セキュリティルール。
-// ここに書いていない操作（メニュー・営業時間・休業日の書き込み、予約の読み書き、
-// 占有の記録の作成・削除）は、それぞれの作業項目でルールを足すまで、アプリからできない。
+// ここに書いていない操作（メニュー・営業時間・休業日の書き込み、予約の更新（キャンセル）、
+// 占有の記録の削除、スタッフによる予約の読み込み）は、それぞれの作業項目でルールを足すまで、
+// アプリからできない。
 service cloud.firestore {
   match /databases/{database}/documents {
     // ---- 定数 ----
@@ -11,6 +12,21 @@ service cloud.firestore {
     // セキュリティルールでは、30 分の単位をここにだけ書く。
     function slotMinutes() {
       return 30;
+    }
+
+    // 占有の記録 1 件ぶんの長さ（ミリ秒）。
+    function slotMillis() {
+      return slotMinutes() * 60 * 1000;
+    }
+
+    // 占有の記録のドキュメント ID。30 分の開始時刻の Unix 時間の秒数（技術的な決定 48）。
+    function slotIdOf(start) {
+      return string(int(start.toMillis() / 1000));
+    }
+
+    // 予約本体のパス。
+    function reservationPath(storeId, reservationId) {
+      return /databases/$(database)/documents/stores/$(storeId)/reservations/$(reservationId);
     }
 
     // ---- 誰が操作しているか ----
@@ -120,9 +136,41 @@ service cloud.firestore {
 
         // 占有の記録。お客さんのアプリが読んで空き枠を計算する（技術的な決定 5）。
         // 日時と予約 ID だけを持ち、お客さんの名前などは入れないので、ログインしていれば読める。
-        // 作成は予約の確定（#9）、削除はキャンセル（#10）で足す。
+        // 削除はキャンセル（#10）で足す。更新はできない。
         match /slots/{slotId} {
           allow read: if isSignedIn();
+          // 予約本体と同じ書き込みの中でだけ作れる（予約なしの占有の記録を作れない、技術的な決定 51）。
+          allow create: if isSignedIn() && isSlotOfNewReservation();
+
+          function isSlotOfNewReservation() {
+            let data = request.resource.data;
+            return hasExactly(['startAt', 'reservationId'], [])
+              && data.startAt is timestamp
+              && data.reservationId is string
+              && isId(data.reservationId)
+              && slotId == slotIdOf(data.startAt)
+              && isCreatedReservationCovering(
+                reservationPath(storeId, data.reservationId),
+                data.startAt
+              );
+          }
+
+          // `path` の予約本体が、この書き込みの中で作られ、持ち主がログイン中のアカウントで、
+          // 担当者がこの占有の記録のパスの担当者で、`start` がその予約の占有する時間の中の
+          // 30 分の区切りにある。
+          function isCreatedReservationCovering(path, start) {
+            return !exists(path)
+              && existsAfter(path)
+              && isReservationCovering(getAfter(path).data, start);
+          }
+
+          function isReservationCovering(reservation, start) {
+            return reservation.customerUid == request.auth.uid
+              && reservation.staffMemberId == staffMemberId
+              && start >= reservation.startAt
+              && start < reservation.endAt
+              && (start.toMillis() - reservation.startAt.toMillis()) % slotMillis() == 0;
+          }
         }
       }
 
@@ -130,6 +178,82 @@ service cloud.firestore {
       // （非公開のメニューの中身は、知られても困るものではない）。書き込みはメニュー管理（#12）で足す。
       match /menus/{menuId} {
         allow read: if isSignedIn();
+      }
+
+      // 予約。担当者の下ではなく店舗の下に置く（技術的な決定 47）。
+      // お客さんは自分の予約だけ読める。スタッフの読み込みは、スタッフの予約一覧（#11）で足す。
+      // 更新（キャンセル）は #10 で足す。削除はできない。
+      match /reservations/{reservationId} {
+        allow read: if isSignedIn() && resource.data.customerUid == request.auth.uid;
+        // 予約の作成（技術的な決定 50）。「翌日から 30 日先まで」「同時に 3 件まで」
+        // 「営業時間内」は、アプリが確かめ、ここでは保証しない（技術的な決定 7）。
+        allow create: if isSignedIn()
+          && !isStaff(storeId)
+          && isId(reservationId)
+          && isNewReservation();
+
+        function isNewReservation() {
+          let data = request.resource.data;
+          return hasExactly(
+              [
+                'customerUid', 'customerName', 'staffMemberId', 'menuId', 'menuName',
+                'durationMinutes', 'priceYen', 'startAt', 'endAt', 'status', 'createdAt'
+              ],
+              []
+            )
+            && data.customerUid == request.auth.uid
+            // お名前は Firebase Auth の表示名を写す。表示名はアプリの外でも変えられるので、
+            // 入力欄と同じ確かめ方（isText）はせず、型と大きさだけを確かめる。
+            && data.customerName is string
+            && data.customerName.size() <= 100
+            && data.menuName is string
+            && data.menuName.size() <= 100
+            && data.priceYen is int
+            && data.priceYen >= 0
+            && data.priceYen <= 1000000
+            && data.status == 'booked'
+            && data.createdAt == request.time
+            && data.startAt is timestamp
+            && data.startAt.toMillis() % slotMillis() == 0
+            && data.staffMemberId is string
+            && isId(data.staffMemberId)
+            && data.menuId is string
+            && isId(data.menuId)
+            && data.durationMinutes is int
+            && data.durationMinutes == get(menuPath(data.menuId)).data.durationMinutes
+            && data.endAt == data.startAt + duration.value(data.durationMinutes, 'm')
+            && isActiveStaffMember(data.staffMemberId)
+            && hasSlotsOf(data);
+        }
+
+        function menuPath(menuId) {
+          return /databases/$(database)/documents/stores/$(storeId)/menus/$(menuId);
+        }
+
+        function isActiveStaffMember(staffMemberId) {
+          let path = /databases/$(database)/documents/stores/$(storeId)/staffMembers/$(staffMemberId);
+          return exists(path) && get(path).data.isActive == true;
+        }
+
+        // 開始時刻から所要時間ぶんの各 30 分について、占有の記録が同じ書き込みの中で作られ、
+        // この予約を指している（占有の記録なしの予約を作れない）。
+        // ルールには繰り返しがないので、いちばん長いメニュー（120 分）の 4 件まで並べる。
+        // それより長い所要時間は、占有の記録が足りなくても通ってしまうので、ここで弾く。
+        function hasSlotsOf(data) {
+          return data.durationMinutes > 0
+            && data.durationMinutes <= 4 * slotMinutes()
+            && data.durationMinutes % slotMinutes() == 0
+            && hasSlotAt(data, 0)
+            && (data.durationMinutes <= 1 * slotMinutes() || hasSlotAt(data, 1))
+            && (data.durationMinutes <= 2 * slotMinutes() || hasSlotAt(data, 2))
+            && (data.durationMinutes <= 3 * slotMinutes() || hasSlotAt(data, 3));
+        }
+
+        function hasSlotAt(data, index) {
+          let start = data.startAt + duration.value(index * slotMinutes(), 'm');
+          let path = /databases/$(database)/documents/stores/$(storeId)/staffMembers/$(data.staffMemberId)/slots/$(slotIdOf(start));
+          return existsAfter(path) && getAfter(path).data.reservationId == reservationId;
+        }
       }
 
       // 営業時間。お客さんは日時選択で読む。書き込みは営業時間の設定（#13）で足す。

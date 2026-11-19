@@ -46,7 +46,7 @@ Map<String, RouteAccess> routeAccessOf(
   return result;
 }
 
-/// 予約の流れで、どこまで選んだか。予約の流れの 2〜4 の画面を開けるかを決める。
+/// 予約の流れで、どこまで進んだか。予約の流れの 2〜4 の画面を開けるかを決める。
 enum ReserveProgress {
   /// まだ何も選んでいない。
   none,
@@ -56,14 +56,19 @@ enum ReserveProgress {
 
   /// メニューと日時を選んだ。
   dateTime,
+
+  /// 予約が完了した。完了画面だけを開ける。内容の確認に戻って
+  /// もう一度確定することはできない（要件 28）。
+  completed,
 }
 
-/// 予約の流れの画面を開くのに要る選択。
-ReserveProgress _requiredProgress(String? fullPath) => switch (fullPath) {
-  AppRoutes.reserveDatetime => ReserveProgress.menu,
-  AppRoutes.reserveConfirm ||
-  AppRoutes.reserveComplete => ReserveProgress.dateTime,
-  _ => ReserveProgress.none,
+/// 予約の流れの画面を、[progress] のときに開けるか。
+bool _canOpen(String? fullPath, ReserveProgress progress) => switch (fullPath) {
+  AppRoutes.reserveDatetime =>
+    progress == ReserveProgress.menu || progress == ReserveProgress.dateTime,
+  AppRoutes.reserveConfirm => progress == ReserveProgress.dateTime,
+  AppRoutes.reserveComplete => progress == ReserveProgress.completed,
+  _ => true,
 };
 
 /// 役割ごとの最初の画面（#33 要件 7）。
@@ -77,7 +82,8 @@ String initialLocationFor(UserRole role) => switch (role) {
 ///
 /// [access] が `null` なのは、一覧にない URL（経路に当たらない URL）である。
 /// 予約の流れの 2〜4 の画面は、[reserveProgress] がそこまで進んでいなければ
-/// （URL から直接開いたときや、再読み込みしたとき）メニュー選択に戻す。
+/// （URL から直接開いたときや、再読み込みしたとき）メニュー選択に戻す。予約が
+/// 完了したあとは、完了画面のほかはメニュー選択に戻す。
 String? redirectFor({
   required RouteAccess? access,
   required AppSession session,
@@ -96,8 +102,6 @@ String? redirectFor({
         UserRole.staff => RouteAccess.staff,
       };
       if (access != allowed) return initialLocationFor(role);
-      return reserveProgress.index >= _requiredProgress(fullPath).index
-          ? null
-          : AppRoutes.reserve;
+      return _canOpen(fullPath, reserveProgress) ? null : AppRoutes.reserve;
   }
 }

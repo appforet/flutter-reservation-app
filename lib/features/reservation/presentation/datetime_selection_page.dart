@@ -81,6 +81,15 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
   }
 
   @override
+  void didUpdateWidget(DatetimeSelectionPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 内容の確認から戻されたとき（#33 要件 40）は、開いていた画面のまま
+    // 新しい日が渡されるので、その日を含む週に替える。
+    final date = widget.initialDate;
+    if (date != null && date != oldWidget.initialDate) _weekStart = date;
+  }
+
+  @override
   void dispose() {
     _dayChange?.cancel();
     super.dispose();

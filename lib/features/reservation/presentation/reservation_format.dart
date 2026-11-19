@@ -12,6 +12,16 @@ extension ReservationFormat on AppLocalizations {
   String monthDayWeekdayOf(JstDate date) =>
       monthDayWeekday(date.month, date.day, weekdayOf(date));
 
+  /// 「2026年11月13日（金）」の形。
+  String yearMonthDayWeekdayOf(JstDate date) =>
+      yearMonthDayWeekday(date.year, date.month, date.day, weekdayOf(date));
+
+  /// 「10:00〜11:00」の形。[startAt] から [minutes] 分の時間（日本時間）。
+  String timeRangeOf(DateTime startAt, int minutes) => timeRange(
+    formatTime(JstTime.fromInstant(startAt)),
+    formatTime(JstTime.fromInstant(startAt.add(Duration(minutes: minutes)))),
+  );
+
   /// 表の上の年月（#33 要件 30）。
   String yearMonthOf(YearMonthRange range) {
     if (range.spansYears) {

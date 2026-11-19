@@ -15,6 +15,10 @@ abstract class ReservationDraft with _$ReservationDraft {
 
     /// 日時選択で選んだ開始時刻（UTC）。
     DateTime? startAt,
+
+    /// 「予約を確定する」で予約が完了したか。完了したあとは完了画面に
+    /// [menu] と [startAt] の予約を出し、内容の確認には戻さない（要件 28）。
+    @Default(false) bool completed,
   }) = _ReservationDraft;
 }
 
@@ -30,16 +34,23 @@ class ReservationFlow extends _$ReservationFlow {
   /// メニューを選ぶ。別のメニュー（ID の違うもの）にしたときは、選んでいた日時を外す。
   ///
   /// 同じかどうかは ID で決める。選んでいる間にスタッフが料金などを変えても、
-  /// 同じメニューを選び直せば日時は残る（要件 28）。
+  /// 同じメニューを選び直せば日時は残る（要件 28）。予約が完了したあとは、
+  /// 新しい予約の流れにする。
   void selectMenu(Menu menu) {
+    final keepsStartAt = !state.completed && state.menu?.id == menu.id;
     state = ReservationDraft(
       menu: menu,
-      startAt: state.menu?.id == menu.id ? state.startAt : null,
+      startAt: keepsStartAt ? state.startAt : null,
     );
   }
 
   /// 日時を選ぶ。
   void selectStartAt(DateTime startAt) {
     state = state.copyWith(startAt: startAt);
+  }
+
+  /// 予約が完了した。
+  void complete() {
+    state = state.copyWith(completed: true);
   }
 }
