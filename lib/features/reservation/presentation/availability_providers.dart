@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/store/store_id.dart';
@@ -84,28 +85,11 @@ AsyncValue<SlotAvailability> slotAvailability(Ref ref, int durationMinutes) {
     staff: ref.watch(assignedStaffMemberProvider),
     slots: ref.watch(occupiedSlotsProvider(period)),
   );
-  final all = <AsyncValue<Object?>>[
-    sources.hours,
-    sources.closed,
-    sources.staff,
-    sources.slots,
-  ];
-  for (final value in all) {
-    // 再試行で読み直している間は、失敗ではなく読み込み中として扱う。
-    if (value.hasError && !value.isLoading) {
-      return AsyncError(value.error!, value.stackTrace ?? StackTrace.empty);
-    }
-  }
-  // 読み直している間（担当者が替わって、占有の記録を読み直しているときなど）は、
-  // 前の値を組み合わせて表を作らず、読み込み中にする。Stream から次の値が
-  // 届いただけ（リアルタイムの更新）のときは、読み込み中にはならない。
-  if (all.any(
-    (value) => value.isLoading || !value.hasValue || value.hasError,
-  )) {
-    return const AsyncLoading();
-  }
-  return AsyncData(
-    SlotAvailability(
+  // 担当者が替わって占有の記録を読み直しているときなどは、前の値を組み合わせて
+  // 表を作らず、読み込み中にする。
+  return combineAsync(
+    [sources.hours, sources.closed, sources.staff, sources.slots],
+    () => SlotAvailability(
       period: period,
       // 予約を受け付ける担当者がいなければ、どの日も受け付けない。
       hours: sources.staff.requireValue == null

@@ -161,7 +161,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 #### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart) が読む。書くのは予定（#13））
 
-ID は日本時間の日付です。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。
+ID は日本時間の日付です。日時選択は予約できる期間（翌日〜今日の 30 日後）の分を、お客さんのホームは今日〜今日の 30 日後の分を、`date` の範囲で購読します。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
