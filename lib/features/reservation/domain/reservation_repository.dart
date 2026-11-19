@@ -20,6 +20,15 @@ abstract interface class ReservationRepository {
     required int limit,
   });
 
+  /// 店舗の予約済みの予約のうち、終了時刻が [after] より後のもの（担当者をまたいで）を読む。
+  ///
+  /// スタッフが営業時間・休業日を保存する前に、変更にかかる予約を数えるために使う
+  /// （要件 53）。保存の一部なので、失敗は書き込みの失敗と同じく `WriteException` で投げる。
+  Future<List<Reservation>> fetchBookedReservationsEndingAfter({
+    required String storeId,
+    required DateTime after,
+  });
+
   /// 新しい予約の ID を決める（`doc().id`、技術的な決定 56）。通信はしない。
   String newReservationId({required String storeId});
 

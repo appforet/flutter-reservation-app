@@ -26,4 +26,8 @@ abstract class Reservation with _$Reservation {
     required DateTime startAt,
     required ReservationStatus status,
   }) = _Reservation;
+  const Reservation._();
+
+  /// 終了時刻（UTC）。開始時刻に所要時間を足した値（Firestore の `endAt` と同じ）。
+  DateTime get endAt => startAt.add(Duration(minutes: durationMinutes));
 }

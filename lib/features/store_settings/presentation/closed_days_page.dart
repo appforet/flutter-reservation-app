@@ -9,6 +9,7 @@ import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
+import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
 import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -62,9 +63,14 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
       ),
     );
     if (picked == null || !mounted) return;
+    // 予約済みの予約にかかるときは、追加の前に確認を出す（要件 53）。
     await ref
         .read(closedDaysEditorProvider.notifier)
-        .add(JstDate(picked.year, picked.month, picked.day));
+        .add(
+          JstDate(picked.year, picked.month, picked.day),
+          confirm: (count) async =>
+              mounted && await showSettingsImpactDialog(context, count: count),
+        );
   }
 
   @override
@@ -83,9 +89,9 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
       switch (next) {
         case AsyncError(:final error):
           unawaited(handleWriteFailure(context, ref, error));
-        case AsyncData():
+        case AsyncData(value: SettingsWriteStep.saved):
           showWriteSucceeded(context, l10n.saved);
-        case AsyncLoading():
+        case AsyncData() || AsyncLoading():
           break;
       }
     });

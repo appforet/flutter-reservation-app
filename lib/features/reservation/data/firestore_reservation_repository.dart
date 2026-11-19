@@ -44,6 +44,28 @@ class FirestoreReservationRepository implements ReservationRepository {
   }
 
   @override
+  Future<List<Reservation>> fetchBookedReservationsEndingAfter({
+    required String storeId,
+    required DateTime after,
+  }) async {
+    // 保存の一部なので、書き込みと同じく 15 秒で失敗にする（要件 59）。予約の作成では
+    // ないので、permission-denied は認証の失効にする（技術的な決定 52）。
+    final snapshot = await runFirestoreWrite(
+      () => _firestore
+          .collection('stores/$storeId/reservations')
+          // 複合インデックス（status・endAt）を使う（firestore.indexes.json）。
+          // `endAt` は、この数え上げのために持たせている（技術的な決定 47）。
+          .where('status', isEqualTo: ReservationStatus.booked.name)
+          .where('endAt', isGreaterThan: Timestamp.fromDate(after))
+          .orderBy('endAt')
+          .get(),
+    );
+    return reservationsFromFirestore([
+      for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
+    ], onInvalid: _logger.error);
+  }
+
+  @override
   String newReservationId({required String storeId}) =>
       _firestore.collection('stores/$storeId/reservations').doc().id;
 
