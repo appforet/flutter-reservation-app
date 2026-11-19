@@ -14,7 +14,7 @@ body{margin:0}
 a{color:#2A75AA}a:hover{color:#1F5E8A}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FBFDFF; color: #191C1F; font-family: 'Noto Sans JP', system-ui, sans-serif; display: flex; flex-direction: column">
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #FBFDFF; color: #191C1F; font-family: 'Noto Sans JP', system-ui, sans-serif; display: flex; flex-direction: column">
   <header style="height: 64px; display: flex; align-items: center; gap: 4px; padding: 0 4px">
     <button type="button" aria-label="メニュー選択に戻る" style="width: 48px; height: 48px; border: none; background: transparent; color: #191C1F; display: flex; align-items: center; justify-content: center; border-radius: 24px">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg>
@@ -25,43 +25,52 @@ a{color:#2A75AA}a:hover{color:#1F5E8A}
     </button>
   </header>
 
-  <main style="flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 24px; padding: 40px 16px 16px">
+  <main style="flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 24px; padding: 24px 16px 104px">
     <div style="display: flex; flex-direction: column; align-items: center; gap: 16px">
       <div style="width: 80px; height: 80px; border-radius: 40px; background: #CFF0DF; color: #2E7D5B; display: flex; align-items: center; justify-content: center">
         <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
       </div>
       <h2 style="margin: 0; font-size: 22px; font-weight: 700">予約が完了しました</h2>
     </div>
-    <dl style="margin: 0; border-radius: 16px; background: #EAF4FB; padding: 4px 16px">
-      <div style="display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid #C3CDD5">
-        <dt style="width: 56px; flex-shrink: 0; font-size: 14px; color: #42494F">メニュー</dt>
-        <dd style="margin: 0; font-size: 16px; font-weight: 700">全身整体 60分</dd>
+    <article aria-label="予約の内容" style="border-radius: 20px; background: #FFFFFF; border: 1px solid #E1EAF1; box-shadow: 0 10px 24px -16px rgba(25, 45, 70, 0.45); overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 14px; padding: 14px; background: linear-gradient(180deg, #F4F9FD, #FFFFFF)">
+        <div aria-hidden="true" style="width: 76px; height: 76px; flex-shrink: 0; border-radius: 14px; background: linear-gradient(135deg, #DDF5E8 0%, #A9DEC4 100%); color: #1E6B4A; display: flex; align-items: center; justify-content: center">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 1 1 0-3.6M12 8.5v6.5M7 10.5l5-1.6 5 1.6M9.5 21l2.5-6 2.5 6"></path></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 19px; font-weight: 700">全身整体</span>
+          <span style="align-self: flex-start; display: flex; align-items: center; gap: 4px; padding: 2px 10px 2px 8px; border-radius: 12px; background: #EAF4FB; font-size: 13px; color: #2F363C">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>60分
+          </span>
+        </div>
       </div>
-      <div style="display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid #C3CDD5">
-        <dt style="width: 56px; flex-shrink: 0; font-size: 14px; color: #42494F">日時</dt>
-        <dd style="margin: 0; font-size: 16px; font-weight: 700; line-height: 1.6">2026年11月13日（金）<br>10:00〜11:00</dd>
-      </div>
-      <div style="display: flex; gap: 16px; padding: 14px 0">
-        <dt style="width: 56px; flex-shrink: 0; font-size: 14px; color: #42494F">料金</dt>
-        <dd style="margin: 0; font-size: 16px; font-weight: 700">6,000円（税込）</dd>
-      </div>
-    </dl>
+      <dl style="margin: 0; padding: 0 16px">
+        <div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid #E6ECF0">
+          <dt style="width: 64px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; color: #42494F"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>日時</dt>
+          <dd style="margin: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 700">2026年11月13日（金）</span><span style="font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: #1F5E8A">10:00〜11:00</span></dd>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid #E6ECF0">
+          <dt style="width: 64px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; color: #42494F"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"></rect><circle cx="12" cy="12.5" r="2.5"></circle><path d="M6 9.5h.01M18 15.5h.01"></path></svg>料金</dt>
+          <dd style="margin: 0; font-size: 18px; font-weight: 700">6,000円（税込）</dd>
+        </div>
+      </dl>
+    </article>
     <div style="flex: 1"></div>
     <a href="Reservations.dc.html" style="height: 52px; border-radius: 26px; background: #2A75AA; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none; display: flex; align-items: center; justify-content: center">予約一覧を見る</a>
   </main>
 
-  <nav aria-label="メインメニュー" style="height: 80px; background: #EAF4FB; display: flex; flex-shrink: 0">
-    <a href="ReserveMenu.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #191C1F">
-      <span style="width: 64px; height: 32px; border-radius: 16px; background: #CFF0DF; display: flex; align-items: center; justify-content: center; color: #0B2117">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"></path></svg>
-      </span>
-      <span style="font-size: 12px; font-weight: 700">予約する</span>
+  <nav aria-label="メインメニュー" style="position: absolute; left: 16px; right: 16px; bottom: 20px; z-index: 2; height: 64px; padding: 4px; box-sizing: border-box; border-radius: 32px; background: rgba(251, 253, 255, 0.64); backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%); border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: 0 12px 32px -10px rgba(25, 45, 70, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.9); display: flex">
+    <a href="Home.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 28px; text-decoration: none; color: #3A4147;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M10 21v-6h4v6"></path></svg>
+      <span style="font-size: 11px; font-weight: 500">ホーム</span>
     </a>
-    <a href="Reservations.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #42494F">
-      <span style="width: 64px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
-      </span>
-      <span style="font-size: 12px; font-weight: 500">予約一覧</span>
+    <a href="ReserveMenu.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 28px; text-decoration: none; color: #1F5E8A; background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(222, 238, 250, 0.88)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.95), inset 0 -3px 8px rgba(42, 117, 170, 0.14), 0 2px 10px rgba(42, 117, 170, 0.22);">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"></path></svg>
+      <span style="font-size: 11px; font-weight: 700">予約する</span>
+    </a>
+    <a href="Reservations.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 28px; text-decoration: none; color: #3A4147;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+      <span style="font-size: 11px; font-weight: 500">予約一覧</span>
     </a>
   </nav>
 </div>
