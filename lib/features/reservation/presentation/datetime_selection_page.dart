@@ -161,7 +161,7 @@ class _WeekNavigator extends StatelessWidget {
         ),
         Expanded(
           child: Text(
-            l10n.yearMonthOf(YearMonthRange.ofDates(week.dates)),
+            l10n.yearMonthOf(week.yearMonth),
             key: DatetimeSelectionKeys.yearMonth,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
@@ -196,7 +196,7 @@ class _Table extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final grid = WeekGrid.build(week: week, availability: availability);
-    final message = !availability.hasAvailableIn(availability.period.dates)
+    final message = !availability.hasAnyAvailable
         ? (DatetimeSelectionKeys.noBookableDates, l10n.noBookableDates)
         : !grid.hasAvailable
         ? (

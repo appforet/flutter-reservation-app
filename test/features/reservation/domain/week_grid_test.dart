@@ -140,6 +140,39 @@ void main() {
       expect(grid.times, hasLength(22));
     });
 
+    test('開店時刻が 30 分の区切りに乗っていない曜日も、その日の枠の行を出して ○ にする', () {
+      // 火曜（11-17）だけ 10:15 開店。ほかの曜日は 10:00 開店。
+      final grid = _grid(
+        today: today,
+        hours: _standardHours.copyWith(
+          byWeekday: {
+            ..._standardHours.byWeekday,
+            DateTime.tuesday: const DayHours(
+              isOpen: true,
+              openTime: JstTime(10, 15),
+              closeTime: JstTime(19, 0),
+            ),
+          },
+        ),
+      );
+      const tuesday = JstDate(2026, 11, 17);
+      expect(grid.times, contains(const JstTime(10, 15)));
+      expect(grid.times, contains(const JstTime(10, 0)));
+      expect(grid.times, orderedEquals([...grid.times]..sort()));
+      expect(_markOf(grid, tuesday, const JstTime(10, 15)), SlotMark.available);
+      expect(_markOf(grid, tuesday, const JstTime(17, 45)), SlotMark.available);
+      // 火曜の 10:00 は開店前、ほかの曜日の 10:15 は枠の区切りではない。
+      expect(
+        _markOf(grid, tuesday, const JstTime(10, 0)),
+        SlotMark.notAccepting,
+      );
+      expect(
+        _markOf(grid, friday, const JstTime(10, 15)),
+        SlotMark.notAccepting,
+      );
+      expect(grid.hasAvailable, isTrue);
+    });
+
     test('期間の外の日は、営業する曜日でも行の範囲の計算に入れない', () {
       // 5 週目の 12-13（日）以降は期間の外。日曜だけ 8:00〜21:00 にしても、行は広がらない。
       final grid = _grid(
@@ -191,52 +224,6 @@ void main() {
       expect(grid.times, isNotEmpty);
       expect(grid.hasAvailable, isFalse);
       expect(_grid(today: today).hasAvailable, isTrue);
-    });
-  });
-
-  group('表の上の年月', () {
-    test('7 日が同じ月なら、その年月だけ', () {
-      expect(
-        _grid(today: today).yearMonth,
-        const YearMonthRange(
-          startYear: 2026,
-          startMonth: 11,
-          endYear: 2026,
-          endMonth: 11,
-        ),
-      );
-      expect(_grid(today: today).yearMonth.spansMonths, isFalse);
-    });
-
-    test('月をまたぐとき（2026年11月〜12月）', () {
-      // 3 週目は 11-27〜12-03。
-      final range = _grid(today: today, weekIndex: 2).yearMonth;
-      expect(
-        range,
-        const YearMonthRange(
-          startYear: 2026,
-          startMonth: 11,
-          endYear: 2026,
-          endMonth: 12,
-        ),
-      );
-      expect(range.spansMonths, isTrue);
-      expect(range.spansYears, isFalse);
-    });
-
-    test('年をまたぐとき（2026年12月〜2027年1月）', () {
-      // 今日が 12-25 なら、最初の週は 12-26〜2027-01-01。
-      final range = _grid(today: const JstDate(2026, 12, 25)).yearMonth;
-      expect(
-        range,
-        const YearMonthRange(
-          startYear: 2026,
-          startMonth: 12,
-          endYear: 2027,
-          endMonth: 1,
-        ),
-      );
-      expect(range.spansYears, isTrue);
     });
   });
 }

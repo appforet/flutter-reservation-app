@@ -63,6 +63,15 @@ void main() {
       // 技術的な決定 48 の例: 日本時間 2026-11-12 10:00 は 1794445200 秒。
       expect(instant.millisecondsSinceEpoch ~/ 1000, 1794445200);
     });
+
+    test('at() は普通の UTC の DateTime を返し、どちら側から比べても等しい', () {
+      final instant = const JstDate(2026, 11, 12).at(const JstTime(10, 0));
+      final plain = DateTime.utc(2026, 11, 12, 1);
+      expect(instant == plain, isTrue);
+      expect(plain == instant, isTrue);
+      expect({plain}.contains(instant), isTrue);
+      expect({instant}.contains(plain), isTrue);
+    });
   });
 
   group('JstTime', () {

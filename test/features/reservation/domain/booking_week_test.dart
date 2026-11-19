@@ -74,4 +74,57 @@ void main() {
       );
     });
   });
+
+  group('表の上の年月', () {
+    test('7 日が同じ月なら、その年月だけ', () {
+      final range = BookingWeek.first(
+        BookingPeriod.from(const JstDate(2026, 11, 12)),
+      ).yearMonth;
+      expect(
+        range,
+        const YearMonthRange(
+          startYear: 2026,
+          startMonth: 11,
+          endYear: 2026,
+          endMonth: 11,
+        ),
+      );
+      expect(range.spansMonths, isFalse);
+    });
+
+    test('月をまたぐとき（2026年11月〜12月）', () {
+      // 今日が 11-12 なら、3 週目は 11-27〜12-03。
+      final range = BookingWeek.first(
+        BookingPeriod.from(const JstDate(2026, 11, 12)),
+      ).next.next.yearMonth;
+      expect(
+        range,
+        const YearMonthRange(
+          startYear: 2026,
+          startMonth: 11,
+          endYear: 2026,
+          endMonth: 12,
+        ),
+      );
+      expect(range.spansMonths, isTrue);
+      expect(range.spansYears, isFalse);
+    });
+
+    test('年をまたぐとき（2026年12月〜2027年1月）', () {
+      // 今日が 12-25 なら、最初の週は 12-26〜2027-01-01。
+      final range = BookingWeek.first(
+        BookingPeriod.from(const JstDate(2026, 12, 25)),
+      ).yearMonth;
+      expect(
+        range,
+        const YearMonthRange(
+          startYear: 2026,
+          startMonth: 12,
+          endYear: 2027,
+          endMonth: 1,
+        ),
+      );
+      expect(range.spansYears, isTrue);
+    });
+  });
 }

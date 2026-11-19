@@ -1,11 +1,12 @@
 import 'package:freezed_annotation/freezed_annotation.dart' show immutable;
-import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 /// 日本時間（Asia/Tokyo）。表示も判定も、すべてこのタイムゾーンで行う（要件 19）。
 ///
 /// 端末のタイムゾーンには依存しない。初めて使うときに `timezone` パッケージの
 /// データを読み込む（トップレベルの変数は、初めて読まれたときに初期化される）。
+/// 日本には夏時間がないので、読み込むのは前後 10 年分の小さいデータでよい。
 final tz.Location _tokyo = () {
   tz_data.initializeTimeZones();
   return tz.getLocation('Asia/Tokyo');
@@ -57,14 +58,20 @@ class JstDate implements Comparable<JstDate> {
       other._utcMidnight.difference(_utcMidnight).inDays;
 
   /// 日本時間のこの日の [time] の時刻（UTC の `DateTime`）。
-  DateTime at(JstTime time) => tz.TZDateTime(
-    _tokyo,
-    year,
-    month,
-    day,
-    time.hour,
-    time.minute,
-  ).toUtc();
+  ///
+  /// `tz.TZDateTime` のまま返すと、普通の `DateTime` との `==` が比べる向きで
+  /// 変わるので、普通の UTC の `DateTime` にして返す。
+  DateTime at(JstTime time) => DateTime.fromMillisecondsSinceEpoch(
+    tz.TZDateTime(
+      _tokyo,
+      year,
+      month,
+      day,
+      time.hour,
+      time.minute,
+    ).millisecondsSinceEpoch,
+    isUtc: true,
+  );
 
   /// `yyyy-MM-dd` の形の文字列。
   String toIsoString() => '${_pad(year, 4)}-${_pad(month, 2)}-${_pad(day, 2)}';

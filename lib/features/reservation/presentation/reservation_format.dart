@@ -1,5 +1,5 @@
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/reservation/domain/week_grid.dart';
+import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約の画面で使う、日付・時刻・年月の表示の形。文言は ARB から作る。

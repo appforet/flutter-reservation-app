@@ -74,15 +74,7 @@ class SlotAvailability {
   List<JstTime> slotTimesOf(JstDate date) {
     final dayHours = acceptingHoursOf(date);
     if (dayHours == null) return const [];
-    final close = dayHours.closeTime.minutesSinceMidnight;
-    return [
-      for (
-        var minutes = dayHours.openTime.minutesSinceMidnight;
-        minutes < close;
-        minutes += slotMinutes
-      )
-        JstTime.fromMinutes(minutes),
-    ];
+    return slotStartsBetween(dayHours.openTime, dayHours.closeTime);
   }
 
   /// [dates] の中に空き枠が 1 つでもあるか。
@@ -91,6 +83,11 @@ class SlotAvailability {
       date,
     ).any((time) => markAt(date, time) == SlotMark.available),
   );
+
+  /// 予約できる期間のどこかに空き枠が 1 つでもあるか。
+  ///
+  /// 期間の全部の枠を調べるので、一度だけ計算して覚えておく。
+  late final bool hasAnyAvailable = hasAvailableIn(period.dates);
 
   /// 予約できる期間の全部の空き枠の開始時刻を、早い順に返す。
   List<DateTime> allAvailableSlots() => [
@@ -109,6 +106,19 @@ class SlotAvailability {
     return result;
   }
 }
+
+/// [open] から [close] の前までの、30 分おきの時刻（予約枠の開始時刻の並び）。
+///
+/// 予約枠の並び（[SlotAvailability.slotTimesOf]）と、日時選択の表の行
+/// （`WeekGrid`）は、どちらもこの関数で作る。
+List<JstTime> slotStartsBetween(JstTime open, JstTime close) => [
+  for (
+    var minutes = open.minutesSinceMidnight;
+    minutes < close.minutesSinceMidnight;
+    minutes += slotMinutes
+  )
+    JstTime.fromMinutes(minutes),
+];
 
 /// 空き枠の計算（テスト方針 1）。入力は営業時間、休業日、担当者 1 人分の占有の
 /// 記録、メニューの所要時間、現在時刻で、出力は空き枠の開始時刻の一覧である。
