@@ -22,9 +22,11 @@ Stream<List<Menu>> publishedMenus(Ref ref) => ref
     .watch(menuRepositoryProvider)
     .watchPublishedMenus(storeId: ref.watch(storeIdProvider));
 
-/// 日時選択を開いた時点の、予約できる期間（翌日〜今日の 30 日後）。
+/// 予約できる期間（翌日〜今日の 30 日後）。
 ///
-/// 日時選択が開いている間は同じ値を使い、閉じると捨てる。
+/// 日時選択が開いている間は同じ値を使い、閉じると捨てる。開いたまま日本時間の
+/// 日付が変わったときは、日時選択の画面がこれを読み直させる
+/// （当日になった日を予約できるままにしない）。
 @riverpod
 BookingPeriod bookingPeriod(Ref ref) =>
     BookingPeriod.at(ref.watch(clockProvider).now());
@@ -94,7 +96,12 @@ AsyncValue<SlotAvailability> slotAvailability(Ref ref, int durationMinutes) {
       return AsyncError(value.error!, value.stackTrace ?? StackTrace.empty);
     }
   }
-  if (all.any((value) => !value.hasValue || value.hasError)) {
+  // 読み直している間（担当者が替わって、占有の記録を読み直しているときなど）は、
+  // 前の値を組み合わせて表を作らず、読み込み中にする。Stream から次の値が
+  // 届いただけ（リアルタイムの更新）のときは、読み込み中にはならない。
+  if (all.any(
+    (value) => value.isLoading || !value.hasValue || value.hasError,
+  )) {
     return const AsyncLoading();
   }
   return AsyncData(

@@ -49,13 +49,35 @@ class MenuSelectionPage extends ConsumerWidget {
   }
 }
 
-class _MenuList extends ConsumerWidget {
+class _MenuList extends ConsumerStatefulWidget {
   const _MenuList({required this.menus});
 
   final List<Menu> menus;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MenuList> createState() => _MenuListState();
+}
+
+class _MenuListState extends ConsumerState<_MenuList> {
+  /// 日時選択を開いている間は `true`。二度押しで画面を 2 枚積まないため。
+  bool _opening = false;
+
+  Future<void> _open(Menu menu) async {
+    if (_opening) return;
+    _opening = true;
+    ref.read(reservationFlowProvider.notifier).selectMenu(menu);
+    try {
+      // 積み重ねて開き、日時選択の「戻る」でメニュー選択に戻れるようにする。
+      // 戻ってくるまで（push の Future が終わるまで）、次の操作を受け付けない。
+      await context.push(AppRoutes.reserveDatetime);
+    } finally {
+      if (mounted) _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final menus = widget.menus;
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     return ListView(
@@ -81,11 +103,7 @@ class _MenuList extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: _MenuCard(
               menu: menu,
-              onTap: () {
-                ref.read(reservationFlowProvider.notifier).selectMenu(menu);
-                // 積み重ねて開き、日時選択の「戻る」でメニュー選択に戻れるようにする。
-                unawaited(context.push(AppRoutes.reserveDatetime));
-              },
+              onTap: () => unawaited(_open(menu)),
             ),
           ),
       ],

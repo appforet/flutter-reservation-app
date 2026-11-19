@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/reservation/domain/staff_member.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
@@ -15,6 +17,7 @@ import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
+import '../../../support/recording_logger.dart';
 
 const _customer = AuthUser(uid: 'c1', isAnonymous: true, displayName: 'ゲスト');
 
@@ -186,6 +189,22 @@ void main() {
 
       expect(app.urlOpener.opened, [Uri.parse('tel:0000000000')]);
     });
+
+    testWidgets('電話をかけられなかったとき（開けるアプリがない・失敗）は、記録して画面はそのまま', (
+      tester,
+    ) async {
+      final app = await _openDatetime(tester);
+      final logger = app.container.read(appLoggerProvider) as RecordingLogger;
+
+      app.urlOpener.result = false;
+      await app.tap(DatetimeSelectionKeys.phoneLink);
+      app.urlOpener.error = Exception('no handler');
+      await app.tap(DatetimeSelectionKeys.phoneLink);
+
+      expect(tester.takeException(), isNull);
+      expect(logger.errors, hasLength(2));
+      expect(app.location, '/reserve/datetime');
+    });
   });
 
   group('ます目', () {
@@ -280,6 +299,58 @@ void main() {
     });
   });
 
+  testWidgets('○ をすばやく 2 回押しても、内容の確認は 1 枚だけ開く', (tester) async {
+    final app = await _openDatetime(tester);
+
+    await tester.tap(_cell(_friday, _ten));
+    await tester.tap(_cell(_friday, const JstTime(11, 0)));
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/reserve/confirm');
+    expect(
+      app.container.read(reservationFlowProvider).startAt,
+      _friday.at(_ten),
+    );
+    await _back(tester);
+    expect(app.location, '/reserve/datetime');
+  });
+
+  testWidgets('メニューのカードをすばやく 2 回押しても、日時選択は 1 枚だけ開く', (tester) async {
+    final app = await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _customer),
+    );
+    await app.open('/reserve');
+
+    await tester.tap(find.byKey(MenuSelectionKeys.card('zenshin-60')));
+    await tester.tap(find.byKey(MenuSelectionKeys.card('zenshin-60')));
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/reserve/datetime');
+    await _back(tester);
+    expect(app.location, '/reserve');
+  });
+
+  testWidgets('開いている間に日付が変わると、予約できる期間を求め直す（当日の列を ○ のまま残さない）', (
+    tester,
+  ) async {
+    // 日本時間 2026-11-12 23:50。表は 13 日〜19 日。
+    final app = await _openDatetime(
+      tester,
+      now: DateTime.utc(2026, 11, 12, 14, 50),
+    );
+    expect(_header(_friday), findsOneWidget);
+
+    // 日本時間 11-13 0:00 を過ぎた。13 日は当日なので、表は 14 日からになる。
+    app.clock.current = DateTime.utc(2026, 11, 12, 15, 0, 1);
+    await tester.pump(const Duration(minutes: 10));
+    await tester.pumpAndSettle();
+
+    expect(_header(_friday), findsNothing);
+    expect(_header(_saturday), findsOneWidget);
+    expect(_cell(_friday, _ten), findsNothing);
+  });
+
   group('空きがないとき', () {
     testWidgets('その 7 日に ○ がないとき、表を出したまま「この週は空きがありません」', (tester) async {
       final availability = FakeAvailabilityRepository();
@@ -362,6 +433,29 @@ void main() {
       expect(find.text('読み込めませんでした'), findsNothing);
       expect(find.byType(WeekTable), findsOneWidget);
       expect(storeSettings.businessHours.listenCount, 2);
+    });
+
+    testWidgets('担当者が替わったら、新しい担当者の占有の記録が届くまで読み込み中にする（前の担当者の記録で ○ を出さない）', (
+      tester,
+    ) async {
+      final availability = FakeAvailabilityRepository();
+      await _openDatetime(tester, availability: availability);
+      expect(find.byType(WeekTable), findsOneWidget);
+
+      availability.occupied.hold = true;
+      availability.staff.emit(
+        const StaffMember(id: 'fukuincho', displayName: '副院長'),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
+      expect(find.byType(WeekTable), findsNothing);
+      expect(availability.watchedStaffMemberIds, ['incho', 'fukuincho']);
+
+      availability.occupied.release();
+      await tester.pumpAndSettle();
+      expect(find.byType(WeekTable), findsOneWidget);
     });
 
     testWidgets('週を切り替えても読み直さない', (tester) async {

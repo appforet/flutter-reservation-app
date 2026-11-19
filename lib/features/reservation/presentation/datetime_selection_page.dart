@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -10,6 +12,7 @@ import 'package:reservation_app/core/url/url_opener.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/week_grid.dart';
@@ -49,7 +52,52 @@ class DatetimeSelectionPage extends ConsumerStatefulWidget {
 }
 
 class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage> {
-  BookingWeek? _week;
+  /// 表に出している週の最初の日。`null` なら、まだ決めていない。
+  ///
+  /// 週（[BookingWeek]）そのものではなく日付で持つ。開いたまま日付が変わって
+  /// 予約できる期間が求め直されたときに、新しい期間で週を決め直すため。
+  JstDate? _weekStart;
+
+  /// 内容の確認を開いている間は `true`。二度押しで画面を 2 枚積まないため。
+  bool _opening = false;
+
+  /// 日本時間の次の日の 0:00 に、予約できる期間を求め直させるタイマー。
+  Timer? _dayChange;
+
+  /// [_dayChange] を、どの期間のために仕掛けたか。
+  BookingPeriod? _dayChangeFor;
+
+  /// 開いたまま日付が変わったら、予約できる期間を求め直す（要件 18。当日になった
+  /// 日を ○ のまま残さない）。タイマーは画面が持ち、画面を閉じたら止める。
+  void _watchDayChange(BookingPeriod period) {
+    if (_dayChangeFor == period) return;
+    _dayChange?.cancel();
+    _dayChangeFor = period;
+    final now = ref.read(clockProvider).now();
+    final nextDay = period.today.addDays(1).at(const JstTime(0, 0));
+    _dayChange = Timer(
+      nextDay.difference(now),
+      () => ref.invalidate(bookingPeriodProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _dayChange?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _select(JstDate date, JstTime time) async {
+    if (_opening) return;
+    _opening = true;
+    ref.read(reservationFlowProvider.notifier).selectStartAt(date.at(time));
+    try {
+      // 戻ってくるまで（push の Future が終わるまで）、次の操作を受け付けない。
+      await context.push(AppRoutes.reserveConfirm);
+    } finally {
+      if (mounted) _opening = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,9 +105,11 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage> {
     final draft = ref.watch(reservationFlowProvider);
     final menu = draft.menu;
     final period = ref.watch(bookingPeriodProvider);
-    final week = _week ??= BookingWeek.containing(
+    _watchDayChange(period);
+    final week = BookingWeek.containing(
       period,
-      widget.initialDate ??
+      _weekStart ??=
+          widget.initialDate ??
           switch (draft.startAt) {
             final startAt? => JstDate.fromInstant(startAt),
             null => period.first,
@@ -82,7 +132,9 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage> {
                 child: _Body(
                   menu: menu,
                   week: week,
-                  onWeekChanged: (week) => setState(() => _week = week),
+                  onWeekChanged: (week) =>
+                      setState(() => _weekStart = week.dates.first),
+                  onSelect: (date, time) => unawaited(_select(date, time)),
                 ),
               ),
             ),
@@ -97,11 +149,13 @@ class _Body extends ConsumerWidget {
     required this.menu,
     required this.week,
     required this.onWeekChanged,
+    required this.onSelect,
   });
 
   final Menu menu;
   final BookingWeek week;
   final ValueChanged<BookingWeek> onWeekChanged;
+  final void Function(JstDate date, JstTime time) onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,12 +172,7 @@ class _Body extends ConsumerWidget {
             data: (availability) => _Table(
               week: week,
               availability: availability,
-              onSelect: (date, time) {
-                ref
-                    .read(reservationFlowProvider.notifier)
-                    .selectStartAt(date.at(time));
-                unawaited(context.push(AppRoutes.reserveConfirm));
-              },
+              onSelect: onSelect,
             ),
           ),
         ),
@@ -287,6 +336,24 @@ class _Legend extends StatelessWidget {
   }
 }
 
+/// 電話をかける。開けるアプリがない（タブレット・シミュレータなど）ときや
+/// 失敗したときは、記録だけをして画面はそのままにする（案内の文言は仕様にない）。
+Future<void> _call(WidgetRef ref, String phoneNumber) async {
+  final logger = ref.read(appLoggerProvider);
+  final uri = telUri(phoneNumber);
+  try {
+    if (!await ref.read(urlOpenerProvider).open(uri)) {
+      logger.error('電話をかけるアプリを開けませんでした: $uri');
+    }
+  } on Object catch (error, stackTrace) {
+    logger.error(
+      '電話をかけるアプリを開けませんでした: $uri',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+}
+
 /// 案内「当日のご予約は、お電話でお問い合わせください」と、電話番号のリンク（#33 要件 37）。
 class _SameDayNotice extends ConsumerWidget {
   const _SameDayNotice();
@@ -308,9 +375,7 @@ class _SameDayNotice extends ConsumerWidget {
           link: true,
           child: InkWell(
             key: DatetimeSelectionKeys.phoneLink,
-            onTap: () => unawaited(
-              ref.read(urlOpenerProvider).open(telUri(phoneNumber)),
-            ),
+            onTap: () => unawaited(_call(ref, phoneNumber)),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(

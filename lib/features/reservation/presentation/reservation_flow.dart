@@ -27,11 +27,14 @@ class ReservationFlow extends _$ReservationFlow {
   @override
   ReservationDraft build() => const ReservationDraft();
 
-  /// メニューを選ぶ。別のメニューにしたときは、選んでいた日時を外す。
+  /// メニューを選ぶ。別のメニュー（ID の違うもの）にしたときは、選んでいた日時を外す。
+  ///
+  /// 同じかどうかは ID で決める。選んでいる間にスタッフが料金などを変えても、
+  /// 同じメニューを選び直せば日時は残る（要件 28）。
   void selectMenu(Menu menu) {
     state = ReservationDraft(
       menu: menu,
-      startAt: state.menu == menu ? state.startAt : null,
+      startAt: state.menu?.id == menu.id ? state.startAt : null,
     );
   }
 
