@@ -471,6 +471,76 @@ void main() {
     });
   });
 
+  group('処理中にタブで離れて、別のメニュー・日時を選び直したとき', () {
+    /// メニュー X（60 分・10:00）で確定を押し、処理中に「予約する」タブから
+    /// メニュー Y（90 分・11:00）を選び直して、内容の確認を開く。
+    Future<AppHarness> reselect(
+      WidgetTester tester,
+      FakeReservationRepository reservations,
+    ) async {
+      final app = await _openConfirm(tester, reservations: reservations);
+      await tester.tap(find.byKey(ReservationConfirmKeys.confirmButton));
+      await tester.pump();
+      await app.tap(AppTabKeys.customerReserve);
+      await app.tap(MenuSelectionKeys.card('zenshin-90'));
+      // 進行表示が出ていると pumpAndSettle が 15 秒のタイムアウトまで時間を
+      // 進めてしまうので、画面の切り替えの動きの分だけ待つ。
+      final cell = find.byKey(
+        WeekTableKeys.cell(_friday, const JstTime(11, 0)),
+      );
+      await tester.ensureVisible(cell);
+      await tester.tap(cell);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(app.location, '/reserve/confirm');
+      return app;
+    }
+
+    testWidgets('新しい内容の確認は、前の流れの処理中の表示にならない', (tester) async {
+      final reservations = FakeReservationRepository()
+        ..createGate = Completer<void>();
+      await reselect(tester, reservations);
+
+      expect(_confirmEnabled(tester), isTrue);
+      expect(find.byKey(ReservationConfirmKeys.progress), findsNothing);
+      reservations.createGate!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('前の流れの確定が失敗しても、新しい内容の確認には案内も移動も出ない', (tester) async {
+      final reservations = FakeReservationRepository()
+        ..createGate = Completer<void>()
+        ..nextCreateError = const SlotConflictException();
+      final app = await reselect(tester, reservations);
+
+      reservations.createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/reserve/confirm');
+      expect(find.byType(SnackBar), findsNothing);
+      expect(_text(tester, ReservationSummaryKeys.timeRange), '11:00〜12:30');
+
+      // 新しい選択は、ふつうに確定できる。
+      await _confirm(app);
+      expect(app.location, '/reserve/complete');
+      expect(_text(tester, ReservationSummaryKeys.menuName), seedMenus[1].name);
+    });
+
+    testWidgets('前の流れの確定が成功しても、新しい内容の確認は完了にならない', (tester) async {
+      final reservations = FakeReservationRepository()
+        ..createGate = Completer<void>();
+      final app = await reselect(tester, reservations);
+
+      reservations.createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(reservations.created, hasLength(1));
+      expect(app.location, '/reserve/confirm');
+      expect(app.container.read(reservationFlowProvider).completed, isFalse);
+      expect(_confirmEnabled(tester), isTrue);
+    });
+  });
+
   testWidgets('15 秒のタイムアウトのあとに予約ができていても、もう一度押したときに 2 件にならない', (
     tester,
   ) async {

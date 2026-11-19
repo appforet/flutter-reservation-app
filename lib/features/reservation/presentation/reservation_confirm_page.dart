@@ -36,20 +36,27 @@ class ReservationConfirmPage extends ConsumerWidget {
     final draft = ref.watch(reservationFlowProvider);
     final menu = draft.menu;
     final startAt = draft.startAt;
-    final busy = ref.watch(reservationConfirmControllerProvider).isLoading;
+    // 確定の処理は、選んだメニューと日時ごとに分かれている。今の選択の結果にだけ
+    // 反応し、前の流れ（処理中にタブで離れたものなど）の結果は受け取らない。
+    final controller = menu == null || startAt == null
+        ? null
+        : reservationConfirmControllerProvider(menu.id, startAt);
+    final busy = controller != null && ref.watch(controller).isLoading;
 
-    ref.listen(reservationConfirmControllerProvider, (previous, next) {
-      switch (next) {
-        case AsyncData() when previous?.isLoading ?? false:
-          // 完了画面は、メニュー選択の上に置き換えて開く。完了画面の「戻る」は
-          // メニュー選択に戻り、内容の確認には戻らない（要件 28）。
-          context.go(AppRoutes.reserveComplete);
-        case AsyncError(:final error, isLoading: false):
-          unawaited(_onFailed(context, ref, error));
-        default:
-          break;
-      }
-    });
+    if (controller != null) {
+      ref.listen(controller, (previous, next) {
+        switch (next) {
+          case AsyncData() when previous?.isLoading ?? false:
+            // 完了画面は、メニュー選択の上に置き換えて開く。完了画面の「戻る」は
+            // メニュー選択に戻り、内容の確認には戻らない（要件 28）。
+            context.go(AppRoutes.reserveComplete);
+          case AsyncError(:final error, isLoading: false):
+            unawaited(_onFailed(context, ref, error));
+          default:
+            break;
+        }
+      });
+    }
 
     // 処理中は「戻る」で閉じない（閉じても処理は続くが、結果が見えなくなる）。
     return PopScope(
@@ -64,7 +71,7 @@ class ReservationConfirmPage extends ConsumerWidget {
           children: [
             const ReservationSteps(current: ReservationStep.confirm),
             // 日時まで選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
-            if (menu != null && startAt != null) ...[
+            if (menu != null && startAt != null && controller != null) ...[
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -88,11 +95,8 @@ class ReservationConfirmPage extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: _ConfirmButton(
                   busy: busy,
-                  onPressed: () => unawaited(
-                    ref
-                        .read(reservationConfirmControllerProvider.notifier)
-                        .confirm(),
-                  ),
+                  onPressed: () =>
+                      unawaited(ref.read(controller.notifier).confirm()),
                 ),
               ),
             ],

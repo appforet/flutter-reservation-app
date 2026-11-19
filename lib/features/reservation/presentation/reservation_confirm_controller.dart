@@ -28,26 +28,33 @@ part 'reservation_confirm_controller.g.dart';
 /// [WriteException]（書き込みの失敗）のどちらか。成功すると、予約の流れを
 /// 完了にする（完了画面への移動は画面が行う）。
 ///
+/// 選んだメニュー（[menuId]）と日時（[startAt]）ごとに状態を分ける。前の流れの
+/// 確定の結果が、あとで選び直した内容の確認の画面に届かないようにするため。
+///
 /// 画面を閉じても破棄しない（keepAlive）。処理中に「予約する」タブなどで画面を
 /// 離れても、成功したら予約の流れを完了にし、失敗したら記録する。
 @Riverpod(keepAlive: true)
 class ReservationConfirmController extends _$ReservationConfirmController {
-  /// 確定しようとしている予約の ID と、その予約の内容。
+  /// 確定しようとしている予約の ID。
   ///
-  /// 失敗（15 秒のタイムアウトなど）のあとに同じ内容でもう一度確定するときは、
-  /// 同じ ID で送り直す。前の確定があとから成立していても、予約は 2 件にならない。
-  ({String id, String menuId, DateTime startAt})? _pending;
+  /// 失敗（15 秒のタイムアウトなど）のあとにもう一度確定するときは、同じ ID で
+  /// 送り直す。前の確定があとから成立していても、予約は 2 件にならない。
+  String? _pendingId;
 
   @override
-  FutureOr<void> build() {}
+  FutureOr<void> build(String menuId, DateTime startAt) {}
 
   /// 選んだメニューと日時で予約を作る。処理中に呼んでも何もしない（要件 30）。
   Future<void> confirm() async {
     if (state.isLoading) return;
     final draft = ref.read(reservationFlowProvider);
     final menu = draft.menu;
-    final startAt = draft.startAt;
-    if (menu == null || startAt == null || draft.completed) return;
+    if (menu == null ||
+        menu.id != menuId ||
+        draft.startAt != startAt ||
+        draft.completed) {
+      return;
+    }
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
       try {
@@ -70,7 +77,7 @@ class ReservationConfirmController extends _$ReservationConfirmController {
           .read(appLoggerProvider)
           .error('予約を確定できませんでした', error: error, stackTrace: stackTrace);
     } else {
-      _pending = null;
+      _pendingId = null;
       // 処理中に「予約する」タブで流れをやり直していたら、新しい流れは完了にしない。
       final current = ref.read(reservationFlowProvider);
       if (current.menu?.id == menu.id && current.startAt == startAt) {
@@ -90,14 +97,9 @@ class ReservationConfirmController extends _$ReservationConfirmController {
     final user = ref.read(authRepositoryProvider).currentUser;
     if (user == null) throw const WriteSessionExpiredException();
     final repository = ref.read(reservationRepositoryProvider);
-    final pending = _pending;
-    final reservationId =
-        pending != null &&
-            pending.menuId == menu.id &&
-            pending.startAt == startAt
-        ? pending.id
-        : repository.newReservationId(storeId: storeId);
-    _pending = (id: reservationId, menuId: menu.id, startAt: startAt);
+    final reservationId = _pendingId ??= repository.newReservationId(
+      storeId: storeId,
+    );
 
     // 互いに関係しない読み込みなので、同時に読む。
     final results = await Future.wait<Object?>([
