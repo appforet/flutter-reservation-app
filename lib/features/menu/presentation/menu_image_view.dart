@@ -29,58 +29,72 @@ class MenuImageView extends StatelessWidget {
 
   final MenuImage image;
 
-  /// 表示したい幅。`null` のときは、親が許す幅いっぱいに広げる（親が幅を決めない
-  /// ときは [defaultWidth]）。
+  /// 表示したい幅。親が狭いときは、親の幅に収める。親が幅を強制して広げる場所
+  /// （`AlertDialog` の `content` など）では、その幅で表示する。
   ///
-  /// どちらの場合も、親が許す大きさに収まるよう縦横の比を保ったまま縮める。
+  /// `null` のときは、親が許す幅いっぱいに広げる（親が幅を決めないときは
+  /// [defaultWidth]）。高さだけが決まる場所では、縦横の比を保って高さに収める。
+  /// ただし、この大きさの判定には `LayoutBuilder` を使うので、`null` のときは
+  /// 中身の大きさを先に問い合わせる部品（`AlertDialog`・`IntrinsicHeight`・`Table`
+  /// など）の中には置けない。そうした場所では必ず幅を渡す。
   final double? width;
 
   final BorderRadius borderRadius;
 
   @override
   Widget build(BuildContext context) {
+    final width = this.width;
+    if (width != null) {
+      // LayoutBuilder を使わないので、ダイアログなどの中にも置ける。
+      return SizedBox(
+        width: width,
+        child: AspectRatio(
+          aspectRatio: aspectRatio,
+          child: _image(context, width),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size = _resolveSize(constraints);
-        // 表示する大きさに合わせて読み込み、1600×1200 のまま何枚もメモリに持たない。
-        final cacheWidth = math.max(
-          1,
-          (size.width * MediaQuery.devicePixelRatioOf(context)).round(),
-        );
+        final size = _sizeToFill(constraints);
         return SizedBox.fromSize(
           size: size,
-          child: ClipRRect(
-            borderRadius: borderRadius,
-            child: Image.asset(
-              image.assetPath,
-              fit: BoxFit.cover,
-              cacheWidth: cacheWidth,
-              excludeFromSemantics: true,
-              // 同梱の画像なので通常は失敗しないが、万一のときも画面を壊さない。
-              errorBuilder: (context, error, stackTrace) => ColoredBox(
-                key: errorKey,
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              ),
-            ),
-          ),
+          child: _image(context, size.width),
         );
       },
     );
   }
 
-  Size _resolveSize(BoxConstraints constraints) {
-    var resolvedWidth =
-        width ??
-        (constraints.hasBoundedWidth ? constraints.maxWidth : defaultWidth);
-    resolvedWidth = math.min(resolvedWidth, constraints.maxWidth);
-    if (constraints.hasBoundedHeight) {
-      resolvedWidth = math.min(
-        resolvedWidth,
-        constraints.maxHeight * aspectRatio,
-      );
-    }
-    return constraints.constrain(
-      Size(resolvedWidth, resolvedWidth / aspectRatio),
+  Widget _image(BuildContext context, double displayWidth) {
+    // 表示する大きさに合わせて読み込み、1600×1200 のまま何枚もメモリに持たない。
+    final cacheWidth = math.max(
+      1,
+      (displayWidth * MediaQuery.devicePixelRatioOf(context)).round(),
     );
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: Image.asset(
+        image.assetPath,
+        fit: BoxFit.cover,
+        cacheWidth: cacheWidth,
+        excludeFromSemantics: true,
+        // 同梱の画像なので通常は失敗しないが、万一のときも画面を壊さない。
+        errorBuilder: (context, error, stackTrace) => ColoredBox(
+          key: errorKey,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        ),
+      ),
+    );
+  }
+
+  /// [width] を渡さないときの大きさ。
+  static Size _sizeToFill(BoxConstraints constraints) {
+    var width = constraints.hasBoundedWidth
+        ? constraints.maxWidth
+        : defaultWidth;
+    if (constraints.hasBoundedHeight) {
+      width = math.min(width, constraints.maxHeight * aspectRatio);
+    }
+    return constraints.constrain(Size(width, width / aspectRatio));
   }
 }

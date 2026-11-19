@@ -123,6 +123,27 @@ void main() {
     expect(viewSize(tester), const Size(200, 150));
   });
 
+  testWidgets(
+    'width を渡せば、中身の大きさを先に問い合わせる AlertDialog の中にも置ける',
+    (tester) async {
+      await pumpAndLoad(
+        tester,
+        const AlertDialog(
+          content: MenuImageView(image: MenuImage.legs, width: 160),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      // AlertDialog は中身をダイアログの幅まで引き伸ばすので、幅は 160 にならない。
+      // 縦横の比が保たれていることを確かめる。
+      final size = viewSize(tester);
+      expect(
+        size.width / size.height,
+        closeTo(MenuImageView.aspectRatio, 1e-9),
+      );
+    },
+  );
+
   testWidgets('画面の読み上げでは、画像を飾りとして扱い、画像の要素を作らない', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpImage(tester, MenuImage.legs);
