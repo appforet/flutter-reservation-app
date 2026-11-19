@@ -15,7 +15,7 @@ class MenuImageView extends StatelessWidget {
     super.key,
   });
 
-  /// 画像の縦横の比（横 / 縦）。同梱の画像は 800×600。
+  /// 画像の縦横の比（横 / 縦）。同梱の画像は 1600×1200。
   static const double aspectRatio = 4 / 3;
 
   /// 画像を読み込めなかったときに代わりに出す表示の key（テスト用）。

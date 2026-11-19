@@ -5,17 +5,26 @@
 
 | ファイル | `imageKey` | 内容 |
 | --- | --- | --- |
-| `full_body.png` | `full_body` | 全身 |
-| `shoulder_neck.png` | `shoulder_neck` | 肩と首 |
-| `lower_back.png` | `lower_back` | 腰 |
-| `legs.png` | `legs` | 足 |
-| `stretch.png` | `stretch` | ストレッチ |
-| `default.png` | （なし） | 既定の画像。`imageKey` がない、またはアプリが知らない値のメニューに出す |
+| `full_body.webp` | `full_body` | 全身 |
+| `shoulder_neck.webp` | `shoulder_neck` | 肩と首 |
+| `lower_back.webp` | `lower_back` | 腰 |
+| `legs.webp` | `legs` | 足 |
+| `stretch.webp` | `stretch` | ストレッチ |
+| `default.webp` | （なし） | 既定の画像。`imageKey` がない、またはアプリが知らない値のメニューに出す |
 
 ## 出どころとライセンス
 
-すべて、このリポジトリの [tool/images/generate_menu_images.py](../../../tool/images/generate_menu_images.py) で一から描いたものです。
-写真や外部の素材は使っていません。ライセンスはリポジトリ全体と同じ（[LICENSE](../../../LICENSE)）です。
+すべて、このリポジトリの作者が Google Gemini の画像生成（Nano Banana）で作ったイラストです。
+写真や、ほかの人の素材は使っていません。生成した画像の利用は、Google の生成 AI の利用規約に従います。
 
-描き直すときは、スクリプトを直して `python3 tool/images/generate_menu_images.py` を実行します（Pillow が必要）。
+## 形式と大きさ
+
+- 1600×1200（横 4: 縦 3）の WebP（品質 82）。6 枚とも同じ大きさにそろえる。
+- 生成した元の画像（2400×1792 の JPEG）は、中央を基準に 4:3 に切り取ってから、比率を変えずに縮めた。
+
+```sh
+magick 元の画像.jpeg -gravity center -crop 2388x1791+0+0 +repage -resize 1600x1200 -strip \
+  -quality 82 -define webp:method=6 full_body.webp
+```
+
 ファイルを足したり名前を変えたりしたときは、`pubspec.yaml` の `flutter: assets:` と `MenuImage` も直します。

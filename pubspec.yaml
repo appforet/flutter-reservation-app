@@ -40,9 +40,9 @@ flutter:
   assets:
     # メニューの画像（同梱の 5 種類と既定の 1 枚）。対応は lib/features/menu/domain/menu_image.dart
     # （フォルダごと登録すると README.md も同梱されるので、1 枚ずつ書く）
-    - assets/images/menu/full_body.png
-    - assets/images/menu/shoulder_neck.png
-    - assets/images/menu/lower_back.png
-    - assets/images/menu/legs.png
-    - assets/images/menu/stretch.png
-    - assets/images/menu/default.png
+    - assets/images/menu/full_body.webp
+    - assets/images/menu/shoulder_neck.webp
+    - assets/images/menu/lower_back.webp
+    - assets/images/menu/legs.webp
+    - assets/images/menu/stretch.webp
+    - assets/images/menu/default.webp

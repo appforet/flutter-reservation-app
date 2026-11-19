@@ -6,23 +6,26 @@
 /// 変えない。
 enum MenuImage {
   /// 全身
-  fullBody(imageKey: 'full_body', assetPath: '$_dir/full_body.png'),
+  fullBody(imageKey: 'full_body', assetPath: '$_dir/full_body.webp'),
 
   /// 肩と首
-  shoulderNeck(imageKey: 'shoulder_neck', assetPath: '$_dir/shoulder_neck.png'),
+  shoulderNeck(
+    imageKey: 'shoulder_neck',
+    assetPath: '$_dir/shoulder_neck.webp',
+  ),
 
   /// 腰
-  lowerBack(imageKey: 'lower_back', assetPath: '$_dir/lower_back.png'),
+  lowerBack(imageKey: 'lower_back', assetPath: '$_dir/lower_back.webp'),
 
   /// 足
-  legs(imageKey: 'legs', assetPath: '$_dir/legs.png'),
+  legs(imageKey: 'legs', assetPath: '$_dir/legs.webp'),
 
   /// ストレッチ
-  stretch(imageKey: 'stretch', assetPath: '$_dir/stretch.png'),
+  stretch(imageKey: 'stretch', assetPath: '$_dir/stretch.webp'),
 
   /// 既定の画像。`imageKey` を持たないメニューと、アプリが知らない値のメニューに出す。
   /// スタッフは選べない（`imageKey` の値を割り当てない）。
-  fallback(imageKey: null, assetPath: '$_dir/default.png');
+  fallback(imageKey: null, assetPath: '$_dir/default.webp');
 
   const MenuImage({required this.imageKey, required this.assetPath});
 
