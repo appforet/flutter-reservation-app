@@ -36,16 +36,18 @@ test('初期のメニューの所要時間は、30 分の単位の倍数', () =>
 });
 
 test('メニューの画像の種類（imageKey）が、アプリ（Dart）の値と同じ', () => {
-  // 要件 19: 5 つの値は Dart・ルール・スクリプトで同じ綴りを使う。Dart の列挙型に書いた順に読み取る。
+  // #33 要件 19: 5 つの値は Dart・ルール（#12 で作る）・スクリプトで同じ綴りを使う。
+  // Dart の列挙型に書いた順に読み取る。書き方そのものを変えたとき（定数に切り出すなど）は、ここも直す。
   const dart = readFileSync(
     new URL('../../../../lib/features/menu/domain/menu_image.dart', import.meta.url),
     'utf8',
   );
   const keys = [...dart.matchAll(/imageKey:\s*'([^']+)'/g)].map((match) => match[1]);
+  assert.ok(keys.length > 0, 'menu_image.dart から imageKey を読み取れない');
   assert.deepEqual(keys, [...MENU_IMAGE_KEYS]);
 });
 
-test('初期のメニューの画像は、要件 23 のとおり', () => {
+test('初期のメニューの画像は、#33 要件 23 のとおり', () => {
   assert.deepEqual(
     MENUS.map((menu) => [menu.name, menu.durationMinutes, menu.imageKey]),
     [

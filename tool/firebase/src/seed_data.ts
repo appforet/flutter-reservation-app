@@ -28,8 +28,9 @@ export interface DayHours {
 export type BusinessHours = Readonly<Record<Weekday, DayHours>>;
 
 /**
- * メニューの画像の種類（要件 19）。アプリ（`lib/features/menu/domain/menu_image.dart` の
- * `MenuImage`）とセキュリティルールでも同じ綴りを使うので、変えない。
+ * メニューの画像の種類（#33 要件 19）。アプリ（`lib/features/menu/domain/menu_image.dart` の
+ * `MenuImage`）と、セキュリティルール（`menus` のルールと一緒に #12 で作る。いまはまだ
+ * 値を限っていない）でも同じ綴りを使うので、変えない。
  */
 export const MENU_IMAGE_KEYS = [
   'full_body',
@@ -48,7 +49,7 @@ export interface SeedMenu {
   /** 30 分の単位（SLOT_MINUTES）の倍数。テストで確かめている（constants.test.ts）。 */
   readonly durationMinutes: number;
   readonly priceYen: number;
-  /** メニューの画像（要件 23）。Firestore では任意の項目だが、初期データでは必ず入れる。 */
+  /** メニューの画像（#33 要件 23）。Firestore では任意の項目だが、初期データでは必ず入れる。 */
   readonly imageKey: MenuImageKey;
 }
 

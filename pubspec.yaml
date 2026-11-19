@@ -39,10 +39,5 @@ flutter:
   uses-material-design: true
   assets:
     # メニューの画像（同梱の 5 種類と既定の 1 枚）。対応は lib/features/menu/domain/menu_image.dart
-    # （フォルダごと登録すると README.md も同梱されるので、1 枚ずつ書く）
-    - assets/images/menu/full_body.webp
-    - assets/images/menu/shoulder_neck.webp
-    - assets/images/menu/lower_back.webp
-    - assets/images/menu/legs.webp
-    - assets/images/menu/stretch.webp
-    - assets/images/menu/default.webp
+    # フォルダの中はすべて同梱されるので、画像の説明（README）は assets/images/ の直下に置く。
+    - assets/images/menu/

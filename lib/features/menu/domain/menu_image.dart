@@ -1,9 +1,9 @@
 /// メニューの画像の種類。アプリに同梱した 5 種類の画像と、既定の 1 枚。
 ///
 /// Firestore のメニューの `imageKey`（任意の文字列）と、同梱の画像のファイルの
-/// 対応は、この列挙型だけで持つ。`imageKey` の 5 つの値は、セキュリティルールと
-/// 開発者用のスクリプト（`tool/firebase/src/seed_data.ts`）でも同じ綴りで使うので、
-/// 変えない。
+/// 対応は、この列挙型だけで持つ。`imageKey` の 5 つの値は、開発者用のスクリプト
+/// （`tool/firebase/src/seed_data.ts`）と、セキュリティルール（`menus` のルールと
+/// 一緒に #12 で作る。いまはまだ値を限っていない）でも同じ綴りで使うので、変えない。
 enum MenuImage {
   /// 全身
   fullBody(imageKey: 'full_body', assetPath: '$_dir/full_body.webp'),
