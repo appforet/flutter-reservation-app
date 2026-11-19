@@ -1,0 +1,411 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
+
+import '../../../support/app_harness.dart';
+import '../../../support/fake_auth_repository.dart';
+import '../../../support/fake_store_settings_repository.dart';
+
+const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
+
+const int _monday = DateTime.monday;
+const int _tuesday = DateTime.tuesday;
+
+/// スタッフでログインして、営業時間の画面を開く。
+Future<AppHarness> _openHours(
+  WidgetTester tester, {
+  FakeStoreSettingsRepository? storeSettings,
+  bool settle = true,
+}) async {
+  final app = await AppHarness.pump(
+    tester,
+    auth: FakeAuthRepository(signedInUser: _staff),
+    storeSettings: storeSettings,
+  );
+  app.router.go(AppRoutes.staffHours);
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+  return app;
+}
+
+bool _saveEnabled(WidgetTester tester) =>
+    tester
+        .widget<ButtonStyleButton>(find.byKey(BusinessHoursKeys.save))
+        .onPressed !=
+    null;
+
+bool _switchEnabled(WidgetTester tester, int weekday) =>
+    tester
+        .widget<Switch>(find.byKey(BusinessHoursKeys.openSwitch(weekday)))
+        .onChanged !=
+    null;
+
+/// [selectKey] の時刻の選択を開き、[time] を選ぶ。
+Future<void> _selectTime(
+  WidgetTester tester,
+  Key selectKey,
+  JstTime time,
+) async {
+  await tester.tap(find.byKey(selectKey));
+  await tester.pumpAndSettle();
+  final option = find.byKey(BusinessHoursKeys.timeOption(time));
+  // 一覧は見えている行の近くだけを作るので、選ぶ時刻の向きにスクロールする。
+  final firstBuilt = tester
+      .widgetList<DropdownMenuItem<JstTime>>(
+        find.byType(DropdownMenuItem<JstTime>),
+      )
+      .first
+      .value!;
+  await tester.scrollUntilVisible(
+    option,
+    time.compareTo(firstBuilt) < 0 ? -48 : 48,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(option);
+  await tester.pumpAndSettle();
+}
+
+Finder _textIn(Key key, String text) => find.descendant(
+  of: find.byKey(key),
+  matching: find.text(text),
+  matchRoot: true,
+);
+
+void main() {
+  group('表示', () {
+    testWidgets('見出し「営業時間」と、月〜日の行・「保存する」が出る', (tester) async {
+      await _openHours(tester);
+
+      expect(find.widgetWithText(AppBar, '営業時間'), findsOneWidget);
+      for (final day in ['月', '火', '水', '木', '金', '土', '日']) {
+        expect(find.text(day), findsOneWidget, reason: day);
+      }
+      expect(_textIn(BusinessHoursKeys.save, '保存する'), findsOneWidget);
+    });
+
+    testWidgets('定休日の行は、スイッチがオフで「定休日」と出る。営業する行は開始〜終了の時刻が出る', (
+      tester,
+    ) async {
+      await _openHours(tester);
+
+      expect(
+        tester
+            .widget<Switch>(find.byKey(BusinessHoursKeys.openSwitch(_monday)))
+            .value,
+        isFalse,
+      );
+      expect(
+        _textIn(BusinessHoursKeys.regularHoliday(_monday), '定休日'),
+        findsOneWidget,
+      );
+      expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsNothing);
+
+      expect(
+        tester
+            .widget<Switch>(find.byKey(BusinessHoursKeys.openSwitch(_tuesday)))
+            .value,
+        isTrue,
+      );
+      expect(_textIn(BusinessHoursKeys.openTime(_tuesday), '10:00'), findsOne);
+      expect(_textIn(BusinessHoursKeys.closeTime(_tuesday), '19:00'), findsOne);
+      expect(find.text('〜'), findsNWidgets(6));
+    });
+
+    testWidgets('スイッチには「○曜日に営業する」、時刻には「開始時刻」「終了時刻」の読み上げが付く', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _openHours(tester);
+
+      expect(find.bySemanticsLabel('月曜日に営業する'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^開始時刻')), findsNWidgets(6));
+      expect(find.bySemanticsLabel(RegExp('^終了時刻')), findsNWidgets(6));
+      semantics.dispose();
+    });
+
+    testWidgets('読み込み中は進行表示を出し、「保存する」は出さない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.businessHours.hold = true;
+      await _openHours(tester, storeSettings: storeSettings, settle: false);
+
+      expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
+      expect(find.byKey(BusinessHoursKeys.save), findsNothing);
+    });
+
+    testWidgets('読み込みに失敗したら「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.businessHours.error = StateError('読めない');
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+      expect(find.text('読み込めませんでした'), findsOneWidget);
+      expect(find.byKey(BusinessHoursKeys.save), findsNothing);
+
+      storeSettings.businessHours.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+
+      expect(find.byKey(BusinessHoursKeys.openSwitch(_tuesday)), findsOne);
+      expect(_saveEnabled(tester), isTrue);
+    });
+
+    testWidgets('営業時間がまだ決まっていない（空）ときは、すべての曜日が定休日で、保存できる', (
+      tester,
+    ) async {
+      await _openHours(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          hours: BusinessHours.allClosed,
+        ),
+      );
+
+      for (var weekday = _monday; weekday <= DateTime.sunday; weekday++) {
+        expect(
+          find.byKey(BusinessHoursKeys.regularHoliday(weekday)),
+          findsOneWidget,
+        );
+      }
+      expect(_saveEnabled(tester), isTrue);
+    });
+  });
+
+  group('入力', () {
+    testWidgets('スイッチをオンにすると、既定の時刻（10:00〜19:00）の選択が出る', (tester) async {
+      final app = await _openHours(tester);
+
+      await app.tap(BusinessHoursKeys.openSwitch(_monday));
+
+      expect(
+        find.byKey(BusinessHoursKeys.regularHoliday(_monday)),
+        findsNothing,
+      );
+      expect(_textIn(BusinessHoursKeys.openTime(_monday), '10:00'), findsOne);
+      expect(_textIn(BusinessHoursKeys.closeTime(_monday), '19:00'), findsOne);
+    });
+
+    testWidgets('時刻は 30 分単位の選択肢からしか選べない', (tester) async {
+      await _openHours(tester);
+
+      await tester.tap(find.byKey(BusinessHoursKeys.openTime(_tuesday)));
+      await tester.pumpAndSettle();
+
+      final items = tester
+          .widgetList<DropdownMenuItem<JstTime>>(
+            find.byType(DropdownMenuItem<JstTime>),
+          )
+          .map((item) => item.value!)
+          .toSet();
+      expect(items, isNotEmpty);
+      expect(items.every((time) => time.minute % 30 == 0), isTrue);
+      expect(
+        find.byKey(BusinessHoursKeys.timeOption(const JstTime(10, 30))),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('開始・終了の時刻を選び直せる', (tester) async {
+      await _openHours(tester);
+
+      await _selectTime(
+        tester,
+        BusinessHoursKeys.openTime(_tuesday),
+        const JstTime(9, 30),
+      );
+      await _selectTime(
+        tester,
+        BusinessHoursKeys.closeTime(_tuesday),
+        const JstTime(20, 0),
+      );
+
+      expect(_textIn(BusinessHoursKeys.openTime(_tuesday), '9:30'), findsOne);
+      expect(_textIn(BusinessHoursKeys.closeTime(_tuesday), '20:00'), findsOne);
+    });
+
+    testWidgets('定休日に 30 分単位でない時刻が入っていても保存できる。営業にすると、その時刻のままでは保存できない', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(
+        hours: seedBusinessHours.withDay(
+          _monday,
+          const DayHours(
+            isOpen: false,
+            openTime: JstTime(10, 15),
+            closeTime: JstTime(19, 0),
+          ),
+        ),
+      );
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      expect(_saveEnabled(tester), isTrue);
+
+      await app.tap(BusinessHoursKeys.openSwitch(_monday));
+      expect(_textIn(BusinessHoursKeys.openTime(_monday), '10:15'), findsOne);
+      expect(_saveEnabled(tester), isFalse);
+
+      await _selectTime(
+        tester,
+        BusinessHoursKeys.openTime(_monday),
+        const JstTime(10, 30),
+      );
+      expect(_saveEnabled(tester), isTrue);
+    });
+
+    testWidgets('終了時刻が開始時刻と同じか前のときは、「保存する」を押せない', (tester) async {
+      await _openHours(tester);
+
+      await _selectTime(
+        tester,
+        BusinessHoursKeys.closeTime(_tuesday),
+        const JstTime(10, 0),
+      );
+      expect(_saveEnabled(tester), isFalse);
+
+      await _selectTime(
+        tester,
+        BusinessHoursKeys.closeTime(_tuesday),
+        const JstTime(9, 30),
+      );
+      expect(_saveEnabled(tester), isFalse);
+
+      // その曜日を定休日にすれば、保存できる。
+      await tester.tap(find.byKey(BusinessHoursKeys.openSwitch(_tuesday)));
+      await tester.pumpAndSettle();
+      expect(_saveEnabled(tester), isTrue);
+    });
+  });
+
+  group('保存', () {
+    testWidgets('保存すると、元の画面のまま画面下部に「保存しました」が出る', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      await app.tap(BusinessHoursKeys.openSwitch(_monday));
+      await _selectTime(
+        tester,
+        BusinessHoursKeys.closeTime(_monday),
+        const JstTime(15, 0),
+      );
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(storeSettings.writes, ['saveBusinessHours']);
+      expect(
+        storeSettings.businessHours.value.byWeekday[_monday],
+        const DayHours(
+          isOpen: true,
+          openTime: JstTime(10, 0),
+          closeTime: JstTime(15, 0),
+        ),
+      );
+      expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOne);
+      final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(snackBar.backgroundColor, isNull);
+      expect(app.location, AppRoutes.staffHours);
+      expect(_textIn(BusinessHoursKeys.closeTime(_monday), '15:00'), findsOne);
+    });
+
+    testWidgets('保存の処理中は、ボタンを押せず進行表示が出る。二度押しでも 1 回だけ保存する', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..writeGate = Completer<void>();
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
+      await tester.pump();
+
+      expect(find.byKey(BusinessHoursKeys.saving), findsOneWidget);
+      expect(_saveEnabled(tester), isFalse);
+      expect(_switchEnabled(tester, _monday), isFalse);
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
+      await tester.pump();
+      expect(storeSettings.writes, ['saveBusinessHours']);
+
+      storeSettings.writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(BusinessHoursKeys.saving), findsNothing);
+      expect(_saveEnabled(tester), isTrue);
+      expect(_switchEnabled(tester, _monday), isTrue);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+      expect(app.location, AppRoutes.staffHours);
+    });
+
+    testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、入力した内容を消さない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      await app.tap(BusinessHoursKeys.openSwitch(_monday));
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(
+        _textIn(
+          WriteFeedbackKeys.failed,
+          '保存できませんでした。通信状況を確認して、もう一度お試しください',
+        ),
+        findsOneWidget,
+      );
+      final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(snackBar.backgroundColor, AppTheme.light().colorScheme.error);
+      expect(app.location, AppRoutes.staffHours);
+      // 入力した内容（月曜を営業にした）は残っていて、保存し直せる。
+      expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsOneWidget);
+      expect(storeSettings.businessHours.value, seedBusinessHours);
+      expect(_saveEnabled(tester), isTrue);
+    });
+
+    testWidgets('認証の失効で保存できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..nextWriteError = const WriteSessionExpiredException();
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('編集していない間に設定が変わったら、新しい設定を出す。編集の途中なら入力を消さない', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      await _openHours(tester, storeSettings: storeSettings);
+
+      final changed = seedBusinessHours.withDay(
+        _tuesday,
+        const DayHours(
+          isOpen: true,
+          openTime: JstTime(11, 0),
+          closeTime: JstTime(19, 0),
+        ),
+      );
+      storeSettings.businessHours.emit(changed);
+      await tester.pumpAndSettle();
+      expect(_textIn(BusinessHoursKeys.openTime(_tuesday), '11:00'), findsOne);
+
+      await tester.tap(find.byKey(BusinessHoursKeys.openSwitch(_monday)));
+      await tester.pumpAndSettle();
+      storeSettings.businessHours.emit(seedBusinessHours);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsOneWidget);
+      expect(_textIn(BusinessHoursKeys.openTime(_tuesday), '11:00'), findsOne);
+    });
+  });
+}

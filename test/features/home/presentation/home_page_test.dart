@@ -483,11 +483,7 @@ void main() {
         BusinessHours(
           byWeekday: {
             ...seedBusinessHours.byWeekday,
-            DateTime.tuesday: const DayHours(
-              isOpen: false,
-              openTime: JstTime(10, 0),
-              closeTime: JstTime(19, 0),
-            ),
+            DateTime.tuesday: DayHours.defaultClosed,
             DateTime.saturday: const DayHours(
               isOpen: true,
               openTime: JstTime(9, 30),

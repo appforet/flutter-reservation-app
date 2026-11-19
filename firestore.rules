@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // セキュリティルール。
-// ここに書いていない操作（メニュー・営業時間・休業日の書き込み、予約の読み書き、
-// 占有の記録の作成・削除）は、それぞれの作業項目でルールを足すまで、アプリからできない。
+// ここに書いていない操作（メニューの書き込み、予約の読み書き、占有の記録の作成・削除）は、
+// それぞれの作業項目でルールを足すまで、アプリからできない。
 service cloud.firestore {
   match /databases/{database}/documents {
     // ---- 定数 ----
@@ -132,14 +132,88 @@ service cloud.firestore {
         allow read: if isSignedIn();
       }
 
-      // 営業時間。お客さんは日時選択で読む。書き込みは営業時間の設定（#13）で足す。
+      // 営業時間。お客さんは日時選択で読む。書けるのは、その店舗のスタッフだけ（技術的な決定 6）。
+      // アプリは月〜日のすべてを、毎回まとめて書く。削除はできない。
       match /settings/businessHours {
         allow get: if isSignedIn();
+        allow create, update: if isStaff(storeId) && isBusinessHoursData();
+
+        function isBusinessHoursData() {
+          let data = request.resource.data;
+          return hasExactly(
+              ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+              [])
+            && isDayHours(data.monday)
+            && isDayHours(data.tuesday)
+            && isDayHours(data.wednesday)
+            && isDayHours(data.thursday)
+            && isDayHours(data.friday)
+            && isDayHours(data.saturday)
+            && isDayHours(data.sunday);
+        }
+
+        // 1 つの曜日の営業時間。定休日も時刻を持つ。
+        // 営業する日は、時刻が 30 分単位で、終了が開始より後（要件 49）。定休日の時刻は使わないので、
+        // "HH:mm" の形だけを確かめる（アプリの DayHours.canSave と同じ条件）。
+        // 時刻は 0 埋めの 2 桁なので、文字列の大小が時刻の前後になる。
+        function isDayHours(day) {
+          return day is map
+            && day.keys().hasAll(['isOpen', 'openTime', 'closeTime'])
+            && day.keys().hasOnly(['isOpen', 'openTime', 'closeTime'])
+            && day.isOpen is bool
+            && isTime(day.openTime)
+            && isTime(day.closeTime)
+            && (!day.isOpen || (
+              isOnSlotStep(day.openTime)
+              && isOnSlotStep(day.closeTime)
+              && day.closeTime > day.openTime));
+        }
+
+        // "HH:mm" の形の時刻（00:00〜23:59）。
+        function isTime(value) {
+          return value is string && value.matches('([01][0-9]|2[0-3]):[0-5][0-9]');
+        }
+
+        // 30 分単位の時刻（isTime を満たすもの）。単位は slotMinutes() にそろえる。
+        function isOnSlotStep(value) {
+          return int(value.split(':')[1]) % slotMinutes() == 0;
+        }
       }
 
-      // 休業日。お客さんは日時選択で読む。書き込みは休業日の設定（#13）で足す。
+      // 休業日。お客さんは日時選択で読む。書けるのは、その店舗のスタッフだけ（技術的な決定 6）。
+      // ID は日本時間の日付（yyyy-MM-dd）で、`date` は ID と同じ。MVP では `isClosed` は常に true。
+      // 過去の日付（日本時間の今日より前）は追加できない（要件 50）。過ぎた休業日の削除はできる。
       match /dateOverrides/{date} {
         allow read: if isSignedIn();
+        allow create, update: if isStaff(storeId)
+          && isTodayOrLaterInJst(date)
+          && hasExactly(['date', 'isClosed'], [])
+          && request.resource.data.date == date
+          && request.resource.data.isClosed == true;
+        allow delete: if isStaff(storeId);
+
+        // `value` が、存在する日付の yyyy-MM-dd で、日本時間の今日以降か。
+        // 2026-02-31 のような存在しない日付は、エミュレータでは timestamp.date がエラーになって拒否される。
+        // 翌月に繰り越す動きだった場合にも弾けるよう、作った日付の年月日が元と合うことも確かめる。
+        //
+        // 「今日」は 1 時間の余裕を持たせ、1 時間前の時刻の日付で決める（日本時間の 0:00〜1:00 は、
+        // 前日も追加できる）。アプリは端末の時計で今日を決めるので、0 時の直後や端末の時計が遅れて
+        // いるときに、アプリが通した日付をルールが拒否しないようにするためである（拒否は技術的な
+        // 決定 52 で認証の失効になり、ログアウトする）。過去の日付を止めるのは、アプリの判定が主である。
+        function isTodayOrLaterInJst(value) {
+          return value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && isExistingDateOnOrAfter(
+              value.split('-'),
+              request.time + duration.value(9, 'h') - duration.value(1, 'h'));
+        }
+
+        function isExistingDateOnOrAfter(parts, jstNow) {
+          let day = timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+          return day.year() == int(parts[0])
+            && day.month() == int(parts[1])
+            && day.day() == int(parts[2])
+            && day >= timestamp.date(jstNow.year(), jstNow.month(), jstNow.day());
+        }
       }
     }
   }
