@@ -96,7 +96,6 @@ section { padding-block: 56px 0; display: grid; gap: 24px; scroll-margin-top: 16
 .cal .d.ok { background: var(--accent-soft); color: var(--ink); font-weight: 500; }
 .cal .d.today { outline: 2px solid var(--ink); outline-offset: -2px; background: var(--surface); color: var(--ink); font-weight: 700; }
 .cal .d.closed { background: var(--off); color: var(--muted); text-decoration: line-through; }
-.cal .d.full { background: var(--busy); color: var(--muted); }
 .cal .d.past { opacity: .45; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
@@ -296,11 +295,10 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <h3>予約できるのは翌日から 30 日後まで</h3>
         <div class="cal" id="cal" aria-label="今日が 11 月 12 日の場合のカレンダーの例"></div>
         <div class="legend">
-          <span><i style="background:var(--accent-soft)"></i>予約できる</span>
-          <span><i style="background:var(--off)"></i>選べない（期間外・定休日・休業日）</span>
-          <span><i style="background:var(--busy)"></i>空きなし</span>
+          <span><i style="background:var(--accent-soft)"></i>予約を受け付ける日</span>
+          <span><i style="background:var(--off)"></i>受け付けない日（期間外・定休日・休業日）</span>
         </div>
-        <p>例は今日が 11 月 12 日（木）の場合です。当日の予約はできません。日時選択の表では、月曜の定休日と臨時の休業日（例: 11/25）の列は「-」、予約が入っている時間は「×」で表示します。</p>
+        <p>例は今日が 11 月 12 日（木）の場合です。当日の予約はできません。日時選択の表は、翌日から 7 日ずつの週で、「前の週へ」「次の週へ」でこの期間の中を移動します。受け付けない日（月曜の定休日、臨時の休業日（例: 11/25）、期間の外）の列は「-」、受け付ける日でも予約が入っている時間は「×」で表示します。</p>
       </div>
       <div class="card">
         <h3>キャンセルできる期限</h3>
@@ -328,7 +326,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   <section id="slots">
     <div class="sec-head">
       <h2>空き時間の決まり方</h2>
-      <p class="lead">予約は開始時刻から、メニューの所要時間ぶんの時間を押さえます。開始時刻の候補は営業時間を 30 分ごとに区切ったもので、そのうち「閉店までに終わる」「ほかの予約と重ならない」時間だけを空きとして表示します。メニューを切り替えると、表示される時間が変わります。下の例は 11 月 13 日（金）で、「全身整体 60 分」のときの結果は上の日時選択の画面と同じです。</p>
+      <p class="lead">予約は開始時刻から、メニューの所要時間ぶんの時間を押さえます。開始時刻の候補は営業時間を 30 分ごとに区切ったもので、そのうち「閉店までに終わる」「ほかの予約と重ならない」時間を、日時選択の表で ○（予約できる）として表示します。それ以外の時間は ×（予約できない）です。メニューを切り替えると、○ になる時間が変わります。下の例は 11 月 13 日（金）で、「全身整体 60 分」のときの結果は、上の日時選択の画面の 13 日（金）の列と同じです。</p>
     </div>
     <div class="slotdemo">
       <div class="seg" role="group" aria-label="メニューの所要時間">
@@ -340,14 +338,14 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <div class="tl" id="tl" aria-label="11 月 13 日（金）10:00 から 19:00 までの予約状況"></div>
       </div>
       <div class="legend">
-        <span><i style="background:var(--busy)"></i>すでに予約済み（12:00〜13:30、17:00〜17:30）</span>
+        <span><i style="background:var(--busy)"></i>すでに予約済み（10:00〜11:00、14:00〜14:30）</span>
         <span><i style="background:var(--accent)"></i>この時間から始められる</span>
         <span><i style="background:var(--accent-soft)"></i>営業時間</span>
       </div>
       <div style="display:grid;gap:8px">
-        <b>お客さんの画面に出る時間</b>
+        <b>表で ○ になる時間</b>
         <div class="result" id="result"></div>
-        <p style="color:var(--muted);font-size:14px">埋まっている時間はお客さんの画面には出しません。また、他のお客さんの名前や予約内容が見えることはありません。</p>
+        <p style="color:var(--muted);font-size:14px">ここにない時間は × になり、押せません。× からは、他のお客さんの名前や予約内容は分かりません。</p>
       </div>
     </div>
   </section>
@@ -520,7 +518,6 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   var start = Date.UTC(2026, 10, 8); // その週の日曜
   var last = today + 30 * day;
   var holiday = Date.UTC(2026, 10, 25);
-  var full = Date.UTC(2026, 10, 21);
   for (var t = start; t <= Date.UTC(2026, 11, 19); t += day) {
     var d = new Date(t);
     var label = (d.getUTCDate() === 1 ? (d.getUTCMonth() + 1) + '/' : '') + d.getUTCDate();
@@ -531,7 +528,6 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     else if (t > last) { title = '期間外'; }
     else if (d.getUTCDay() === 1) { cls += ' closed'; title = '定休日'; }
     else if (t === holiday) { cls += ' closed'; title = '休業日'; }
-    else if (t === full) { cls += ' full'; title = '空きなし'; }
     else { cls += ' ok'; title = '予約できる'; }
     html += '<div class="' + cls + '" title="' + title + '">' + label + '</div>';
   }
@@ -539,7 +535,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 
   // 空き時間の図
   var OPEN = 600, CLOSE = 1140, STEP = 30;
-  var booked = [[720, 810], [1020, 1050]]; // 11/13: 12:00〜13:30、17:00〜17:30
+  var booked = [[600, 660], [840, 870]]; // 11/13: 10:00〜11:00、14:00〜14:30（デザイン案の日時選択と同じ）
   var tl = document.getElementById('tl');
   var result = document.getElementById('result');
   function hm(m) { return Math.floor(m / 60) + ':' + ('0' + m % 60).slice(-2); }

@@ -163,11 +163,36 @@ function runLogic(script, props, file) {
   return instance.renderVals();
 }
 
+/**
+ * 1 ファイルに画面が 1 つだけあることを確かめる。手で直したときに古い画面が残ったり、
+ * 2 つの画面がつながったりしても、生成と --check が黙って通らないようにする。
+ */
+function checkStructure(source, file) {
+  const count = (re) => (source.match(re) ?? []).length;
+  const errors = [];
+  for (const [what, re] of [
+    ['<html>', /<html\b/g],
+    ['<body>', /<body\b/g],
+    ['<x-dc>', /<x-dc>/g],
+    ['</x-dc>', /<\/x-dc>/g],
+    ['ロジックの <script>（data-dc-script）', /<script type="text\/x-dc"/g],
+  ]) {
+    const n = count(re);
+    if (n !== 1) errors.push(`${what} が ${n} 個あります（1 個だけにする）`);
+  }
+  const end = source.lastIndexOf('</html>');
+  if (end === -1 || source.slice(end + '</html>'.length).trim() !== '') {
+    errors.push('</html> の後ろに何かがあるか、</html> がありません');
+  }
+  if (errors.length) throw new Error(`${file}: 画面のファイルの形が正しくありません:\n  ${errors.join('\n  ')}`);
+}
+
 function renderScreen(file) {
   const source = fs.readFileSync(path.join(SRC_DIR, file), 'utf8');
+  checkStructure(source, file);
   const lang = (source.match(/<html\b[^>]*\slang="([^"]*)"/) ?? [, 'ja'])[1];
   const title = pick(source, /<title>([\s\S]*?)<\/title>/, file, '<title>')[1].trim();
-  const xdc = pick(source, /<x-dc>([\s\S]*)<\/x-dc>/, file, '<x-dc>')[1];
+  const xdc = pick(source, /<x-dc>([\s\S]*?)<\/x-dc>/, file, '<x-dc>')[1];
   const helmet = (xdc.match(/<helmet>([\s\S]*?)<\/helmet>/) ?? [, ''])[1].trim();
   const template = xdc.replace(/<helmet>[\s\S]*?<\/helmet>/, '').trim();
   const scriptTag = pick(
@@ -207,6 +232,30 @@ ${body}
 </html>
 `,
   };
+}
+
+/**
+ * 中身が同じで、高さ（と画面の名前）だけが違う画面の組。縦に長い画面の「最初に見える部分」と
+ * 「下までの全体」を別の画面として並べるときに使う。Design の形式にはほかのファイルを読み込む
+ * 仕組みがないので、ファイルは写しにして、食い違ったら生成も --check もエラーにする。
+ */
+const SAME_CONTENT = [['Home.dc.html', 'HomeAll.dc.html']];
+
+function checkSameContent() {
+  // 画面の名前（<title>）・外枠の高さ・プレビューの高さだけを取り除いて比べる
+  const normalize = (file) =>
+    fs
+      .readFileSync(path.join(SRC_DIR, file), 'utf8')
+      .replace(/<title>[\s\S]*?<\/title>/, '<title></title>')
+      .replace(/(<div style="width: \d+px; height: )\d+(px;)/, '$1$2')
+      .replace(/("\$preview":\{"width":\d+,"height":)\d+/, '$1');
+  for (const [a, b] of SAME_CONTENT) {
+    if (normalize(a) !== normalize(b)) {
+      throw new Error(
+        `${a} と ${b} は、画面の名前と高さ以外を同じにする決まりです。片方だけを直していないか確かめてください`,
+      );
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -703,6 +752,7 @@ function build() {
     .filter((f) => f.endsWith('.dc.html') && !canvas.order.includes(f));
   if (unused.length) throw new Error(`canvas.json の order にない画面があります: ${unused.join(', ')}`);
   files.set('index.html', buildIndex(canvas, screens));
+  checkSameContent();
   validateScreenFlow(canvas);
   return { files, flow: buildScreenFlow(screens) };
 }
