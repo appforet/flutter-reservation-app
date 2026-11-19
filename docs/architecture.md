@@ -89,7 +89,7 @@ erDiagram
 | --- | --- |
 | ログイン済みの人（1 件ずつの読み取りだけ） | アプリからは書けない |
 
-#### メンバー `stores/{storeId}/members/{uid}`（アプリでの実装: 予定（#7））
+#### メンバー `stores/{storeId}/members/{uid}`（アプリでの実装: [firestore_member_repository.dart](../lib/features/auth/data/firestore_member_repository.dart)。読むだけ）
 
 ID はアカウント（Firebase Auth）の ID です。ドキュメントがあればスタッフ、なければお客さんとして扱います（技術的な決定 10）。
 

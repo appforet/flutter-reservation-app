@@ -1,0 +1,20 @@
+/// 画面の URL（要件 66、#33 要件 8）。
+abstract final class AppRoutes {
+  static const login = '/login';
+  static const signup = '/signup';
+
+  static const home = '/home';
+  static const reserve = '/reserve';
+  static const reserveDatetime = '/reserve/datetime';
+  static const reserveConfirm = '/reserve/confirm';
+  static const reserveComplete = '/reserve/complete';
+  static const reservations = '/reservations';
+
+  static const staffReservations = '/staff/reservations';
+  static const staffSettings = '/staff/settings';
+  static const staffHours = '/staff/settings/hours';
+  static const staffClosedDays = '/staff/settings/closed-days';
+  static const staffMenus = '/staff/settings/menus';
+  static const staffMenuNew = '/staff/settings/menus/new';
+  static String staffMenuEdit(String menuId) => '$staffMenus/$menuId';
+}

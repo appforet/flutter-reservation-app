@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -5,13 +7,32 @@ import 'package:reservation_app/app.dart';
 import 'package:reservation_app/core/environment/firebase_emulator_settings.dart';
 import 'package:reservation_app/core/firebase/firebase_initializer.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/features/auth/data/firebase_auth_repository.dart';
+import 'package:reservation_app/features/auth/data/firestore_member_repository.dart';
+import 'package:reservation_app/features/auth/domain/auth_repository.dart';
+import 'package:reservation_app/features/auth/domain/member_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Web で URL に `#` を付けない。
   usePathUrlStrategy();
 
-  final container = ProviderContainer();
+  // リポジトリのインターフェース（domain）に、Firebase の実装（data）をつなぐ。
+  // 初めて使われるときに作られるので、Firebase の初期化より後になる。
+  final container = ProviderContainer(
+    overrides: [
+      authRepositoryProvider.overrideWith(
+        (ref) => FirebaseAuthRepository(
+          auth: FirebaseAuth.instance,
+          logger: ref.watch(appLoggerProvider),
+        ),
+      ),
+      memberRepositoryProvider.overrideWith(
+        (ref) =>
+            FirestoreMemberRepository(firestore: FirebaseFirestore.instance),
+      ),
+    ],
+  );
   final logger = container.read(appLoggerProvider);
   final emulator = container.read(firebaseEmulatorSettingsProvider);
   try {

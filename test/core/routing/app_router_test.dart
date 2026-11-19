@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/app.dart';
+import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/features/auth/domain/auth_exception.dart';
+import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/auth/presentation/login_page.dart';
+
+import '../../support/app_harness.dart';
+import '../../support/fake_auth_repository.dart';
+import '../../support/fake_member_repository.dart';
+
+const _customer = AuthUser(
+  uid: 'c1',
+  isAnonymous: false,
+  email: 'c@example.com',
+);
+const _staff = AuthUser(
+  uid: 'demo-staff',
+  isAnonymous: false,
+  email: 'demo-staff@example.com',
+);
+
+void main() {
+  group('ログイン済みで起動したとき', () {
+    testWidgets('お客さんは /home に進む', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+
+      expect(app.location, '/home');
+      expect(find.byKey(AppPageKeys.of('/home')), findsOneWidget);
+    });
+
+    testWidgets('スタッフは /staff/reservations に進む', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+      );
+
+      expect(app.location, '/staff/reservations');
+    });
+
+    testWidgets('起動時の確認でアカウントがなくなっていたら、ログアウトしてログイン画面に移る', (
+      tester,
+    ) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer)
+          ..reloadError = const SessionExpiredException(),
+      );
+
+      expect(app.auth.calls, ['reload', 'signOut']);
+      expect(app.location, '/login');
+      expect(find.byType(LoginPage), findsOneWidget);
+    });
+  });
+
+  testWidgets('役割の読み込みが終わるまでは進行表示を出し、行き先を決めない', (tester) async {
+    final members = FakeMemberRepository()..holdRoles = true;
+    final app = await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _staff),
+      members: members,
+      settle: false,
+    );
+    await tester.pump();
+
+    expect(find.byKey(SessionGateKeys.loading), findsOneWidget);
+    expect(find.byKey(AppPageKeys.of('/home')), findsNothing);
+    expect(find.byType(LoginPage), findsNothing);
+
+    members.releaseRoles();
+    await tester.pumpAndSettle();
+    expect(find.byKey(SessionGateKeys.loading), findsNothing);
+    expect(app.location, '/staff/reservations');
+  });
+
+  testWidgets('役割の読み込みに失敗したら「読み込めませんでした」と再試行を出し、再試行で読み直す', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _customer),
+    );
+    app.members.emitError('c1', const AuthNetworkException());
+    await tester.pumpAndSettle();
+
+    expect(find.text('読み込めませんでした'), findsOneWidget);
+
+    await app.tap(SessionGateKeys.retry);
+
+    expect(app.members.watchedUids, ['c1', 'c1']);
+    expect(app.location, '/home');
+    expect(find.text('読み込めませんでした'), findsNothing);
+  });
+
+  group('ログインしていないとき', () {
+    for (final path in ['/home', '/reserve/confirm', '/staff/settings', '/x']) {
+      testWidgets('$path を開くとログイン画面に移る', (tester) async {
+        final app = await AppHarness.pump(tester);
+
+        await app.open(path);
+
+        expect(app.location, '/login');
+      });
+    }
+
+    testWidgets('ログインすると、開こうとしていた URL ではなく最初の画面に進む', (tester) async {
+      final app = await AppHarness.pump(tester);
+      await app.open('/staff/settings/hours');
+
+      await app.tap(LoginPage.tryAsStaffKey);
+
+      expect(app.location, '/staff/reservations');
+    });
+  });
+
+  group('お客さんは', () {
+    for (final path in [
+      '/login',
+      '/signup',
+      '/staff/reservations',
+      '/staff/settings/menus/m1',
+      '/nowhere',
+    ]) {
+      testWidgets('$path を開くと /home に移る', (tester) async {
+        final app = await AppHarness.pump(
+          tester,
+          auth: FakeAuthRepository(signedInUser: _customer),
+          useEmulator: true,
+        );
+
+        await app.open(path);
+
+        expect(app.location, '/home');
+      });
+    }
+
+    testWidgets('予約の流れの画面を開ける', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+
+      await app.open('/reserve/datetime');
+
+      expect(app.location, '/reserve/datetime');
+      expect(find.byKey(AppPageKeys.of('/reserve/datetime')), findsOneWidget);
+    });
+  });
+
+  group('スタッフは', () {
+    for (final path in ['/home', '/reserve', '/reservations', '/login', '/x']) {
+      testWidgets('$path を開くと /staff/reservations に移る', (tester) async {
+        final app = await AppHarness.pump(
+          tester,
+          auth: FakeAuthRepository(signedInUser: _staff),
+        );
+
+        await app.open(path);
+
+        expect(app.location, '/staff/reservations');
+      });
+    }
+
+    testWidgets('設定の各画面を開ける', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+      );
+
+      for (final path in [
+        '/staff/settings/hours',
+        '/staff/settings/closed-days',
+        '/staff/settings/menus',
+        '/staff/settings/menus/new',
+        '/staff/settings/menus/m1',
+      ]) {
+        await app.open(path);
+        expect(app.location, path);
+        expect(find.byKey(AppPageKeys.of(path)), findsOneWidget);
+      }
+    });
+  });
+
+  group('認証の失効', () {
+    testWidgets('ログインの状態がなくなったら、ログイン画面に戻る', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+
+      app.auth.emit(null);
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/login');
+    });
+
+    testWidgets('役割の購読が認証の失効で失敗したら、ログアウトしてログイン画面に戻る', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+      );
+
+      app.members.emitError('demo-staff', const SessionExpiredException());
+      await tester.pumpAndSettle();
+
+      expect(app.auth.calls.last, 'signOut');
+      expect(app.location, '/login');
+    });
+  });
+
+  group('下部タブ', () {
+    testWidgets('お客さんは左から「ホーム」「予約する」「予約一覧」で、それぞれの URL に移る', (
+      tester,
+    ) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+      final tabs = [
+        AppTabKeys.customerHome,
+        AppTabKeys.customerReserve,
+        AppTabKeys.customerReservations,
+      ];
+
+      final labels = [
+        for (final key in tabs)
+          tester.widget<NavigationDestination>(find.byKey(key)).label,
+      ];
+      expect(labels, ['ホーム', '予約する', '予約一覧']);
+      final xs = [for (final key in tabs) tester.getCenter(find.byKey(key)).dx];
+      expect(xs, orderedEquals([...xs]..sort()));
+
+      await app.tap(AppTabKeys.customerReserve);
+      expect(app.location, '/reserve');
+      await app.tap(AppTabKeys.customerReservations);
+      expect(app.location, '/reservations');
+      await app.tap(AppTabKeys.customerHome);
+      expect(app.location, '/home');
+    });
+
+    testWidgets('スタッフは「予約一覧」「設定」で、それぞれの URL に移る', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+      );
+
+      final labels = [
+        for (final key in [
+          AppTabKeys.staffReservations,
+          AppTabKeys.staffSettings,
+        ])
+          tester.widget<NavigationDestination>(find.byKey(key)).label,
+      ];
+      expect(labels, ['予約一覧', '設定']);
+
+      await app.tap(AppTabKeys.staffSettings);
+      expect(app.location, '/staff/settings');
+      await app.tap(AppTabKeys.staffReservations);
+      expect(app.location, '/staff/reservations');
+    });
+
+    testWidgets('設定の下の画面でも下部タブを出し、「設定」を選んだ状態にする', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+      );
+
+      await app.open('/staff/settings/menus/new');
+
+      final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      expect(bar.selectedIndex, 1);
+    });
+  });
+
+  testWidgets('仮置きのホームの上部バーに、見出し「ホーム」と右上のメニューがある', (tester) async {
+    await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _customer),
+    );
+
+    final appBar = find.byType(AppBar);
+    expect(
+      find.descendant(of: appBar, matching: find.text('ホーム')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: appBar, matching: find.byIcon(Icons.more_vert)),
+      findsOneWidget,
+    );
+  });
+}
