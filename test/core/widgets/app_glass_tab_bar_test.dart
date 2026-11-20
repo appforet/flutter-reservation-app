@@ -133,6 +133,35 @@ void main() {
       expect(lensScale(tester), 1, reason: '離したら印は元の大きさに戻る');
     });
 
+    testWidgets('なぞっている間、大きくなった印は板の形で切られず、板より高くなる', (tester) async {
+      final harness = _Harness(tester);
+      await harness.pump();
+      final lens = find.descendant(
+        of: find.byType(AppGlassTabBar),
+        matching: find.byType(AnimatedScale),
+      );
+      expect(
+        find.ancestor(of: lens, matching: find.byType(ClipRRect)),
+        findsNothing,
+        reason: '印は、ぼかしの切り抜きの外に置く',
+      );
+
+      final gesture = await tester.startGesture(harness.centerOf(0));
+      await gesture.moveTo(harness.centerOf(1));
+      await tester.pumpAndSettle();
+
+      // 印（AnimatedScale の中の DecoratedBox）の、描かれる大きさ。
+      final box = tester.renderObject<RenderBox>(
+        find.descendant(of: lens, matching: find.byType(DecoratedBox)),
+      );
+      final top = box.localToGlobal(Offset.zero).dy;
+      final bottom = box.localToGlobal(box.size.bottomLeft(Offset.zero)).dy;
+      final bar = tester.getRect(find.byType(AppGlassTabBar));
+      expect(bottom - top, greaterThan(bar.height), reason: '縦にも大きくなる');
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('長押ししてからなぞっても、離した位置のタブに移る', (tester) async {
       final harness = _Harness(tester);
       await harness.pump();

@@ -159,66 +159,79 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppGlassTabBar.height / 2),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final barSize = constraints.biggest;
-              final shownIndex = _shownIndex(barSize);
-              return GestureDetector(
-                // 触れてすぐなぞれる（長押しで待たない）。指が少し動いた
-                // ところでなぞる動きになり、動かさずに離せば各タブを押した扱い。
-                onPanStart: _onDragStart,
-                onPanUpdate: _onDragUpdate,
-                onPanEnd: _onDragEnd,
-                onPanCancel: _onDragCancel,
-                child: DecoratedBox(
-                  decoration: const ShapeDecoration(
-                    color: AppGlassTabBarColors.bar,
-                    shape: StadiumBorder(
-                      side: BorderSide(color: AppGlassTabBarColors.barBorder),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final barSize = constraints.biggest;
+          final shownIndex = _shownIndex(barSize);
+          return GestureDetector(
+            // 触れてすぐなぞれる（長押しで待たない）。指が少し動いた
+            // ところでなぞる動きになり、動かさずに離せば各タブを押した扱い。
+            onPanStart: _onDragStart,
+            onPanUpdate: _onDragUpdate,
+            onPanEnd: _onDragEnd,
+            onPanCancel: _onDragCancel,
+            child: Stack(
+              children: [
+                // 板: 後ろの画面をぼかして透かす。ぼかしは板の形で切り抜く。
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      AppGlassTabBar.height / 2,
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppGlassTabBar._padding),
-                    child: Stack(
-                      children: [
-                        _lens(shownIndex, barSize),
-                        Semantics(
-                          role: SemanticsRole.tabBar,
-                          container: true,
-                          explicitChildNodes: true,
-                          child: Row(
-                            children: [
-                              for (final (index, destination)
-                                  in widget.destinations.indexed)
-                                Expanded(
-                                  child: _Tab(
-                                    destination: destination,
-                                    selected: index == widget.selectedIndex,
-                                    highlighted: index == shownIndex,
-                                    positionLabel: kIsWeb
-                                        ? null
-                                        : localizations.tabLabel(
-                                            tabIndex: index + 1,
-                                            tabCount: _count,
-                                          ),
-                                    onTap: () => widget.onSelected(index),
-                                  ),
-                                ),
-                            ],
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: const DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: AppGlassTabBarColors.bar,
+                          shape: StadiumBorder(
+                            side: BorderSide(
+                              color: AppGlassTabBarColors.barBorder,
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              );
-            },
-          ),
-        ),
+                // 印とタブの並び。印は板の切り抜きの外に置き、なぞっている間に
+                // 大きくなったとき、板からはみ出して見えるようにする。
+                Padding(
+                  padding: const EdgeInsets.all(AppGlassTabBar._padding),
+                  child: Stack(
+                    children: [
+                      _lens(shownIndex, barSize),
+                      Semantics(
+                        role: SemanticsRole.tabBar,
+                        container: true,
+                        explicitChildNodes: true,
+                        child: Row(
+                          children: [
+                            for (final (index, destination)
+                                in widget.destinations.indexed)
+                              Expanded(
+                                child: _Tab(
+                                  destination: destination,
+                                  selected: index == widget.selectedIndex,
+                                  highlighted: index == shownIndex,
+                                  positionLabel: kIsWeb
+                                      ? null
+                                      : localizations.tabLabel(
+                                          tabIndex: index + 1,
+                                          tabCount: _count,
+                                        ),
+                                  onTap: () => widget.onSelected(index),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
