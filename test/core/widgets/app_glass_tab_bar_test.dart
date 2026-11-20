@@ -24,8 +24,8 @@ class _Harness {
   final selections = <int>[];
   int selected = 0;
 
-  /// 選ばれたタブを、親が反映する。null のときは、まだ反映していない。
-  StateSetter? _setState;
+  /// 親の作り直し（[pump] で組み立てたときに受け取る）。
+  late StateSetter _setState;
 
   /// [applySelection] が false のときは、選ばれても親はすぐには反映しない
   /// （経路の切り替えが次のフレームに遅れる場合）。[apply] で反映する。
@@ -66,7 +66,7 @@ class _Harness {
   }
 
   /// 親が [index] を選んだ状態にする。
-  void apply(int index) => _setState!(() => selected = index);
+  void apply(int index) => _setState(() => selected = index);
 
   /// [index] のタブの名前の文字の色。
   Color? labelColor(int index) => tester
