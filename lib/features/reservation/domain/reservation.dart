@@ -35,6 +35,10 @@ abstract class Reservation with _$Reservation {
     required DateTime startAt,
     required ReservationStatus status,
 
+    /// 予約した時点のお客さんのお名前（`customerName`、技術的な決定 49）。
+    /// スタッフの予約一覧に表示する（要件 45）。表示名がなかったときは空。
+    @Default('') String customerName,
+
     /// 誰がキャンセルしたか。キャンセル済みの予約だけが持つ。
     CancelledBy? cancelledBy,
   }) = _Reservation;

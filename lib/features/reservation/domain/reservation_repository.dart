@@ -1,3 +1,4 @@
+import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,6 +14,14 @@ abstract interface class ReservationRepository {
   Stream<List<Reservation>> watchCustomerReservations({
     required String storeId,
     required String customerUid,
+  });
+
+  /// 開始時刻が [date]（日本時間）の日の予約を、担当者・お客さんをまたいで、
+  /// キャンセル済みのものも含めて購読する（スタッフの予約一覧、要件 44・45）。
+  /// 開始時刻の早い順に並べて流す。
+  Stream<List<Reservation>> watchReservationsOn({
+    required String storeId,
+    required JstDate date,
   });
 
   /// [customerUid] のお客さんの「これからの予約」（予約済みで、開始時刻が [now] より後）を、
