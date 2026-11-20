@@ -44,7 +44,10 @@ class StaffMenusPage extends ConsumerWidget {
         data: (menus) => ListView(
           key: StaffMenusKeys.list,
           // 最後の行が、浮いた「メニューを追加」のボタンに隠れないよう、下を空ける。
-          padding: const EdgeInsets.only(bottom: 88),
+          // 浮いたタブバーのぶんは、外枠が渡す下の余白を足す（ボタンはその上に置かれる）。
+          padding: EdgeInsets.only(
+            bottom: 88 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             for (final menu in menus)
               _MenuRow(

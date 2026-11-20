@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/app.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
@@ -325,8 +326,7 @@ void main() {
       ];
 
       final labels = [
-        for (final key in tabs)
-          tester.widget<NavigationDestination>(find.byKey(key)).label,
+        for (final key in tabs) _tabLabel(tester, key),
       ];
       expect(labels, ['ホーム', '予約する', '予約一覧']);
       final xs = [for (final key in tabs) tester.getCenter(find.byKey(key)).dx];
@@ -351,7 +351,7 @@ void main() {
           AppTabKeys.staffReservations,
           AppTabKeys.staffSettings,
         ])
-          tester.widget<NavigationDestination>(find.byKey(key)).label,
+          _tabLabel(tester, key),
       ];
       expect(labels, ['予約一覧', '設定']);
 
@@ -369,7 +369,7 @@ void main() {
 
       await app.open('/staff/settings/menus/new');
 
-      final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
       expect(bar.selectedIndex, 1);
     });
   });
@@ -391,3 +391,10 @@ void main() {
     );
   });
 }
+
+/// 下部タブ [key] の名前。
+String? _tabLabel(WidgetTester tester, Key key) => tester
+    .widget<Text>(
+      find.descendant(of: find.byKey(key), matching: find.byType(Text)),
+    )
+    .data;

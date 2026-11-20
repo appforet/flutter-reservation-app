@@ -63,7 +63,7 @@ abstract final class AppTheme {
       onTertiaryContainer: const Color(0xFF2A2000),
       // 画面の背景
       surface: const Color(0xFFFBFDFF),
-      // カード、下部タブの背景
+      // カード（下部タブは AppGlassTabBarColors の色を使う）
       surfaceContainer: const Color(0xFFEAF4FB),
       // 入力欄のエラー、キャンセルのボタンの文字、失敗の通知
       error: const Color(0xFFB3261E),

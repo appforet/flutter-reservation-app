@@ -31,19 +31,23 @@ class SaveButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: FilledButton(
-        key: buttonKey,
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        onPressed: saving ? null : onPressed,
-        child: saving
-            ? SizedBox.square(
-                key: savingKey,
-                dimension: 20,
-                child: const CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Text(l10n.saveButton),
+    // 浮いたタブバーのぶんの余白（外枠が渡す）の上に置く。
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: FilledButton(
+          key: buttonKey,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: saving ? null : onPressed,
+          child: saving
+              ? SizedBox.square(
+                  key: savingKey,
+                  dimension: 20,
+                  child: const CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(l10n.saveButton),
+        ),
       ),
     );
   }

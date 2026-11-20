@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
@@ -515,7 +516,7 @@ void main() {
       expect(app.location, '/reserve');
       expect(find.byType(MenuSelectionPage), findsOneWidget);
       expect(find.byType(HomePage), findsNothing);
-      final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
       expect(bar.selectedIndex, 1, reason: '「予約する」タブを選んだ状態');
       expect(
         find.byKey(HomeKeys.reserveButton),
@@ -551,7 +552,7 @@ void main() {
         'kata-kubi-30',
       );
       expect(find.text('肩・首集中ケア'), findsOneWidget, reason: '選んだメニューの帯');
-      final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
       expect(bar.selectedIndex, 1, reason: '「予約する」タブに切り替わる');
 
       await tester.tap(find.byType(BackButton));
@@ -600,7 +601,7 @@ void main() {
       await _openHome(tester);
 
       final button = tester.getRect(find.byKey(HomeKeys.reserveButton));
-      final tabBar = tester.getRect(find.byType(NavigationBar));
+      final tabBar = tester.getRect(find.byType(AppGlassTabBar));
       expect(button.bottom, lessThanOrEqualTo(tabBar.top));
       expect(button.right, lessThan(390), reason: '右下に置く');
       expect(button.center.dx, greaterThan(195));
@@ -608,6 +609,11 @@ void main() {
       await _scrollToEnd(tester);
       final phone = tester.getRect(find.byKey(HomeKeys.phoneLink));
       expect(phone.bottom, lessThanOrEqualTo(button.top), reason: '最後の行が隠れない');
+      expect(
+        button.top - phone.bottom,
+        lessThan(56),
+        reason: 'ホームの余白と外枠が渡す余白が二重になって、下に大きな空きができない',
+      );
     });
   });
 }

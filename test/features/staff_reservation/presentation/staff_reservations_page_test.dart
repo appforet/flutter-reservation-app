@@ -7,6 +7,7 @@ import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -730,5 +731,31 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(StaffReservationsKeys.date), findsOneWidget);
+  });
+
+  testWidgets('予約が多い日も、最後の予約の「キャンセル」が浮いたタブバーに隠れない位置までスクロールできる', (
+    tester,
+  ) async {
+    await _openStaffReservations(
+      tester,
+      size: const Size(390, 844),
+      reservations: FakeReservationRepository(
+        reservations: [
+          for (var hour = 10; hour < 20; hour++)
+            _reservation('r$hour', '2026-11-12T$hour:00:00+09:00'),
+        ],
+      ),
+    );
+
+    await tester.drag(
+      find.byKey(StaffReservationsKeys.list),
+      const Offset(0, -5000),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(find.byKey(StaffReservationsKeys.cancel('r19'))).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
+    );
   });
 }

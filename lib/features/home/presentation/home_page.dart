@@ -107,8 +107,14 @@ class _HomePageState extends ConsumerState<HomePage>
       ),
       body: SingleChildScrollView(
         // 最後の行（電話番号）も、浮いた「予約する」ボタンに隠れずに見られるよう、
-        // ボタンの高さ（56）と余白のぶんを下に空ける（#33 要件 50）。
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 104),
+        // ボタンの高さ（56）と余白のぶんを下に空ける（#33 要件 50）。浮いた
+        // タブバーのぶんは、外枠が渡す下の余白を足す（ボタンはその上に置かれる）。
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          104 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
           // spacing の間隔を空けないよう、余白は外側の Column に置く。

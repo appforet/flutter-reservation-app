@@ -110,9 +110,16 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
             Expanded(
               // 通知が出ている間は、表・凡例・当日の案内（電話番号）を通知の上まで
               // 縮める（#56）。表の下にも押せるものがあるので、表の中の余白では足りない。
+              // 通知は浮いたタブバーの上に出るので、下はタブバーのぶんの余白
+              // （外枠が渡す）と、通知の高さを重ねて空ける。
               child: SnackBarInsetPadding(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    12 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   child: _Body(
                     menu: menu,
                     week: week,

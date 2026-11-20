@@ -129,7 +129,13 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
               onRetry: () => ref.invalidate(upcomingClosedDatesProvider),
               data: (dates) => ListView(
                 key: ClosedDaysKeys.list,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を空ける。
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  MediaQuery.paddingOf(context).bottom,
+                ),
                 children: [
                   for (final date in dates)
                     _ClosedDayRow(

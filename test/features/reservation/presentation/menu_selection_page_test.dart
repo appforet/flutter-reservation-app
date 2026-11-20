@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -166,6 +167,34 @@ void main() {
     expect(app.location, '/reserve/datetime');
   });
 
+  testWidgets('メニューが多くても、最後のカードが浮いたタブバーに隠れない位置までスクロールできる', (
+    tester,
+  ) async {
+    final many = [
+      for (var i = 0; i < 8; i++)
+        Menu(
+          id: 'menu-$i',
+          name: 'メニュー $i',
+          durationMinutes: 60,
+          priceYen: 6000,
+          isPublished: true,
+          imageKey: 'full_body',
+        ),
+    ];
+    await _openMenuSelection(tester, menus: FakeMenuRepository(menus: many));
+
+    await tester.drag(
+      find.byKey(MenuSelectionKeys.card('menu-0')),
+      const Offset(0, -5000),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(find.byKey(MenuSelectionKeys.card('menu-7'))).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
+    );
+  });
+
   testWidgets('通知が出ている間も、いちばん下のメニューのカードを通知の上に出して押せる（#56）', (
     tester,
   ) async {
@@ -195,9 +224,17 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     final last = find.byKey(MenuSelectionKeys.card('menu-8'));
+    final snackBar = tester.getRect(find.byType(SnackBar));
+    final tabBar = tester.getRect(find.byType(AppGlassTabBar));
+    expect(
+      snackBar.bottom,
+      lessThanOrEqualTo(tabBar.top),
+      reason: '通知は浮いたタブバーの上に出る（#36）',
+    );
     expect(
       tester.getRect(last).bottom,
-      lessThanOrEqualTo(tester.getRect(find.byType(SnackBar)).top),
+      lessThanOrEqualTo(snackBar.top),
+      reason: '最後のカードは、通知にもタブバーにも隠れない',
     );
     await tester.tap(last);
     await tester.pumpAndSettle();
