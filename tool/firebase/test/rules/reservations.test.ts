@@ -9,6 +9,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -529,6 +530,41 @@ describe('予約の読み込み', () => {
           limit(4),
         ),
       ),
+    );
+  });
+
+  test('スタッフは、その店舗の予約を担当者・お客さんをまたいで読める（設定の変更にかかる予約の数え上げと同じ読み方）', async () => {
+    const db = dbOf(STAFF_UID);
+    await assertSucceeds(getDoc(doc(db, `${STORE_PATH}/reservations/others`)));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, `${STORE_PATH}/reservations`),
+          where('status', '==', 'booked'),
+          where('endAt', '>', Timestamp.fromDate(new Date('2026-11-12T09:00:00+09:00'))),
+          orderBy('endAt'),
+        ),
+      ),
+    );
+  });
+
+  test('お客さんは、設定の変更にかかる予約の数え上げの読み方で、他人の予約を読めない', async () => {
+    await assertFails(
+      getDocs(
+        query(
+          collection(customerDb(), `${STORE_PATH}/reservations`),
+          where('status', '==', 'booked'),
+          where('endAt', '>', Timestamp.fromDate(new Date('2026-11-12T09:00:00+09:00'))),
+          orderBy('endAt'),
+        ),
+      ),
+    );
+  });
+
+  test('メンバーのドキュメントを消したアカウントは、他人の予約を読めない', async () => {
+    await asAdmin((db) => deleteDoc(doc(db, `${STORE_PATH}/members/${STAFF_UID}`)));
+    await assertFails(
+      getDoc(doc(dbOf(STAFF_UID), `${STORE_PATH}/reservations/others`)),
     );
   });
 
