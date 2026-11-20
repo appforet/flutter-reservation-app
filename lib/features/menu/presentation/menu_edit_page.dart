@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -245,6 +246,8 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
               ? (value) => _update((d) => d.copyWith(isPublished: value))
               : null,
         ),
+        // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+        const SnackBarInsetSpacer(),
       ],
     );
   }

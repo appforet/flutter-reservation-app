@@ -11,6 +11,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
@@ -107,14 +108,18 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
           // メニューを選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
           if (menu != null)
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: _Body(
-                  menu: menu,
-                  week: week,
-                  onWeekChanged: (week) =>
-                      setState(() => _weekStart = week.dates.first),
-                  onSelect: _select,
+              // 通知が出ている間は、表・凡例・当日の案内（電話番号）を通知の上まで
+              // 縮める（#56）。表の下にも押せるものがあるので、表の中の余白では足りない。
+              child: SnackBarInsetPadding(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: _Body(
+                    menu: menu,
+                    week: week,
+                    onWeekChanged: (week) =>
+                        setState(() => _weekStart = week.dates.first),
+                    onSelect: _select,
+                  ),
                 ),
               ),
             ),

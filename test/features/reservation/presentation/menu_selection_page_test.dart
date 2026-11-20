@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -162,6 +163,45 @@ void main() {
     expect(app.location, '/reserve');
 
     await app.tap(MenuSelectionKeys.card('kata-kubi-30'));
+    expect(app.location, '/reserve/datetime');
+  });
+
+  testWidgets('通知が出ている間も、いちばん下のメニューのカードを通知の上に出して押せる（#56）', (
+    tester,
+  ) async {
+    // 予約の確定に失敗すると、通知を出してメニュー選択に戻る（要件 42・55）。
+    final app = await _openMenuSelection(
+      tester,
+      menus: FakeMenuRepository(
+        menus: [
+          for (var i = 1; i <= 8; i++)
+            Menu(
+              id: 'menu-$i',
+              name: 'メニュー $i',
+              durationMinutes: 30,
+              priceYen: 1000,
+              isPublished: true,
+            ),
+        ],
+      ),
+    );
+    showAppSnackBar(
+      tester.element(find.byType(MenuSelectionPage)),
+      'メニューの内容が変わりました',
+      error: true,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    final last = find.byKey(MenuSelectionKeys.card('menu-8'));
+    expect(
+      tester.getRect(last).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(SnackBar)).top),
+    );
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+
     expect(app.location, '/reserve/datetime');
   });
 }
