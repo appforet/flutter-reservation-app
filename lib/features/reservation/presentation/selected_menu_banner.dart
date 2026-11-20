@@ -25,10 +25,15 @@ class SelectedMenuBanner extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            MenuImageView(
-              image: menu.image,
+            // 幅を決めておく。画像を読み込む前に帯の高さを問い合わせられても
+            // （日時選択の本文全体の高さを求めるとき、#60）、画像のぶんを数える。
+            SizedBox(
               width: 64,
-              borderRadius: const BorderRadius.all(Radius.circular(10)),
+              child: MenuImageView(
+                image: menu.image,
+                width: 64,
+                borderRadius: const BorderRadius.all(Radius.circular(10)),
+              ),
             ),
             Expanded(
               child: Column(

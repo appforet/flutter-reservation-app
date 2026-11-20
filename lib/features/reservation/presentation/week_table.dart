@@ -38,12 +38,40 @@ class WeekTable extends StatelessWidget {
   /// 時刻の列の、文字の倍率が 1 のときの幅。
   static const _timeColumnWidth = 46.0;
 
+  /// 見出しの行の、上下それぞれの余白。
+  static const _headerVerticalPadding = 4.0;
+
+  /// 見出しの日付・曜日の文字の大きさと、行の高さ（文字の大きさに対する倍率）。
+  static const _headerDayFontSize = 15.0;
+  static const _headerWeekdayFontSize = 11.0;
+  static const _headerLineHeight = 1.2;
+
+  /// ○ の印の文字の大きさ。行の高さもこれに合わせる。
+  static const _availableMarkFontSize = 15.0;
+
+  /// 縦が足りないときにも保つ、表の高さ（見出しの行と 3 行ぶん）。
+  ///
+  /// 本文全体をスクロールする画面（日時選択、#60）が、表をこれより低くしない
+  /// ために使う。外枠と見出しの下の線は、中身の上に描くだけで高さを取らない。
+  static double minHeightOf(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final headerHeight =
+        _headerVerticalPadding * 2 +
+        (scaler.scale(_headerDayFontSize) +
+                scaler.scale(_headerWeekdayFontSize)) *
+            _headerLineHeight;
+    return headerHeight + _rowHeightOf(scaler) * 3;
+  }
+
+  /// 行の高さ。文字を大きくしても印が行からはみ出さないよう、文字に合わせて広げる。
+  static double _rowHeightOf(TextScaler scaler) =>
+      math.max(32, scaler.scale(_availableMarkFontSize) * 1.5).toDouble();
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    // 文字を大きくしても印が行からはみ出さないよう、行の高さを文字に合わせて広げる。
-    final rowHeight = math.max(32, scaler.scale(15) * 1.5).toDouble();
+    final rowHeight = _rowHeightOf(scaler);
     final timeColumnWidth = math.max(
       _timeColumnWidth,
       scaler.scale(11) * 3.6,
@@ -62,6 +90,9 @@ class WeekTable extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 key: WeekTableKeys.body,
+                // 端で跳ね返らずに、行き過ぎた分を知らせる（OverscrollNotification）。
+                // 本文全体をスクロールする画面が、それを受けて本文を動かす（#60）。
+                physics: const ClampingScrollPhysics(),
                 child: Column(
                   children: [
                     for (var row = 0; row < grid.times.length; row++)
@@ -141,7 +172,9 @@ class _HeaderRow extends StatelessWidget {
                         left: BorderSide(color: AppTheme.slotTableGrid),
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: WeekTable._headerVerticalPadding,
+                    ),
                     child: DefaultTextStyle.merge(
                       style: TextStyle(
                         // 土曜は青、日曜は赤（#33 要件 31）。
@@ -150,7 +183,7 @@ class _HeaderRow extends StatelessWidget {
                           DateTime.sunday => AppTheme.sundayText,
                           _ => onSurface,
                         },
-                        height: 1.2,
+                        height: WeekTable._headerLineHeight,
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -159,7 +192,7 @@ class _HeaderRow extends StatelessWidget {
                             child: Text(
                               '${date.day}',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: WeekTable._headerDayFontSize,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -168,7 +201,7 @@ class _HeaderRow extends StatelessWidget {
                             child: Text(
                               l10n.weekdayOf(date),
                               style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: WeekTable._headerWeekdayFontSize,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -243,7 +276,11 @@ class _MarkCell extends StatelessWidget {
     final (text, style, background, semanticsLabel) = switch (mark) {
       SlotMark.available => (
         l10n.slotMarkAvailable,
-        TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: primary),
+        TextStyle(
+          fontSize: WeekTable._availableMarkFontSize,
+          fontWeight: FontWeight.w700,
+          color: primary,
+        ),
         Colors.white,
         l10n.slotAvailableLabel(label, timeText),
       ),
