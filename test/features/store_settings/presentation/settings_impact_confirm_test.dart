@@ -1,23 +1,32 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
+import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
+import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
+import '../../../support/fixed_clock.dart';
+import '../../../support/recording_logger.dart';
 
 // 設定の変更が予約済みの予約にかかるときの確認（要件 52・53）。
 // 既定の今は、日本時間 2026-11-12（木）9:00。
@@ -97,6 +106,13 @@ Future<void> _addClosedDay(WidgetTester tester, int day) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('OK'));
   await tester.pumpAndSettle();
+}
+
+/// 画面下部の表示（SnackBar）が消えるまで待つ。
+Future<void> _waitSnackBarHidden(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  expect(find.byType(SnackBar), findsNothing);
 }
 
 void main() {
@@ -417,6 +433,241 @@ void main() {
       expect(find.byType(SettingsImpactDialog), findsNothing);
       expect(reservations.fetchBookedCalls, 0);
       expect(storeSettings.writes, ['removeClosedDate:2026-11-13']);
+    });
+  });
+
+  group('確認のあとの書き込みの失敗', () {
+    testWidgets('営業時間: 「保存する」のあと書き込みに失敗しても、もう一度保存できる', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..nextWriteError = const WriteNetworkException();
+      final reservations = FakeReservationRepository(
+        reservations: _reservations(),
+      );
+      final app = await _open(
+        tester,
+        AppRoutes.staffHours,
+        storeSettings: storeSettings,
+        reservations: reservations,
+      );
+
+      await app.tap(BusinessHoursKeys.openSwitch(_friday));
+      await app.tap(BusinessHoursKeys.save);
+      await app.tap(SettingsImpactDialog.saveKey);
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(storeSettings.writes, ['saveBusinessHours']);
+      expect(_switchValue(tester, _friday), isFalse);
+
+      // もう一度保存すると、確認が出て、保存できる。画面下部の表示が「保存する」に
+      // 重なっているので、消えるのを待ってから押す。
+      await _waitSnackBarHidden(tester);
+      await app.tap(BusinessHoursKeys.save);
+      expect(find.text(_message), findsOneWidget);
+      await app.tap(SettingsImpactDialog.saveKey);
+
+      expect(storeSettings.writes, ['saveBusinessHours', 'saveBusinessHours']);
+      expect(
+        storeSettings.businessHours.value.byWeekday[_friday]?.isOpen,
+        isFalse,
+      );
+      expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOneWidget);
+    });
+
+    testWidgets('休業日: 「保存する」のあと追加に失敗しても、もう一度追加でき、削除もできる', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..nextWriteError = const WriteNetworkException();
+      final reservations = FakeReservationRepository(
+        reservations: _reservations(),
+      );
+      final app = await _open(
+        tester,
+        AppRoutes.staffClosedDays,
+        storeSettings: storeSettings,
+        reservations: reservations,
+      );
+
+      await _addClosedDay(tester, 13);
+      await app.tap(SettingsImpactDialog.saveKey);
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(find.byKey(ClosedDaysKeys.row(_nov13)), findsNothing);
+
+      await _addClosedDay(tester, 13);
+      expect(find.text(_message), findsOneWidget);
+      await app.tap(SettingsImpactDialog.saveKey);
+
+      expect(find.byKey(ClosedDaysKeys.row(_nov13)), findsOneWidget);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+
+      await app.tap(ClosedDaysKeys.remove(_nov13));
+      expect(find.byKey(ClosedDaysKeys.row(_nov13)), findsNothing);
+      expect(storeSettings.writes, [
+        'addClosedDate:2026-11-13',
+        'addClosedDate:2026-11-13',
+        'removeClosedDate:2026-11-13',
+      ]);
+    });
+  });
+
+  group('休業日の画面の処理中', () {
+    testWidgets('件数を数える間は、追加と削除のボタンを押せず進行表示が出る。二度押しでも 1 回だけ数える', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov14});
+      final reservations = FakeReservationRepository()
+        ..fetchBookedGate = Completer<void>();
+      final app = await _open(
+        tester,
+        AppRoutes.staffClosedDays,
+        storeSettings: storeSettings,
+        reservations: reservations,
+      );
+
+      await tester.tap(find.byKey(ClosedDaysKeys.add));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.text('25'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(ClosedDaysKeys.adding), findsOneWidget);
+      expect(
+        tester
+            .widget<ButtonStyleButton>(find.byKey(ClosedDaysKeys.add))
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(ClosedDaysKeys.remove(_nov14)))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(ClosedDaysKeys.add));
+      await tester.pump();
+      expect(reservations.fetchBookedCalls, 1);
+
+      reservations.fetchBookedGate!.complete();
+      await tester.pumpAndSettle();
+      expect(storeSettings.writes, ['addClosedDate:2026-11-25']);
+      expect(find.byKey(ClosedDaysKeys.adding), findsNothing);
+      expect(app.location, AppRoutes.staffClosedDays);
+    });
+  });
+
+  group('新しくかかる予約だけを数える', () {
+    testWidgets('休業日の日の予約は、その曜日を定休日にしても数えず、確認を出さない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov13});
+      final reservations = FakeReservationRepository(
+        reservations: [
+          _reservation('fri-10', _nov13, const JstTime(10, 0)),
+        ],
+      );
+      final app = await _open(
+        tester,
+        AppRoutes.staffHours,
+        storeSettings: storeSettings,
+        reservations: reservations,
+      );
+
+      await app.tap(BusinessHoursKeys.openSwitch(_friday));
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(find.byType(SettingsImpactDialog), findsNothing);
+      expect(storeSettings.writes, ['saveBusinessHours']);
+    });
+
+    testWidgets('定休日の曜日の予約は、その日を休業日にしても数えず、確認を出さない', (tester) async {
+      // 2026-11-16 は月曜（初期データでは定休日）。
+      const nov16 = JstDate(2026, 11, 16);
+      final storeSettings = FakeStoreSettingsRepository();
+      final reservations = FakeReservationRepository(
+        reservations: [_reservation('mon-10', nov16, const JstTime(10, 0))],
+      );
+      await _open(
+        tester,
+        AppRoutes.staffClosedDays,
+        storeSettings: storeSettings,
+        reservations: reservations,
+      );
+
+      await _addClosedDay(tester, 16);
+
+      expect(find.byType(SettingsImpactDialog), findsNothing);
+      expect(storeSettings.writes, ['addClosedDate:2026-11-16']);
+    });
+
+    testWidgets('休業日の追加では、その日にかかりうる予約（終了時刻がその日の 0:00〜翌々日の 0:00）だけを読む', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository();
+      await _open(
+        tester,
+        AppRoutes.staffClosedDays,
+        storeSettings: FakeStoreSettingsRepository(),
+        reservations: reservations,
+      );
+
+      await _addClosedDay(tester, 13);
+      // 今日（11/12 9:00）を選んだときは、今より後に終わる予約から読む。
+      await _addClosedDay(tester, 12);
+
+      expect(reservations.fetchBookedRanges, [
+        (
+          after: _nov13.at(const JstTime(0, 0)),
+          before: const JstDate(2026, 11, 15).at(const JstTime(0, 0)),
+        ),
+        (
+          after: defaultTestNow,
+          before: _nov14.at(const JstTime(0, 0)),
+        ),
+      ]);
+    });
+  });
+
+  group('確認を出せなかったとき', () {
+    test('確認が例外を投げたら保存せず、処理中のまま止まらない。もう一度保存できる', () async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final logger = RecordingLogger();
+      final container = ProviderContainer.test(
+        overrides: [
+          storeSettingsRepositoryProvider.overrideWithValue(storeSettings),
+          reservationRepositoryProvider.overrideWithValue(
+            FakeReservationRepository(reservations: _reservations()),
+          ),
+          clockProvider.overrideWithValue(FixedClock(defaultTestNow)),
+          appLoggerProvider.overrideWithValue(logger),
+        ],
+      );
+      final subscription = container.listen(
+        businessHoursSaverProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final saver = container.read(businessHoursSaverProvider.notifier);
+      final hours = seedBusinessHours.withDay(_friday, DayHours.defaultClosed);
+
+      await saver.save(
+        hours,
+        confirm: (count) => throw StateError('ダイアログを出せなかった'),
+      );
+
+      expect(storeSettings.writes, isEmpty);
+      expect(
+        container.read(businessHoursSaverProvider),
+        const AsyncData(false),
+      );
+      expect(logger.errors, ['設定の変更の確認を出せませんでした']);
+
+      await saver.save(hours, confirm: (count) async => true);
+      expect(storeSettings.writes, ['saveBusinessHours']);
+      expect(container.read(businessHoursSaverProvider).value, isTrue);
     });
   });
 }

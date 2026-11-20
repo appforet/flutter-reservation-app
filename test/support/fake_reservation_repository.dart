@@ -32,7 +32,10 @@ class FakeReservationRepository implements ReservationRepository {
   WriteException? nextFetchError;
 
   /// [fetchBookedReservationsEndingAfter] が呼ばれた回数。
-  int fetchBookedCalls = 0;
+  int get fetchBookedCalls => fetchBookedRanges.length;
+
+  /// [fetchBookedReservationsEndingAfter] に渡された範囲（呼ばれた順）。
+  final fetchBookedRanges = <({DateTime after, DateTime? before})>[];
 
   /// 次の [fetchBookedReservationsEndingAfter] で投げるエラー。
   WriteException? nextFetchBookedError;
@@ -74,8 +77,9 @@ class FakeReservationRepository implements ReservationRepository {
   Future<List<Reservation>> fetchBookedReservationsEndingAfter({
     required String storeId,
     required DateTime after,
+    DateTime? before,
   }) async {
-    fetchBookedCalls++;
+    fetchBookedRanges.add((after: after, before: before));
     await fetchBookedGate?.future;
     final error = nextFetchBookedError;
     if (error != null) {
@@ -85,7 +89,8 @@ class FakeReservationRepository implements ReservationRepository {
     return [
       for (final reservation in reservations)
         if (reservation.status == ReservationStatus.booked &&
-            reservation.endAt.isAfter(after))
+            reservation.endAt.isAfter(after) &&
+            (before == null || reservation.endAt.isBefore(before)))
           reservation,
     ]..sort((a, b) => a.endAt.compareTo(b.endAt));
   }

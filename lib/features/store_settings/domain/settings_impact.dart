@@ -7,6 +7,9 @@ import 'package:reservation_app/features/store_settings/domain/business_hours.da
 /// 予約の占有する時間は、開始時刻から終了時刻の直前まで（終了時刻ちょうどは含まない）。
 /// 予約は自動ではキャンセルも変更もしない（要件 52）ので、ここでは数えるだけである。
 
+/// 予約を受け付けない時間を決める設定（営業時間と休業日）。
+typedef StoreSchedule = ({BusinessHours hours, Set<JstDate> closedDates});
+
 /// [reservation] の占有する時間が、[hours] の営業時間の外・定休日に一部でもかかるか。
 ///
 /// 予約の開始日の営業時間で判定する。日をまたぐ予約は、開始日の終了時刻を
@@ -26,35 +29,27 @@ bool isOnClosedDate(Reservation reservation, JstDate date) {
       reservation.endAt.isAfter(date.at(midnight));
 }
 
-/// 営業時間を [before] から [after] に変えると、新しく営業時間の外・定休日にかかる
+/// [reservation] の占有する時間が、[schedule] の営業時間の外・定休日・休業日に一部でもかかるか。
+bool isOutsideSchedule(Reservation reservation, StoreSchedule schedule) =>
+    isOutsideBusinessHours(reservation, schedule.hours) ||
+    schedule.closedDates.any((date) => isOnClosedDate(reservation, date));
+
+/// 設定を [before] から [after] に変えると、新しく営業時間の外・定休日・休業日にかかる
 /// 「これからの予約」（予約済みで、開始時刻が [now] より後）の件数。
 ///
-/// 変更の前からかかっていた予約は、この変更の対象ではないので数えない。
-int countAffectedByBusinessHoursChange(
+/// 変更の前からかかっていた予約（以前に短くした営業時間の外、すでに休業日の日など）は、
+/// この変更の対象ではないので数えない。営業時間の保存と休業日の追加で同じ決まりを使う。
+int countNewlyAffected(
   Iterable<Reservation> reservations, {
-  required BusinessHours before,
-  required BusinessHours after,
+  required StoreSchedule before,
+  required StoreSchedule after,
   required DateTime now,
 }) => reservations
     .where(
       (reservation) =>
           _isUpcomingBooked(reservation, now) &&
-          isOutsideBusinessHours(reservation, after) &&
-          !isOutsideBusinessHours(reservation, before),
-    )
-    .length;
-
-/// [date] を休業日にすると、その日にかかる「これからの予約」（予約済みで、開始時刻が
-/// [now] より後）の件数。
-int countAffectedByClosedDate(
-  Iterable<Reservation> reservations, {
-  required JstDate date,
-  required DateTime now,
-}) => reservations
-    .where(
-      (reservation) =>
-          _isUpcomingBooked(reservation, now) &&
-          isOnClosedDate(reservation, date),
+          isOutsideSchedule(reservation, after) &&
+          !isOutsideSchedule(reservation, before),
     )
     .length;
 

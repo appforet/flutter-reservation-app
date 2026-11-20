@@ -132,7 +132,44 @@ void main() {
     });
   });
 
-  group('countAffectedByBusinessHoursChange（営業時間の保存）', () {
+  group('isOnClosedDate（休業日にかかるか）', () {
+    test('その日の予約はかかる。別の日の予約はかからない', () {
+      expect(
+        isOnClosedDate(_reservation(_friday, const JstTime(10, 0)), _friday),
+        isTrue,
+      );
+      expect(
+        isOnClosedDate(_reservation(_saturday, const JstTime(10, 0)), _friday),
+        isFalse,
+      );
+    });
+
+    test('前の日の 23:30 に始まり、その日にまたがる予約はかかる', () {
+      expect(
+        isOnClosedDate(
+          _reservation(const JstDate(2026, 11, 12), const JstTime(23, 30)),
+          _friday,
+        ),
+        isTrue,
+      );
+    });
+
+    test('その日の 0:00 ちょうどに終わる予約はかからない', () {
+      expect(
+        isOnClosedDate(
+          _reservation(const JstDate(2026, 11, 12), const JstTime(23, 0)),
+          _friday,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('countNewlyAffected（営業時間の保存）', () {
+    /// 休業日のない、営業時間 [hours] の設定。
+    StoreSchedule hoursOnly(BusinessHours hours) =>
+        (hours: hours, closedDates: const {});
+
     test('変更によって新しくかかる、これからの予約済みの予約を数える', () {
       final reservations = [
         _reservation(_friday, const JstTime(17, 30), id: 'crosses'),
@@ -140,10 +177,12 @@ void main() {
         _reservation(_saturday, const JstTime(18, 0), id: 'otherDay'),
       ];
       expect(
-        countAffectedByBusinessHoursChange(
+        countNewlyAffected(
           reservations,
-          before: _allOpen,
-          after: _fridayHours(const JstTime(10, 0), const JstTime(18, 0)),
+          before: hoursOnly(_allOpen),
+          after: hoursOnly(
+            _fridayHours(const JstTime(10, 0), const JstTime(18, 0)),
+          ),
           now: _now,
         ),
         1,
@@ -159,10 +198,12 @@ void main() {
         ),
       ];
       expect(
-        countAffectedByBusinessHoursChange(
+        countNewlyAffected(
           reservations,
-          before: _allOpen,
-          after: _fridayHours(const JstTime(10, 0), const JstTime(18, 0)),
+          before: hoursOnly(_allOpen),
+          after: hoursOnly(
+            _fridayHours(const JstTime(10, 0), const JstTime(18, 0)),
+          ),
           now: _now,
         ),
         0,
@@ -172,12 +213,8 @@ void main() {
     test('過去の予約（開始時刻が今より前）は数えない', () {
       // 今（木曜 9:00）より前の、木曜 8:00 の予約。木曜を定休日にする。
       const thursday = JstDate(2026, 11, 12);
-      final hours = _allOpen.withDay(
-        DateTime.thursday,
-        DayHours.defaultClosed,
-      );
       expect(
-        countAffectedByBusinessHoursChange(
+        countNewlyAffected(
           [
             _reservation(thursday, const JstTime(8, 0), id: 'past'),
             // 今ちょうどに始まる予約も、もう始まっているので数えない。
@@ -185,22 +222,26 @@ void main() {
             _reservation(thursday, const JstTime(9, 30), id: 'upcoming'),
           ],
           // 変更の前は、木曜も 7:00〜19:00 で営業していた（どの予約もかかっていない）。
-          before: _allOpen.withDay(
-            DateTime.thursday,
-            const DayHours(
-              isOpen: true,
-              openTime: JstTime(7, 0),
-              closeTime: JstTime(19, 0),
+          before: hoursOnly(
+            _allOpen.withDay(
+              DateTime.thursday,
+              const DayHours(
+                isOpen: true,
+                openTime: JstTime(7, 0),
+                closeTime: JstTime(19, 0),
+              ),
             ),
           ),
-          after: hours,
+          after: hoursOnly(
+            _allOpen.withDay(DateTime.thursday, DayHours.defaultClosed),
+          ),
           now: _now,
         ),
         1,
       );
     });
 
-    test('変更の前からかかっていた予約は、この変更の対象として数えない', () {
+    test('変更の前から営業時間の外だった予約は、この変更の対象として数えない', () {
       // 前から 18:00 までだった金曜の 18:00 の予約。終了時刻を 17:00 に縮めても、
       // この変更で新しくかかったのではない。
       final reservations = [
@@ -208,10 +249,37 @@ void main() {
         _reservation(_friday, const JstTime(16, 30), id: 'newlyOutside'),
       ];
       expect(
-        countAffectedByBusinessHoursChange(
+        countNewlyAffected(
           reservations,
-          before: _fridayHours(const JstTime(10, 0), const JstTime(18, 0)),
-          after: _fridayHours(const JstTime(10, 0), const JstTime(17, 0)),
+          before: hoursOnly(
+            _fridayHours(const JstTime(10, 0), const JstTime(18, 0)),
+          ),
+          after: hoursOnly(
+            _fridayHours(const JstTime(10, 0), const JstTime(17, 0)),
+          ),
+          now: _now,
+        ),
+        1,
+      );
+    });
+
+    test('休業日の日の予約は、その曜日を定休日にしても数えない', () {
+      final reservations = [
+        _reservation(_friday, const JstTime(10, 0), id: 'onClosedDate'),
+        _reservation(
+          const JstDate(2026, 11, 20),
+          const JstTime(10, 0),
+          id: 'nextFriday',
+        ),
+      ];
+      expect(
+        countNewlyAffected(
+          reservations,
+          before: (hours: _allOpen, closedDates: {_friday}),
+          after: (
+            hours: _allOpen.withDay(DateTime.friday, DayHours.defaultClosed),
+            closedDates: {_friday},
+          ),
           now: _now,
         ),
         1,
@@ -220,10 +288,10 @@ void main() {
 
     test('変えていなければ 0 件', () {
       expect(
-        countAffectedByBusinessHoursChange(
+        countNewlyAffected(
           [_reservation(_friday, const JstTime(10, 0))],
-          before: _allOpen,
-          after: _allOpen,
+          before: hoursOnly(_allOpen),
+          after: hoursOnly(_allOpen),
           now: _now,
         ),
         0,
@@ -231,69 +299,88 @@ void main() {
     });
   });
 
-  group('countAffectedByClosedDate（休業日の追加）', () {
+  group('countNewlyAffected（休業日の追加）', () {
+    /// 営業時間 [hours]（既定は月〜日 10:00〜19:00）で、[date] を休業日に追加する前後。
+    ({StoreSchedule before, StoreSchedule after}) addClosedDate(
+      JstDate date, {
+      BusinessHours? hours,
+      Set<JstDate> closedDates = const {},
+    }) => (
+      before: (hours: hours ?? _allOpen, closedDates: closedDates),
+      after: (hours: hours ?? _allOpen, closedDates: {...closedDates, date}),
+    );
+
+    int count(
+      List<Reservation> reservations,
+      ({StoreSchedule before, StoreSchedule after}) change,
+    ) => countNewlyAffected(
+      reservations,
+      before: change.before,
+      after: change.after,
+      now: _now,
+    );
+
     test('休業日にした日の、これからの予約済みの予約を数える', () {
       final reservations = [
         _reservation(_friday, const JstTime(10, 0), id: 'a'),
-        _reservation(_friday, const JstTime(18, 0), id: 'b'),
+        _reservation(_friday, const JstTime(17, 0), id: 'b'),
         _reservation(_saturday, const JstTime(10, 0), id: 'otherDay'),
       ];
-      expect(
-        countAffectedByClosedDate(reservations, date: _friday, now: _now),
-        2,
-      );
+      expect(count(reservations, addClosedDate(_friday)), 2);
     });
 
     test('キャンセル済みの予約は数えない', () {
-      expect(
-        countAffectedByClosedDate(
-          [
-            _reservation(
-              _friday,
-              const JstTime(10, 0),
-              status: ReservationStatus.cancelled,
-            ),
-          ],
-          date: _friday,
-          now: _now,
+      final reservations = [
+        _reservation(
+          _friday,
+          const JstTime(10, 0),
+          status: ReservationStatus.cancelled,
         ),
-        0,
-      );
+      ];
+      expect(count(reservations, addClosedDate(_friday)), 0);
     });
 
     test('過去の予約（開始時刻が今より前）は数えない', () {
       const today = JstDate(2026, 11, 12);
-      expect(
-        countAffectedByClosedDate(
-          [
-            _reservation(today, const JstTime(8, 0), id: 'past'),
-            _reservation(today, const JstTime(10, 0), id: 'upcoming'),
-          ],
-          date: today,
-          now: _now,
+      final hours = _allOpen.withDay(
+        DateTime.thursday,
+        const DayHours(
+          isOpen: true,
+          openTime: JstTime(7, 0),
+          closeTime: JstTime(19, 0),
         ),
-        1,
+      );
+      final reservations = [
+        _reservation(today, const JstTime(8, 0), id: 'past'),
+        _reservation(today, const JstTime(10, 0), id: 'upcoming'),
+      ];
+      expect(count(reservations, addClosedDate(today, hours: hours)), 1);
+    });
+
+    test('すでに営業時間の外・定休日だった予約は数えない', () {
+      final reservations = [
+        // 金曜は 18:00 まで。18:00 からの予約はすでに営業時間の外。
+        _reservation(_friday, const JstTime(18, 0), id: 'alreadyOutside'),
+        _reservation(_friday, const JstTime(10, 0), id: 'inside'),
+      ];
+      final hours = _fridayHours(const JstTime(10, 0), const JstTime(18, 0));
+      expect(count(reservations, addClosedDate(_friday, hours: hours)), 1);
+
+      // 定休日の曜日を休業日にしても、新しくかかる予約はない。
+      final closedFriday = _allOpen.withDay(
+        DateTime.friday,
+        DayHours.defaultClosed,
+      );
+      expect(
+        count(reservations, addClosedDate(_friday, hours: closedFriday)),
+        0,
       );
     });
 
-    test('前の日の 23:30 に始まり、休業日にした日にまたがる予約はかかる', () {
+    test('すでに休業日の日をもう一度選んでも数えない', () {
+      final reservations = [_reservation(_friday, const JstTime(10, 0))];
       expect(
-        countAffectedByClosedDate(
-          [_reservation(const JstDate(2026, 11, 12), const JstTime(23, 30))],
-          date: _friday,
-          now: _now,
-        ),
-        1,
-      );
-    });
-
-    test('休業日にした日の 0:00 ちょうどに終わる予約はかからない', () {
-      expect(
-        countAffectedByClosedDate(
-          [_reservation(const JstDate(2026, 11, 12), const JstTime(23, 0))],
-          date: _friday,
-          now: _now,
-        ),
+        count(reservations, addClosedDate(_friday, closedDates: {_friday})),
         0,
       );
     });

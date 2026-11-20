@@ -80,7 +80,6 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       .read(businessHoursSaverProvider.notifier)
       .save(
         draft,
-        before: _saved!,
         confirm: (count) async =>
             mounted && await showSettingsImpactDialog(context, count: count),
       );
@@ -98,7 +97,7 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       switch (next) {
         case AsyncError(:final error):
           unawaited(handleWriteFailure(context, ref, error));
-        case AsyncData(value: SettingsWriteStep.saved):
+        case AsyncData(value: true):
           showWriteSucceeded(context, l10n.saved);
         case AsyncData() || AsyncLoading():
           break;

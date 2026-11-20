@@ -89,7 +89,7 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
       switch (next) {
         case AsyncError(:final error):
           unawaited(handleWriteFailure(context, ref, error));
-        case AsyncData(value: SettingsWriteStep.saved):
+        case AsyncData(value: true):
           showWriteSucceeded(context, l10n.saved);
         case AsyncData() || AsyncLoading():
           break;
