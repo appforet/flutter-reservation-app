@@ -19,7 +19,7 @@ abstract interface class AvailabilityRepository {
   });
 }
 
-/// 担当者と占有の記録のリポジトリ。`main.dart` で Firestore の実装に、テストでは偽物に差し替える。
+/// 担当者と占有の記録のリポジトリ。`app_container.dart` で Firestore の実装に、テストでは偽物に差し替える。
 @Riverpod(keepAlive: true)
 AvailabilityRepository availabilityRepository(Ref ref) =>
-    throw UnimplementedError('main.dart またはテストで差し替える');
+    throw UnimplementedError('app_container.dart またはテストで差し替える');
