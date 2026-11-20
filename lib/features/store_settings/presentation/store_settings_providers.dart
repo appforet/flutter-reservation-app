@@ -158,8 +158,12 @@ class ClosedDaysEditor extends _$ClosedDaysEditor {
 }
 
 /// いま保存されている設定（営業時間と、今日以降の休業日）と、変更にかかりうる予約を
-/// サーバーから読み、変更によって新しくかかる予約を数える。1 件以上なら [confirm] で
-/// 確かめてから、[write] で書き込む（要件 52・53）。状態は [setState] で変える。
+/// 読み、変更によって新しくかかる予約を数える。1 件以上なら [confirm] で確かめてから、
+/// [write] で書き込む（要件 52・53）。状態は [setState] で変える。
+///
+/// 予約はサーバーから読む（届かなければ失敗にして保存しない）。設定は購読の最初の値を
+/// 使うので、キャッシュから届くことがある（画面が同じ設定を購読し続けているので、
+/// 最新に近い）。
 ///
 /// - [readRange]: 読む予約の終了時刻の範囲（今の時刻を受け取る）
 /// - [applyChange]: いまの設定に、この変更を当てたもの
@@ -190,8 +194,9 @@ Future<void> _writeAfterImpactCheck(
   final range = readRange(now);
   final int affected;
   try {
-    // 画面に出ている値ではなく、いま保存されている設定と比べる（ほかのスタッフが
-    // 保存していれば、その内容からの変更として数える）。
+    // 編集している画面の値ではなく、いま保存されている設定と比べる（ほかのスタッフが
+    // 保存していれば、その内容からの変更として数える）。購読の最初の値なので、
+    // キャッシュから届くことがある（サーバーからは読み直さない）。
     final hours = await runFirestoreWrite(
       () => settingsRepository.watchBusinessHours(storeId: storeId).first,
     );
