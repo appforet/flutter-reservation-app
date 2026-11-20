@@ -9,6 +9,7 @@ import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
 import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -74,6 +75,16 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
     });
   }
 
+  /// [draft] を保存する。予約済みの予約にかかるときは、先に確認を出す（要件 53）。
+  /// 「戻る」なら保存せず、入力した内容はそのまま残す。
+  Future<void> _save(BusinessHours draft) => ref
+      .read(businessHoursSaverProvider.notifier)
+      .save(
+        draft,
+        confirm: (count) async =>
+            mounted && await showSettingsImpactDialog(context, count: count),
+      );
+
   void _update(int weekday, DayHours hours) =>
       setState(() => _draft = _draft!.withDay(weekday, hours));
 
@@ -87,9 +98,9 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       switch (next) {
         case AsyncError(:final error):
           unawaited(handleWriteFailure(context, ref, error));
-        case AsyncData():
+        case AsyncData(value: true):
           showWriteSucceeded(context, l10n.saved);
-        case AsyncLoading():
+        case AsyncData() || AsyncLoading():
           break;
       }
     });
@@ -134,11 +145,7 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
                   savingKey: BusinessHoursKeys.saving,
                   saving: saving,
                   onPressed: draft.canSave
-                      ? () => unawaited(
-                          ref
-                              .read(businessHoursSaverProvider.notifier)
-                              .save(draft),
-                        )
+                      ? () => unawaited(_save(draft))
                       : null,
                 ),
               ),
