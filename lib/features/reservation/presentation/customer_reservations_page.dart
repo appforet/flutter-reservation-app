@@ -9,6 +9,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
@@ -264,39 +265,42 @@ class _ReservationList extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    return ListView(
-      key: CustomerReservationsKeys.list,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      children: [
-        if (list.upcoming.isNotEmpty) ...[
-          _Heading(
-            key: CustomerReservationsKeys.upcomingHeading,
-            text: l10n.upcomingReservationsHeading,
-            color: colors.primary,
-          ),
-          for (final reservation in list.upcoming)
-            _UpcomingCard(
-              key: CustomerReservationsKeys.row(reservation.id),
-              reservation: reservation,
-              canCancel: canCustomerCancel(reservation, now: now),
-              busy: busy,
-              cancelling: cancellingId == reservation.id,
-              onCancel: () => onCancel(reservation),
+    // 通知が出ている間も、いちばん下のカードを通知の上まで出せる（#56）。
+    return SnackBarInsetBuilder(
+      builder: (context, inset) => ListView(
+        key: CustomerReservationsKeys.list,
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + inset),
+        children: [
+          if (list.upcoming.isNotEmpty) ...[
+            _Heading(
+              key: CustomerReservationsKeys.upcomingHeading,
+              text: l10n.upcomingReservationsHeading,
+              color: colors.primary,
             ),
-        ],
-        if (list.past.isNotEmpty) ...[
-          _Heading(
-            key: CustomerReservationsKeys.pastHeading,
-            text: l10n.pastReservationsHeading,
-            color: colors.onSurfaceVariant,
-          ),
-          for (final reservation in list.past)
-            _PastCard(
-              key: CustomerReservationsKeys.row(reservation.id),
-              reservation: reservation,
+            for (final reservation in list.upcoming)
+              _UpcomingCard(
+                key: CustomerReservationsKeys.row(reservation.id),
+                reservation: reservation,
+                canCancel: canCustomerCancel(reservation, now: now),
+                busy: busy,
+                cancelling: cancellingId == reservation.id,
+                onCancel: () => onCancel(reservation),
+              ),
+          ],
+          if (list.past.isNotEmpty) ...[
+            _Heading(
+              key: CustomerReservationsKeys.pastHeading,
+              text: l10n.pastReservationsHeading,
+              color: colors.onSurfaceVariant,
             ),
+            for (final reservation in list.past)
+              _PastCard(
+                key: CustomerReservationsKeys.row(reservation.id),
+                reservation: reservation,
+              ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

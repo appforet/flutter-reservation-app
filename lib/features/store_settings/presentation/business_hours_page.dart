@@ -6,6 +6,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
@@ -118,21 +119,24 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
         onRetry: () => ref.invalidate(editingBusinessHoursProvider),
         data: (_) {
           if (draft == null) return const LoadingSection();
-          return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              for (
-                var weekday = DateTime.monday;
-                weekday <= DateTime.sunday;
-                weekday++
-              )
-                _DayRow(
-                  weekday: weekday,
-                  hours: draft.byWeekday[weekday]!,
-                  enabled: !saving,
-                  onChanged: (hours) => _update(weekday, hours),
-                ),
-            ],
+          // 通知が出ている間も、いちばん下の行を通知の上まで出せる（#56）。
+          return SnackBarInsetBuilder(
+            builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, inset),
+              children: [
+                for (
+                  var weekday = DateTime.monday;
+                  weekday <= DateTime.sunday;
+                  weekday++
+                )
+                  _DayRow(
+                    weekday: weekday,
+                    hours: draft.byWeekday[weekday]!,
+                    enabled: !saving,
+                    onChanged: (hours) => _update(weekday, hours),
+                  ),
+              ],
+            ),
           );
         },
       ),

@@ -309,6 +309,42 @@ void main() {
       expect(_rowLabels(tester), ['2026年11月25日（水）']);
     });
 
+    testWidgets('失敗の表示が出ている間も、一覧のいちばん下の行の削除をすぐに押し直せる（#56）', (
+      tester,
+    ) async {
+      // 一覧が画面からはみ出す数の休業日（12 月 1 日〜20 日）。
+      final dates = {
+        for (var day = 1; day <= 20; day++) JstDate(2026, 12, day),
+      };
+      const last = JstDate(2026, 12, 20);
+      final storeSettings = FakeStoreSettingsRepository(closedDates: dates)
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+
+      await tester.drag(
+        find.byKey(ClosedDaysKeys.list),
+        const Offset(0, -2000),
+      );
+      await tester.pumpAndSettle();
+      await app.tap(ClosedDaysKeys.remove(last));
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+
+      // 表示が消えるのを待たずに、一覧を最後までスクロールして押し直す。
+      await tester.drag(find.byKey(ClosedDaysKeys.list), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      final failed = tester.getRect(find.byType(SnackBar));
+      final remove = tester.getRect(find.byKey(ClosedDaysKeys.remove(last)));
+      expect(remove.bottom, lessThanOrEqualTo(failed.top));
+      await tester.tap(find.byKey(ClosedDaysKeys.remove(last)));
+      await tester.pumpAndSettle();
+
+      expect(storeSettings.writes, [
+        'removeClosedDate:2026-12-20',
+        'removeClosedDate:2026-12-20',
+      ]);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+    });
+
     testWidgets('書き込みのエラーでない失敗でも、書き込みの失敗の表示を出し、また押せるようになる', (
       tester,
     ) async {

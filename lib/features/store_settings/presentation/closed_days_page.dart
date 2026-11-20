@@ -7,6 +7,7 @@ import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
@@ -126,22 +127,25 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
             child: AsyncSection(
               value: ref.watch(upcomingClosedDatesProvider),
               onRetry: () => ref.invalidate(upcomingClosedDatesProvider),
-              data: (dates) => ListView(
-                key: ClosedDaysKeys.list,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  for (final date in dates)
-                    _ClosedDayRow(
-                      date: date,
-                      onRemove: busy
-                          ? null
-                          : () => unawaited(
-                              ref
-                                  .read(closedDaysEditorProvider.notifier)
-                                  .remove(date),
-                            ),
-                    ),
-                ],
+              // 通知が出ている間も、いちばん下の行を通知の上まで出せる（#56）。
+              data: (dates) => SnackBarInsetBuilder(
+                builder: (context, inset) => ListView(
+                  key: ClosedDaysKeys.list,
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, inset),
+                  children: [
+                    for (final date in dates)
+                      _ClosedDayRow(
+                        date: date,
+                        onRemove: busy
+                            ? null
+                            : () => unawaited(
+                                ref
+                                    .read(closedDaysEditorProvider.notifier)
+                                    .remove(date),
+                              ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
