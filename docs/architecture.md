@@ -174,11 +174,13 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 | --- | --- |
 | ログイン済みの人 | 作成・変更: その店舗のスタッフ（ID が存在する日付の `yyyy-MM-dd` の形で日本時間の今日（1 時間の余裕あり）以降、`date` が ID と同じ、`isClosed` が `true` のものだけ）<br>削除: その店舗のスタッフ（過ぎた休業日も削除できる） |
 
-#### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: [firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart) が作成・キャンセルと、お客さんの自分の予約の読み込み（確定の前の数え上げと予約一覧）、スタッフの設定の保存の前の数え上げを行う。スタッフの予約一覧は予定（#11））
+#### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: [firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart) が作成・キャンセルと、お客さんの自分の予約の読み込み（確定の前の数え上げと予約一覧）、スタッフの予約一覧の日付ごとの読み込み、スタッフの設定の保存の前の数え上げを行う）
 
 予約 ID はアプリが `doc().id` で先に決め、予約本体と所要時間ぶんの占有の記録を 1 回の `runTransaction` で書きます（技術的な決定 4・56）。トランザクションの中で占有の記録がすでにあれば、何も書かずに「枠の競合」にします。ただし、占有の記録がすべて同じ予約 ID を指しているときは、前の確定（15 秒のタイムアウトのあとに成立したもの）でできた予約なので、何も書かずに成功とします。同じ内容で確定し直すときは同じ ID で送るので、予約は 2 件になりません。
 
 お客さんの予約一覧は、`customerUid` が自分のものを、キャンセル済み・過去のものも含めてすべて購読します（1 つの項目の条件なので、複合インデックスは使いません）。「これからの予約」（予約済みで、開始時刻が今より後）と「過去の予約・キャンセル済み」に分けて並べるのは、アプリが行います（[customer_reservation_list.dart](../lib/features/reservation/domain/customer_reservation_list.dart)）。
+
+スタッフの予約一覧は、選んだ日（日本時間）の 0:00 から翌日の 0:00 より前までに `startAt` がある予約を、担当者・お客さんをまたいで、キャンセル済みのものも含めて、`startAt` の順に 1 回のクエリで購読します（技術的な決定 47。範囲の条件と並べ替えが `startAt` だけなので、複合インデックスは使いません）。予約に写した `customerName` をお名前として出します（技術的な決定 49）。「キャンセル」を出すのは「これからの予約」（予約済みで、開始時刻が今より後）だけで、当日の予約にも出します（[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart) の `canStaffCancel`）。
 
 確定の直前に、アプリは次の 3 つを同時に読みます。
 
@@ -294,10 +296,10 @@ sequenceDiagram
 
 - 予約がすでに同じ役割（お客さん）でキャンセル済みなら、何も書かずに成功とします。15 秒のタイムアウトのあとに前のキャンセルが成立していた場合に、もう一度押しても失敗にしないためです。確認の間に別の役割（スタッフ）がキャンセルしていたときは、何も書かずに失敗にし、「保存できませんでした。…」を出します（一覧には「キャンセル済み（スタッフ）」が出ます）。
 - 消すのは、読んだ占有の記録のうち、この予約を指すものだけです。占有の記録は同時に読みます。
-- スタッフのキャンセル（#11）も、同じリポジトリの処理を `cancelledBy: staff` で使います。ルールは、スタッフには開始時刻より前までを許します。
+- スタッフのキャンセル（スタッフの予約一覧）も、同じ確認のダイアログとリポジトリの処理を `cancelledBy: staff` で使います。アプリとルールの両方で、開始時刻より前（当日も可）かを確かめます。お客さんへの通知は送りません（要件 47）。確認の間にお客さんがキャンセルしていたときは、上と同じく失敗として出します。
 - 失敗・15 秒のタイムアウトでは、画面を移動せずに「保存できませんでした。…」を出します（要件 59）。
 
-関係するコード: [customer_reservations_page.dart](../lib/features/reservation/presentation/customer_reservations_page.dart)（確認と結果の表示）・[customer_reservations_providers.dart](../lib/features/reservation/presentation/customer_reservations_providers.dart)（期限の確かめ）・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)（キャンセルの期限）・[firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart)（トランザクション）・[firestore.rules](../firestore.rules)（`reservations` の `update` と `slots` の `delete`）
+関係するコード: [customer_reservations_page.dart](../lib/features/reservation/presentation/customer_reservations_page.dart)（確認と結果の表示）・[customer_reservations_providers.dart](../lib/features/reservation/presentation/customer_reservations_providers.dart)（期限の確かめ）・[staff_reservations_page.dart](../lib/features/staff_reservation/presentation/staff_reservations_page.dart)・[staff_reservations_providers.dart](../lib/features/staff_reservation/presentation/staff_reservations_providers.dart)（スタッフのキャンセル）・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)（キャンセルの期限）・[firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart)（トランザクション）・[firestore.rules](../firestore.rules)（`reservations` の `update` と `slots` の `delete`）
 
 ### ログインと役割による画面の振り分け
 

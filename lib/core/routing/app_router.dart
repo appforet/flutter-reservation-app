@@ -6,8 +6,6 @@ import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_tab_scaffold.dart';
-import 'package:reservation_app/core/widgets/placeholder_page.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
@@ -21,6 +19,7 @@ import 'package:reservation_app/features/reservation/presentation/reservation_co
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
@@ -132,9 +131,11 @@ GoRouter appRouter(Ref ref) {
   ];
   final staffRoutes = <RouteBase>[
     _tabShell(_staffTabs, [
-      _placeholder(
-        AppRoutes.staffReservations,
-        (l10n) => l10n.reservationsTitle,
+      GoRoute(
+        path: AppRoutes.staffReservations,
+        builder: (context, state) => StaffReservationsPage(
+          key: AppPageKeys.of(AppRoutes.staffReservations),
+        ),
       ),
       GoRoute(
         path: AppRoutes.staffSettings,
@@ -206,19 +207,6 @@ GoRouter appRouter(Ref ref) {
   ref.onDispose(router.dispose);
   return router;
 }
-
-/// 仮置きの画面の経路。
-GoRoute _placeholder(
-  String location,
-  String Function(AppLocalizations l10n) title,
-) => GoRoute(
-  path: location,
-  builder: (context, state) => PlaceholderPage(
-    key: AppPageKeys.of(location),
-    title: title,
-    actions: const [AccountMenuButton()],
-  ),
-);
 
 /// [previous] と [next] が、どちらも同じ人が同じ役割でログインしている状態か。
 bool _isSameSignedInUser(AppSession? previous, AppSession next) =>

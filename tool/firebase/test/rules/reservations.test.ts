@@ -502,6 +502,19 @@ describe('占有の記録の作成', () => {
   });
 });
 
+/**
+ * スタッフの予約一覧の読み方。開始時刻が START の日（日本時間）の予約を、開始時刻の順に読む
+ * （firestore_reservation_repository.dart の watchReservationsOn と同じ条件）。
+ */
+function staffDayQuery(db: TestFirestore) {
+  return query(
+    collection(db, `${STORE_PATH}/reservations`),
+    where('startAt', '>=', Timestamp.fromDate(new Date('2026-11-13T00:00:00+09:00'))),
+    where('startAt', '<', Timestamp.fromDate(new Date('2026-11-14T00:00:00+09:00'))),
+    orderBy('startAt'),
+  );
+}
+
 describe('予約の読み込み', () => {
   beforeEach(async () => {
     await asAdmin(async (db) => {
@@ -547,6 +560,22 @@ describe('予約の読み込み', () => {
         ),
       ),
     );
+  });
+
+  test('スタッフは、その店舗の予約を日付で（担当者・お客さんをまたいで、キャンセル済みも含めて）読める（スタッフの予約一覧と同じ読み方）', async () => {
+    const snapshot = await assertSucceeds(
+      getDocs(staffDayQuery(dbOf(STAFF_UID))),
+    );
+    assert.deepEqual(snapshot.docs.map((d) => d.id).sort(), ['mine', 'others']);
+  });
+
+  test('お客さんは、スタッフの予約一覧の読み方（日付のクエリ）で、他人の予約を読めない', async () => {
+    await assertFails(getDocs(staffDayQuery(customerDb())));
+  });
+
+  test('メンバーのドキュメントを消したアカウントは、日付のクエリで予約を読めない', async () => {
+    await asAdmin((db) => deleteDoc(doc(db, `${STORE_PATH}/members/${STAFF_UID}`)));
+    await assertFails(getDocs(staffDayQuery(dbOf(STAFF_UID))));
   });
 
   test('お客さんは、設定の変更にかかる予約の数え上げの読み方で、他人の予約を読めない', async () => {

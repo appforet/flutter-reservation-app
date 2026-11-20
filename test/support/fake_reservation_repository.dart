@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
@@ -84,6 +85,25 @@ class FakeReservationRepository implements ReservationRepository {
     return watched.stream();
   }
 
+  /// [watchReservationsOn] に渡された日付（呼ばれた順）。
+  final watchedDates = <JstDate>[];
+
+  /// [watchReservationsOn] も [watched] から流す（`hold`・`error` も同じく効く）。
+  /// [reservations] のうち、開始時刻が [date] の日のものを、開始時刻の早い順に流す。
+  @override
+  Stream<List<Reservation>> watchReservationsOn({
+    required String storeId,
+    required JstDate date,
+  }) {
+    watchedDates.add(date);
+    return watched.stream().map(
+      (all) => [
+        for (final reservation in all)
+          if (JstDate.fromInstant(reservation.startAt) == date) reservation,
+      ]..sort((a, b) => a.startAt.compareTo(b.startAt)),
+    );
+  }
+
   /// [reservations] の今の中身を、購読している全員に流し直す。
   void publish() => watched.emit([...reservations]);
 
@@ -160,6 +180,7 @@ class FakeReservationRepository implements ReservationRepository {
         priceYen: reservation.menu.priceYen,
         startAt: reservation.startAt,
         status: ReservationStatus.booked,
+        customerName: reservation.customerName,
       ),
     );
     publish();

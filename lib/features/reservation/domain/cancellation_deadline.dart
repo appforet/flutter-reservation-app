@@ -1,5 +1,6 @@
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
+import 'package:reservation_app/features/reservation/domain/upcoming_limit.dart';
 
 /// 開始時刻が [startAt] の予約を、お客さんがキャンセルできる期限（要件 35）。
 ///
@@ -13,3 +14,9 @@ DateTime customerCancelDeadlineOf(DateTime startAt) =>
 bool canCustomerCancel(Reservation reservation, {required DateTime now}) =>
     reservation.status == ReservationStatus.booked &&
     now.isBefore(customerCancelDeadlineOf(reservation.startAt));
+
+/// スタッフが [now] の時点で [reservation] をキャンセルできるか（要件 46）。
+/// 「これからの予約」（予約済みで、開始時刻が現在時刻より後）なら、当日でもできる。
+/// セキュリティルールも、開始時刻より前かで確かめる（技術的な決定 51）。
+bool canStaffCancel(Reservation reservation, {required DateTime now}) =>
+    isUpcoming(reservation, now: now);

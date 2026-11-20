@@ -76,4 +76,34 @@ void main() {
       );
     });
   });
+
+  group('スタッフのキャンセルの期限（要件 46）', () {
+    test('予約日の当日でも、開始時刻の前ならキャンセルできる', () {
+      final now = DateTime.parse('2026-11-13T09:59:00+09:00');
+
+      expect(canStaffCancel(_reservation(), now: now), isTrue);
+    });
+
+    test('開始時刻の 1 ミリ秒前なら、キャンセルできる', () {
+      final now = _startAt.subtract(const Duration(milliseconds: 1));
+
+      expect(canStaffCancel(_reservation(), now: now), isTrue);
+    });
+
+    test('開始時刻ちょうどになると、キャンセルできない', () {
+      expect(canStaffCancel(_reservation(), now: _startAt), isFalse);
+    });
+
+    test('キャンセル済みの予約は、キャンセルできない', () {
+      final now = DateTime.parse('2026-11-12T12:00:00+09:00');
+
+      expect(
+        canStaffCancel(
+          _reservation(status: ReservationStatus.cancelled),
+          now: now,
+        ),
+        isFalse,
+      );
+    });
+  });
 }

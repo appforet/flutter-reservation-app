@@ -17,6 +17,7 @@ import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/customer_reservations_providers.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_status_label.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// お客さんの予約一覧の Key（文言の変更で壊れないもの）。
@@ -522,15 +523,3 @@ class _MenuAndPrice extends StatelessWidget {
     );
   }
 }
-
-/// 予約の状態の印の文言（要件 41）。「予約済み」「キャンセル済み（お客さん）」
-/// 「キャンセル済み（スタッフ）」。誰がキャンセルしたかが分からないときは「キャンセル済み」。
-String statusLabelOf(AppLocalizations l10n, Reservation reservation) =>
-    switch ((reservation.status, reservation.cancelledBy)) {
-      (ReservationStatus.booked, _) => l10n.bookedBadge,
-      (ReservationStatus.cancelled, CancelledBy.customer) =>
-        l10n.cancelledByCustomerBadge,
-      (ReservationStatus.cancelled, CancelledBy.staff) =>
-        l10n.cancelledByStaffBadge,
-      (ReservationStatus.cancelled, null) => l10n.cancelledBadge,
-    };

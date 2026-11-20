@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
@@ -28,6 +29,32 @@ class FirestoreReservationRepository implements ReservationRepository {
       // （「これからの予約」と「過去の予約」で並び順が逆のため）。
       // ルールは、自分の予約だけを読むクエリにだけ許す（技術的な決定 6）。
       .where('customerUid', isEqualTo: customerUid)
+      .snapshots()
+      .map(
+        (snapshot) => reservationsFromFirestore([
+          for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
+        ], onInvalid: _logger.error),
+      );
+
+  @override
+  Stream<List<Reservation>> watchReservationsOn({
+    required String storeId,
+    required JstDate date,
+  }) => _firestore
+      .collection('stores/$storeId/reservations')
+      // 範囲の条件と並べ替えが同じ 1 つの項目（startAt）なので、複合インデックスは
+      // 要らない。担当者をまたいで 1 回のクエリで読む（技術的な決定 47）。
+      // ルールは、その店舗のスタッフにだけ、このクエリを許す。
+      .where(
+        'startAt',
+        isGreaterThanOrEqualTo: Timestamp.fromDate(
+          date.at(const JstTime(0, 0)),
+        ),
+        isLessThan: Timestamp.fromDate(
+          date.addDays(1).at(const JstTime(0, 0)),
+        ),
+      )
+      .orderBy('startAt')
       .snapshots()
       .map(
         (snapshot) => reservationsFromFirestore([
@@ -293,6 +320,10 @@ List<Reservation> reservationsFromFirestore(
           priceYen: priceYen,
           startAt: startAt.toDate().toUtc(),
           status: status,
+          customerName: switch (data['customerName']) {
+            final String name => name,
+            _ => '',
+          },
           cancelledBy: CancelledBy.values.asNameMap()[data['cancelledBy']],
         ),
       );
