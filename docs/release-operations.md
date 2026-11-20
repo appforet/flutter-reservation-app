@@ -210,7 +210,7 @@ jobs:
 
 | ジョブ | アクションの使い方 | 理由 |
 | --- | --- | --- |
-| CI（[ci.yml](../.github/workflows/ci.yml)。鍵なし） | `subosito/flutter-action` を SHA で固定して使う。GitHub 社のアクションはタグで指定 | キャッシュがあり速い。`permissions: contents: read` で Secrets も渡していないので、取られて困るものがほとんどない |
+| CI（[ci.yml](../.github/workflows/ci.yml)。鍵なし） | `subosito/flutter-action` を SHA で固定して使う（指定は [setup-flutter/action.yml](../.github/actions/setup-flutter/action.yml) の 1 か所）。GitHub 社のアクションはタグで指定 | キャッシュがあり速い。`permissions: contents: read` で Secrets も渡していないので、取られて困るものがほとんどない |
 | テスト版のアップロード（鍵あり） | `actions/checkout` だけを SHA で固定して使う。**Flutter は公式のリポジトリから直接入れ**、JDK はマシンに入っているものを使う | 鍵のあるところで動く外部のコードを減らす。Flutter のキャッシュがない分、毎回 1〜2 分ほど遅くなる |
 
 Flutter の公式（Google）が出している、Flutter を入れるアクションはありません（`subosito/flutter-action` は個人が作ったもの。`dart-lang/setup-dart` は Dart の公式だが、Flutter は入らない）。公式のリポジトリから入れるときは、次のように書きます。

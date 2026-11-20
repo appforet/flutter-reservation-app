@@ -141,7 +141,7 @@ test-integration: node-modules ## 統合テスト（Web とエミュレータ）
 	$(FIREBASE) emulators:exec --only auth,firestore --project $(FIREBASE_PROJECT) \
 		"$(MAKE) seed && $(FLUTTER) drive --driver=test_driver/integration_test.dart --target=integration_test/reservation_test.dart -d web-server --dart-define-from-file=config/dev.json"
 
-# check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる）。
+# check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる。gen は .github/actions/setup-flutter の中）。
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に。ルールやスクリプトを変えたときは check-firebase も）
 
 # Node.js だけを使う（Flutter や依存パッケージは不要）。make check には入れない（Flutter だけの作業に Node.js を求めないため）。
