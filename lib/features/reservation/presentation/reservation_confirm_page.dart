@@ -47,7 +47,9 @@ class ReservationConfirmPage extends ConsumerWidget {
         switch (next) {
           case AsyncData() when previous?.isLoading ?? false:
             // 完了画面は、メニュー選択の上に置き換えて開く。完了画面の「戻る」は
-            // メニュー選択に戻り、内容の確認には戻らない（要件 28）。
+            // メニュー選択に戻り、内容の確認には戻らない（要件 28）。前の失敗の
+            // 通知が出ていれば、完了画面には持ち込まない。
+            ScaffoldMessenger.of(context).removeCurrentSnackBar();
             context.go(AppRoutes.reserveComplete);
           case AsyncError(:final error, isLoading: false):
             unawaited(_onFailed(context, ref, error));
@@ -70,7 +72,7 @@ class ReservationConfirmPage extends ConsumerWidget {
           children: [
             const ReservationSteps(current: ReservationStep.confirm),
             // 日時まで選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
-            if (menu != null && startAt != null && controller != null) ...[
+            if (menu != null && startAt != null)
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -90,7 +92,12 @@ class ReservationConfirmPage extends ConsumerWidget {
                   ],
                 ),
               ),
-              Padding(
+          ],
+        ),
+        // 画面下部の通知は、bottomNavigationBar の上に出る（ボタンに重ならない、#53）。
+        bottomNavigationBar: controller == null
+            ? null
+            : Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: _ConfirmButton(
                   busy: busy,
@@ -98,9 +105,6 @@ class ReservationConfirmPage extends ConsumerWidget {
                       unawaited(ref.read(controller.notifier).confirm()),
                 ),
               ),
-            ],
-          ],
-        ),
       ),
     );
   }

@@ -108,13 +108,6 @@ Future<void> _addClosedDay(WidgetTester tester, int day) async {
   await tester.pumpAndSettle();
 }
 
-/// 画面下部の表示（SnackBar）が消えるまで待つ。
-Future<void> _waitSnackBarHidden(WidgetTester tester) async {
-  await tester.pump(const Duration(seconds: 5));
-  await tester.pumpAndSettle();
-  expect(find.byType(SnackBar), findsNothing);
-}
-
 void main() {
   group('確認のダイアログ', () {
     testWidgets('本文は件数入りの文言、選択肢は「戻る」「保存する」（「保存する」は太字）', (tester) async {
@@ -458,9 +451,7 @@ void main() {
       expect(storeSettings.writes, ['saveBusinessHours']);
       expect(_switchValue(tester, _friday), isFalse);
 
-      // もう一度保存すると、確認が出て、保存できる。画面下部の表示が「保存する」に
-      // 重なっているので、消えるのを待ってから押す。
-      await _waitSnackBarHidden(tester);
+      // 失敗の表示が出ている間に、もう一度保存すると、確認が出て、保存できる（#53）。
       await app.tap(BusinessHoursKeys.save);
       expect(find.text(_message), findsOneWidget);
       await app.tap(SettingsImpactDialog.saveKey);

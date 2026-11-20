@@ -74,12 +74,6 @@ bool _fieldEnabled(WidgetTester tester, Key key) =>
 String _fieldText(WidgetTester tester, Key key) =>
     tester.widget<TextField>(find.byKey(key)).controller!.text;
 
-/// 画面下部の通知が消えるまで待つ（出ている間は「保存する」に重なる）。
-Future<void> _waitSnackBarGone(WidgetTester tester) async {
-  await tester.pump(const Duration(seconds: 5));
-  await tester.pumpAndSettle();
-}
-
 Finder _textIn(Key key, String text) => find.descendant(
   of: find.byKey(key),
   matching: find.text(text),
@@ -99,6 +93,20 @@ Set<int> _selectedDurations(WidgetTester tester) => tester
 
 void main() {
   group('メニューの追加', () {
+    testWidgets('キーボードが出ている間も、「保存する」はキーボードの上に出る', (tester) async {
+      await _openNew(tester);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      final save = tester.getRect(find.byKey(MenuEditKeys.save));
+      expect(
+        save.bottom,
+        lessThanOrEqualTo(tester.view.physicalSize.height - 300),
+      );
+    });
+
     testWidgets('見出し「メニューの追加」と、空の入力欄・画像の一覧・所要時間・料金・公開中のスイッチが出る', (
       tester,
     ) async {
@@ -290,7 +298,6 @@ void main() {
       expect(_fieldText(tester, MenuEditKeys.name), '腰の集中ケア');
 
       final addedId = menus.all.value.last.id;
-      await _waitSnackBarGone(tester);
       await app.enterText(MenuEditKeys.price, '5500');
       await app.tap(MenuEditKeys.save);
 
@@ -570,8 +577,8 @@ void main() {
       expect(_imageSelected(tester, MenuImage.lowerBack), isTrue);
       expect(_saveEnabled(tester), isTrue);
 
-      // 保存し直せる（1 回目の失敗でメニューはできていないので、追加になる）。
-      await _waitSnackBarGone(tester);
+      // 失敗の表示が消えるのを待たずに、保存し直せる（#53。1 回目の失敗で
+      // メニューはできていないので、追加になる）。
       await app.tap(MenuEditKeys.save);
       expect(menus.writes, ['addMenu:new-1', 'addMenu:new-1']);
       expect(menus.all.value, hasLength(seedMenus.length + 1));
@@ -591,7 +598,6 @@ void main() {
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
       expect(menus.all.value, hasLength(seedMenus.length + 1));
 
-      await _waitSnackBarGone(tester);
       await app.enterText(MenuEditKeys.price, '5500');
       await app.tap(MenuEditKeys.save);
 
