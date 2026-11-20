@@ -215,3 +215,64 @@ jobs:
       - name: 失敗したときに ChromeDriver のログを出す
         if: failure()
         run: cat chromedriver.log
+
+  # カバー率のバッジ（README）。外部のサービスを使わず、main へのプッシュのたびに、check ジョブが保存した
+  # coverage/lcov.info からカバー率を計算し、shields.io の endpoint の形の JSON をバッジ専用のブランチ（badges）に書く。
+  # README は、そのファイルを shields.io 経由で表示する。PR では動かさない（PR ごとの差分のコメントは作らない）。
+  coverage-badge:
+    name: coverage-badge
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # バッジ用のブランチに書き込むため、このジョブだけ contents: write にする。
+    permissions:
+      contents: write
+    # main への実行が続いたとき、書き込みが重ならないようにする。
+    concurrency:
+      group: coverage-badge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: coverage
+
+      # lcov.info の LF（計測した行の数）と LH（実行された行の数）を全ファイルで足して、割合を出す。
+      - name: カバー率からバッジの JSON を作る
+        run: |
+          awk -F: '
+            /^LF:/ { found += $2 }
+            /^LH:/ { hit += $2 }
+            END {
+              if (found == 0) { print "lcov.info に計測した行がありません" > "/dev/stderr"; exit 1 }
+              pct = hit * 100 / found
+              color = pct >= 90 ? "brightgreen" : pct >= 80 ? "green" : pct >= 70 ? "yellowgreen" : pct >= 60 ? "yellow" : "orange"
+              printf "{\"schemaVersion\":1,\"label\":\"coverage\",\"message\":\"%.1f%%\",\"color\":\"%s\"}\n", pct, color
+            }' lcov.info > coverage.json
+          cat coverage.json
+
+      # badges ブランチは、バッジのファイルだけを持つ（main の履歴とはつながらない）。なければ作る。
+      # 中身が変わらないときは、コミットしない。
+      - name: バッジ用のブランチに書き込む
+        env:
+          GH_REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q badges
+          cd badges
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GH_REPO}.git"
+          if git fetch -q --depth=1 origin badges; then
+            git checkout -q -b badges FETCH_HEAD
+          else
+            git checkout -q --orphan badges
+          fi
+          cp ../coverage.json coverage.json
+          git add coverage.json
+          if git diff --cached --quiet; then
+            echo "カバー率は変わっていません。"
+            exit 0
+          fi
+          git commit -q -m "chore(badges): カバー率を更新する（${GITHUB_SHA::7}）"
+          git push -q origin badges
