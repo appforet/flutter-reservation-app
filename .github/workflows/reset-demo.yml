@@ -3,8 +3,8 @@
 #
 # - 認証は Workload Identity 連携で行う。サービスアカウントの鍵ファイルは作らず、シークレットにも置かない。
 #   連携の設定（Google Cloud 側）と、リポジトリの変数の登録は、リポジトリの所有者が行う（README の「毎日のリセットを有効にする」）。
-# - 変数（GCP_WORKLOAD_IDENTITY_PROVIDER・GCP_SERVICE_ACCOUNT）を登録するまでは、定期実行はジョブを飛ばす（失敗の通知を出さない）。
-#   手動の実行では、変数がなければ失敗させて知らせる。
+# - 変数（GCP_WORKLOAD_IDENTITY_PROVIDER・GCP_SERVICE_ACCOUNT）を両方登録するまでは、定期実行はジョブを飛ばす（失敗の通知を出さない）。
+#   手動の実行では、変数がない・main 以外のブランチを選んだときは、失敗させて知らせる。
 # - 定期実行は UTC で指定する。GitHub の混み具合で、数分から数十分遅れることがある。
 # - リポジトリに 60 日間動きがないと、GitHub が定期実行を自動で止める。再開の方法は README に書いている。
 name: 公開デモのリセット
@@ -25,21 +25,26 @@ permissions: {}
 jobs:
   reset:
     name: reset
-    # 連携の条件で main に限っているが（README）、ここでも main 以外からの手動の実行を止める。
+    # 定期実行は、変数が両方そろうまで飛ばす。手動の実行は、次の手順で確かめて失敗させる（飛ばすと成功に見えるため）。
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' || github.event_name == 'workflow_dispatch')
+      github.event_name == 'workflow_dispatch' ||
+      (vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT != '')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # Workload Identity 連携で、GitHub の ID トークンを Google Cloud に渡すため
     steps:
-      - name: 連携の設定（リポジトリの変数）があるか確かめる
+      # 連携の条件でも main に限っているが（README）、ここでも main 以外からの実行を止める。
+      - name: 実行するブランチと、連携の設定（リポジトリの変数）を確かめる
         env:
           PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
         run: |
+          if [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+            echo "::error::リセットは main ブランチからだけ実行できます（選ばれたのは ${GITHUB_REF}）。Run workflow で main を選んでください。"
+            exit 1
+          fi
           if [ -z "$PROVIDER" ] || [ -z "$SERVICE_ACCOUNT" ]; then
             echo "::error::リポジトリの変数 GCP_WORKLOAD_IDENTITY_PROVIDER と GCP_SERVICE_ACCOUNT を登録してください（README の「毎日のリセットを有効にする」）。"
             exit 1
@@ -55,8 +60,9 @@ jobs:
           cache: npm
           cache-dependency-path: tool/firebase/package-lock.json
 
+      # リセットに要るのはスクリプトの依存（firebase-admin）だけなので、Firebase CLI やテスト用のパッケージは入れない。
       - name: スクリプトの依存パッケージを入れる
-        run: make setup-node
+        run: make setup-node NPM_CI_FLAGS=--omit=dev
 
       # 鍵ファイルは使わない。GitHub の ID トークンを、サービスアカウントの短時間だけ有効な認証情報に替える。
       # 作られる認証情報のファイル（type: external_account）の場所が GOOGLE_APPLICATION_CREDENTIALS に入り、

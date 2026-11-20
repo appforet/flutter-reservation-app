@@ -343,13 +343,15 @@ GitHub の画面の Actions → 「公開デモのリセット」→ **Run workf
 
 - 定期実行は UTC で指定します。GitHub の混み具合で、数分から数十分遅れることがあります。
 - GitHub Actions から Firebase への認証には、**Workload Identity 連携**を使います。GitHub が実行ごとに発行する ID トークンを、Google Cloud のサービスアカウントの短時間だけ有効な認証情報に替えるので、**鍵ファイルを作らず、シークレットにも何も置きません。**
-- リポジトリの変数（下の手順の 4）を登録するまでは、定期実行はジョブを飛ばします（失敗の通知は出ません）。
+- リポジトリの変数（下の手順の 4）を両方登録するまでは、定期実行はジョブを飛ばします（失敗の通知は出ません）。手動の実行は、変数がないときや、`main` 以外のブランチを選んだときに失敗します。
 
 Google Cloud 側の設定は、[Cloud Shell](https://shell.cloud.google.com/) か、`gcloud auth login` した手元で行います。値は自分のものに替えてください。
 
 ```sh
 PROJECT_ID=flutter-reservation-app-cfe3b
 REPO=appforet/flutter-reservation-app   # 「オーナー/リポジトリ名」
+# リポジトリの ID（名前を変えても変わらない）。gh がない場所では、手元で gh api repos/<オーナー>/<リポジトリ名> --jq .id を実行して値を書く。
+REPO_ID="$(gh api "repos/${REPO}" --jq .id)"
 PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
 SA="demo-reset@${PROJECT_ID}.iam.gserviceaccount.com"
 
@@ -357,14 +359,15 @@ SA="demo-reset@${PROJECT_ID}.iam.gserviceaccount.com"
 gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project="$PROJECT_ID"
 
 # 2. Workload Identity のプールと、GitHub を信頼するプロバイダーを作る。
-#    連携の条件（attribute-condition）で、このリポジトリの main ブランチからの実行だけを受け付ける。
+#    連携の条件（attribute-condition）で、このリポジトリの main ブランチの、リセットのワークフローからの実行だけを受け付ける。
+#    リポジトリは名前ではなく ID で照らし合わせる（名前の変更や移管のあとに、同じ名前で作られた別のリポジトリを通さないため）。
 gcloud iam workload-identity-pools create github \
   --project="$PROJECT_ID" --location=global --display-name="GitHub Actions"
 gcloud iam workload-identity-pools providers create-oidc reservation-app \
   --project="$PROJECT_ID" --location=global --workload-identity-pool=github \
   --issuer-uri="https://token.actions.githubusercontent.com" \
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-  --attribute-condition="assertion.repository == '${REPO}' && assertion.ref == 'refs/heads/main'"
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository_id == '${REPO_ID}' && assertion.ref == 'refs/heads/main' && assertion.workflow_ref == '${REPO}/.github/workflows/reset-demo.yml@refs/heads/main'"
 
 # 3. リセット専用のサービスアカウントを作り、Firebase Auth のユーザー管理と Firestore の読み書きの権限だけを与える。
 #    鍵は作らない（gcloud iam service-accounts keys create は実行しない）。
@@ -374,7 +377,7 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${
 #    このリポジトリ（から連携の条件を通った実行）だけが、このサービスアカウントとして動けるようにする。
 gcloud iam service-accounts add-iam-policy-binding "$SA" --project="$PROJECT_ID" \
   --role=roles/iam.workloadIdentityUser \
-  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/${REPO}"
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/${REPO_ID}"
 
 # 4. ワークフローが読むリポジトリの変数を登録する（秘密の値ではないので、シークレットではなく変数にする）。
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo "$REPO" \
@@ -386,9 +389,9 @@ gh variable set GCP_SERVICE_ACCOUNT --repo "$REPO" --body "$SA"
 
 この設定で、必ず押さえておく点が 3 つあります（技術的な決定 22）。
 
-1. **連携の条件に、自分のリポジトリ名と `main` ブランチを指定する。** 上の `--attribute-condition` です。ほかのリポジトリや、`main` 以外のブランチ・プルリクエストからの実行は、トークンを替えられません。リポジトリ名を変えた・移したときは、条件とサービスアカウントの紐付けも直します。
+1. **連携の条件に、自分のリポジトリの ID・`main` ブランチ・リセットのワークフローを指定する。** 上の `--attribute-condition` です。ほかのリポジトリや、`main` 以外のブランチ・プルリクエスト、`main` にある別のワークフローからの実行は、トークンを替えられません。リポジトリは ID で照らし合わせるので、名前を変えた・移したあとに同じ名前で作られた別のリポジトリは通りません。名前を変えた・移したとき、ワークフローのファイル名を変えたときは、`workflow_ref` の条件を直します。
 2. **連携先に与える権限は、Firebase Auth のユーザー管理（`roles/firebaseauth.admin`）と Firestore の読み書き（`roles/datastore.user`）だけにする。** プロジェクトの所有者・編集者の権限は与えません。漏れても、Hosting・ルール・課金の設定は変えられません。
-3. **`main` のワークフローを書き換えられる人が、この権限を使えることになる。** `main` へのマージには承認の条件を付けていないので、リポジトリへの書き込みの権限を持つ人は、ワークフローを書き換えたプルリクエストをマージして、全アカウントの削除や Firestore の書き換えができます。書き込みの権限を渡す相手を絞ってください。
+3. **`main` のワークフローを書き換えられる人が、この権限を使えることになる。** 連携の条件でワークフローを `reset-demo.yml` に絞っていますが、`main` へのマージには承認の条件を付けていないので、リポジトリへの書き込みの権限を持つ人は、`reset-demo.yml` を書き換えたプルリクエストをマージして、全アカウントの削除や Firestore の書き換えができます。書き込みの権限を渡す相手を絞ってください。
 
 #### 定期実行が止まったとき（60 日間動きがないとき）
 

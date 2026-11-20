@@ -253,6 +253,7 @@ jobs:
 
       # badges ブランチは、バッジのファイルだけを持つ（main の履歴とはつながらない）。なければ作る。
       # 中身が変わらないときは、コミットしない。
+      # トークンは remote の URL や .git/config に残さず、git を呼ぶたびにヘッダーで渡す。
       - name: バッジ用のブランチに書き込む
         env:
           GH_REPO: ${{ github.repository }}
@@ -262,11 +263,20 @@ jobs:
           cd badges
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GH_REPO}.git"
-          if git fetch -q --depth=1 origin badges; then
+          git remote add origin "https://github.com/${GH_REPO}.git"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::${auth#AUTHORIZATION: basic }"
+          # ブランチがない（終了コード 2）ときだけ作る。取得の失敗（通信・認証）は、そのままエラーにする。
+          status=0
+          git -c http.extraheader="$auth" ls-remote --exit-code -q origin refs/heads/badges > /dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin badges
             git checkout -q -b badges FETCH_HEAD
-          else
+          elif [ "$status" -eq 2 ]; then
             git checkout -q --orphan badges
+          else
+            echo "::error::badges ブランチを確かめられませんでした（git ls-remote の終了コード ${status}）。"
+            exit "$status"
           fi
           cp ../coverage.json coverage.json
           git add coverage.json
@@ -275,4 +285,4 @@ jobs:
             exit 0
           fi
           git commit -q -m "chore(badges): カバー率を更新する（${GITHUB_SHA::7}）"
-          git push -q origin badges
+          git -c http.extraheader="$auth" push -q origin badges

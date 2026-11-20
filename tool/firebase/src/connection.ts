@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { get as httpGet } from 'node:http';
-import { homedir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { type ParseArgsOptionsConfig, parseArgs } from 'node:util';
@@ -220,6 +219,7 @@ export function parseTarget(value: string): Target {
  *
  * GitHub Actions の Workload Identity 連携も 1 の環境変数を使う（`type: external_account` のファイル）ので、
  * 環境変数があることではなく、ファイルの `type` が `service_account` かどうかで判定する。
+ * なりすまし（`impersonated_service_account`）は、元の認証情報（`source_credentials`）が鍵ファイルなら止める。
  * ファイルが読めない・JSON でないときは止めない（そのまま Admin SDK が認証のエラーを出す）。
  */
 export function requireNoServiceAccountKey(
@@ -233,14 +233,18 @@ export function requireNoServiceAccountKey(
   if (path === undefined) {
     return;
   }
-  let type: unknown;
+  let credentials: unknown;
   try {
-    const credentials: unknown = JSON.parse(readFile(path));
-    type = isRecord(credentials) ? credentials.type : undefined;
+    credentials = JSON.parse(readFile(path));
   } catch {
     return;
   }
-  if (type === 'service_account') {
+  // なりすまし（impersonated_service_account）の認証情報は、元の認証情報（source_credentials）も見る。
+  const isKey = (value: unknown): boolean =>
+    isRecord(value) &&
+    (value.type === 'service_account' ||
+      (value.type === 'impersonated_service_account' && isKey(value.source_credentials)));
+  if (isKey(credentials)) {
     throw new Error(
       `本番への接続に、サービスアカウントの鍵ファイル（${path}）が使われようとしています。` +
         '鍵ファイルは使いません。手元からは gcloud auth application-default login で認証してください' +
@@ -261,8 +265,8 @@ function defaultCredentialsPath(
   if (platform === 'win32') {
     return env.APPDATA ? joinPath(env.APPDATA, 'gcloud', fileName) : undefined;
   }
-  const home = env.HOME || homedir();
-  return home ? joinPath(home, '.config', 'gcloud', fileName) : undefined;
+  // HOME がないときは、google-auth-library も gcloud の保存場所を見ない。
+  return env.HOME ? joinPath(env.HOME, '.config', 'gcloud', fileName) : undefined;
 }
 
 /**
