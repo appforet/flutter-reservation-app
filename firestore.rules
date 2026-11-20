@@ -1,8 +1,7 @@
 rules_version = '2';
 
 // セキュリティルール。
-// ここに書いていない操作（予約の更新（キャンセル）、占有の記録の削除、
-// スタッフによる予約の読み込み）は、それぞれの作業項目でルールを足すまで、アプリからできない。
+// ここに書いていない操作は、アプリからできない。
 service cloud.firestore {
   match /databases/{database}/documents {
     // ---- 定数 ----
@@ -26,6 +25,12 @@ service cloud.firestore {
     // 予約本体のパス。
     function reservationPath(storeId, reservationId) {
       return /databases/$(database)/documents/stores/$(storeId)/reservations/$(reservationId);
+    }
+
+    // 時刻 `t` の日本時間での日付の 0:00（timestamp）。日本には夏時間がないので、9 時間ずらして求める。
+    function jstMidnightOf(t) {
+      let jst = t + duration.value(9, 'h');
+      return timestamp.date(jst.year(), jst.month(), jst.day()) - duration.value(9, 'h');
     }
 
     // ---- 誰が操作しているか ----
@@ -135,11 +140,31 @@ service cloud.firestore {
 
         // 占有の記録。お客さんのアプリが読んで空き枠を計算する（技術的な決定 5）。
         // 日時と予約 ID だけを持ち、お客さんの名前などは入れないので、ログインしていれば読める。
-        // 削除はキャンセル（#10）で足す。更新はできない。
+        // 更新はできない。
         match /slots/{slotId} {
           allow read: if isSignedIn();
           // 予約本体と同じ書き込みの中でだけ作れる（予約なしの占有の記録を作れない、技術的な決定 51）。
           allow create: if isSignedIn() && isSlotOfNewReservation();
+          // 予約本体のキャンセルと同じ書き込みの中でだけ消せる（技術的な決定 4・51）。
+          // 消せるのは、その予約の持ち主か、その店舗のスタッフだけ。
+          allow delete: if isSignedIn() && isSlotOfCancelledReservation();
+
+          // この記録が指す予約が、この書き込みの中で「予約済み」から「キャンセル済み」になり、
+          // 予約の担当者がこの記録のパスの担当者である。
+          // 存在しない記録の削除は、`resource` がないので拒否される（アプリは、読んで
+          // あった記録だけを消す）。
+          function isSlotOfCancelledReservation() {
+            let path = reservationPath(storeId, resource.data.reservationId);
+            return exists(path)
+              && isCancelledInThisWrite(get(path).data, getAfter(path).data);
+          }
+
+          function isCancelledInThisWrite(before, after) {
+            return before.status == 'booked'
+              && after.status == 'cancelled'
+              && after.staffMemberId == staffMemberId
+              && (after.customerUid == request.auth.uid || isStaff(storeId));
+          }
 
           function isSlotOfNewReservation() {
             let data = request.resource.data;
@@ -219,7 +244,7 @@ service cloud.firestore {
       // 予約。担当者の下ではなく店舗の下に置く（技術的な決定 47）。
       // お客さんは自分の予約だけ読める。その店舗のスタッフは、すべての予約を読める
       // （設定の変更にかかる予約の数え上げ（要件 53）と、スタッフの予約一覧（#11）に使う）。
-      // 更新（キャンセル）は #10 で足す。削除はできない。
+      // 更新はキャンセルだけ。削除はできない（キャンセル済みの予約も残す、要件 41）。
       match /reservations/{reservationId} {
         allow read: if (isSignedIn() && resource.data.customerUid == request.auth.uid)
           || isStaff(storeId);
@@ -229,6 +254,40 @@ service cloud.firestore {
           && !isStaff(storeId)
           && isId(reservationId)
           && isNewReservation();
+
+        // キャンセル（技術的な決定 51）。お客さんは自分の予約を予約日の前日まで、
+        // スタッフはその店舗の予約を開始時刻の前まで、キャンセルできる。
+        // 占有の記録の削除は、同じ書き込みの中で行う（slots の delete）。
+        allow update: if isCancellation()
+          && (isCustomerCancellation() || isStaffCancellation());
+
+        // 「予約済み」を「キャンセル済み」にして、キャンセルした日時（サーバーの時刻）と
+        // 誰がキャンセルしたかを書くことだけを許す。ほかの項目は変えられず、
+        // キャンセル済みを予約済みに戻すこともできない（技術的な決定 6）。
+        function isCancellation() {
+          let data = request.resource.data;
+          return resource.data.status == 'booked'
+            && data.status == 'cancelled'
+            && data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'cancelledAt', 'cancelledBy'])
+            && data.cancelledAt == request.time;
+        }
+
+        // お客さんは、予約日の 0:00（日本時間）より前だけ（要件 35）。アプリの判定
+        // （cancellation_deadline.dart）と同じ時刻にする。
+        function isCustomerCancellation() {
+          return isSignedIn()
+            && resource.data.customerUid == request.auth.uid
+            && request.resource.data.cancelledBy == 'customer'
+            && request.time < jstMidnightOf(resource.data.startAt);
+        }
+
+        // スタッフは、開始時刻より前だけ（要件 46）。
+        function isStaffCancellation() {
+          return isStaff(storeId)
+            && request.resource.data.cancelledBy == 'staff'
+            && request.time < resource.data.startAt;
+        }
 
         function isNewReservation() {
           let data = request.resource.data;

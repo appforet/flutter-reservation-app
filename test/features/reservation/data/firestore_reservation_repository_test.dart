@@ -99,4 +99,72 @@ void main() {
     expect(reservations.single.startAt.isUtc, isTrue);
     expect(invalid, hasLength(2));
   });
+
+  test('キャンセル済みの予約は、誰がキャンセルしたかを読む', () {
+    final reservations = reservationsFromFirestore([
+      for (final (id, by) in [
+        ('by-customer', 'customer'),
+        ('by-staff', 'staff'),
+        ('unknown', 'someone'),
+      ])
+        (
+          id: id,
+          data: {
+            'menuName': '全身整体',
+            'durationMinutes': 60,
+            'priceYen': 6000,
+            'startAt': Timestamp.fromDate(start),
+            'status': 'cancelled',
+            'cancelledBy': by,
+          },
+        ),
+    ]);
+
+    expect(
+      [for (final r in reservations) r.cancelledBy],
+      [
+        CancelledBy.customer,
+        CancelledBy.staff,
+        null,
+      ],
+    );
+  });
+
+  test('キャンセルでは、状態・キャンセルした日時（サーバーの時刻）・誰がキャンセルしたかだけを書く', () {
+    expect(cancellationToFirestore(CancelledBy.customer), {
+      'status': 'cancelled',
+      'cancelledAt': FieldValue.serverTimestamp(),
+      'cancelledBy': 'customer',
+    });
+    expect(cancellationToFirestore(CancelledBy.staff)['cancelledBy'], 'staff');
+  });
+
+  group('キャンセルする予約の読み取り', () {
+    Map<String, Object?> data({String status = 'booked'}) => {
+      'status': status,
+      'staffMemberId': 'incho',
+      'startAt': Timestamp.fromDate(start),
+      'durationMinutes': 120,
+    };
+
+    test('担当者と、所要時間ぶんの占有の記録の時刻を取り出す', () {
+      final target = cancellationTargetOf(data())!;
+
+      expect(target.alreadyCancelled, isFalse);
+      expect(target.staffMemberId, 'incho');
+      expect(target.slotStarts, reservation.slotStarts);
+    });
+
+    test('キャンセル済みの予約は、キャンセル済みとして取り出す', () {
+      expect(
+        cancellationTargetOf(data(status: 'cancelled'))!.alreadyCancelled,
+        isTrue,
+      );
+    });
+
+    test('ドキュメントがない、または読めないときは null', () {
+      expect(cancellationTargetOf(null), isNull);
+      expect(cancellationTargetOf({'status': 'booked'}), isNull);
+    });
+  });
 }

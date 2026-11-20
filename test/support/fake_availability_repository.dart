@@ -52,4 +52,12 @@ class FakeAvailabilityRepository implements AvailabilityRepository {
         ),
     ]);
   }
+
+  /// [reservationId] の予約が埋めていた時間を空ける（キャンセルで占有の記録を消す）。
+  void release(String reservationId) {
+    occupied.emit([
+      for (final slot in occupied.value)
+        if (slot.reservationId != reservationId) slot,
+    ]);
+  }
 }

@@ -5,6 +5,8 @@ import 'package:reservation_app/features/reservation/domain/new_reservation.dart
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
 
+import 'fake_value_stream.dart';
+
 /// 手書きの偽物の予約のリポジトリ。作った予約をメモリに持つ。
 class FakeReservationRepository implements ReservationRepository {
   FakeReservationRepository({List<Reservation> reservations = const []})
@@ -46,10 +48,44 @@ class FakeReservationRepository implements ReservationRepository {
   /// 1 回目の [createReservation] を止めておくための仕掛け。完了させるまで終わらない。
   Completer<void>? createGate;
 
-  /// 予約を作ったときに呼ぶ（占有の記録を流し直すなど）。
-  void Function(NewReservation reservation)? onCreated;
+  /// 予約を作ったときに呼ぶ（占有の記録を流し直すなど）。引数は予約の ID と内容。
+  void Function(String reservationId, NewReservation reservation)? onCreated;
+
+  /// [watchCustomerReservations] で流す値の元。`hold` と `error` で、読み込み中と
+  /// 失敗を再現する。予約を作る・キャンセルすると、[reservations] を流し直す。
+  ///
+  /// 偽物なので、お客さんで絞り込まない（[reservations] はすべて、ログイン中の
+  /// お客さんの予約として扱う）。
+  late final watched = FakeValueStream<List<Reservation>>([...reservations]);
+
+  /// [watchCustomerReservations] に渡されたお客さんの ID（呼ばれた順）。
+  final watchedCustomerUids = <String>[];
+
+  /// [cancelReservation] に渡された引数（呼ばれた順。失敗したものも含む）。
+  final cancelCalls = <({String reservationId, CancelledBy cancelledBy})>[];
+
+  /// 次の [cancelReservation] で投げるエラー。
+  WriteException? nextCancelError;
+
+  /// [cancelReservation] を止めておくための仕掛け。完了させるまで終わらない。
+  Completer<void>? cancelGate;
+
+  /// 予約をキャンセルしたときに呼ぶ（占有の記録を消すなど）。引数は予約の ID。
+  void Function(String reservationId)? onCancelled;
 
   var _nextId = 1;
+
+  @override
+  Stream<List<Reservation>> watchCustomerReservations({
+    required String storeId,
+    required String customerUid,
+  }) {
+    watchedCustomerUids.add(customerUid);
+    return watched.stream();
+  }
+
+  /// [reservations] の今の中身を、購読している全員に流し直す。
+  void publish() => watched.emit([...reservations]);
 
   @override
   Future<List<Reservation>> fetchUpcomingReservations({
@@ -126,6 +162,34 @@ class FakeReservationRepository implements ReservationRepository {
         status: ReservationStatus.booked,
       ),
     );
-    onCreated?.call(reservation);
+    publish();
+    onCreated?.call(reservationId, reservation);
+  }
+
+  @override
+  Future<void> cancelReservation({
+    required String storeId,
+    required String reservationId,
+    required CancelledBy cancelledBy,
+  }) async {
+    cancelCalls.add((reservationId: reservationId, cancelledBy: cancelledBy));
+    await cancelGate?.future;
+    final error = nextCancelError;
+    if (error != null) {
+      nextCancelError = null;
+      throw error;
+    }
+    final index = reservations.indexWhere((r) => r.id == reservationId);
+    // すでにキャンセル済みなら、何も書かずに成功とする（本物と同じ）。
+    if (index < 0 ||
+        reservations[index].status == ReservationStatus.cancelled) {
+      return;
+    }
+    reservations[index] = reservations[index].copyWith(
+      status: ReservationStatus.cancelled,
+      cancelledBy: cancelledBy,
+    );
+    publish();
+    onCancelled?.call(reservationId);
   }
 }

@@ -14,6 +14,7 @@ import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
+import 'package:reservation_app/features/reservation/presentation/customer_reservations_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
@@ -114,7 +115,12 @@ GoRouter appRouter(Ref ref) {
             ),
           ],
         ),
-        _placeholder(AppRoutes.reservations, (l10n) => l10n.reservationsTitle),
+        GoRoute(
+          path: AppRoutes.reservations,
+          builder: (context, state) => CustomerReservationsPage(
+            key: AppPageKeys.of(AppRoutes.reservations),
+          ),
+        ),
       ],
       // 「予約する」タブを押したら、メニュー選択からやり直す（要件 29）。
       onTabSelected: (location) {

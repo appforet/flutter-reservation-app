@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
@@ -419,7 +420,7 @@ describe('予約の作成', () => {
     );
   });
 
-  test('作った予約は、アプリから更新できない（キャンセルは #10 で足す）', async () => {
+  test('作った予約の料金などは、アプリから変えられない', async () => {
     const db = customerDb();
     const reservationId = 'my-reservation';
     await assertSucceeds(createReservation(db, { reservationId }));
@@ -568,6 +569,17 @@ describe('予約の読み込み', () => {
     );
   });
 
+  test('お客さんは、予約一覧の読み方（自分の予約をすべて）で読める', async () => {
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(customerDb(), `${STORE_PATH}/reservations`),
+          where('customerUid', '==', CUSTOMER_UID),
+        ),
+      ),
+    );
+  });
+
   test('他人の予約を読めない', async () => {
     const db = customerDb();
     await assertFails(getDoc(doc(db, `${STORE_PATH}/reservations/others`)));
@@ -587,6 +599,329 @@ describe('予約の読み込み', () => {
           `${STORE_PATH}/reservations/mine`,
         ),
       ),
+    );
+  });
+});
+
+// ---- キャンセル（技術的な決定 4・6・51） ----
+// ルールは request.time（エミュレータでは実際の時刻）で判定するので、予約の日時は
+// テストを動かした時刻から決める。
+
+const HOUR = 60 * 60 * 1000;
+const JST_OFFSET = 9 * HOUR;
+
+/** 日本時間で今日から [days] 日後の [hour]:[minute] の時刻。 */
+function jstAt(days: number, hour: number, minute = 0): Date {
+  const jstNow = new Date(Date.now() + JST_OFFSET);
+  return new Date(
+    Date.UTC(
+      jstNow.getUTCFullYear(),
+      jstNow.getUTCMonth(),
+      jstNow.getUTCDate() + days,
+      hour,
+      minute,
+    ) - JST_OFFSET,
+  );
+}
+
+/** 30 分の区切りに切り捨てた時刻。 */
+const floorToSlot = (date: Date) =>
+  new Date(Math.floor(date.getTime() / (30 * 60 * 1000)) * 30 * 60 * 1000);
+
+/** 開発者用のスクリプトと同じく、ルールを通さずに予約本体と占有の記録を入れる。 */
+async function seedReservation(
+  reservationId: string,
+  start: Date,
+  {
+    customerUid = CUSTOMER_UID,
+    menuId = 'zenshin-60',
+    status = 'booked',
+    slotStaffMemberId = STAFF_MEMBER_ID,
+  }: {
+    customerUid?: string;
+    menuId?: MenuId;
+    status?: string;
+    slotStaffMemberId?: string;
+  } = {},
+): Promise<void> {
+  const menu = MENUS[menuId];
+  await asAdmin(async (db) => {
+    await setDoc(doc(db, `${STORE_PATH}/reservations/${reservationId}`), {
+      ...reservationData(
+        {
+          customerUid,
+          startAt: Timestamp.fromDate(start),
+          endAt: Timestamp.fromDate(addMinutes(start, menu.durationMinutes)),
+          status,
+          createdAt: Timestamp.fromDate(addMinutes(start, -24 * 60)),
+        },
+        menuId,
+      ),
+      ...(status === 'cancelled'
+        ? { cancelledAt: Timestamp.now(), cancelledBy: 'customer' }
+        : {}),
+    });
+    if (status !== 'booked') return;
+    for (const slotStart of slotStarts(start, menu.durationMinutes)) {
+      await setDoc(doc(db, slotPath(slotStaffMemberId, slotStart)), {
+        startAt: Timestamp.fromDate(slotStart),
+        reservationId,
+      });
+    }
+  });
+}
+
+/**
+ * アプリ（FirestoreReservationRepository.cancelReservation）と同じキャンセル。
+ * 1 回のトランザクションで予約と占有の記録を読み、予約をキャンセル済みにして、
+ * この予約を指す占有の記録を消す。
+ */
+function cancelReservation(
+  db: TestFirestore,
+  reservationId: string,
+  {
+    cancelledBy,
+    extra = {},
+    slotStaffMemberId,
+  }: {
+    cancelledBy: string;
+    extra?: Record<string, unknown>;
+    slotStaffMemberId?: string;
+  },
+): Promise<void> {
+  return runTransaction(db, async (transaction) => {
+    const reservationRef = doc(db, `${STORE_PATH}/reservations/${reservationId}`);
+    const reservation = (await transaction.get(reservationRef)).data()!;
+    const start = (reservation.startAt as Timestamp).toDate();
+    const slotRefs = slotStarts(start, reservation.durationMinutes as number).map(
+      (slotStart) =>
+        doc(
+          db,
+          slotPath(
+            slotStaffMemberId ?? (reservation.staffMemberId as string),
+            slotStart,
+          ),
+        ),
+    );
+    const slots = [];
+    for (const slotRef of slotRefs) slots.push(await transaction.get(slotRef));
+    transaction.update(reservationRef, {
+      status: 'cancelled',
+      cancelledAt: serverTimestamp(),
+      cancelledBy,
+      ...extra,
+    });
+    for (const slot of slots) {
+      if (slot.data()?.reservationId === reservationId) {
+        transaction.delete(slot.ref);
+      }
+    }
+  });
+}
+
+/** ルールを通さずに読んだ、予約の状態と、残っている占有の記録の数。 */
+async function stateOf(
+  reservationId: string,
+  start: Date,
+  minutes: number,
+): Promise<{ status: unknown; cancelledBy: unknown; slots: number }> {
+  let result = { status: undefined as unknown, cancelledBy: undefined as unknown, slots: 0 };
+  await asAdmin(async (db) => {
+    const reservation = (
+      await getDoc(doc(db, `${STORE_PATH}/reservations/${reservationId}`))
+    ).data();
+    let slots = 0;
+    for (const slotStart of slotStarts(start, minutes)) {
+      if ((await getDoc(doc(db, slotPath(STAFF_MEMBER_ID, slotStart)))).exists()) {
+        slots++;
+      }
+    }
+    result = {
+      status: reservation?.status,
+      cancelledBy: reservation?.cancelledBy,
+      slots,
+    };
+  });
+  return result;
+}
+
+describe('予約のキャンセル', () => {
+  // 前日までにキャンセルできる、2 日後の 10:00 の予約。
+  const twoDaysLater = () => jstAt(2, 10);
+
+  test('お客さんは、前日までなら自分の予約をキャンセルでき、占有の記録も同じ書き込みで消える（120 分でもルールの読み込みの上限を超えない）', async () => {
+    const start = twoDaysLater();
+    await seedReservation('mine', start, { menuId: 'long-120' });
+
+    await assertSucceeds(
+      cancelReservation(customerDb(), 'mine', { cancelledBy: 'customer' }),
+    );
+
+    assert.deepEqual(await stateOf('mine', start, 120), {
+      status: 'cancelled',
+      cancelledBy: 'customer',
+      slots: 0,
+    });
+  });
+
+  test('スタッフは、開始時刻の前なら、その店舗の予約をキャンセルできる（120 分でもルールの読み込みの上限を超えない）', async () => {
+    const start = twoDaysLater();
+    await seedReservation('customers', start, { menuId: 'long-120' });
+
+    await assertSucceeds(
+      cancelReservation(dbOf(STAFF_UID), 'customers', { cancelledBy: 'staff' }),
+    );
+
+    assert.deepEqual(await stateOf('customers', start, 120), {
+      status: 'cancelled',
+      cancelledBy: 'staff',
+      slots: 0,
+    });
+  });
+
+  test('お客さんが当日に自分の予約をキャンセルできない', async () => {
+    // 日本時間の今日 23:30 の予約（予約日の 0:00 を過ぎている）。
+    await seedReservation('today', jstAt(0, 23, 30));
+
+    await assertFails(
+      cancelReservation(customerDb(), 'today', { cancelledBy: 'customer' }),
+    );
+  });
+
+  test('スタッフが開始時刻を過ぎた予約をキャンセルできない', async () => {
+    await seedReservation('started', floorToSlot(new Date(Date.now() - HOUR)));
+
+    await assertFails(
+      cancelReservation(dbOf(STAFF_UID), 'started', { cancelledBy: 'staff' }),
+    );
+  });
+
+  test('キャンセル済みを予約済みに戻せない（キャンセル済みをもう一度キャンセルすることもできない）', async () => {
+    await seedReservation('cancelled', twoDaysLater(), { status: 'cancelled' });
+    const ref = (db: TestFirestore) =>
+      doc(db, `${STORE_PATH}/reservations/cancelled`);
+
+    for (const db of [customerDb(), dbOf(STAFF_UID)]) {
+      await assertFails(updateDoc(ref(db), { status: 'booked' }));
+    }
+    await assertFails(
+      updateDoc(ref(customerDb()), {
+        status: 'cancelled',
+        cancelledAt: serverTimestamp(),
+        cancelledBy: 'customer',
+      }),
+    );
+  });
+
+  test('cancelledBy を役割と違う値にできない', async () => {
+    await seedReservation('mine', twoDaysLater());
+
+    await assertFails(
+      cancelReservation(customerDb(), 'mine', { cancelledBy: 'staff' }),
+    );
+    await assertFails(
+      cancelReservation(customerDb(), 'mine', { cancelledBy: 'someone' }),
+    );
+    await assertFails(
+      cancelReservation(dbOf(STAFF_UID), 'mine', { cancelledBy: 'customer' }),
+    );
+  });
+
+  test('予約の更新で、status・cancelledAt・cancelledBy 以外の項目を変えられない', async () => {
+    await seedReservation('mine', twoDaysLater());
+
+    for (const extra of [
+      { priceYen: 1 },
+      { startAt: Timestamp.fromDate(jstAt(3, 10)) },
+      { customerUid: OTHER_CUSTOMER_UID },
+      { note: '余分な項目' },
+      // キャンセルした日時は、サーバーの時刻だけ。
+      { cancelledAt: Timestamp.fromDate(new Date('2026-01-01T00:00:00+09:00')) },
+    ]) {
+      await assertFails(
+        cancelReservation(customerDb(), 'mine', { cancelledBy: 'customer', extra }),
+      );
+    }
+    // 状態を変えずに、キャンセルの項目だけを書く。
+    await assertFails(
+      updateDoc(doc(customerDb(), `${STORE_PATH}/reservations/mine`), {
+        cancelledAt: serverTimestamp(),
+        cancelledBy: 'customer',
+      }),
+    );
+    // キャンセルの項目を書かずに、状態だけを変える。
+    await assertFails(
+      updateDoc(doc(customerDb(), `${STORE_PATH}/reservations/mine`), {
+        status: 'cancelled',
+      }),
+    );
+    // どれも書かれていない。
+    assert.equal((await stateOf('mine', twoDaysLater(), 60)).status, 'booked');
+  });
+
+  test('他人の予約をキャンセルできない', async () => {
+    await seedReservation('mine', twoDaysLater());
+
+    await assertFails(
+      cancelReservation(dbOf(OTHER_CUSTOMER_UID), 'mine', {
+        cancelledBy: 'customer',
+      }),
+    );
+  });
+
+  test('他人の予約の占有の記録を削除できない', async () => {
+    const mine = twoDaysLater();
+    await seedReservation('mine', mine);
+    const others = jstAt(2, 14);
+    await seedReservation('others', others, { customerUid: OTHER_CUSTOMER_UID });
+    const otherDb = dbOf(OTHER_CUSTOMER_UID);
+
+    // 他人の予約の記録だけを消す。
+    await assertFails(deleteDoc(doc(otherDb, slotPath(STAFF_MEMBER_ID, mine))));
+    // 自分の予約のキャンセルと同じ書き込みで、他人の予約の記録を消す。
+    await assertFails(
+      runTransaction(otherDb, async (transaction) => {
+        transaction.update(doc(otherDb, `${STORE_PATH}/reservations/others`), {
+          status: 'cancelled',
+          cancelledAt: serverTimestamp(),
+          cancelledBy: 'customer',
+        });
+        for (const start of slotStarts(others, 60)) {
+          transaction.delete(doc(otherDb, slotPath(STAFF_MEMBER_ID, start)));
+        }
+        transaction.delete(doc(otherDb, slotPath(STAFF_MEMBER_ID, mine)));
+      }),
+    );
+    assert.equal((await stateOf('mine', mine, 60)).slots, 2);
+  });
+
+  test('予約をキャンセルせずに、占有の記録だけを消せない（自分の予約やスタッフでも）', async () => {
+    const start = twoDaysLater();
+    await seedReservation('mine', start);
+
+    for (const db of [customerDb(), dbOf(STAFF_UID)]) {
+      await assertFails(deleteDoc(doc(db, slotPath(STAFF_MEMBER_ID, start))));
+    }
+  });
+
+  test('予約の担当者と違う担当者の下の占有の記録は、キャンセルで消せない', async () => {
+    // 予約の担当者は院長だが、記録が別の担当者の下にある（ルールを通さずに作ったもの）。
+    await seedReservation('mine', twoDaysLater(), { slotStaffMemberId: 'kyushoku' });
+
+    await assertFails(
+      cancelReservation(customerDb(), 'mine', {
+        cancelledBy: 'customer',
+        slotStaffMemberId: 'kyushoku',
+      }),
+    );
+  });
+
+  test('メンバーのドキュメントを消したアカウントは、スタッフとしてキャンセルできない', async () => {
+    await seedReservation('customers', twoDaysLater());
+    await asAdmin((db) => deleteDoc(doc(db, `${STORE_PATH}/members/${STAFF_UID}`)));
+
+    await assertFails(
+      cancelReservation(dbOf(STAFF_UID), 'customers', { cancelledBy: 'staff' }),
     );
   });
 });

@@ -8,6 +8,13 @@ part 'reservation_repository.g.dart';
 ///
 /// 失敗は `WriteException` の各クラスで投げる（技術的な決定 52）。
 abstract interface class ReservationRepository {
+  /// [customerUid] のお客さんの予約を、キャンセル済み・過去のものも含めてすべて購読する
+  /// （お客さんの予約一覧、要件 32）。並び順は決めない（画面の側で分ける）。
+  Stream<List<Reservation>> watchCustomerReservations({
+    required String storeId,
+    required String customerUid,
+  });
+
   /// [customerUid] のお客さんの「これからの予約」（予約済みで、開始時刻が [now] より後）を、
   /// 開始時刻の早い順に [limit] 件まで読む。
   ///
@@ -45,6 +52,21 @@ abstract interface class ReservationRepository {
     required String storeId,
     required String reservationId,
     required NewReservation reservation,
+  });
+
+  /// [reservationId] の予約をキャンセルする（技術的な決定 4・51）。
+  ///
+  /// 1 回のトランザクションで、予約の `status` を `cancelled` にし、`cancelledAt`
+  /// （サーバーの時刻）と `cancelledBy`（[cancelledBy]）を書き、この予約を指す占有の
+  /// 記録を削除する。15 秒で完了しなければ `WriteNetworkException` を投げる。
+  ///
+  /// すでにキャンセル済みなら、何も書かずに成功とする（前のキャンセルが
+  /// タイムアウトのあとに成立していた場合）。お客さんのキャンセルとスタッフの
+  /// キャンセルの両方で使う。いつまでキャンセルできるかは、呼び出す側が確かめる。
+  Future<void> cancelReservation({
+    required String storeId,
+    required String reservationId,
+    required CancelledBy cancelledBy,
   });
 }
 

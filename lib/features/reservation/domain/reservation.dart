@@ -11,6 +11,15 @@ enum ReservationStatus {
   cancelled,
 }
 
+/// 誰がキャンセルしたか（要件 41）。Firestore の `cancelledBy` と同じ綴り。
+enum CancelledBy {
+  /// お客さん。
+  customer,
+
+  /// スタッフ。
+  staff,
+}
+
 /// 予約（`stores/{storeId}/reservations/{reservationId}`、技術的な決定 47）。
 ///
 /// メニューの名前・所要時間・料金は、予約した時点のものを写して持つ（要件 42）。
@@ -25,6 +34,9 @@ abstract class Reservation with _$Reservation {
     /// 開始時刻（UTC）。
     required DateTime startAt,
     required ReservationStatus status,
+
+    /// 誰がキャンセルしたか。キャンセル済みの予約だけが持つ。
+    CancelledBy? cancelledBy,
   }) = _Reservation;
   const Reservation._();
 
