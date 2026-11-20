@@ -88,13 +88,17 @@ class AppHarness {
     final storeSettingsRepository =
         storeSettings ?? FakeStoreSettingsRepository();
     final availabilityRepository = availability ?? FakeAvailabilityRepository();
-    // 予約を作ったら、その時間を埋める（本物では、占有の記録が同時に作られる）。
+    // 予約を作ったら、その時間を埋め、キャンセルしたら空ける（本物では、占有の記録が
+    // 同じトランザクションで作られ、消される）。
     final reservationRepository = (reservations ?? FakeReservationRepository())
-      ..onCreated ??= (reservation) => availabilityRepository.book(
-        reservation.startAt,
-        reservation.menu.durationMinutes,
-        reservationId: 'created',
-      );
+      ..onCreated ??= (reservationId, reservation) {
+        availabilityRepository.book(
+          reservation.startAt,
+          reservation.menu.durationMinutes,
+          reservationId: reservationId,
+        );
+      }
+      ..onCancelled ??= availabilityRepository.release;
     final clock = FixedClock(now ?? defaultTestNow);
     final urlOpener = RecordingUrlOpener();
     if (textScale != 1) {

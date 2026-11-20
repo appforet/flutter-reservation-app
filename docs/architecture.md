@@ -114,7 +114,7 @@ MVP では 1 人だけです（技術的な決定 54）。アプリは `isActive
 | --- | --- |
 | ログイン済みの人 | 作成・変更: その店舗のスタッフ<br>削除: できない（予約と占有の記録が参照するため、`isActive` を false にする） |
 
-#### 占有の記録 `stores/{storeId}/staffMembers/{staffMemberId}/slots/{slotId}`（アプリでの実装: [firestore_availability_repository.dart](../lib/features/reservation/data/firestore_availability_repository.dart) が読む。[firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart) が予約と一緒に作る。削除は予定（#10））
+#### 占有の記録 `stores/{storeId}/staffMembers/{staffMemberId}/slots/{slotId}`（アプリでの実装: [firestore_availability_repository.dart](../lib/features/reservation/data/firestore_availability_repository.dart) が読む。[firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart) が予約と一緒に作り、キャンセルと一緒に消す）
 
 ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字列です（技術的な決定 48）。お客さんの名前などは入れません（技術的な決定 5）。日時選択は、予約できる期間（翌日〜今日の 30 日後）の分を `startAt` の範囲でまとめて購読し、空き枠を計算します（[slot_availability.dart](../lib/features/reservation/domain/slot_availability.dart)）。
 
@@ -125,7 +125,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| ログイン済みの人 | 作成: 予約本体と同じ書き込みの中でだけ。予約の持ち主がログイン中のアカウントで、パスの担当者が予約の `staffMemberId` と同じで、時刻がその予約の占有する時間の中の 30 分の区切りにあるとき（技術的な決定 51）<br>更新: できない<br>削除: 未実装（#10 で追加） |
+| ログイン済みの人 | 作成: 予約本体と同じ書き込みの中でだけ。予約の持ち主がログイン中のアカウントで、パスの担当者が予約の `staffMemberId` と同じで、時刻がその予約の占有する時間の中の 30 分の区切りにあるとき（技術的な決定 51）<br>更新: できない<br>削除: 予約本体のキャンセルと同じ書き込みの中でだけ。記録が指す予約がその書き込みで「予約済み」から「キャンセル済み」になり、パスの担当者が予約の `staffMemberId` と同じで、消す人がその予約の持ち主かその店舗のスタッフのとき（技術的な決定 51） |
 
 #### メニュー `stores/{storeId}/menus/{menuId}`（アプリでの実装: [firestore_menu_repository.dart](../lib/features/menu/data/firestore_menu_repository.dart)。読み書き）
 
@@ -174,9 +174,11 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 | --- | --- |
 | ログイン済みの人 | 作成・変更: その店舗のスタッフ（ID が存在する日付の `yyyy-MM-dd` の形で日本時間の今日（1 時間の余裕あり）以降、`date` が ID と同じ、`isClosed` が `true` のものだけ）<br>削除: その店舗のスタッフ（過ぎた休業日も削除できる） |
 
-#### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: [firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart) が作成と、お客さんの自分の予約の読み込み、スタッフの設定の保存の前の数え上げを行う。キャンセルと一覧は予定（#10・#11））
+#### 予約 `stores/{storeId}/reservations/{reservationId}`（アプリでの実装: [firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart) が作成・キャンセルと、お客さんの自分の予約の読み込み（確定の前の数え上げと予約一覧）、スタッフの設定の保存の前の数え上げを行う。スタッフの予約一覧は予定（#11））
 
 予約 ID はアプリが `doc().id` で先に決め、予約本体と所要時間ぶんの占有の記録を 1 回の `runTransaction` で書きます（技術的な決定 4・56）。トランザクションの中で占有の記録がすでにあれば、何も書かずに「枠の競合」にします。ただし、占有の記録がすべて同じ予約 ID を指しているときは、前の確定（15 秒のタイムアウトのあとに成立したもの）でできた予約なので、何も書かずに成功とします。同じ内容で確定し直すときは同じ ID で送るので、予約は 2 件になりません。
+
+お客さんの予約一覧は、`customerUid` が自分のものを、キャンセル済み・過去のものも含めてすべて購読します（1 つの項目の条件なので、複合インデックスは使いません）。「これからの予約」（予約済みで、開始時刻が今より後）と「過去の予約・キャンセル済み」に分けて並べるのは、アプリが行います（[customer_reservation_list.dart](../lib/features/reservation/domain/customer_reservation_list.dart)）。
 
 確定の直前に、アプリは次の 3 つを同時に読みます。
 
@@ -199,12 +201,12 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 | `endAt` | timestamp | 終了時刻（`startAt` に所要時間を足した値） |
 | `status` | string | `booked`（予約済み）か `cancelled`（キャンセル済み） |
 | `createdAt` | timestamp | 予約した日時（サーバーの時刻） |
-| `cancelledAt` | 未定（#10 で決まる） | キャンセルした日時 |
-| `cancelledBy` | string | 誰がキャンセルしたか。`customer` か `staff` |
+| `cancelledAt` | timestamp | キャンセルした日時（サーバーの時刻）。キャンセル済みの予約だけが持つ |
+| `cancelledBy` | string | 誰がキャンセルしたか。`customer` か `staff`。キャンセル済みの予約だけが持つ |
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| お客さん（自分の予約だけ）<br>その店舗のスタッフ（すべての予約） | 作成: お客さん（スタッフのアカウントではない）が自分の予約だけ。`status` が `booked`、`menuName`・`durationMinutes`・`priceYen` がメニューと同じでメニューが公開中、担当者が存在して `isActive` が true、`endAt` が `startAt` に所要時間を足した値、所要時間ぶんの占有の記録が同じ書き込みの中で作られてこの予約を指す（技術的な決定 50）。項目は上の表の `cancelledAt`・`cancelledBy` を除くものだけ<br>キャンセル（変更）: 未実装（#10 で追加）<br>削除: できない |
+| お客さん（自分の予約だけ）<br>その店舗のスタッフ（すべての予約） | 作成: お客さん（スタッフのアカウントではない）が自分の予約だけ。`status` が `booked`、`menuName`・`durationMinutes`・`priceYen` がメニューと同じでメニューが公開中、担当者が存在して `isActive` が true、`endAt` が `startAt` に所要時間を足した値、所要時間ぶんの占有の記録が同じ書き込みの中で作られてこの予約を指す（技術的な決定 50）。項目は上の表の `cancelledAt`・`cancelledBy` を除くものだけ<br>キャンセル（変更）: `status` を `booked` から `cancelled` にし、`cancelledAt`（サーバーの時刻）と `cancelledBy` を書くことだけ（ほかの項目は変えられない）。お客さんは自分の予約を予約日の 0:00（日本時間）より前まで `cancelledBy: customer` で、その店舗のスタッフは開始時刻より前まで `cancelledBy: staff` で（技術的な決定 51）<br>削除: できない |
 
 ## 4. シーケンス図
 
@@ -253,9 +255,49 @@ sequenceDiagram
 - セキュリティルールは、占有の記録を作るのを予約本体と同じ書き込みの中でだけ許し、すでにある占有の記録を書き換えることを許しません（技術的な決定 50・51）。アプリを通さずに書いても二重予約は作れず、ルールに拒否されたとき（`permission-denied`）も、アプリは「枠の競合」として扱います（技術的な決定 52 の表）。
 - 15 秒のタイムアウトのあとにもう一度確定するときは、同じ予約 ID で送り直します。前の確定が成立していて、占有の記録がすべてその ID を指していれば、何も書かずに成功とします（予約は 2 件になりません）。
 - 「翌日から 30 日先まで」「同時に 3 件まで」「営業時間内」は、確定の前にアプリが確かめるだけで、セキュリティルールでは保証しません（技術的な決定 7。割り切った点は [README](../README.md)）。
-- キャンセルも、状態の変更と占有の記録の削除を 1 回のトランザクションで行います（#10 で実装）。
+- キャンセルも、状態の変更と占有の記録の削除を 1 回のトランザクションで行います（次の「予約のキャンセル」）。
 
 関係するコード: [firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart)（トランザクション）・[reservation_confirm_controller.dart](../lib/features/reservation/presentation/reservation_confirm_controller.dart)（予約 ID の決定と確定の前の確かめ）・[reservation_confirm_page.dart](../lib/features/reservation/presentation/reservation_confirm_page.dart)（日時選択に戻す）・[firestore_write.dart](../lib/core/firebase/firestore_write.dart)（失敗の変換）・[firestore.rules](../firestore.rules)（`slots` と `reservations` のルール）
+
+### 予約のキャンセル
+
+この図で分かること: お客さんが予約一覧で「キャンセルする」を押すと、予約の状態の変更と占有の記録の削除が 1 回の書き込みで行われ、その時間がすぐに空き枠に戻ること（要件 40、技術的な決定 4）。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as お客さん
+    participant App as アプリ（予約一覧）
+    participant FS as Firestore（トランザクション）
+    participant R as セキュリティルール
+
+    U->>App: 前日までの予約の「キャンセル」を押す
+    App-->>U: 「この予約をキャンセルしますか？」
+    U->>App: 「キャンセルする」を押す
+    Note over App: 端末の時計で、予約日の 0:00（日本時間）より前かを確かめる。<br/>過ぎていたら何も書かず、「当日のキャンセルは店舗へお電話ください」に替える
+    App->>FS: トランザクションを始め、予約本体を読む
+    FS-->>App: 予約済み（担当者・開始時刻・所要時間）
+    App->>FS: 所要時間ぶんの占有の記録を読む
+    FS-->>App: この予約を指す占有の記録
+    App->>FS: 予約を「キャンセル済み」にし（cancelledAt・cancelledBy: customer）、<br/>この予約を指す占有の記録を消す。1 回で書く
+    FS->>R: 書き込んでよいか
+    alt 予約日の 0:00 より前で、自分の予約
+        R-->>FS: よい（変えたのは 3 つの項目だけ。消す記録が、この書き込みでキャンセル済みになる予約を指す）
+        FS-->>App: 成功
+        Note over App: 元の画面のまま「キャンセルしました」。<br/>予約は「過去の予約・キャンセル済み」に移る
+    else 予約日の 0:00 を過ぎていた（端末の時計の遅れなど）
+        R-->>FS: だめ
+        FS-->>App: 拒否（permission-denied）。何も書かない
+        Note over App: 認証の失効として、ログイン画面に戻す（技術的な決定 52）
+    end
+```
+
+- 予約がすでに同じ役割（お客さん）でキャンセル済みなら、何も書かずに成功とします。15 秒のタイムアウトのあとに前のキャンセルが成立していた場合に、もう一度押しても失敗にしないためです。確認の間に別の役割（スタッフ）がキャンセルしていたときは、何も書かずに失敗にし、「保存できませんでした。…」を出します（一覧には「キャンセル済み（スタッフ）」が出ます）。
+- 消すのは、読んだ占有の記録のうち、この予約を指すものだけです。占有の記録は同時に読みます。
+- スタッフのキャンセル（#11）も、同じリポジトリの処理を `cancelledBy: staff` で使います。ルールは、スタッフには開始時刻より前までを許します。
+- 失敗・15 秒のタイムアウトでは、画面を移動せずに「保存できませんでした。…」を出します（要件 59）。
+
+関係するコード: [customer_reservations_page.dart](../lib/features/reservation/presentation/customer_reservations_page.dart)（確認と結果の表示）・[customer_reservations_providers.dart](../lib/features/reservation/presentation/customer_reservations_providers.dart)（期限の確かめ）・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)（キャンセルの期限）・[firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart)（トランザクション）・[firestore.rules](../firestore.rules)（`reservations` の `update` と `slots` の `delete`）
 
 ### ログインと役割による画面の振り分け
 

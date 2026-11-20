@@ -638,5 +638,75 @@
   "menuImageStretch": "ストレッチ",
   "@menuImageStretch": {
     "description": "メニューの画像の名前（stretch）。"
+  },
+  "upcomingReservationsHeading": "これからの予約",
+  "@upcomingReservationsHeading": {
+    "description": "お客さんの予約一覧の見出し。予約済みで、開始時刻が現在時刻より後の予約（要件 32）。"
+  },
+  "pastReservationsHeading": "過去の予約・キャンセル済み",
+  "@pastReservationsHeading": {
+    "description": "お客さんの予約一覧の見出し。開始時刻を過ぎた予約と、キャンセル済みの予約（要件 32）。"
+  },
+  "noReservations": "予約はまだありません",
+  "@noReservations": {
+    "description": "お客さんの予約一覧で、予約が 1 件もないとき（要件 33）。下に「予約する」ボタンを出す。"
+  },
+  "reservationWhen": "{date}{time}",
+  "@reservationWhen": {
+    "description": "予約一覧の行の日時。例: 11月13日（金）10:00〜11:00",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationListPrice": "{price}円",
+  "@reservationListPrice": {
+    "description": "予約一覧の行の料金。例: 6,000円",
+    "placeholders": {
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "bookedBadge": "予約済み",
+  "@bookedBadge": {
+    "description": "予約の状態の印（予約済み）。"
+  },
+  "cancelledBadge": "キャンセル済み",
+  "@cancelledBadge": {
+    "description": "予約の状態の印。誰がキャンセルしたかが分からない予約に出す（要件 41）。"
+  },
+  "cancelledByCustomerBadge": "キャンセル済み（お客さん）",
+  "@cancelledByCustomerBadge": {
+    "description": "予約の状態の印。お客さんがキャンセルした予約（要件 41）。"
+  },
+  "cancelledByStaffBadge": "キャンセル済み（スタッフ）",
+  "@cancelledByStaffBadge": {
+    "description": "予約の状態の印。スタッフがキャンセルした予約（要件 41）。"
+  },
+  "cancelReservationButton": "キャンセル",
+  "@cancelReservationButton": {
+    "description": "予約一覧の行の、予約をキャンセルするボタン（要件 34）。"
+  },
+  "sameDayCancelNotice": "当日のキャンセルは店舗へお電話ください",
+  "@sameDayCancelNotice": {
+    "description": "お客さんの予約一覧で、当日の予約にキャンセルのボタンの代わりに出す（要件 35）。"
+  },
+  "cancelConfirm": "この予約をキャンセルしますか？",
+  "@cancelConfirm": {
+    "description": "キャンセルの確認のダイアログの本文（要件 36）。"
+  },
+  "cancelConfirmAction": "キャンセルする",
+  "@cancelConfirmAction": {
+    "description": "キャンセルの確認のダイアログの、キャンセルする選択肢（要件 36）。文字はエラーの色。"
+  },
+  "reservationCancelled": "キャンセルしました",
+  "@reservationCancelled": {
+    "description": "キャンセルが成功したときに、画面下部に通常の色で出す（要件 62）。"
   }
 }
