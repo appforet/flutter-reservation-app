@@ -208,11 +208,100 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 
 ### 予約の確定と二重予約の防止
 
-未作成。作業項目 #29（シーケンス図: ログインと振り分け／予約の確定と二重予約の防止）で書く。
+この図で分かること: A さんと B さんがほぼ同時に同じ時間を確定しても、予約が入るのは先に書き込めた A さんだけで、B さんは「枠の競合」で日時選択に戻ること。場面は [仕様の説明資料](../web/client/reservation-overview.html) の「同時に同じ時間が予約されたら」と同じです。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as A さんのアプリ
+    participant B as B さんのアプリ
+    participant FS as Firestore（トランザクション）
+    participant R as セキュリティルール
+
+    Note over A,B: 2 人とも 11/13 14:00 を選び、「予約を確定する」を押す
+    A->>A: 予約 ID を先に決める
+    B->>B: 予約 ID を先に決める
+    A->>FS: トランザクションを始め、14:00 からの占有の記録を読む
+    FS-->>A: 占有の記録はない
+    B->>FS: トランザクションを始め、14:00 からの占有の記録を読む
+    FS-->>B: 占有の記録はない
+    A->>FS: 予約本体と、所要時間ぶんの占有の記録を 1 回で書く
+    FS->>R: 書き込んでよいか
+    R-->>FS: よい（自分の予約で、占有の記録がこの予約を指している）
+    FS-->>A: 成功
+    Note over A: 「予約が完了しました」（完了画面へ）
+    B->>FS: 予約本体と、所要時間ぶんの占有の記録を 1 回で書く
+    alt 読んだあとに占有の記録が変わったことで拒否される
+        FS-->>B: 失敗。何も書かない
+        B->>FS: トランザクションをやり直し、占有の記録を読む
+        FS-->>B: A さんの予約を指す占有の記録がある
+        Note over B: 何も書かずに「枠の競合」で失敗する
+    else セキュリティルールで拒否される
+        FS->>R: 書き込んでよいか
+        R-->>FS: だめ（すでにある占有の記録は書き換えられない）
+        FS-->>B: 拒否（permission-denied）。何も書かない
+        Note over B: 拒否を「枠の競合」として扱う（やり直しはしない）
+    end
+    Note over B: 「この時間は他の予約が入りました。別の時間をお選びください」<br/>選んでいたメニューと日付のまま、日時選択に戻る
+```
+
+- 予約 ID は、トランザクションの前にアプリが決め、占有の記録の `reservationId` に入れて書きます（技術的な決定 56）。
+- B さんの書き込みがどちらの経路で拒否されるか（読んだあとの変化か、セキュリティルールか）は、Firestore のサーバーの中の順番によるので、図には両方を描いています。どちらでも何も書かれず、B さんの画面の結果は同じです。
+- 占有の記録は ID が開始時刻なので、同じ担当者の同じ時間に 1 件しか存在できません。予約本体と占有の記録は 1 回のトランザクションで書くので、片方だけが残ることもありません（技術的な決定 3・4）。
+- セキュリティルールは、占有の記録を作るのを予約本体と同じ書き込みの中でだけ許し、すでにある占有の記録を書き換えることを許しません（技術的な決定 50・51）。アプリを通さずに書いても二重予約は作れず、ルールに拒否されたとき（`permission-denied`）も、アプリは「枠の競合」として扱います（技術的な決定 52 の表）。
+- 15 秒のタイムアウトのあとにもう一度確定するときは、同じ予約 ID で送り直します。前の確定が成立していて、占有の記録がすべてその ID を指していれば、何も書かずに成功とします（予約は 2 件になりません）。
+- 「翌日から 30 日先まで」「同時に 3 件まで」「営業時間内」は、確定の前にアプリが確かめるだけで、セキュリティルールでは保証しません（技術的な決定 7。割り切った点は [README](../README.md)）。
+- キャンセルも、状態の変更と占有の記録の削除を 1 回のトランザクションで行います（#10 で実装）。
+
+関係するコード: [firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart)（トランザクション）・[reservation_confirm_controller.dart](../lib/features/reservation/presentation/reservation_confirm_controller.dart)（予約 ID の決定と確定の前の確かめ）・[reservation_confirm_page.dart](../lib/features/reservation/presentation/reservation_confirm_page.dart)（日時選択に戻す）・[firestore_write.dart](../lib/core/firebase/firestore_write.dart)（失敗の変換）・[firestore.rules](../firestore.rules)（`slots` と `reservations` のルール）
 
 ### ログインと役割による画面の振り分け
 
-未作成。作業項目 #29（シーケンス図: ログインと振り分け／予約の確定と二重予約の防止）で書く。
+この図で分かること: ログインのあと、アプリがメンバーのドキュメントを読んで役割を決め、お客さんとスタッフを別の最初の画面へ振り分けること。役割が分かるまでは行き先を決めないこと（技術的な決定 28）。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as 使う人
+    participant App as アプリ（ルーター）
+    participant Auth as Firebase Auth
+    participant M as Firestore（メンバー）
+
+    alt お試しのお客さん（匿名ログイン）
+        U->>App: ログイン画面で「お客さんとして試す」を押す
+        App->>Auth: 匿名でログインする
+        Auth-->>App: ログイン状態（匿名のアカウント）
+        Note over App: 役割が分かるまで進行表示を出し、行き先を決めない
+        par お名前の保存と役割の読み込みは、互いを待たずに進む
+            App->>Auth: 自動で付けたお名前を表示名に保存する
+        and
+            App->>M: 自分のメンバーのドキュメントを読む
+            M-->>App: ドキュメントはない（サーバーで確かめた結果）
+        end
+        App-->>U: お客さんとして、お客さんのホーム（/home）へ
+    else デモ用スタッフ
+        U->>App: ログイン画面で「スタッフとして試す」を押す
+        App->>Auth: デモ用スタッフアカウントでログインする
+        Auth-->>App: ログイン状態（デモ用スタッフのアカウント）
+        Note over App: 役割が分かるまで進行表示を出し、行き先を決めない
+        App->>M: 自分のメンバーのドキュメントを読む
+        M-->>App: role が staff のドキュメントがある
+        App-->>U: スタッフとして、スタッフの予約一覧（/staff/reservations）へ
+    else ログインしていない人が URL を直接開いた
+        U->>App: お客さんやスタッフの画面の URL（例: /staff/settings）を開く
+        Note over App: 保存されたログイン状態が分かるまで進行表示を出す
+        App->>Auth: 保存されたログイン状態を確かめる
+        Auth-->>App: ログインしていない
+        App-->>U: ログイン画面（/login）へ
+    end
+```
+
+- メンバーのドキュメントは、サーバーから読んだ結果だけで役割を決めます。オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で、スタッフをお客さんと決めてしまわないためです。15 秒で読めなければ読み込みの失敗にします（技術的な決定 10・28・52）。
+- 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の要件 66 の表と、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面は、#33 要件 7 でお客さんのホームになりました）。
+- ログインしていない人が URL を直接開いたときはログイン画面に移し、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。
+- 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
+
+関係するコード: [login_controller.dart](../lib/features/auth/presentation/login_controller.dart)（お試しのログイン）・[firebase_auth_repository.dart](../lib/features/auth/data/firebase_auth_repository.dart)（ログインとお名前の保存）・[app_session_provider.dart](../lib/features/auth/presentation/app_session_provider.dart)（ログイン状態と役割）・[firestore_member_repository.dart](../lib/features/auth/data/firestore_member_repository.dart)（メンバーの読み込み）・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[app_router.dart](../lib/core/routing/app_router.dart)（振り分け）
 
 ### 毎日のリセット
 
@@ -230,4 +319,4 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 | デザイン案の画面の追加・削除・名前の変更、画面のつながり | 画面遷移図（生成し直す） |
 
 - レビュー（`/code-review`）のときに、この表に当たる変更があれば、図の中身がコードと合っているかも見ます。
-- データモデルの「未実装」「未定」の欄と「予定」の印は、該当する作業項目の PR が直します。
+- データモデルの「未実装」「未定」の欄と「予定」の印、シーケンス図の章の「（#N で実装）」の印は、該当する作業項目の PR が直します。
