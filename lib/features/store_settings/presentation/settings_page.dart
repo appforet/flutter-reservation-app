@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -50,6 +51,8 @@ class SettingsPage extends StatelessWidget {
             label: l10n.settingsMenusItem,
             location: AppRoutes.staffMenus,
           ),
+          // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+          const SnackBarInsetSpacer(),
         ],
       ),
     );

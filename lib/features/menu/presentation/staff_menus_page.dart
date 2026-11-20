@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
@@ -54,6 +55,8 @@ class StaffMenusPage extends ConsumerWidget {
                 menu: menu,
                 onTap: () => context.go(AppRoutes.staffMenuEdit(menu.id)),
               ),
+            // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+            const SnackBarInsetSpacer(),
           ],
         ),
       ),

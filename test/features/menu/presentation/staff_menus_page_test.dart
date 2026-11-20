@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -183,5 +184,47 @@ void main() {
 
     await app.tap(StaffMenusKeys.add);
     expect(app.location, AppRoutes.staffMenuNew);
+  });
+
+  testWidgets('メニューの編集から戻って通知が出ている間も、いちばん下の行を通知と「メニューを追加」の上に出して押せる（#56）', (
+    tester,
+  ) async {
+    final app = await _openMenus(
+      tester,
+      menus: FakeMenuRepository(
+        menus: [
+          for (var i = 1; i <= 12; i++)
+            Menu(
+              id: 'menu-$i',
+              name: 'メニュー $i',
+              durationMinutes: 30,
+              priceYen: 1000,
+              isPublished: true,
+            ),
+        ],
+      ),
+    );
+    showAppSnackBar(
+      tester.element(find.byType(StaffMenusPage)),
+      '保存しました',
+      error: false,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byKey(StaffMenusKeys.list), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    final last = find.byKey(StaffMenusKeys.row('menu-12'));
+    expect(
+      tester.getRect(last).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(SnackBar)).top),
+    );
+    expect(
+      tester.getRect(last).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byKey(StaffMenusKeys.add)).top),
+    );
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+
+    expect(app.location, AppRoutes.staffMenuEdit('menu-12'));
   });
 }

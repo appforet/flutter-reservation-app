@@ -7,6 +7,7 @@ import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
@@ -147,6 +148,8 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
                                   .remove(date),
                             ),
                     ),
+                  // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+                  const SnackBarInsetSpacer(),
                 ],
               ),
             ),

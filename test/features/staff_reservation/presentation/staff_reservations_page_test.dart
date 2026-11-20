@@ -593,6 +593,52 @@ void main() {
       expect(app.logger.errors, isNotEmpty);
     });
 
+    testWidgets('失敗の表示が出ている間も、いちばん下の予約の「キャンセル」を通知の上に出して押し直せる（#56）', (
+      tester,
+    ) async {
+      // 一覧が画面からはみ出す数の、今日のこれからの予約（15:00〜19:30 の 30 分ごと）。
+      final reservations = FakeReservationRepository(
+        reservations: [
+          for (var i = 0; i < 10; i++)
+            _reservation(
+              'r$i',
+              '2026-11-12T${(15 + i ~/ 2).toString().padLeft(2, '0')}:'
+                  '${i.isEven ? '00' : '30'}:00+09:00',
+              durationMinutes: 30,
+            ),
+        ],
+      )..nextCancelError = const WriteNetworkException();
+      final app = await _openStaffReservations(
+        tester,
+        reservations: reservations,
+        size: const Size(390, 844),
+      );
+      final list = find.byKey(StaffReservationsKeys.list);
+      final cancel = find.byKey(StaffReservationsKeys.cancel('r9'));
+
+      await tester.drag(list, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await app.tap(StaffReservationsKeys.cancel('r9'));
+      await app.tap(CancelReservationDialog.confirmKey);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+
+      // 表示が消えるのを待たずに、一覧を最後までスクロールして押し直す。
+      await tester.drag(list, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(cancel).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(SnackBar)).top),
+      );
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      await app.tap(CancelReservationDialog.confirmKey);
+
+      expect(reservations.cancelCalls.map((call) => call.reservationId), [
+        'r9',
+        'r9',
+      ]);
+    });
+
     testWidgets('認証の失効では、ログアウトしてログイン画面に戻る（要件 63）', (tester) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),

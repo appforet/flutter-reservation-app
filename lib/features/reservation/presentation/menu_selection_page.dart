@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_card.dart';
@@ -103,6 +104,8 @@ class _MenuListState extends ConsumerState<_MenuList> with SingleNavigation {
               onTap: () => _open(menu),
             ),
           ),
+        // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+        const SnackBarInsetSpacer(),
       ],
     );
   }

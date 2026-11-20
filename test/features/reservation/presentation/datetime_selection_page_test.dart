@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/staff_member.dart';
@@ -555,6 +556,36 @@ void main() {
         time.left,
         greaterThanOrEqualTo(tester.getRect(find.byType(WeekTable)).left),
       );
+    });
+    testWidgets('通知が出ている間も、表のいちばん下の行と、表の下の電話番号を通知の上に出して押せる（#56）', (
+      tester,
+    ) async {
+      // 枠の競合で予約できなかったときは、通知を出して日時の表に戻る（要件 31）。
+      final app = await _openDatetime(tester);
+      showAppSnackBar(
+        tester.element(find.byType(WeekTable)),
+        'この時間は他の予約が入りました。別の時間をお選びください',
+        error: true,
+      );
+      await tester.pumpAndSettle();
+      final snackBarTop = tester.getRect(find.byType(SnackBar)).top;
+
+      // 表の下の当日の案内の電話番号は、通知に隠れない。
+      final phone = find.byKey(DatetimeSelectionKeys.phoneLink);
+      expect(tester.getRect(phone).bottom, lessThanOrEqualTo(snackBarTop));
+
+      // 表を最後までスクロールすると、いちばん下の行も通知の上に出て押せる。
+      await tester.drag(
+        find.byKey(WeekTableKeys.body),
+        const Offset(0, -3000),
+      );
+      await tester.pumpAndSettle();
+      final last = _cell(_friday, const JstTime(18, 0));
+      expect(tester.getRect(last).bottom, lessThanOrEqualTo(snackBarTop));
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/reserve/confirm');
     });
   });
 

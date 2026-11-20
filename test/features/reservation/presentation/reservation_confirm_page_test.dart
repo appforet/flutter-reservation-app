@@ -83,8 +83,11 @@ String _text(WidgetTester tester, Key key) =>
 /// 画面下部の通知（SnackBar）の文言と色。
 ({String text, Color? color}) _snackBar(WidgetTester tester) {
   final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+  final text = tester.widget<Text>(
+    find.descendant(of: find.byType(SnackBar), matching: find.byType(Text)),
+  );
   return (
-    text: (snackBar.content as Text).data!,
+    text: text.data!,
     color: snackBar.backgroundColor,
   );
 }

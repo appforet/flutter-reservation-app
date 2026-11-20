@@ -11,6 +11,7 @@ import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/home/presentation/home_format.dart';
 import 'package:reservation_app/features/home/presentation/home_providers.dart';
@@ -115,13 +116,21 @@ class _HomePageState extends ConsumerState<HomePage>
           104 + MediaQuery.paddingOf(context).bottom,
         ),
         child: Column(
+          // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+          // spacing の間隔を空けないよう、余白は外側の Column に置く。
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 28,
           children: [
-            const _Intro(),
-            _MenuSection(onOpen: _openMenu),
-            const _HoursSection(),
-            const _AccessSection(),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 28,
+              children: [
+                const _Intro(),
+                _MenuSection(onOpen: _openMenu),
+                const _HoursSection(),
+                const _AccessSection(),
+              ],
+            ),
+            const SnackBarInsetSpacer(),
           ],
         ),
       ),

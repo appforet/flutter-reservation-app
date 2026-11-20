@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
@@ -75,6 +76,8 @@ class ReservationCompletePage extends ConsumerWidget {
                       ),
                       const SizedBox(height: 24),
                       ReservationSummaryCard(menu: menu, startAt: startAt),
+                      // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+                      const SnackBarInsetSpacer(),
                     ],
                   ),
                 ),

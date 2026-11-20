@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -14,25 +15,23 @@ abstract final class WriteFeedbackKeys {
 /// 書き込みの成功を、画面下部に通常の色で出す（要件 62、画面に共通の決まり 4）。
 /// 画面は移動しない。
 void showWriteSucceeded(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text(message, key: WriteFeedbackKeys.succeeded)),
-    );
+  showAppSnackBarOn(
+    ScaffoldMessenger.of(context),
+    message,
+    messageKey: WriteFeedbackKeys.succeeded,
+  );
 }
 
 /// 書き込みの失敗の共通の表示（要件 59）。画面を移動せず、画面下部にエラーの色で
 /// 「保存できませんでした。…」を出す。入力した内容は、呼び出し元の画面がそのまま持つ。
 void showWriteFailed(BuildContext context) {
   final l10n = AppLocalizations.of(context);
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(l10n.saveFailed, key: WriteFeedbackKeys.failed),
-        backgroundColor: Theme.of(context).colorScheme.error,
-      ),
-    );
+  showAppSnackBarOn(
+    ScaffoldMessenger.of(context),
+    l10n.saveFailed,
+    errorColor: Theme.of(context).colorScheme.error,
+    messageKey: WriteFeedbackKeys.failed,
+  );
 }
 
 /// 書き込みの失敗 [error] を、種類ごとの画面の動きにする（技術的な決定 52）。
