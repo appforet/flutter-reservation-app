@@ -24,7 +24,12 @@ class _Harness {
   final selections = <int>[];
   int selected = 0;
 
-  Future<void> pump({int initial = 0}) async {
+  /// 選ばれたタブを、親が反映する。null のときは、まだ反映していない。
+  StateSetter? _setState;
+
+  /// [applySelection] が false のときは、選ばれても親はすぐには反映しない
+  /// （経路の切り替えが次のフレームに遅れる場合）。[apply] で反映する。
+  Future<void> pump({int initial = 0, bool applySelection = true}) async {
     selected = initial;
     tester.view
       ..physicalSize = const Size(390, 844)
@@ -36,26 +41,43 @@ class _Harness {
         supportedLocales: const [Locale('ja')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: StatefulBuilder(
-          builder: (context, setState) => Scaffold(
-            body: Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                child: AppGlassTabBar(
-                  destinations: _destinations,
-                  selectedIndex: selected,
-                  onSelected: (index) {
-                    selections.add(index);
-                    setState(() => selected = index);
-                  },
+          builder: (context, setState) {
+            _setState = setState;
+            return Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  child: AppGlassTabBar(
+                    destinations: _destinations,
+                    selectedIndex: selected,
+                    onSelected: (index) {
+                      selections.add(index);
+                      if (applySelection) setState(() => selected = index);
+                    },
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
+
+  /// 親が [index] を選んだ状態にする。
+  void apply(int index) => _setState!(() => selected = index);
+
+  /// [index] のタブの名前の文字の色。
+  Color? labelColor(int index) => tester
+      .widget<Text>(
+        find.descendant(
+          of: find.byKey(_keys[index]),
+          matching: find.byType(Text),
+        ),
+      )
+      .style
+      ?.color;
 
   Offset centerOf(int index) => tester.getCenter(find.byKey(_keys[index]));
 }
@@ -140,6 +162,31 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.selections, isEmpty);
+    });
+
+    testWidgets('離したあと、親が選択を反映するまでの間も、離したタブに印を付けたままにする', (
+      tester,
+    ) async {
+      final harness = _Harness(tester);
+      await harness.pump(applySelection: false);
+
+      final gesture = await tester.startGesture(harness.centerOf(0));
+      await gesture.moveTo(harness.centerOf(2));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+
+      expect(harness.selections, [2]);
+      expect(
+        harness.labelColor(2),
+        AppGlassTabBarColors.selected,
+        reason: '元のタブ（ホーム）へ戻りかけない',
+      );
+
+      harness.apply(2);
+      await tester.pumpAndSettle();
+      expect(harness.labelColor(2), AppGlassTabBarColors.selected);
+      expect(harness.labelColor(0), AppGlassTabBarColors.unselected);
     });
 
     testWidgets('なぞったあと、タブバーの外（上）で指を離したら、なぞり始める前のタブのまま', (

@@ -81,6 +81,10 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
   /// なぞっている間の、指の位置（板の左上から）。なぞっていないときは null。
   Offset? _dragPosition;
 
+  /// なぞって離したタブで、親（シェル）がまだ選択に反映していないもの。
+  /// 反映されるまで、印をこのタブに付けたままにする（元のタブへ戻りかけない）。
+  int? _pendingIndex;
+
   int get _count => widget.destinations.length;
 
   bool get _dragging => _dragPosition != null;
@@ -97,13 +101,22 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
   /// 印と文字の色を付けるタブ。なぞっている間は、指を離したときに移るタブ。
   int _shownIndex(Size barSize) {
     final position = _dragPosition;
-    return position == null
-        ? widget.selectedIndex
-        : _releasedIndex(position, barSize);
+    if (position != null) return _releasedIndex(position, barSize);
+    return _pendingIndex ?? widget.selectedIndex;
+  }
+
+  @override
+  void didUpdateWidget(AppGlassTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 親が作り直した＝選択を反映した（反映しなかった場合も、親の選択に従う）。
+    _pendingIndex = null;
   }
 
   void _onDragStart(DragStartDetails details) {
-    setState(() => _dragPosition = details.localPosition);
+    setState(() {
+      _dragPosition = details.localPosition;
+      _pendingIndex = null;
+    });
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
@@ -113,13 +126,17 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
   void _onDragEnd(DragEndDetails details) {
     // 離した位置は、最後に指があった位置（ドラッグの終わりの通知は動かずに来る）。
     final position = _dragPosition;
-    setState(() => _dragPosition = null);
     if (position == null) return;
-    // 今のタブの上か、タブバーの外で離したときは何もしない（タップと違い、
-    // そのタブの最初の画面にも戻さない）。
     // 板の大きさは、この部品の大きさと同じ。
     final index = _releasedIndex(position, context.size!);
-    if (index != widget.selectedIndex) widget.onSelected(index);
+    // 今のタブの上か、タブバーの外で離したときは何もしない（タップと違い、
+    // そのタブの最初の画面にも戻さない）。
+    final changed = index != widget.selectedIndex;
+    setState(() {
+      _dragPosition = null;
+      if (changed) _pendingIndex = index;
+    });
+    if (changed) widget.onSelected(index);
   }
 
   void _onDragCancel() {
