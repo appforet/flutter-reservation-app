@@ -307,7 +307,13 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.all(24),
+      // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Text(
           AppLocalizations.of(context).staffNoReservations,
@@ -344,7 +350,13 @@ class _ReservationList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     key: StaffReservationsKeys.list,
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
+    padding: EdgeInsets.fromLTRB(
+      16,
+      0,
+      16,
+      16 + MediaQuery.paddingOf(context).bottom,
+    ),
     children: [
       for (final reservation in reservations)
         _Row(
