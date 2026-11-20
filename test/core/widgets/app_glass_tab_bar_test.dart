@@ -283,6 +283,21 @@ void main() {
     expect(ringIn(1), findsOneWidget);
   });
 
+  testWidgets('キーボードで移動したあと、タッチに切り替えたら、フォーカスの枠を消す', (tester) async {
+    final harness = _Harness(tester);
+    await harness.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(find.byKey(AppGlassTabBar.focusRingKey), findsOneWidget);
+
+    // タブバーの外（画面の上のほう）に触れる。
+    await tester.tapAt(const Offset(195, 100));
+    await tester.pump();
+
+    expect(find.byKey(AppGlassTabBar.focusRingKey), findsNothing);
+    expect(harness.selections, isEmpty);
+  });
+
   testWidgets('キーボードの Tab キーでタブを移動し、Enter・Space で選べる', (tester) async {
     final harness = _Harness(tester);
     await harness.pump();

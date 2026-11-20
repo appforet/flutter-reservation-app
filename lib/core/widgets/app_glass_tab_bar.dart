@@ -320,6 +320,30 @@ class _TabState extends State<_Tab> {
   /// キーボードなどでフォーカスしているか。
   bool _focused = false;
 
+  /// キーボードで操作しているか（フォーカスの枠を出すか）。タッチ・マウスに
+  /// 切り替わったら枠を消すよう、変化を聞く。
+  bool _keyboardMode =
+      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    super.dispose();
+  }
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) {
+    final keyboardMode = mode == FocusHighlightMode.traditional;
+    if (keyboardMode != _keyboardMode) {
+      setState(() => _keyboardMode = keyboardMode);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final _Tab(:destination, :selected, :highlighted, :positionLabel, :onTap) =
@@ -343,9 +367,7 @@ class _TabState extends State<_Tab> {
             children: [
               // キーボードで移動したタブが分かるよう、フォーカスの枠を出す
               // （指で押したときは出さない）。
-              if (_focused &&
-                  FocusManager.instance.highlightMode ==
-                      FocusHighlightMode.traditional)
+              if (_focused && _keyboardMode)
                 const Positioned.fill(
                   key: AppGlassTabBar.focusRingKey,
                   child: DecoratedBox(
