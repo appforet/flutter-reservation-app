@@ -1,50 +1,84 @@
-# reservation_app
+# 整体院の予約アプリ（Flutter × Firebase）
 
-A new Flutter project.
+[![CI](https://github.com/appforet/flutter-reservation-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/appforet/flutter-reservation-app/actions/workflows/ci.yml)
+[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fappforet%2Fflutter-reservation-app%2Fbadges%2Fcoverage.json)](#6-テストの方針)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## クライアント向けの資料
+1 人で営業している整体院（架空の 1 店舗）のための予約管理アプリです。お客さんはメニューと空き枠を選んで予約・キャンセルでき、スタッフは日付ごとの予約一覧と、営業時間・休業日・メニューの設定を扱えます。
+二重予約は、Cloud Functions を使わずに Firestore のトランザクションとセキュリティルールで防いでいます。
 
-仕様の説明資料・画面遷移図・画面のデザイン案は、このリポジトリを正本として管理し、Firebase Hosting で公開します。
-Claude の Artifact は作業用で、アカウントに属するため、担当者が替わると URL が変わります。お客さまに渡す URL は Hosting のものにしてください。
+## 1. デモ
 
-| 資料 | 元データ | 公開される場所 |
-| --- | --- | --- |
-| 入口のページ | `web/client/index.html` | `/client/` |
-| 仕様の説明資料 | `web/client/reservation-overview.html` | `/client/reservation-overview.html` |
-| 画面遷移図 | `docs/design/` と `tool/design_preview/build.mjs` の画面のつながりの定義（生成元） | `/client/screen-flow.html` |
-| 画面のデザイン案（一覧） | `docs/design/`（生成元） | `/client/design/` |
-| 画面のデザイン案（1 画面ずつ） | `docs/design/*.dc.html`（生成元） | `/client/design/screens/<画面名>.html` |
+**公開デモ（Web 版）: https://flutter-reservation-app-cfe3b.web.app/**
 
-`web/` の中身は `flutter build web` で `build/web` にコピーされ、アプリと一緒に Hosting へ公開されます。
+- 登録は要りません。ログイン画面の「お客さんとして試す」で、自分専用の匿名アカウント（例: ゲスト-A1B2）が作られます。「スタッフとして試す」は、共用のデモ用スタッフアカウントで入ります。
+- 毎日 0:00（日本時間）ごろに、アカウント・予約・設定が初期状態に戻ります（[毎日のリセット](#毎日のリセットを有効にする)）。訪問者の個人情報は保存しません。
+- お客さま向けの説明資料: [仕様の説明資料](https://flutter-reservation-app-cfe3b.web.app/client/reservation-overview.html)・[画面遷移図](https://flutter-reservation-app-cfe3b.web.app/client/screen-flow.html)（[クライアント向けの資料](#クライアント向けの資料)）
 
-### 画面のデザイン案
+## 2. スクリーンショット
 
-- `docs/design/` は、Claude の Artifact の Design 形式の元データです。
-  - `canvas.json`: 画面の並び順・グループ・メモ
-  - `*.dc.html`: 1 ファイル 1 画面
-- `*.dc.html` は Design 専用の書き方（`{{ }}`・`<sc-for>`・`<sc-if>`）を含むため、そのままではブラウザで正しく表示できません。
-  次のスクリプトで、誰でも見られる静的な HTML を `web/client/design/` に、画面遷移図を `web/client/screen-flow.html` に生成します（Node.js 18 以上、依存パッケージなし）。
+| Web 版（ブラウザ） | スマホ版（iOS シミュレータ） |
+| --- | --- |
+| <img src="docs/screenshots/web-login.png" width="280" alt="Web 版のログイン画面"> | <img src="docs/screenshots/ios-home.png" width="280" alt="スマホ版のお客さんのホーム"> |
+| <img src="docs/screenshots/web-staff-reservations.png" width="280" alt="Web 版のスタッフの予約一覧"> | <img src="docs/screenshots/ios-datetime.png" width="280" alt="スマホ版の日時選択（週の空き枠の表）"> |
 
-  ```sh
-  node tool/design_preview/build.mjs          # 生成する
-  node tool/design_preview/build.mjs --check  # 生成結果が元データと一致しているか確かめる（make check-design と同じ。CI でも実行する）
-  ```
+- スマホ版はストアに出さず、TestFlight などでの配布もしていません。開発者がシミュレータ（iPhone 17・iOS 26.2）で動かして撮ったものです（Web 版と同じ機能が動くことを確かめるため）。
+- どちらも、手元のエミュレータに初期データ（`make seed`）を入れて撮っています（2026-11-20）。店舗名は未定のため `[店舗名]` と表示しています。
+- Web 版は、スマホの幅を基準にした画面を、広い画面では中央に幅を固定して表示します。
 
-  一覧ページと画面遷移図のレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。`web/client/design/` と `web/client/screen-flow.html` は直接編集しないでください。
-- 画面遷移図に載せる画面・つながり・矢印の言葉は、`tool/design_preview/build.mjs` の `SCREEN_FLOW` に書きます（`canvas.json` は Artifact から書き戻すと上書きされるため、そこには書きません）。
-  デザイン案に画面を足したり名前を変えたりしたときは、`SCREEN_FLOW` の載せる画面か載せない画面のどちらかに入れます。どちらにもない画面があると、生成と `--check` が失敗します。
-- 仕様の説明資料の画面の例は、`web/client/design/screens/` の画面をそのまま埋め込んでいます。デザインを直して生成し直すと、説明資料の画面も変わります。
+## 3. 機能の一覧
 
-### デザインを更新する手順
+**お客さん**
 
-1. `docs/design/` の元データを Design の Artifact に読み込みます。
-   Artifact が手元にない場合は、Claude に「`docs/design/` から Design の Artifact を作って」と頼むと、同じ内容の Artifact を作り直せます。
-2. Artifact で画面を直します。
-3. 直した `canvas.json` と `*.dc.html` を `docs/design/` に書き戻します。
-4. `node tool/design_preview/build.mjs` を実行して、生成結果も一緒にコミットします。
-5. Hosting にデプロイすると、お客さまに渡した URL の内容が新しくなります。
+- ホームで、メニュー・営業時間・これからのお休み・アクセス（住所・電話）を確かめる
+- メニュー（名前・所要時間・料金・画像）を選び、週の表の空き枠（○）から日時を選んで、内容を確認してから予約する
+- 自分の予約を「これからの予約」と「過去の予約・キャンセル済み」に分けて見る。予約日の前日までなら自分でキャンセルする
+- ほぼ同時に他の人が同じ時間を予約したときは、そのことを知らされて、選んでいたメニューと日付のまま日時選択に戻る
 
-## 下部タブの見た目（端末ごとの違い）
+**スタッフ**
+
+- 日付を選んで、その日の予約を開始時刻の順に見る。開始時刻の前なら、当日でもキャンセルする
+- 曜日ごとの営業時間と定休日、日付を指定した休業日を設定する。変更が予約済みの予約にかかるときは、保存の前に件数を知らされる
+- メニューを追加・編集し、公開と非公開を切り替える
+
+**共通**
+
+- 予約できるのは翌日から 30 日後まで、1 人が持てる予約は同時に 3 件まで、予約枠の刻みは 30 分
+- 読み込み中・失敗・オフラインの表示、URL（`/home`・`/staff/reservations` など）での画面の直接表示、役割による画面の振り分け
+
+詳しい決まりは、仕様書の [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の「Requirements（要件）」にあります。
+
+## 4. 技術の構成と設計の方針
+
+| 項目 | 使っているもの |
+| --- | --- |
+| アプリ | Flutter 3.47.5（`.fvmrc` で固定）・Dart。Web・iOS・Android で同じコード |
+| 状態管理・画面の移動 | Riverpod（コード生成）・go_router |
+| データ | Firebase Auth（メールアドレスとパスワード・匿名）・Cloud Firestore・Firebase Hosting。無料プラン（Spark）のまま |
+| 開発者用のスクリプト・ルールのテスト | Node.js（TypeScript）・Firebase Admin SDK・`@firebase/rules-unit-testing` |
+| CI・定期実行 | GitHub Actions |
+
+構成の図・データモデル・処理の順番（シーケンス図）は、設計資料 [docs/architecture.md](docs/architecture.md) にまとめています。決めた理由は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の「Technical Decisions（技術的な決定）」に番号付きで書いています。
+
+設計の方針:
+
+- **機能ごとのフォルダと 3 つの層**: `lib/features/` の下に機能（`auth`・`reservation`・`staff_reservation`・`store_settings`・`menu`・`home`）を置き、それぞれを `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（Firestore と Firebase Auth での実装）・`presentation`（画面と Riverpod のプロバイダー）に分けています。機能をまたいで参照してよいのは、他の機能の `domain` だけです（技術的な決定 24・25）。
+- **テストで差し替えられる境界**: 画面と状態管理は Firebase を直接呼ばず、リポジトリのインターフェース越しに使います。現在時刻・乱数・環境の設定も Riverpod で提供し、テストで固定の値に差し替えます（テスト方針 1）。
+- **サーバーなしで守る**: Cloud Functions は使いません。書き込みはすべて `runTransaction` で行い、データの正しさはセキュリティルール（`firestore.rules`）で保証します（技術的な決定 2・6・9）。
+- **拡張に備えたデータの形**: データは `stores/{storeId}` の下に置き、予約が占有する時間は担当者ごとに記録します。MVP では店舗も担当者も 1 件ですが、データの形とルールを変えずに増やせます（[今後の拡張](#今後の拡張)）。
+- **文言は 1 か所に**: 画面の文言は日本語だけの ARB ファイル（`lib/l10n/app_ja.arb`）にまとめています（技術的な決定 58）。
+
+### `firebase_options.dart` をリポジトリに含めている理由
+
+`lib/firebase_options.dart`（`flutterfire configure` が作るファイル）の API キーやプロジェクト ID は、アプリがどの Firebase プロジェクトに接続するかを示す識別用の値です。Web 版ではブラウザに必ず届くので、隠すことはできず、隠す必要もありません。
+データは、この値を知っている人が誰でも API を呼べる前提で、セキュリティルールで守っています（技術的な決定 13）。
+
+### デモ用スタッフアカウントの値を埋め込んでいること
+
+「スタッフとして試す」で使うデモ用スタッフアカウントのメールアドレスとパスワードは、**公開前提の値として**アプリに埋め込んでいます（`lib/features/auth/domain/demo_staff_account.dart`。開発者用のスクリプトの `tool/firebase/demo_staff_account.json` と同じ値で、テストで突き合わせています。技術的な決定 15）。
+誰でもこのアカウントで Firebase Auth の API を直接呼べるので、パスワードを変えられても、毎日のリセットでアカウントを作り直して元に戻します（[割り切った点](#割り切った点)）。
+
+### 下部タブの見た目（端末ごとの違い）
 
 お客さん・スタッフの下部タブは、画面の下に浮いたガラス風のタブバーです（`lib/core/widgets/app_glass_tab_bar.dart` の `AppGlassTabBar`、#36）。
 
@@ -58,7 +92,67 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
 - 板の不透明度は 78% で、デザイン案（64%）より少し濃くしています。後ろの画面が真っ黒でも、タブの文字・アイコンとのコントラスト比を 4.5 以上に保つためです（64% では、選んでいないタブが 4.0 になります）。この確認は `test/core/widgets/app_glass_tab_bar_test.dart` にあります。
 - 画面の中身は、タブバーの後ろまで広がります（後ろの画面が透けて見えます）。タブバーに隠れるぶんは、外枠（`AppTabScaffold`）が `MediaQuery` の下の余白として中の画面に渡します。画面を作るときは、`ListView` などの `padding` を指定するなら、下の余白に `MediaQuery.paddingOf(context).bottom` を足してください（詳しくは `lib/core/widgets/app_tab_scaffold.dart` のコメント）。
 
-## 開発者用のスクリプトとセキュリティルールのテスト
+## 5. 二重予約を防ぐ仕組みの説明
+
+予約が占有する時間を 30 分ごとに分け、担当者ごとに「占有の記録」を 1 件ずつ作ります。記録のドキュメント ID は開始時刻なので、同じ担当者の同じ時間の記録は 1 件しか存在できません。
+予約の確定では、予約本体と所要時間ぶんの占有の記録を 1 回のトランザクションで書くので、2 人がほぼ同時に同じ時間を確定しても、成功するのは先に書き込めた 1 人だけで、もう 1 人には何も書かれません。
+セキュリティルールは、占有の記録を予約本体と同じ書き込みの中でだけ作れるようにし、すでにある記録の書き換えを拒むので、アプリを通さずに API を呼んでも二重予約は作れません。
+処理の順番は、設計資料のシーケンス図「[予約の確定と二重予約の防止](docs/architecture.md#予約の確定と二重予約の防止)」にあります。
+
+## 6. テストの方針
+
+5 種類のテストで確かめています。合格ラインのカバー率は設けていません（上のバッジは、`main` の `flutter test --coverage` の行のカバー率です。テストで読み込まれた `lib/` のファイルを数え、生成されたファイルも含みます）。
+
+| 種類 | 対象 | 実行 |
+| --- | --- | --- |
+| 単体テスト | 空き枠の計算・予約できる期間・キャンセルの期限・同時 3 件の上限・入力チェック。境界の値（閉店ぎりぎりの枠、30 日後ちょうど、前日 23:59 など）を含める | `make test`（`flutter test`） |
+| ウィジェットテスト | 各画面の読み込み中・空・失敗・成功の表示、ボタンの有効・無効、確定の二度押し、枠の競合とエラーの種類ごとの画面の動き | `make test` |
+| ロボットテスト | 画面をまたぐ一連の操作（ログイン → 予約 → 一覧 → キャンセル、休業日の追加 → お客さんの画面で選べない など）。偽物のリポジトリで動かす | `make test`（`test/robot/`） |
+| セキュリティルールのテスト | 二重予約・他人の予約・役割・キャンセルの期限・項目と大きさの制限など | `make test-rules`（エミュレータが要る） |
+| 統合テスト | Chrome でアプリを動かし、エミュレータに本物のリポジトリの実装で接続して、予約が一覧に出ること・同じ時間の 2 件目が拒否されること | `make test-integration`（エミュレータと ChromeDriver が要る） |
+
+- 偽物のリポジトリは手書きのクラスで作り、`mocktail` は使いません。Stream で値を流し直せるので、リアルタイムの更新と確定の時点での競合を再現できます。
+- 見た目の画像比較テストと、本物の Firebase プロジェクトに接続するテストは書いていません。
+- CI（`.github/workflows/ci.yml`）は、プルリクエストと `main` へのプッシュのたびに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルド（`check`）、ルールとスクリプトのテスト（`firebase`）、統合テスト（`integration`）を行います。iOS / Android のビルドは含めません。
+- `main` へのプッシュでは、`coverage-badge` のジョブがカバー率を計算し、バッジ用のブランチ（`badges`）の `coverage.json` に書きます。外部のサービスやシークレットは使いません。バッジは shields.io がこのファイルを読んで表示するので、リポジトリが公開されてから表示されます。
+
+## 7. 手元での動かし方
+
+### 準備
+
+- Flutter は [fvm](https://fvm.app/) で、`.fvmrc` の版（3.47.5）を使います。fvm を通さない `flutter` では動きません。
+- エミュレータ・開発者用のスクリプト・ルールのテストには、Node.js 24.12 以上と Java 21 以上が要ります。
+
+```sh
+make setup        # パッケージの取得とコード生成（*.g.dart・*.freezed.dart はリポジトリに含めない）
+make setup-node   # Firebase CLI と、スクリプト・ルールのテストの依存パッケージ
+```
+
+`make` だけを実行すると、コマンドの一覧が出ます。
+
+### アプリを動かす
+
+ターミナルを 2 つ使います。エミュレータ（Auth と Firestore）に接続するので、本物の Firebase には書き込みません。
+
+```sh
+make emulators   # ターミナル 1: エミュレータを起動したままにする（終了時にデータを .emulator-data に保存する）
+make seed        # ターミナル 2: 初期データ（デモ用スタッフアカウント・メニュー・サンプル予約など）を入れる
+make dev         # ターミナル 2: エミュレータに接続して、アプリを Chrome で起動する（make dev DEVICE=<端末の ID> で iOS / Android）
+```
+
+エミュレータへの接続は、`--dart-define-from-file=config/dev.json`（`"USE_EMULATOR": true`）で切り替えます。指定なしのビルドは本物の Firebase プロジェクトに接続します。
+
+### テスト
+
+```sh
+make check            # コード生成・静的解析（fvm flutter analyze）・テスト（fvm flutter test）をまとめて実行する
+make check-firebase   # スクリプトの型の検査と、セキュリティルール・スクリプトのテスト（エミュレータを自動で起動する）
+make test-integration # 統合テスト（下の「統合テスト（Web とエミュレータ）」の準備が要る）
+```
+
+統合テストとセキュリティルールのテストは、エミュレータの起動が要るので、`make check` には含めず、別のコマンドで実行します。
+
+### 開発者用のスクリプトとセキュリティルールのテスト
 
 TypeScript のスクリプトとテストを `tool/firebase/` に置いています（Node.js 24.12 以上。手元と CI では、Firebase CLI が対応している 24 系を使います。エミュレータの起動には Java 21 以上が必要です）。
 Node.js が `.ts` をそのまま実行するので、JavaScript への変換の手順はありません。型の検査は `make typecheck-node`（`tsc`）で行います。
@@ -77,7 +171,7 @@ Node.js の依存パッケージを使う Makefile のコマンドは、実行�
 
 コード生成・静的解析・テスト（`make setup`・`make check`）には、Node.js は要りません。エミュレータ（`make emulators`）は Firebase CLI を使うので、`make setup-node` が要ります（別に入れた CLI を使うときは `make emulators FIREBASE=firebase`）。
 
-### 初期データの投入・リセット
+#### 初期データの投入・リセット
 
 デモを初期状態に戻します。何度実行しても同じ状態になります（実行中に訪問者の書き込みが重なった場合を除きます。下の説明を参照）。
 
@@ -100,7 +194,7 @@ make seed        # エミュレータを初期状態に戻す
 
 デモ用スタッフアカウントの値（公開前提）は `tool/firebase/demo_staff_account.json` にあります。アプリに埋め込む値もこれと同じにします。
 
-### スタッフの役割の付与・解除
+#### スタッフの役割の付与・解除
 
 指定したアカウントのメンバーのドキュメント（`stores/demo-store/members/{uid}`）を作る・消すスクリプトです。
 
@@ -111,46 +205,7 @@ make staff-role ARGS="revoke --email someone@example.com"  # 解除
 
 スクリプトは `make` から実行します（直接実行すると、Node.js の版と依存パッケージの確認を通りません）。
 
-### 本番に向けて実行する
-
-どちらのスクリプトも、`TARGET=production` を付けると本物の Firebase プロジェクト（Makefile の `FIREBASE_PROJECT`。`.firebaserc` の既定のプロジェクトと同じ）に実行します。
-サービスアカウントの鍵ファイルは使いません。手元からは、アプリケーションのデフォルト認証情報で認証します。
-
-```sh
-gcloud auth application-default login
-gcloud auth application-default set-quota-project flutter-reservation-app-cfe3b
-
-make seed TARGET=production
-make staff-role TARGET=production ARGS="grant --email someone@example.com"
-```
-
-- 実行の前に、確認としてプロジェクト ID の入力を求めます。GitHub Actions など入力できない場所では、`ARGS` に `--yes` を足します（`make seed TARGET=production ARGS=--yes`。付けないと、何も実行せずにエラーで終わります）。
-- 実行先とプロジェクトは `TARGET`・`FIREBASE_PROJECT` で指定します。同じオプションを 2 回指定すると（`ARGS` に `--target`・`--project` を書いた場合など）、何も実行せずにエラーで終わります。
-- プロジェクトが決まらないとき（`--project` に空の値を渡した、`.firebaserc` に既定のプロジェクトがない）は、エラーで終わります（別のプロジェクトに接続するのを防ぐためです）。
-- `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
-  Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 14.5.1 のコードで確認）。
-  `gcloud auth application-default login` が quota project を自動で設定することもありますが、設定されなかった場合はアカウントの一覧・削除・更新が失敗するので、上のとおり明示的に設定します。
-  **この手順は、本番に向けてはまだ実行して確かめていません**（開発ではエミュレータにだけ実行しています。エミュレータには認証が不要です）。
-
-### セキュリティルールとインデックスを本番に反映する
-
-`firebase.json` にルール（`firestore.rules`）とインデックス（`firestore.indexes.json`）を登録しているので、**オプションなしの `firebase deploy` は、Web 版と一緒にルールとインデックスも本番に反映します。**
-意図しない反映を防ぐため、対象を絞った次のコマンドを使います（本番への反映は開発者が手動で行います）。
-どちらも、`tool/firebase` に入れた Firebase CLI（版を `package-lock.json` で固定したもの）で実行します。
-
-```sh
-make deploy-web     # Web 版だけをビルドして公開する（firebase deploy --only hosting）
-make deploy-rules   # ルールとインデックスだけを反映する（firebase deploy --only firestore）
-```
-
-今のルールは土台だけで、店舗・メンバー・担当者以外のパスは、アプリから読み書きできません。
-
-ルールの動きは、エミュレータでだけ確かめています。次の 2 点は、エミュレータと本番のルールのエンジンで結果が違う可能性があります（本番では確かめていません）。
-
-- 文字列の長さ（`size()`）を UTF-16 の単位で数えること。本番が別の数え方なら、絵文字などを含む名前の上限が、アプリの入力チェックとずれます。
-- 見えない文字の判定のうち、Unicode の分類（`\p{Cf}` など）に頼っている部分。
-
-### テスト
+#### ルールとスクリプトのテスト
 
 ```sh
 make typecheck-node  # 型の検査
@@ -163,7 +218,7 @@ make check-firebase  # 型の検査と上のテストをまとめて実行する
 - テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のエミュレータに保存したデータは消えません。
 - 30 分の単位は、セキュリティルールでは `firestore.rules` の `slotMinutes()`、Node.js では `tool/firebase/src/constants.ts` の `SLOT_MINUTES` の 1 か所ずつにまとめています。
 
-## 統合テスト（Web とエミュレータ）
+### 統合テスト（Web とエミュレータ）
 
 `integration_test/reservation_test.dart` は、Web（Chrome）でアプリを起動し、Firebase のエミュレータ（Auth と Firestore）に、偽物ではない本物のリポジトリの実装で接続して確かめるテストです。次の 2 点を確かめます。
 
@@ -173,7 +228,7 @@ make check-firebase  # 型の検査と上のテストをまとめて実行する
 Web では `flutter test integration_test` を使えないので、ChromeDriver を起動したうえで `flutter drive` で実行します。iOS / Android では実行しません。本物の Firebase プロジェクトには接続しません（`--dart-define-from-file=config/dev.json` を付けずに実行すると、接続する前に失敗します）。
 `make test` には含まれません。CI では、プルリクエストごとに `integration` ジョブで実行します。
 
-### 準備（初回だけ）
+#### 準備（初回だけ）
 
 - `make setup` と `make setup-node`（Node.js 24.12 以上・Java 21 以上が要ります。上の「開発者用のスクリプトとセキュリティルールのテスト」を参照）。
 - 手元の Chrome と同じ版の ChromeDriver を入れます。次のコマンドで、Chrome for Testing の配布物を、リポジトリの外（`~/.cache/chromedriver`）に取得できます（版は Chrome の「設定 → Chrome について」で確かめます）。
@@ -186,7 +241,7 @@ Web では `flutter test integration_test` を使えないので、ChromeDriver 
   PATH は通らないので、最後に表示されるパス（例: `~/.cache/chromedriver/chromedriver/mac_arm-157.0.8103.79/chromedriver-mac-arm64/chromedriver`）で起動します。下の手順の `<ChromeDriver のパス>` は、このパスです。
   Chrome が更新されて版が変わったら、新しい版で入れ直します。
 
-### 実行する（まとめて）
+#### 実行する（まとめて）
 
 ターミナルを 2 つ使います。開発用のエミュレータ（`make emulators`）とポートが同じなので、止めておきます。
 
@@ -200,7 +255,7 @@ make test-integration
 
 `make test-integration` は、保存してある開発用のエミュレータのデータ（`.emulator-data`）を読み書きしません。
 
-### 実行する（1 つずつ）
+#### 実行する（1 つずつ）
 
 うまく動かないときに、手順を分けて確かめる方法です。`make emulators` で起動すると、`make seed` が開発用のエミュレータのデータを初期状態に戻す（アカウントと予約が消える）ことに注意してください。
 
@@ -215,3 +270,208 @@ fvm flutter drive --driver=test_driver/integration_test.dart --target=integratio
 
 - サンプル予約の日時は、`make seed` が「翌日以降の営業する日」に入れます。テストはエミュレータの占有の記録を読んで、その時間を特定します。
 - テストは実行のたびに、新しい匿名のお客さんで予約を 1 件作ります（画面から、最初の週の表の 2 日目以降の最初の ○ に）。`make seed` をやり直さなくても続けて実行できますが、予約は溜まっていき、空いている時間（○）が最初の週になくなると失敗します。そのときは `make seed` で初期データを入れ直します。
+
+### 本番の準備と公開（リポジトリの所有者が行う）
+
+本番の Firebase プロジェクトへの反映は、すべて開発者が手元で手動で行います。CI からの自動デプロイはありません（技術的な決定 36）。次の手順は、自分の環境でこのリポジトリを公開し直すときのものです。
+
+#### 1. Firebase プロジェクトを用意する
+
+1. [Firebase コンソール](https://console.firebase.google.com/)でプロジェクトを作ります（無料プランのままで動きます）。Firestore のデータベースを作ります。
+2. プロジェクト ID を、`.firebaserc` の `projects.default` と `Makefile` の `FIREBASE_PROJECT` に書きます。
+3. `flutterfire configure` で、Web・iOS・Android のアプリを登録し、`lib/firebase_options.dart`・`firebase.json` の `flutter` の欄・`ios/Runner/GoogleService-Info.plist`・`android/app/google-services.json` を作り直します。
+4. Authentication の「ログイン方法」で、**メールアドレスとパスワード**と**匿名**を有効にします。
+5. Authentication の「設定」→「ユーザー アクション」を次のようにします（技術的な決定 17）。
+   - **「削除を許可する」をオフ**: デモ用スタッフアカウントの値は公開しているので、その値で Auth の API を直接呼んでアカウントを削除されないようにするためです。アプリからのアカウントの削除はありません。Admin SDK での削除（毎日のリセット）には影響しません。
+   - **「作成（登録）を許可する」はオン**: 匿名ログイン（お客さんとして試す）に要ります。
+   - **「メール列挙保護」はオン**: ログインの失敗は、パスワード違いとアカウントなしを区別せずに同じ案内になります。
+   - パスワードの変更は、この設定では防げません。毎日のリセットでアカウントを作り直して元に戻します。
+6. 初期データを入れます（下の「スクリプトを本番に向けて実行する」）。
+
+#### 2. Web 版とセキュリティルールを公開する
+
+`firebase.json` にルール（`firestore.rules`）とインデックス（`firestore.indexes.json`）を登録しているので、**オプションなしの `firebase deploy` は、Web 版と一緒にルールとインデックスも本番に反映します。**
+意図しない反映を防ぐため、対象を絞った次のコマンドを使います。どちらも、`tool/firebase` に入れた Firebase CLI（版を `package-lock.json` で固定したもの）で実行します。初回は `tool/firebase/node_modules/.bin/firebase login` でログインしておきます。
+
+```sh
+make deploy-rules   # ルールとインデックスだけを反映する（firebase deploy --only firestore）
+make deploy-web     # Web 版をビルドして公開する（firebase deploy --only hosting）
+make preview        # 公開中のデモを置き換えずに、7 日間有効なプレビュー用 URL に公開する
+```
+
+ルールを変えたときは、アプリより先にルールを反映します（新しいアプリが、古いルールで拒否される書き込みをしないように）。
+
+ルールの動きは、エミュレータでだけ確かめています。次の 2 点は、エミュレータと本番のルールのエンジンで結果が違う可能性があります（本番では確かめていません）。
+
+- 文字列の長さ（`size()`）を UTF-16 の単位で数えること。本番が別の数え方なら、絵文字などを含む名前の上限が、アプリの入力チェックとずれます。
+- 見えない文字の判定のうち、Unicode の分類（`\p{Cf}` など）に頼っている部分。
+
+#### 3. スクリプトを本番に向けて実行する
+
+開発者用のスクリプト（`make seed`・`make staff-role`）は、`TARGET=production` を付けると本物の Firebase プロジェクト（`Makefile` の `FIREBASE_PROJECT`）に実行します。
+**サービスアカウントの鍵ファイルは使いません。** 手元からは、アプリケーションのデフォルト認証情報で認証します。
+
+```sh
+gcloud auth application-default login
+gcloud auth application-default set-quota-project flutter-reservation-app-cfe3b   # 必要なとき（下の説明）
+
+make seed TARGET=production
+make staff-role TARGET=production ARGS="grant --email someone@example.com"
+```
+
+- 実行の前に、確認としてプロジェクト ID の入力を求めます。入力できない場所では、`ARGS` に `--yes` を足します（`make seed TARGET=production ARGS=--yes`。付けないと、何も実行せずにエラーで終わります）。
+- 認証情報がサービスアカウントの鍵ファイル（環境変数 `GOOGLE_APPLICATION_CREDENTIALS` が鍵ファイルを指している、など）のときは、接続する前にエラーで止まります（技術的な決定 14）。
+- 実行先とプロジェクトは `TARGET`・`FIREBASE_PROJECT` で指定します。同じオプションを 2 回指定すると（`ARGS` に `--target`・`--project` を書いた場合など）、何も実行せずにエラーで終わります。
+- プロジェクトが決まらないとき（`--project` に空の値を渡した、`.firebaserc` に既定のプロジェクトがない）は、エラーで終わります（別のプロジェクトに接続するのを防ぐためです）。
+- `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
+  Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 14.5.1 のコードで確認）。
+  `gcloud auth application-default login` が quota project を自動で設定することもありますが、設定されなかった場合はアカウントの一覧・削除・更新が失敗するので、上のとおり明示的に設定します。GitHub Actions の定期実行（サービスアカウントとして呼ぶ）では要りません。
+- **本番に向けたスクリプトの実行と `set-quota-project` の手順は、開発の時点ではまだ実行して確かめていません**（エミュレータにだけ実行しています。エミュレータには認証が要りません）。初めて実行したときに、結果をこの README に反映します。
+
+#### 4. `main` ブランチを保護し、リポジトリを公開する
+
+1. Settings → Branches（または Rules）で `main` に保護を付けます（技術的な決定 40）。
+   - 直接のプッシュを禁止し、プルリクエストを必須にする
+   - 必須のステータスチェックに、CI の `check`・`firebase`・`integration` を指定する
+   - マージの方法はスカッシュマージだけにする。承認者の人数の条件は付けない（1 人での開発のため）
+2. Settings → General の「Danger Zone」で、リポジトリを公開（Public）に切り替えます。カバー率のバッジは、公開してから表示されます。
+
+### 毎日のリセットを有効にする
+
+`.github/workflows/reset-demo.yml` が、毎日 15:00 UTC（日本時間 0:00）に `make seed TARGET=production ARGS=--yes` を実行して、公開デモを初期状態に戻します（リセットの中身は下の「[初期データの投入・リセット](#初期データの投入リセット)」）。
+GitHub の画面の Actions → 「公開デモのリセット」→ **Run workflow**（`main` を選ぶ）から、手動でも実行できます。
+
+- 定期実行は UTC で指定します。GitHub の混み具合で、数分から数十分遅れることがあります。
+- GitHub Actions から Firebase への認証には、**Workload Identity 連携**を使います。GitHub が実行ごとに発行する ID トークンを、Google Cloud のサービスアカウントの短時間だけ有効な認証情報に替えるので、**鍵ファイルを作らず、シークレットにも何も置きません。**
+- リポジトリの変数（下の手順の 4）を登録するまでは、定期実行はジョブを飛ばします（失敗の通知は出ません）。
+
+Google Cloud 側の設定は、[Cloud Shell](https://shell.cloud.google.com/) か、`gcloud auth login` した手元で行います。値は自分のものに替えてください。
+
+```sh
+PROJECT_ID=flutter-reservation-app-cfe3b
+REPO=appforet/flutter-reservation-app   # 「オーナー/リポジトリ名」
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+SA="demo-reset@${PROJECT_ID}.iam.gserviceaccount.com"
+
+# 1. 使う API を有効にする
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project="$PROJECT_ID"
+
+# 2. Workload Identity のプールと、GitHub を信頼するプロバイダーを作る。
+#    連携の条件（attribute-condition）で、このリポジトリの main ブランチからの実行だけを受け付ける。
+gcloud iam workload-identity-pools create github \
+  --project="$PROJECT_ID" --location=global --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc reservation-app \
+  --project="$PROJECT_ID" --location=global --workload-identity-pool=github \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository == '${REPO}' && assertion.ref == 'refs/heads/main'"
+
+# 3. リセット専用のサービスアカウントを作り、Firebase Auth のユーザー管理と Firestore の読み書きの権限だけを与える。
+#    鍵は作らない（gcloud iam service-accounts keys create は実行しない）。
+gcloud iam service-accounts create demo-reset --project="$PROJECT_ID" --display-name="公開デモのリセット"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA}" --role=roles/firebaseauth.admin
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA}" --role=roles/datastore.user
+#    このリポジトリ（から連携の条件を通った実行）だけが、このサービスアカウントとして動けるようにする。
+gcloud iam service-accounts add-iam-policy-binding "$SA" --project="$PROJECT_ID" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/${REPO}"
+
+# 4. ワークフローが読むリポジトリの変数を登録する（秘密の値ではないので、シークレットではなく変数にする）。
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo "$REPO" \
+  --body "projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/reservation-app"
+gh variable set GCP_SERVICE_ACCOUNT --repo "$REPO" --body "$SA"
+```
+
+設定のあと、Actions → 「公開デモのリセット」→ **Run workflow** で 1 回実行し、成功することを確かめます。
+
+この設定で、必ず押さえておく点が 3 つあります（技術的な決定 22）。
+
+1. **連携の条件に、自分のリポジトリ名と `main` ブランチを指定する。** 上の `--attribute-condition` です。ほかのリポジトリや、`main` 以外のブランチ・プルリクエストからの実行は、トークンを替えられません。リポジトリ名を変えた・移したときは、条件とサービスアカウントの紐付けも直します。
+2. **連携先に与える権限は、Firebase Auth のユーザー管理（`roles/firebaseauth.admin`）と Firestore の読み書き（`roles/datastore.user`）だけにする。** プロジェクトの所有者・編集者の権限は与えません。漏れても、Hosting・ルール・課金の設定は変えられません。
+3. **`main` のワークフローを書き換えられる人が、この権限を使えることになる。** `main` へのマージには承認の条件を付けていないので、リポジトリへの書き込みの権限を持つ人は、ワークフローを書き換えたプルリクエストをマージして、全アカウントの削除や Firestore の書き換えができます。書き込みの権限を渡す相手を絞ってください。
+
+#### 定期実行が止まったとき（60 日間動きがないとき）
+
+公開リポジトリでは、リポジトリに 60 日間動き（コミットなど）がないと、GitHub が定期実行のワークフローを自動で止めます（技術的な決定 23）。止まると、デモは初期状態に戻らなくなります。再開は次のどちらかです。
+
+- GitHub の画面の Actions → 「公開デモのリセット」に出る **Enable workflow** を押す（`gh workflow enable reset-demo.yml` でも同じ）。すぐに戻したいときは、続けて **Run workflow** で手動で実行する。
+- 手元からスクリプトを実行する（`make seed TARGET=production`。上の「スクリプトを本番に向けて実行する」）。これはその場で 1 回戻すだけで、定期実行は再開しないので、あわせて上の再開も行います。
+
+## 8. 割り切った点と今後の拡張
+
+### 割り切った点
+
+- **アプリ側だけで判定しているルールがある**: 「予約できるのは翌日から 30 日後まで」「1 人が持てる予約は同時に 3 件まで」「営業時間内」は、確定の前にアプリが確かめるだけで、セキュリティルールでは保証しません（技術的な決定 7）。アプリを通さずに Firestore の API を直接呼べば、これらに反する予約を作れます。二重予約・他人の予約の読み書き・設定の変更・キャンセルの期限など、データが壊れたり他人に影響したりするものは、ルールで保証しています。
+- **実運用には足りないものがある**: 公開デモのため、メールアドレスの確認・アカウントの削除・プライバシーポリシーは作っていません。実際の店舗で使うなら、これらが必要です。
+- **レビューは AI と自己確認で行っている**: 1 人での開発のため、プルリクエストのレビューは AI によるコードレビューと自分での確認で行い、指摘と対応を PR のコメントに残しています。`main` へのマージに承認者の人数の条件は付けていません。
+- **リセットの時点でログイン中だった人**: 毎日のリセットはアカウントを削除・作り直すので、その時点でログイン中だった匿名のお客さんとデモ用スタッフは、アプリの次回起動時（Web では再読み込みを含む）、またはログインのトークンが更新されたとき（最大 1 時間以内）にログイン画面に戻ります。削除済みのアカウントでも、トークンが有効な間は操作が成功することがあります（要件 72）。
+- **デモ用スタッフアカウントの値は公開している**: パスワードの変更は Firebase Auth の設定では防げないので、毎日のリセットでアカウントを作り直して元に戻しています。アカウントの削除は、「ユーザー アクション」の「削除を許可する」をオフにして防いでいます。新規登録（API の直接の呼び出しを含む）は止めていないので、登録されたアカウントは次のリセットで消えます。
+- **ほかにも**: App Check・reCAPTCHA は使わず、書けるデータの項目と大きさをルールで制限しています（技術的な決定 8）。エラーは開発時のログ出力だけで、Crashlytics などには送りません。デモ用スタッフアカウントの同時ログインは制限しません。
+
+### 今後の拡張
+
+MVP は 1 店舗・担当者 1 人ですが、データの形とコードの構成は、次の拡張をデータの移し替えなしで足せるようにしています（技術的な決定 54〜58）。
+
+| 拡張 | 変えるところ |
+| --- | --- |
+| 店舗を増やす | データはすでに `stores/{storeId}` の下にあり、ルールも `storeId` ごとに判定しています。アプリの店舗 ID は `lib/core/store/store_id.dart` の `storeIdProvider` 1 か所で固定値を返しているので、ここを選んだ店舗（URL やログインしたメンバーの店舗）から返すように替え、店舗を選ぶ画面を足します。スクリプトの店舗 ID は `tool/firebase/src/constants.ts` の `STORE_ID` です。 |
+| 担当者を選べるようにする | 占有の記録はすでに担当者ごと（`staffMembers/{staffMemberId}/slots`）で、ルールも担当者ごとに判定しています。担当者を選ぶ画面と管理する画面を足し、`lib/features/reservation/presentation/availability_providers.dart` の `assignedStaffMember`（MVP の 1 人を返す）を、選んだ担当者に替えます。空き枠の計算（`lib/features/reservation/domain/slot_availability.dart`）は担当者 1 人分の占有の記録を入力に取るので、「指名なし」は担当者ごとの結果を合わせて作ります。 |
+| 特定の日の営業時間を変える | 休業日は日付ごとの例外（`dateOverrides/{yyyy-MM-dd}`）として持っています。同じドキュメントに `openTime`・`closeTime` を足し、`firestore.rules` の `dateOverrides` の項目の制限、`lib/features/store_settings/` の型と保存、空き枠の計算の入力を広げます。 |
+| アプリ内でスタッフを追加する | スタッフの役割はメンバーのドキュメント（`stores/{storeId}/members/{uid}`）で持っているので、今は開発者用のスクリプトだけが書いている `firestore.rules` の `members` に、スタッフが書ける条件を足し、追加の画面を作ります。ルールは書き込みのたびにこのドキュメントを読むので、外した役割は次の操作から効きます。 |
+| 文言を多言語にする | 画面の文言は `lib/l10n/app_ja.arb` にまとめ、`flutter gen-l10n` のクラスから使っています。`app_en.arb` などを足し、`lib/app.dart` で固定している `locale` を外します。 |
+| 予約前日のリマインド通知・プッシュ通知 | 決まった時刻に動く処理と通知の送信が要るので、Cloud Functions（有料プラン）と Firebase Cloud Messaging を足します。今の構成（無料プランのまま、サーバーの処理なし）からは外れるので、MVP では作っていません。 |
+
+- 予約枠の刻み（30 分）は、Dart（`lib/features/reservation/domain/slot_minutes.dart`）・ルール（`firestore.rules` の `slotMinutes()`）・スクリプト（`tool/firebase/src/constants.ts`）の 1 か所ずつにまとめています。
+- ルールが 1 回の書き込みで読めるドキュメントには上限があります（トランザクションでは 20 件まで）。予約枠の刻みを細かくしたり、所要時間の長いメニューを足したりするときは、120 分の予約の作成がルールのテストで成功するかを確かめます（技術的な決定 57）。
+
+## 9. 開発の進め方
+
+- 要件・技術的な決定・テスト方針は、仕様書の **[Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1)** にあります。決めるまでの質問と答えは、同じ Issue の Interview Ledger に残しています。
+- 仕様書を、1 つずつ動くものを作れる作業項目（Issue #1 の子の Issue）に分け、作業項目 1 つにつきブランチ 1 本と PR 1 つで進めています。PR の本文に `Closes #番号` を書き、`main` へはスカッシュマージします。
+- PR ごとに AI によるコードレビューを行い、指摘（`[must]`・`[should]` などの接頭辞付き）と対応を PR のコメントに残しています。
+- コミットメッセージは Conventional Commits の形で、要約と本文は日本語です。
+- 用語は [GLOSSARY.md](GLOSSARY.md) に従います。
+- ライセンスは [MIT](LICENSE) です。
+
+### クライアント向けの資料
+
+仕様の説明資料・画面遷移図・画面のデザイン案は、このリポジトリを正本として管理し、Firebase Hosting で公開します。
+Claude の Artifact は作業用で、アカウントに属するため、担当者が替わると URL が変わります。お客さまに渡す URL は Hosting のものにしてください。
+
+| 資料 | 元データ | 公開される場所 |
+| --- | --- | --- |
+| 入口のページ | `web/client/index.html` | `/client/` |
+| 仕様の説明資料 | `web/client/reservation-overview.html` | `/client/reservation-overview.html` |
+| 画面遷移図 | `docs/design/` と `tool/design_preview/build.mjs` の画面のつながりの定義（生成元） | `/client/screen-flow.html` |
+| 画面のデザイン案（一覧） | `docs/design/`（生成元） | `/client/design/` |
+| 画面のデザイン案（1 画面ずつ） | `docs/design/*.dc.html`（生成元） | `/client/design/screens/<画面名>.html` |
+
+`web/` の中身は `flutter build web` で `build/web` にコピーされ、アプリと一緒に Hosting へ公開されます。
+
+#### 画面のデザイン案
+
+- `docs/design/` は、Claude の Artifact の Design 形式の元データです。
+  - `canvas.json`: 画面の並び順・グループ・メモ
+  - `*.dc.html`: 1 ファイル 1 画面
+- `*.dc.html` は Design 専用の書き方（`{{ }}`・`<sc-for>`・`<sc-if>`）を含むため、そのままではブラウザで正しく表示できません。
+  次のスクリプトで、誰でも見られる静的な HTML を `web/client/design/` に、画面遷移図を `web/client/screen-flow.html` に生成します（Node.js 18 以上、依存パッケージなし）。
+
+  ```sh
+  node tool/design_preview/build.mjs          # 生成する
+  node tool/design_preview/build.mjs --check  # 生成結果が元データと一致しているか確かめる（make check-design と同じ。CI でも実行する）
+  ```
+
+  一覧ページと画面遷移図のレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。`web/client/design/` と `web/client/screen-flow.html` は直接編集しないでください。
+- 画面遷移図に載せる画面・つながり・矢印の言葉は、`tool/design_preview/build.mjs` の `SCREEN_FLOW` に書きます（`canvas.json` は Artifact から書き戻すと上書きされるため、そこには書きません）。
+  デザイン案に画面を足したり名前を変えたりしたときは、`SCREEN_FLOW` の載せる画面か載せない画面のどちらかに入れます。どちらにもない画面があると、生成と `--check` が失敗します。
+- 仕様の説明資料の画面の例は、`web/client/design/screens/` の画面をそのまま埋め込んでいます。デザインを直して生成し直すと、説明資料の画面も変わります。
+
+#### デザインを更新する手順
+
+1. `docs/design/` の元データを Design の Artifact に読み込みます。
+   Artifact が手元にない場合は、Claude に「`docs/design/` から Design の Artifact を作って」と頼むと、同じ内容の Artifact を作り直せます。
+2. Artifact で画面を直します。
+3. 直した `canvas.json` と `*.dc.html` を `docs/design/` に書き戻します。
+4. `node tool/design_preview/build.mjs` を実行して、生成結果も一緒にコミットします。
+5. Hosting にデプロイすると、お客さまに渡した URL の内容が新しくなります。
+
