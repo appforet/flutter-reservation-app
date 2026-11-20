@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // セキュリティルール。
-// ここに書いていない操作（メニューの書き込み、予約の更新（キャンセル）、占有の記録の削除、
+// ここに書いていない操作（予約の更新（キャンセル）、占有の記録の削除、
 // スタッフによる予約の読み込み）は、それぞれの作業項目でルールを足すまで、アプリからできない。
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -174,9 +174,46 @@ service cloud.firestore {
       }
 
       // メニュー。お客さんはメニュー選択で読む。非公開のメニューを画面に出さないのはアプリの側で行う
-      // （非公開のメニューの中身は、知られても困るものではない）。書き込みはメニュー管理（#12）で足す。
+      // （非公開のメニューの中身は、知られても困るものではない）。
+      // 書けるのは、その店舗のスタッフだけ（技術的な決定 6）。削除はできない（要件 55）。
       match /menus/{menuId} {
         allow read: if isSignedIn();
+        // 追加した日時（createdAt）は並び順に使うので、作るときはサーバーの時刻にし、
+        // 更新では変えさせない（要件 56）。
+        allow create: if isStaff(storeId)
+          && isId(menuId)
+          && isMenuData()
+          && request.resource.data.createdAt == request.time;
+        // すでに imageKey を持つメニューは、imageKey を消せない（既定の画像に戻せない。#33 要件 21）。
+        allow update: if isStaff(storeId)
+          && isMenuData()
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (!('imageKey' in resource.data) || 'imageKey' in request.resource.data);
+
+        // 項目と値（要件 54）。アプリの入力チェック（menu_input.dart）と同じ条件にする。
+        function isMenuData() {
+          let data = request.resource.data;
+          return hasExactly(
+              ['name', 'durationMinutes', 'priceYen', 'isPublished', 'createdAt'],
+              ['imageKey'])
+            && isText(data.name, 30)
+            && data.durationMinutes is int
+            && data.durationMinutes in [30, 60, 90, 120]
+            && data.priceYen is int
+            && data.priceYen >= 0
+            && data.isPublished is bool
+            && data.createdAt is timestamp
+            && (!('imageKey' in data) || isMenuImageKey(data.imageKey));
+        }
+
+        // メニューの画像の種類（#33 要件 19）。アプリの MenuImage
+        // （lib/features/menu/domain/menu_image.dart）と、開発者用のスクリプトの MENU_IMAGE_KEYS
+        // （tool/firebase/src/seed_data.ts）と同じ綴り。3 か所が同じことはテストで確かめている
+        // （tool/firebase/test/unit/constants.test.ts）。
+        function isMenuImageKey(value) {
+          return value is string
+            && value in ['full_body', 'shoulder_neck', 'lower_back', 'legs', 'stretch'];
+        }
       }
 
       // 予約。担当者の下ではなく店舗の下に置く（技術的な決定 47）。

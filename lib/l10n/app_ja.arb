@@ -545,5 +545,98 @@
   "menuChanged": "メニューの内容が変わりました。もう一度お選びください",
   "@menuChanged": {
     "description": "確定の時点で、選んだメニューの名前・所要時間・料金が変わっていた、または非公開になっていたときに、メニュー選択に戻して画面下部に出す（PR #48 のレビューで決めたこと）。"
+  },
+  "settingsHoursItem": "営業時間",
+  "@settingsHoursItem": {
+    "description": "設定の項目一覧の行。営業時間の画面に進む。"
+  },
+  "settingsClosedDaysItem": "休業日",
+  "@settingsClosedDaysItem": {
+    "description": "設定の項目一覧の行。休業日の画面に進む。"
+  },
+  "settingsMenusItem": "メニュー",
+  "@settingsMenusItem": {
+    "description": "設定の項目一覧の行。メニュー一覧に進む。"
+  },
+  "addMenu": "メニューを追加",
+  "@addMenu": {
+    "description": "メニュー一覧の右下のボタン。メニューの追加の画面に進む。"
+  },
+  "unpublishedBadge": "非公開",
+  "@unpublishedBadge": {
+    "description": "メニュー一覧で、非公開のメニューの行に付ける印（要件 55）。"
+  },
+  "menuListDetail": "{duration}　{price}円",
+  "@menuListDetail": {
+    "description": "メニュー一覧の行の、所要時間と料金。例: 60分　6,000円",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      },
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "menuNameLabel": "名前",
+  "@menuNameLabel": {
+    "description": "メニューの追加・編集の、名前の入力欄。"
+  },
+  "menuNameCounter": "{count}/{max}",
+  "@menuNameCounter": {
+    "description": "メニューの追加・編集の、名前の文字数。例: 4/30",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "menuImageLabel": "画像",
+  "@menuImageLabel": {
+    "description": "メニューの追加・編集の、画像の一覧の見出し（#33 要件 21）。"
+  },
+  "menuDurationLabel": "所要時間",
+  "@menuDurationLabel": {
+    "description": "メニューの追加・編集の、所要時間の切り替えの見出し。"
+  },
+  "menuPriceLabel": "料金",
+  "@menuPriceLabel": {
+    "description": "メニューの追加・編集の、料金の入力欄。"
+  },
+  "menuPriceSuffix": "円（税込）",
+  "@menuPriceSuffix": {
+    "description": "メニューの追加・編集の、料金の入力欄の後ろ。"
+  },
+  "menuPublishedLabel": "公開中",
+  "@menuPublishedLabel": {
+    "description": "メニューの追加・編集の、公開中かのスイッチ。"
+  },
+  "menuPublishedDescription": "オフにすると、お客さんのメニュー選択に表示されません",
+  "@menuPublishedDescription": {
+    "description": "メニューの追加・編集の、公開中のスイッチの説明。"
+  },
+  "menuImageFullBody": "全身",
+  "@menuImageFullBody": {
+    "description": "メニューの画像の名前（full_body）。画像の一覧の下に出す。"
+  },
+  "menuImageShoulderNeck": "肩と首",
+  "@menuImageShoulderNeck": {
+    "description": "メニューの画像の名前（shoulder_neck）。"
+  },
+  "menuImageLowerBack": "腰",
+  "@menuImageLowerBack": {
+    "description": "メニューの画像の名前（lower_back）。"
+  },
+  "menuImageLegs": "足",
+  "@menuImageLegs": {
+    "description": "メニューの画像の名前（legs）。"
+  },
+  "menuImageStretch": "ストレッチ",
+  "@menuImageStretch": {
+    "description": "メニューの画像の名前（stretch）。"
   }
 }

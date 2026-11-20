@@ -12,6 +12,8 @@ import 'package:reservation_app/features/auth/presentation/app_session_provider.
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
+import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
+import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
@@ -20,6 +22,7 @@ import 'package:reservation_app/features/reservation/presentation/reservation_co
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -127,9 +130,10 @@ GoRouter appRouter(Ref ref) {
         AppRoutes.staffReservations,
         (l10n) => l10n.reservationsTitle,
       ),
-      _placeholder(
-        AppRoutes.staffSettings,
-        (l10n) => l10n.settingsTitle,
+      GoRoute(
+        path: AppRoutes.staffSettings,
+        builder: (context, state) =>
+            SettingsPage(key: AppPageKeys.of(AppRoutes.staffSettings)),
         routes: [
           GoRoute(
             path: _childPath(AppRoutes.staffHours, AppRoutes.staffSettings),
@@ -144,25 +148,28 @@ GoRouter appRouter(Ref ref) {
             builder: (context, state) =>
                 ClosedDaysPage(key: AppPageKeys.of(AppRoutes.staffClosedDays)),
           ),
-          _placeholder(
-            AppRoutes.staffMenus,
-            (l10n) => l10n.menusTitle,
-            relativeTo: AppRoutes.staffSettings,
+          GoRoute(
+            path: _childPath(AppRoutes.staffMenus, AppRoutes.staffSettings),
+            builder: (context, state) =>
+                StaffMenusPage(key: AppPageKeys.of(AppRoutes.staffMenus)),
             routes: [
-              _placeholder(
-                AppRoutes.staffMenuNew,
-                (l10n) => l10n.menuNewTitle,
-                relativeTo: AppRoutes.staffMenus,
+              // `new` を `:menuId` より先に書く（`new` をメニューの ID として読まない）。
+              GoRoute(
+                path: _childPath(AppRoutes.staffMenuNew, AppRoutes.staffMenus),
+                builder: (context, state) => MenuEditPage(
+                  key: AppPageKeys.of(AppRoutes.staffMenuNew),
+                  menuId: null,
+                ),
               ),
               GoRoute(
                 path: ':menuId',
-                builder: (context, state) => PlaceholderPage(
-                  key: AppPageKeys.of(
-                    AppRoutes.staffMenuEdit(state.pathParameters['menuId']!),
-                  ),
-                  title: (l10n) => l10n.menuEditTitle,
-                  actions: const [AccountMenuButton()],
-                ),
+                builder: (context, state) {
+                  final menuId = state.pathParameters['menuId']!;
+                  return MenuEditPage(
+                    key: AppPageKeys.of(AppRoutes.staffMenuEdit(menuId)),
+                    menuId: menuId,
+                  );
+                },
               ),
             ],
           ),
@@ -194,20 +201,17 @@ GoRouter appRouter(Ref ref) {
   return router;
 }
 
-/// 仮置きの画面の経路。[relativeTo] があれば、その下の経路として書く。
+/// 仮置きの画面の経路。
 GoRoute _placeholder(
   String location,
-  String Function(AppLocalizations l10n) title, {
-  String? relativeTo,
-  List<RouteBase> routes = const [],
-}) => GoRoute(
-  path: relativeTo == null ? location : _childPath(location, relativeTo),
+  String Function(AppLocalizations l10n) title,
+) => GoRoute(
+  path: location,
   builder: (context, state) => PlaceholderPage(
     key: AppPageKeys.of(location),
     title: title,
     actions: const [AccountMenuButton()],
   ),
-  routes: routes,
 );
 
 /// [previous] と [next] が、どちらも同じ人が同じ役割でログインしている状態か。

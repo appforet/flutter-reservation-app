@@ -419,10 +419,8 @@ describe('お客さんが予約の流れで読むデータ（メニュー・営�
     await assertFails(getDoc(doc(customerDb(), `${STORE_PATH}/settings/other`)));
   });
 
-  test('まだ書き込みのルールがないので、スタッフでも書けない（#10・#12 で足す）', async () => {
-    const db = staffDb();
-    await assertFails(updateDoc(doc(db, MENU_PATH), { priceYen: 7000 }));
-    // 占有の記録の作成は、予約と同じ書き込みでだけできる（reservations.test.ts）。
+  test('まだ書き込みのルールがないので、占有の記録を削除できない（#10 で足す）', async () => {
+    // メニューの書き込みは menus.test.ts、占有の記録の作成は reservations.test.ts で確かめる。
     await assertFails(deleteDoc(doc(customerDb(), SLOT_PATH)));
   });
 });

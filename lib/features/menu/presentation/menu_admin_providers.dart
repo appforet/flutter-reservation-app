@@ -1,0 +1,52 @@
+import 'package:reservation_app/core/async/no_retry.dart';
+import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/firebase/write_state.dart';
+import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/core/store/store_id.dart';
+import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/menu/domain/menu_input.dart';
+import 'package:reservation_app/features/menu/domain/menu_repository.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'menu_admin_providers.g.dart';
+
+/// スタッフのメニュー一覧（非公開のものも含め、追加した順。要件 55・56）。
+@Riverpod(retry: noRetry)
+Stream<List<Menu>> staffMenus(Ref ref) => ref
+    .watch(menuRepositoryProvider)
+    .watchAllMenus(storeId: ref.watch(storeIdProvider));
+
+/// メニューの保存（追加・編集）の状態（技術的な決定 26）。保存の処理中は [AsyncLoading]、
+/// 失敗は [WriteException] の [AsyncError]。
+@riverpod
+class MenuSaver extends _$MenuSaver {
+  @override
+  FutureOr<void> build() {}
+
+  /// [menuId] のメニューを [menu] の内容で保存し、成功したら `true` を返す。
+  /// [isNew] なら追加（すでにあれば書き換え）、そうでなければ編集。
+  ///
+  /// 失敗したとき（状態は [AsyncError]）と、処理中の二度目（何もしない）は `false`。
+  Future<bool> save({
+    required String menuId,
+    required bool isNew,
+    required MenuInput menu,
+  }) async {
+    if (state.isLoading) return false;
+    state = const AsyncLoading();
+    // 書き込みの間に画面が閉じて、provider が破棄されることがあるので、先に取り出しておく。
+    final repository = ref.read(menuRepositoryProvider);
+    final storeId = ref.read(storeIdProvider);
+    final result = await runWriteForState(
+      logger: ref.read(appLoggerProvider),
+      failureMessage: isNew
+          ? 'メニュー $menuId を追加できませんでした'
+          : 'メニュー $menuId を保存できませんでした',
+      write: () => isNew
+          ? repository.addMenu(storeId: storeId, menuId: menuId, menu: menu)
+          : repository.updateMenu(storeId: storeId, menuId: menuId, menu: menu),
+    );
+    if (ref.mounted) state = result;
+    return result is AsyncData;
+  }
+}
