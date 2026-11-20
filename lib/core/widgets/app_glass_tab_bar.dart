@@ -47,8 +47,8 @@ abstract final class AppGlassTabBarColors {
 /// - タブを押すと、そのタブに移り、印がなめらかに移動する。選んでいるタブを
 ///   押したときも [onSelected] を呼ぶ（シェルは、そのタブの最初の画面に戻す）。
 /// - タブに触れたまま左右へなぞると（長押しで待たずに）、印が大きくなって指に
-///   付いて動く。指を離した位置のタブに移る。タブバーの外で離したら、選んでいる
-///   タブのままにする（判定は [releasedTabIndex]）。
+///   付いて動く。指を離した位置のタブに移る。今のタブの上かタブバーの外で
+///   離したら、何もしない（判定は [releasedTabIndex]）。
 /// - 読み上げでは、各タブを「タブ」として、名前・何個中何個目か・選択中かを伝える。
 ///   キーボードでは、Tab キーで移動し、Enter・Space で選べる。
 class AppGlassTabBar extends StatefulWidget {
@@ -116,10 +116,10 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
     final position = _dragPosition;
     setState(() => _dragPosition = null);
     if (position == null) return;
-    // タブバーの外で離したときだけ、何もしない（選んでいるタブのまま）。
-    if (isOnTabBar(position, size: _barSize)) {
-      widget.onSelected(_releasedIndex(position));
-    }
+    // 今のタブの上か、タブバーの外で離したときは何もしない（タップと違い、
+    // そのタブの最初の画面にも戻さない）。
+    final index = _releasedIndex(position);
+    if (index != widget.selectedIndex) widget.onSelected(index);
   }
 
   void _onDragCancel() {

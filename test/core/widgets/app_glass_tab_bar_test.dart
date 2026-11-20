@@ -125,6 +125,23 @@ void main() {
       expect(harness.selections, [1]);
     });
 
+    testWidgets('なぞって、なぞり始める前のタブ（選んでいるタブ）の上で離したら、何もしない（最初の画面に戻さない）', (
+      tester,
+    ) async {
+      final harness = _Harness(tester);
+      await harness.pump(initial: 1);
+
+      final gesture = await tester.startGesture(harness.centerOf(1));
+      await gesture.moveTo(harness.centerOf(2));
+      await tester.pump();
+      await gesture.moveTo(harness.centerOf(1));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(harness.selections, isEmpty);
+    });
+
     testWidgets('なぞったあと、タブバーの外（上）で指を離したら、なぞり始める前のタブのまま', (
       tester,
     ) async {
