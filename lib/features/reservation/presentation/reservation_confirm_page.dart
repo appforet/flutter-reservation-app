@@ -90,11 +90,11 @@ class ReservationConfirmPage extends ConsumerWidget {
                       ),
                     ),
                     ReservationSummaryCard(menu: menu, startAt: startAt),
+                    // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+                    const SnackBarInsetSpacer(),
                   ],
                 ),
               ),
-            // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
-            const SnackBarInsetSpacer(),
           ],
         ),
         // 画面下部の通知は、bottomNavigationBar の上に出る（ボタンに重ならない、#53）。
