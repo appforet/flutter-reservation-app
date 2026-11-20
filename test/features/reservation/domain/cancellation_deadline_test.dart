@@ -76,4 +76,111 @@ void main() {
       );
     });
   });
+
+  group('スタッフのキャンセルの期限（要件 46）', () {
+    test('予約日の当日でも、開始時刻の前ならキャンセルできる', () {
+      final now = DateTime.parse('2026-11-13T09:59:00+09:00');
+
+      expect(canStaffCancel(_reservation(), now: now), isTrue);
+    });
+
+    test('開始時刻の 1 ミリ秒前なら、キャンセルできる', () {
+      final now = _startAt.subtract(const Duration(milliseconds: 1));
+
+      expect(canStaffCancel(_reservation(), now: now), isTrue);
+    });
+
+    test('開始時刻ちょうどになると、キャンセルできない', () {
+      expect(canStaffCancel(_reservation(), now: _startAt), isFalse);
+    });
+
+    test('キャンセル済みの予約は、キャンセルできない', () {
+      final now = DateTime.parse('2026-11-12T12:00:00+09:00');
+
+      expect(
+        canStaffCancel(
+          _reservation(status: ReservationStatus.cancelled),
+          now: now,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('期限の近く（要件 59・63、PR #58 のレビュー）', () {
+    test('スタッフは、開始時刻の 1 分前より後なら、期限の近く', () {
+      final now = _startAt.subtract(const Duration(seconds: 30));
+
+      expect(
+        isNearCancelDeadline(_reservation(), by: CancelledBy.staff, now: now),
+        isTrue,
+      );
+    });
+
+    test('スタッフは、開始時刻の 1 分前ちょうどなら、期限の近く', () {
+      final now = _startAt.subtract(cancelDeadlineMargin);
+
+      expect(
+        isNearCancelDeadline(_reservation(), by: CancelledBy.staff, now: now),
+        isTrue,
+      );
+    });
+
+    test('スタッフは、開始時刻の 1 分より前なら、期限の近くではない', () {
+      final now = _startAt.subtract(
+        cancelDeadlineMargin + const Duration(milliseconds: 1),
+      );
+
+      expect(
+        isNearCancelDeadline(_reservation(), by: CancelledBy.staff, now: now),
+        isFalse,
+      );
+    });
+
+    test('期限を過ぎていれば、期限の近く', () {
+      final now = _startAt.add(const Duration(minutes: 5));
+
+      expect(
+        isNearCancelDeadline(_reservation(), by: CancelledBy.staff, now: now),
+        isTrue,
+      );
+    });
+
+    test('お客さんは、予約日の 0:00 の近くかで決まる（開始時刻ではない）', () {
+      final beforeMidnight = DateTime.parse('2026-11-12T23:59:30+09:00');
+      final evening = DateTime.parse('2026-11-12T20:00:00+09:00');
+
+      expect(
+        isNearCancelDeadline(
+          _reservation(),
+          by: CancelledBy.customer,
+          now: beforeMidnight,
+        ),
+        isTrue,
+      );
+      expect(
+        isNearCancelDeadline(
+          _reservation(),
+          by: CancelledBy.customer,
+          now: evening,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('役割ごとのキャンセルの可否', () {
+    test('お客さんは予約日の 0:00 まで、スタッフは開始時刻まで', () {
+      final sameDay = DateTime.parse('2026-11-13T09:00:00+09:00');
+
+      expect(
+        canCancel(_reservation(), by: CancelledBy.customer, now: sameDay),
+        isFalse,
+      );
+      expect(
+        canCancel(_reservation(), by: CancelledBy.staff, now: sameDay),
+        isTrue,
+      );
+    });
+  });
 }

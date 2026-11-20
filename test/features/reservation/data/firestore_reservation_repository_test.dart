@@ -130,6 +130,34 @@ void main() {
     );
   });
 
+  test('予約に写したお客さんのお名前を読む（ないときは空）', () {
+    final reservations = reservationsFromFirestore([
+      (
+        id: 'named',
+        data: {
+          'customerName': '山田 花子',
+          'menuName': '全身整体',
+          'durationMinutes': 60,
+          'priceYen': 6000,
+          'startAt': Timestamp.fromDate(start),
+          'status': 'booked',
+        },
+      ),
+      (
+        id: 'unnamed',
+        data: {
+          'menuName': '全身整体',
+          'durationMinutes': 60,
+          'priceYen': 6000,
+          'startAt': Timestamp.fromDate(start),
+          'status': 'booked',
+        },
+      ),
+    ]);
+
+    expect([for (final r in reservations) r.customerName], ['山田 花子', '']);
+  });
+
   test('キャンセルでは、状態・キャンセルした日時（サーバーの時刻）・誰がキャンセルしたかだけを書く', () {
     expect(cancellationToFirestore(CancelledBy.customer), {
       'status': 'cancelled',
