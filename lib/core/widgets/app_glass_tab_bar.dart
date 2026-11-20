@@ -46,9 +46,9 @@ abstract final class AppGlassTabBarColors {
 ///
 /// - タブを押すと、そのタブに移り、印がなめらかに移動する。選んでいるタブを
 ///   押したときも [onSelected] を呼ぶ（シェルは、そのタブの最初の画面に戻す）。
-/// - タブを長押しすると印が大きくなり、指を離さずに左右へなぞってタブを選べる。
-///   指を離した位置のタブに移る。タブバーの外で離したら、選んでいるタブのまま
-///   にする（判定は [releasedTabIndex]）。
+/// - タブに触れたまま左右へなぞると（長押しで待たずに）、印が大きくなって指に
+///   付いて動く。指を離した位置のタブに移る。タブバーの外で離したら、選んでいる
+///   タブのままにする（判定は [releasedTabIndex]）。
 /// - 読み上げでは、各タブを「タブ」として、名前・何個中何個目か・選択中かを伝える。
 ///   キーボードでは、Tab キーで移動し、Enter・Space で選べる。
 class AppGlassTabBar extends StatefulWidget {
@@ -78,8 +78,7 @@ class AppGlassTabBar extends StatefulWidget {
 }
 
 class _AppGlassTabBarState extends State<AppGlassTabBar> {
-  /// 長押ししてなぞっている間の、指の位置（板の左上から）。なぞって
-  /// いないときは null。
+  /// なぞっている間の、指の位置（板の左上から）。なぞっていないときは null。
   Offset? _dragPosition;
 
   /// 板の大きさ（なぞる判定に使う）。
@@ -104,24 +103,26 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
     return position == null ? widget.selectedIndex : _releasedIndex(position);
   }
 
-  void _onLongPressStart(LongPressStartDetails details) {
+  void _onDragStart(DragStartDetails details) {
     setState(() => _dragPosition = details.localPosition);
   }
 
-  void _onLongPressMove(LongPressMoveUpdateDetails details) {
+  void _onDragUpdate(DragUpdateDetails details) {
     setState(() => _dragPosition = details.localPosition);
   }
 
-  void _onLongPressEnd(LongPressEndDetails details) {
-    final index = _releasedIndex(details.localPosition);
+  void _onDragEnd(DragEndDetails details) {
+    // 離した位置は、最後に指があった位置（ドラッグの終わりの通知は動かずに来る）。
+    final position = _dragPosition;
     setState(() => _dragPosition = null);
+    if (position == null) return;
     // タブバーの外で離したときだけ、何もしない（選んでいるタブのまま）。
-    if (isOnTabBar(details.localPosition, size: _barSize)) {
-      widget.onSelected(index);
+    if (isOnTabBar(position, size: _barSize)) {
+      widget.onSelected(_releasedIndex(position));
     }
   }
 
-  void _onLongPressCancel() {
+  void _onDragCancel() {
     if (_dragging) setState(() => _dragPosition = null);
   }
 
@@ -150,10 +151,12 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
             builder: (context, constraints) {
               _barSize = constraints.biggest;
               return GestureDetector(
-                onLongPressStart: _onLongPressStart,
-                onLongPressMoveUpdate: _onLongPressMove,
-                onLongPressEnd: _onLongPressEnd,
-                onLongPressCancel: _onLongPressCancel,
+                // 触れてすぐなぞれる（長押しで待たない）。指が少し動いた
+                // ところでなぞる動きになり、動かさずに離せば各タブを押した扱い。
+                onPanStart: _onDragStart,
+                onPanUpdate: _onDragUpdate,
+                onPanEnd: _onDragEnd,
+                onPanCancel: _onDragCancel,
                 child: DecoratedBox(
                   decoration: const ShapeDecoration(
                     color: AppGlassTabBarColors.bar,

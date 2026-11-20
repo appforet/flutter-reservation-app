@@ -83,8 +83,35 @@ void main() {
     expect(harness.selections, [1]);
   });
 
-  group('長押ししてなぞる', () {
-    testWidgets('選んでいるタブを長押しして右へなぞり、離した位置のタブに移る', (tester) async {
+  group('なぞる', () {
+    double lensScale(WidgetTester tester) => tester
+        .widget<AnimatedScale>(
+          find.descendant(
+            of: find.byType(AppGlassTabBar),
+            matching: find.byType(AnimatedScale),
+          ),
+        )
+        .scale;
+
+    testWidgets('タブに触れてすぐ右へなぞり（待たずに）、離した位置のタブに移る', (tester) async {
+      final harness = _Harness(tester);
+      await harness.pump();
+
+      final gesture = await tester.startGesture(harness.centerOf(0));
+      await gesture.moveTo(harness.centerOf(1));
+      await tester.pump();
+      await gesture.moveTo(harness.centerOf(2));
+      await tester.pump();
+      expect(harness.selections, isEmpty, reason: '離すまでは移らない');
+      expect(lensScale(tester), greaterThan(1), reason: 'なぞっている間は印が大きくなる');
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(harness.selections, [2]);
+      expect(lensScale(tester), 1, reason: '離したら印は元の大きさに戻る');
+    });
+
+    testWidgets('長押ししてからなぞっても、離した位置のタブに移る', (tester) async {
       final harness = _Harness(tester);
       await harness.pump();
 
@@ -92,23 +119,19 @@ void main() {
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       await gesture.moveTo(harness.centerOf(1));
       await tester.pump();
-      await gesture.moveTo(harness.centerOf(2));
-      await tester.pump();
-      expect(harness.selections, isEmpty, reason: '離すまでは移らない');
       await gesture.up();
       await tester.pumpAndSettle();
 
-      expect(harness.selections, [2]);
+      expect(harness.selections, [1]);
     });
 
-    testWidgets('なぞったあと、タブバーの外（上）で指を離したら、長押しを始めたタブのまま', (
+    testWidgets('なぞったあと、タブバーの外（上）で指を離したら、なぞり始める前のタブのまま', (
       tester,
     ) async {
       final harness = _Harness(tester);
       await harness.pump(initial: 1);
 
       final gesture = await tester.startGesture(harness.centerOf(1));
-      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       await gesture.moveTo(harness.centerOf(2));
       await tester.pump();
       await gesture.moveTo(harness.centerOf(2) - const Offset(0, 120));
