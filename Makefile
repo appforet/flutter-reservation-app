@@ -45,7 +45,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design build-web deploy-web deploy-rules preview preview-list preview-close
+.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design test-integration build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -126,6 +126,17 @@ test-rules: node-modules ## セキュリティルールのテストを実行す�
 
 test-firebase: node-modules ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する
 	$(FIREBASE) emulators:exec --config $(TEST_FIREBASE_CONFIG) --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
+
+# 統合テスト（Web とエミュレータ、integration_test/）。先に ChromeDriver をポート 4444 で起動しておく（README）。
+# エミュレータを使い捨てで起動し、初期データを入れてから実行して、終わったら止める。開発用のエミュレータ
+# （make emulators）とポートが同じなので、make emulators は止めてから実行する。保存してある開発用のデータ
+# （.emulator-data）は読み書きしない。
+# プロジェクトは開発用と同じ（FIREBASE_PROJECT）にする。アプリの接続先のプロジェクト ID（lib/firebase_options.dart）と
+# 合わせるため。エミュレータだけに接続するので、本物の Firebase には書き込まない。
+# make check には入れない（Node.js・Java・Chrome・ChromeDriver が要るため）。CI では integration ジョブで実行する。
+test-integration: node-modules ## 統合テスト（Web とエミュレータ）を実行する（ChromeDriver をポート 4444 で起動し、make emulators は止めておく）
+	$(FIREBASE) emulators:exec --only auth,firestore --project $(FIREBASE_PROJECT) \
+		"$(MAKE) seed && $(FLUTTER) drive --driver=test_driver/integration_test.dart --target=integration_test/reservation_test.dart -d web-server --dart-define-from-file=config/dev.json"
 
 # check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる）。
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に。ルールやスクリプトを変えたときは check-firebase も）

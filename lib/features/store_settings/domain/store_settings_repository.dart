@@ -41,7 +41,7 @@ abstract interface class StoreSettingsRepository {
   });
 }
 
-/// 店舗設定のリポジトリ。`main.dart` で Firestore の実装に、テストでは偽物に差し替える。
+/// 店舗設定のリポジトリ。`app_container.dart` で Firestore の実装に、テストでは偽物に差し替える。
 @Riverpod(keepAlive: true)
 StoreSettingsRepository storeSettingsRepository(Ref ref) =>
-    throw UnimplementedError('main.dart またはテストで差し替える');
+    throw UnimplementedError('app_container.dart またはテストで差し替える');

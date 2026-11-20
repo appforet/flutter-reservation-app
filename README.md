@@ -162,3 +162,52 @@ make check-firebase  # 型の検査と上のテストをまとめて実行する
 - エミュレータをテスト用に起動して実行し、終わると止めます。テスト用の設定（`firebase.test.json`）でポートを開発用と分けてあるので、`make emulators` を起動したままでも実行できます。テストどうしはポートが同じなので、2 つを同時には実行できません（別の worktree でも同じです）。
 - テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のエミュレータに保存したデータは消えません。
 - 30 分の単位は、セキュリティルールでは `firestore.rules` の `slotMinutes()`、Node.js では `tool/firebase/src/constants.ts` の `SLOT_MINUTES` の 1 か所ずつにまとめています。
+
+## 統合テスト（Web とエミュレータ）
+
+`integration_test/reservation_test.dart` は、Web（Chrome）でアプリを起動し、Firebase のエミュレータ（Auth と Firestore）に、偽物ではない本物のリポジトリの実装で接続して確かめるテストです。次の 2 点を確かめます。
+
+- 匿名ログインしたお客さんが、ホーム → 浮いた「予約する」→ メニュー選択 → 表の ○ → 内容の確認 → 確定 → 予約一覧と進むと、その予約が予約一覧に表示される。
+- サンプル予約と同じ時間に、本物のリポジトリの実装から直接予約を作ろうとすると、枠の競合のエラーになる。
+
+Web では `flutter test integration_test` を使えないので、ChromeDriver を起動したうえで `flutter drive` で実行します。iOS / Android では実行しません。本物の Firebase プロジェクトには接続しません（`--dart-define-from-file=config/dev.json` を付けずに実行すると、接続する前に失敗します）。
+`make test` には含まれません。CI では、プルリクエストごとに `integration` ジョブで実行します。
+
+### 準備（初回だけ）
+
+- `make setup` と `make setup-node`（Node.js 24.12 以上・Java 21 以上が要ります。上の「開発者用のスクリプトとセキュリティルールのテスト」を参照）。
+- 手元の Chrome と同じ版の ChromeDriver を入れます。例えば次のコマンドで、Chrome for Testing の配布物を今のフォルダに取得できます（版は Chrome の「設定 → Chrome について」で確かめます）。
+
+  ```sh
+  npx @puppeteer/browsers install chromedriver@<Chrome の版>   # 例: chromedriver@157.0.8103.79
+  ```
+
+### 実行する（まとめて）
+
+ターミナルを 2 つ使います。開発用のエミュレータ（`make emulators`）とポートが同じなので、止めておきます。
+
+```sh
+# ターミナル 1: ChromeDriver を起動したままにする
+chromedriver --port=4444
+
+# ターミナル 2: エミュレータを使い捨てで起動し、初期データを入れてから統合テストを実行する（終わるとエミュレータも止まる）
+make test-integration
+```
+
+`make test-integration` は、保存してある開発用のエミュレータのデータ（`.emulator-data`）を読み書きしません。
+
+### 実行する（1 つずつ）
+
+うまく動かないときに、手順を分けて確かめる方法です。`make emulators` で起動すると、`make seed` が開発用のエミュレータのデータを初期状態に戻す（アカウントと予約が消える）ことに注意してください。
+
+```sh
+make emulators              # ターミナル 1: エミュレータ（Auth と Firestore）を起動する
+chromedriver --port=4444    # ターミナル 2: ChromeDriver を起動する
+
+# ターミナル 3:
+make seed                   # 初期データ（サンプル予約を含む）を入れる
+fvm flutter drive --driver=test_driver/integration_test.dart --target=integration_test/reservation_test.dart -d web-server --dart-define-from-file=config/dev.json
+```
+
+- サンプル予約の日時は、`make seed` が「翌日以降の営業する日」に入れます。テストはエミュレータの占有の記録を読んで、その時間を特定します。
+- テストは実行のたびに、新しい匿名のお客さんで予約を 2 件作ります（画面からの 1 件と、競合の確かめの前に空いている時間に作る 1 件）。`make seed` をやり直さなくても続けて実行できますが、予約は溜まっていきます。

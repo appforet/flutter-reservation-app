@@ -12,7 +12,7 @@ abstract interface class MemberRepository {
   Stream<UserRole> watchRole({required String storeId, required String uid});
 }
 
-/// メンバーのリポジトリ。`main.dart` で Firestore の実装に、テストでは偽物に差し替える。
+/// メンバーのリポジトリ。`app_container.dart` で Firestore の実装に、テストでは偽物に差し替える。
 @Riverpod(keepAlive: true)
 MemberRepository memberRepository(Ref ref) =>
-    throw UnimplementedError('main.dart またはテストで差し替える');
+    throw UnimplementedError('app_container.dart またはテストで差し替える');
