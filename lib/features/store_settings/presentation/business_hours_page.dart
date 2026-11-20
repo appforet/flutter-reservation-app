@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
@@ -128,7 +129,9 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: _SaveButton(
+                child: SaveButton(
+                  buttonKey: BusinessHoursKeys.save,
+                  savingKey: BusinessHoursKeys.saving,
                   saving: saving,
                   onPressed: draft.canSave
                       ? () => unawaited(
@@ -311,31 +314,6 @@ class _TimeSelect extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 「保存する」。処理中は押せず、進行表示を出す（要件 60）。
-class _SaveButton extends StatelessWidget {
-  const _SaveButton({required this.saving, required this.onPressed});
-
-  final bool saving;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return FilledButton(
-      key: BusinessHoursKeys.save,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-      onPressed: saving ? null : onPressed,
-      child: saving
-          ? const SizedBox.square(
-              key: BusinessHoursKeys.saving,
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Text(l10n.saveButton),
     );
   }
 }

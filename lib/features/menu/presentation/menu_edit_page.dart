@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
+import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -33,8 +36,9 @@ abstract final class MenuEditKeys {
 ///
 /// 名前（文字数つき）・画像・所要時間・料金・公開中のスイッチと、「保存する」を置く。
 /// 保存に成功しても画面は移らず、画面下部に「保存しました」と出す（要件 62）。
-/// 追加の画面で一度保存したあとは、同じ画面での保存は、そのメニューの編集になる
-/// （続けて押しても、同じメニューが 2 つできない）。
+/// 追加の画面は、開いたときに新しいメニューの ID を 1 回だけ決め、保存のやり直しや
+/// 続けての保存でも同じ ID に書く（時間切れで失敗と出たのに実は届いていたときも、
+/// 同じメニューが 2 つできない）。
 class MenuEditPage extends ConsumerStatefulWidget {
   /// [menuId] が `null` なら追加、あればそのメニューの編集。
   const MenuEditPage({required this.menuId, super.key});
@@ -49,8 +53,12 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
 
-  /// 保存先のメニューの ID。追加の画面では、最初に保存するまで `null`。
-  late String? _menuId = widget.menuId;
+  /// 保存先のメニューの ID。追加の画面では、開いたときに決めた新しい ID。
+  late final String _menuId;
+
+  /// [_menuId] のメニューが保存済みと分かっているか。分かっていなければ、保存は追加
+  /// （すでにあれば書き換え）にする。
+  late bool _exists = widget.menuId != null;
 
   /// 画面で入力している内容。編集の画面では、最初の読み込みまでは `null`。
   MenuDraft? _draft;
@@ -61,6 +69,11 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   @override
   void initState() {
     super.initState();
+    _menuId =
+        widget.menuId ??
+        ref
+            .read(menuRepositoryProvider)
+            .newMenuId(storeId: ref.read(storeIdProvider));
     if (widget.menuId == null) {
       _show(MenuDraft.empty);
     } else {
@@ -121,11 +134,22 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     if (next != draft) setState(() => _draft = next);
   }
 
-  Future<void> _save(MenuInput input) async {
-    final savedId = await ref
+  /// 入力 [draft]（保存する値は [input]）を保存する。
+  ///
+  /// 成功したら、入力を保存した値の形（[MenuDraft.asSaved]）にそろえ、保存済みの内容と
+  /// 同じにする。名前の前後の空白や全角の数字のまま残すと、保存済みの内容と食い違って
+  /// 「編集の途中」のままになり、他の方が保存した内容が届いても表示が入れ替わらない。
+  Future<void> _save(MenuDraft draft, MenuInput input) async {
+    final succeeded = await ref
         .read(menuSaverProvider.notifier)
-        .save(menuId: _menuId, menu: input);
-    if (savedId != null && mounted) setState(() => _menuId = savedId);
+        .save(menuId: _menuId, isNew: !_exists, menu: input);
+    if (!succeeded || !mounted) return;
+    _exists = true;
+    final saved = draft.asSaved;
+    _saved = saved;
+    // 処理中は入力できないので、ふつうは保存した入力のまま。届いた値で入れ替わって
+    // いたときは、そちらを残す。
+    if (_draft == draft) _show(saved);
   }
 
   @override
@@ -222,9 +246,13 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: _SaveButton(
+          child: SaveButton(
+            buttonKey: MenuEditKeys.save,
+            savingKey: MenuEditKeys.saving,
             saving: saving,
-            onPressed: input == null ? null : () => unawaited(_save(input)),
+            onPressed: input == null
+                ? null
+                : () => unawaited(_save(draft, input)),
           ),
         ),
       ],
@@ -398,15 +426,19 @@ class _ImageOption extends StatelessWidget {
                   ),
               ],
             ),
-            Text(
-              l10n.menuImageName(image),
-              maxLines: 1,
-              overflow: TextOverflow.visible,
-              softWrap: false,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? colors.primary : colors.onSurfaceVariant,
+            // 幅の狭い端末では 1 マスに収まらない名前（「ストレッチ」など）があるので、
+            // はみ出して隣に重ならないよう、収まる大きさまで縮める。
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                l10n.menuImageName(image),
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? colors.primary : colors.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -504,30 +536,6 @@ class _Fieldset extends StatelessWidget {
   );
 }
 
-/// 「保存する」。処理中は押せず、進行表示を出す（要件 60）。
-class _SaveButton extends StatelessWidget {
-  const _SaveButton({required this.saving, required this.onPressed});
-
-  final bool saving;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return FilledButton(
-      key: MenuEditKeys.save,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-      onPressed: saving ? null : onPressed,
-      child: saving
-          ? const SizedBox.square(
-              key: MenuEditKeys.saving,
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Text(l10n.saveButton),
-    );
-  }
-}
 
 /// メニューの画像の名前（画像の一覧の下に出す）。
 extension MenuImageName on AppLocalizations {

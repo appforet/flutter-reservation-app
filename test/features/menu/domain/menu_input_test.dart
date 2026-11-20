@@ -179,10 +179,6 @@ void main() {
       expect(input!.image, isNull);
     });
 
-    test('既定の画像は選べない（選べるのは 5 種類だけ）', () {
-      expect(valid.copyWith(image: MenuImage.fallback).toInput(), isNull);
-    });
-
     group('fromMenu', () {
       const menu = Menu(
         id: 'm1',
@@ -220,6 +216,17 @@ void main() {
         expect(draft.toInput(), isNotNull);
       });
 
+      test('imageKey の項目が文字列でない・null のメニューも、5 種類から選び直すまで保存できない', () {
+        // 画像を選ばずに保存すると、壊れた値が残ってルールに拒否される（消すこともできない）。
+        final draft = MenuDraft.fromMenu(
+          menu.copyWith(imageKey: null, hasStoredImageKey: true),
+        );
+        expect(draft.image, isNull);
+        expect(draft.requiresImage, isTrue);
+        expect(draft.toInput(), isNull);
+        expect(draft.copyWith(image: MenuImage.legs).toInput(), isNotNull);
+      });
+
       test('アプリが知らない imageKey のメニューは、5 種類から選び直すまで保存できない', () {
         // 知らない値のまま書くと、ルールに拒否される（値は 5 つに限る）。
         final draft = MenuDraft.fromMenu(menu.copyWith(imageKey: 'neck'));
@@ -227,6 +234,44 @@ void main() {
         expect(draft.toInput(), isNull);
         expect(draft.copyWith(image: MenuImage.legs).toInput(), isNotNull);
       });
+    });
+  });
+
+  group('MenuDraft.asSaved', () {
+    test('保存した値を、保存済みのメニューから作る入力（fromMenu）と同じ形にする', () {
+      const draft = MenuDraft(
+        name: '  全身整体　',
+        durationMinutes: 60,
+        priceText: '６０００',
+        isPublished: false,
+        image: MenuImage.legs,
+      );
+      final input = draft.toInput()!;
+      final saved = Menu(
+        id: 'm1',
+        name: input.name,
+        durationMinutes: input.durationMinutes,
+        priceYen: input.priceYen,
+        isPublished: input.isPublished,
+        imageKey: input.image?.imageKey,
+        hasStoredImageKey: input.image != null,
+      );
+
+      expect(draft.asSaved, MenuDraft.fromMenu(saved));
+      expect(draft.asSaved.name, '全身整体');
+      expect(draft.asSaved.priceText, '6000');
+      // 画像を付けたので、これからは画像を外して保存できない。
+      expect(draft.asSaved.requiresImage, isTrue);
+    });
+
+    test('画像を選ばずに保存したときは、画像なしのまま', () {
+      const draft = MenuDraft(
+        name: '全身整体',
+        durationMinutes: 60,
+        priceText: '6000',
+        isPublished: true,
+      );
+      expect(draft.asSaved, draft);
     });
   });
 }

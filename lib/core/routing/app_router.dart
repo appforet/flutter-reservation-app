@@ -201,20 +201,17 @@ GoRouter appRouter(Ref ref) {
   return router;
 }
 
-/// 仮置きの画面の経路。[relativeTo] があれば、その下の経路として書く。
+/// 仮置きの画面の経路。
 GoRoute _placeholder(
   String location,
-  String Function(AppLocalizations l10n) title, {
-  String? relativeTo,
-  List<RouteBase> routes = const [],
-}) => GoRoute(
-  path: relativeTo == null ? location : _childPath(location, relativeTo),
+  String Function(AppLocalizations l10n) title,
+) => GoRoute(
+  path: location,
   builder: (context, state) => PlaceholderPage(
     key: AppPageKeys.of(location),
     title: title,
     actions: const [AccountMenuButton()],
   ),
-  routes: routes,
 );
 
 /// [previous] と [next] が、どちらも同じ人が同じ役割でログインしている状態か。

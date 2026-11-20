@@ -116,7 +116,7 @@ const staffDb = () => testEnv.authenticatedContext(STAFF_UID).firestore();
 const customerDb = () => testEnv.authenticatedContext(CUSTOMER_UID).firestore();
 const signedOutDb = () => testEnv.unauthenticatedContext().firestore();
 
-/** スタッフとして、アプリと同じ形（自動の ID・トランザクション）でメニューを追加する。 */
+/** スタッフとして、自動の ID でメニューを作る（項目と値のルールを確かめる）。 */
 function addAsStaff(data: Record<string, unknown>) {
   const db = staffDb();
   const ref = doc(collection(db, MENUS_PATH));
@@ -125,7 +125,7 @@ function addAsStaff(data: Record<string, unknown>) {
   });
 }
 
-/** スタッフとして、アプリと同じ形（トランザクションの update）でメニューを書き換える。 */
+/** スタッフとして、トランザクションの update でメニューを書き換える（項目と値のルールを確かめる）。 */
 function updateAsStaff(path: string, data: Record<string, unknown>) {
   const db = staffDb();
   return runTransaction(db, async (transaction) => {
@@ -133,8 +133,32 @@ function updateAsStaff(path: string, data: Record<string, unknown>) {
   });
 }
 
+/**
+ * スタッフとして、アプリと同じ形（firestore_menu_repository.dart の _save）でメニューを保存する。
+ * トランザクションの中で読み、なければ createdAt をサーバーの時刻にして作り、あれば createdAt を
+ * 読んだ値のまま、ドキュメントを丸ごと書き換える（画像を選んでいなければ、文字列の imageKey を残す）。
+ */
+function saveAsStaff(path: string, fields: Record<string, unknown>) {
+  const db = staffDb();
+  const ref = doc(db, path);
+  return runTransaction(db, async (transaction) => {
+    const current = (await transaction.get(ref)).data();
+    if (current === undefined) {
+      transaction.set(ref, { ...fields, createdAt: serverTimestamp() });
+      return;
+    }
+    const keepImageKey =
+      !('imageKey' in fields) && typeof current['imageKey'] === 'string';
+    transaction.set(ref, {
+      ...fields,
+      createdAt: current['createdAt'],
+      ...(keepImageKey ? { imageKey: current['imageKey'] } : {}),
+    });
+  });
+}
+
 describe('誰がメニューを書けるか', () => {
-  test('スタッフは、アプリと同じ形でメニューを追加・編集できる', async () => {
+  test('スタッフは、メニューを作成・変更できる', async () => {
     await assertSucceeds(addAsStaff(newMenu()));
     await assertSucceeds(updateAsStaff(MENU_PATH, menuUpdate()));
   });
@@ -171,6 +195,37 @@ describe('誰がメニューを書けるか', () => {
     await assertFails(
       setDoc(doc(staffDb(), `${MENUS_PATH}/bad.id`), newMenu()),
     );
+  });
+});
+
+describe('アプリと同じ形の保存（読んでから、なければ作る・あれば丸ごと書き換える）', () => {
+  test('追加と編集ができる', async () => {
+    await assertSucceeds(saveAsStaff(`${MENUS_PATH}/newMenuId0000000001`, menuUpdate()));
+    await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate()));
+    await assertSucceeds(saveAsStaff(PLAIN_MENU_PATH, menuUpdate({ imageKey: 'legs' })));
+  });
+
+  test('同じ ID で追加をやり直すと、届いていたメニューの書き換えになる（2 つできない）', async () => {
+    const path = `${MENUS_PATH}/newMenuId0000000002`;
+    await assertSucceeds(saveAsStaff(path, menuUpdate()));
+    await assertSucceeds(saveAsStaff(path, menuUpdate({ priceYen: 5500 })));
+  });
+
+  test('画像を選ばずに保存すると、保存済みの imageKey が残る', async () => {
+    await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate()));
+  });
+
+  test('ルールが許さない項目が付いたメニューも、保存すれば直せる', async () => {
+    await asAdmin((db) => updateDoc(doc(db, MENU_PATH), { note: '直接書いた項目' }));
+    await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate()));
+  });
+
+  test('imageKey が文字列でないメニューは、画像を選べば直せる。選ばずには保存できない', async () => {
+    for (const broken of [3, null]) {
+      await asAdmin((db) => updateDoc(doc(db, MENU_PATH), { imageKey: broken }));
+      await assertFails(saveAsStaff(MENU_PATH, menuUpdate()));
+      await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate({ imageKey: 'legs' })));
+    }
   });
 });
 

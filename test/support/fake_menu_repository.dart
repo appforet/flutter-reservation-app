@@ -36,7 +36,7 @@ const seedMenus = [
 ];
 
 /// 手書きの偽物のメニュー。非公開のものも含むすべてのメニュー（追加した順）を
-/// 流し直せる。お客さん向けの購読には、そのうち公開中のものだけを流す。
+/// 流し直せる。
 ///
 /// 書き込みは、購読している全員に新しい値を流す（スタッフの保存が、お客さんの
 /// メニュー選択にすぐ届くことの再現）。
@@ -51,25 +51,21 @@ class FakeMenuRepository implements MenuRepository {
   /// （非公開にした・消したなど。値が `null` ならないものとする）。
   final fetchOverrides = <String, Menu?>{};
 
-  /// 呼ばれた書き込みの記録（`addMenu`・`updateMenu:<id>`）。
+  /// 呼ばれた書き込みの記録（`addMenu:<id>`・`updateMenu:<id>`）。
   final writes = <String>[];
 
   /// 次の書き込みで投げるエラー（ふつうは `WriteException`）。投げたときは、値を変えない。
   Exception? nextWriteError;
 
+  /// 次の書き込みで、値を書いたうえで投げるエラー。時間切れで失敗と出たのに、
+  /// 実はサーバーに届いていた場合の再現に使う。
+  Exception? nextWriteErrorAfterApplied;
+
   /// 書き込みを止めておくための仕掛け。完了させるまで書き込みが終わらない。
   Completer<void>? writeGate;
 
-  /// [addMenu] で振る ID の連番。
+  /// [newMenuId] で振る ID の連番。
   int _nextId = 1;
-
-  @override
-  Stream<List<Menu>> watchPublishedMenus({required String storeId}) => all
-      .stream()
-      .map((menus) => [
-            for (final menu in menus)
-              if (menu.isPublished) menu,
-          ]);
 
   @override
   Stream<List<Menu>> watchAllMenus({required String storeId}) => all.stream();
@@ -87,14 +83,20 @@ class FakeMenuRepository implements MenuRepository {
   }
 
   @override
-  Future<String> addMenu({
+  String newMenuId({required String storeId}) => 'new-${_nextId++}';
+
+  @override
+  Future<void> addMenu({
     required String storeId,
+    required String menuId,
     required MenuInput menu,
   }) async {
-    await _write('addMenu');
-    final id = 'new-${_nextId++}';
-    all.emit([...all.value, _toMenu(id, menu, imageKey: null)]);
-    return id;
+    await _write('addMenu:$menuId', () {
+      // 本物と同じく、すでにあれば（前の保存が届いていれば）書き換える。
+      if (!_replace(menuId, menu)) {
+        all.emit([...all.value, _toMenu(menuId, menu, stored: null)]);
+      }
+    });
   }
 
   @override
@@ -103,36 +105,47 @@ class FakeMenuRepository implements MenuRepository {
     required String menuId,
     required MenuInput menu,
   }) async {
-    await _write('updateMenu:$menuId');
-    final index = all.value.indexWhere((saved) => saved.id == menuId);
-    if (index < 0) throw const WriteNetworkException();
-    // 本物と同じく、画像を選んでいなければ、保存済みの imageKey を残す。
-    final updated = _toMenu(
-      menuId,
-      menu,
-      imageKey: all.value[index].imageKey,
-    );
-    all.emit([...all.value]..[index] = updated);
+    await _write('updateMenu:$menuId', () {
+      if (!_replace(menuId, menu)) throw const WriteNetworkException();
+    });
   }
 
-  Future<void> _write(String name) async {
+  /// [menuId] のメニューがあれば [menu] の内容に書き換えて `true` を返す。
+  bool _replace(String menuId, MenuInput menu) {
+    final index = all.value.indexWhere((saved) => saved.id == menuId);
+    if (index < 0) return false;
+    final updated = _toMenu(menuId, menu, stored: all.value[index]);
+    all.emit([...all.value]..[index] = updated);
+    return true;
+  }
+
+  Future<void> _write(String name, void Function() apply) async {
     writes.add(name);
-    final gate = writeGate;
-    if (gate != null) await gate.future;
+    await writeGate?.future;
     final error = nextWriteError;
     if (error != null) {
       nextWriteError = null;
       throw error;
     }
+    apply();
+    final errorAfterApplied = nextWriteErrorAfterApplied;
+    if (errorAfterApplied != null) {
+      nextWriteErrorAfterApplied = null;
+      throw errorAfterApplied;
+    }
   }
 
-  static Menu _toMenu(String id, MenuInput menu, {required String? imageKey}) =>
-      Menu(
-        id: id,
-        name: menu.name,
-        durationMinutes: menu.durationMinutes,
-        priceYen: menu.priceYen,
-        isPublished: menu.isPublished,
-        imageKey: menu.image?.imageKey ?? imageKey,
-      );
+  /// 本物と同じく、画像を選んでいなければ、保存済みの imageKey（文字列のとき）を残す。
+  static Menu _toMenu(String id, MenuInput menu, {required Menu? stored}) {
+    final imageKey = menu.image?.imageKey ?? stored?.imageKey;
+    return Menu(
+      id: id,
+      name: menu.name,
+      durationMinutes: menu.durationMinutes,
+      priceYen: menu.priceYen,
+      isPublished: menu.isPublished,
+      imageKey: imageKey,
+      hasStoredImageKey: imageKey != null,
+    );
+  }
 }

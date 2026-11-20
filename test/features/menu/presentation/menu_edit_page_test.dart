@@ -236,7 +236,7 @@ void main() {
 
       await app.tap(MenuEditKeys.save);
 
-      expect(menus.writes, ['addMenu']);
+      expect(menus.writes, ['addMenu:new-1']);
       final added = menus.all.value.last;
       expect(menus.all.value, hasLength(seedMenus.length + 1));
       expect(
@@ -294,7 +294,7 @@ void main() {
       await app.enterText(MenuEditKeys.price, '5500');
       await app.tap(MenuEditKeys.save);
 
-      expect(menus.writes, ['addMenu', 'updateMenu:$addedId']);
+      expect(menus.writes, ['addMenu:$addedId', 'updateMenu:$addedId']);
       expect(menus.all.value, hasLength(seedMenus.length + 1));
       expect(menus.all.value.last.priceYen, 5500);
     });
@@ -339,6 +339,7 @@ void main() {
           priceYen: 9000,
           isPublished: true,
           imageKey: 'stretch',
+          hasStoredImageKey: true,
         ),
       );
       expect(app.location, AppRoutes.staffMenuEdit('zenshin-60'));
@@ -377,6 +378,21 @@ void main() {
     ) async {
       final menus = FakeMenuRepository(
         menus: [seedMenus.first.copyWith(imageKey: 'neck')],
+      );
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      expect(_saveEnabled(tester), isFalse);
+      await app.tap(MenuEditKeys.image(MenuImage.legs));
+      expect(_saveEnabled(tester), isTrue);
+    });
+
+    testWidgets('imageKey の項目が文字列でない・null のメニューは、5 種類から選び直すまで保存できない', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository(
+        menus: [
+          seedMenus.first.copyWith(imageKey: null, hasStoredImageKey: true),
+        ],
       );
       final app = await _openEdit(tester, 'zenshin-60', menus: menus);
 
@@ -456,6 +472,47 @@ void main() {
     });
   });
 
+  group('保存したあとの、他の方の変更の反映', () {
+    testWidgets('前後の空白や全角の数字で保存しても、保存した値の形にそろえ、他の方の変更が届いたら出す', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.enterText(MenuEditKeys.name, ' 全身整体 改 ');
+      await app.enterText(MenuEditKeys.price, '６５００');
+      await app.tap(MenuEditKeys.save);
+
+      expect(_fieldText(tester, MenuEditKeys.name), '全身整体 改');
+      expect(_fieldText(tester, MenuEditKeys.price), '6500');
+
+      // 他の方が料金を変えて保存した。
+      menus.all.emit([
+        menus.all.value.first.copyWith(priceYen: 7000),
+        ...menus.all.value.skip(1),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(_fieldText(tester, MenuEditKeys.price), '7000');
+    });
+
+    testWidgets('画像のなかったメニューに画像を付けて保存しても、他の方の変更が届いたら出す', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository(
+        menus: [seedMenus.first.copyWith(imageKey: null)],
+      );
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.image(MenuImage.legs));
+      await app.tap(MenuEditKeys.save);
+      menus.all.emit([menus.all.value.single.copyWith(priceYen: 7000)]);
+      await tester.pumpAndSettle();
+
+      expect(_fieldText(tester, MenuEditKeys.price), '7000');
+    });
+  });
+
   group('保存の処理中と失敗', () {
     testWidgets('保存の処理中は、ボタンと入力欄を押せず進行表示が出る。二度押しでも 1 回だけ保存する', (
       tester,
@@ -516,9 +573,33 @@ void main() {
       // 保存し直せる（1 回目の失敗でメニューはできていないので、追加になる）。
       await _waitSnackBarGone(tester);
       await app.tap(MenuEditKeys.save);
-      expect(menus.writes, ['addMenu', 'addMenu']);
+      expect(menus.writes, ['addMenu:new-1', 'addMenu:new-1']);
       expect(menus.all.value, hasLength(seedMenus.length + 1));
       semantics.dispose();
+    });
+
+    testWidgets('失敗と出たのに実は保存されていたとき、もう一度保存しても同じメニューが 2 つできない', (
+      tester,
+    ) async {
+      // 時間切れ（15 秒）で失敗と出たが、サーバーには書き込まれていた場合の再現。
+      final menus = FakeMenuRepository()
+        ..nextWriteErrorAfterApplied = const WriteNetworkException();
+      final app = await _openNew(tester, menus: menus);
+      await _fillRequired(app);
+
+      await app.tap(MenuEditKeys.save);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(menus.all.value, hasLength(seedMenus.length + 1));
+
+      await _waitSnackBarGone(tester);
+      await app.enterText(MenuEditKeys.price, '5500');
+      await app.tap(MenuEditKeys.save);
+
+      // 同じ ID への追加のやり直しになり、届いていたメニューを書き換える。
+      expect(menus.writes, ['addMenu:new-1', 'addMenu:new-1']);
+      expect(menus.all.value, hasLength(seedMenus.length + 1));
+      expect(menus.all.value.last.priceYen, 5500);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
     testWidgets('編集の保存に失敗しても、入力した内容を消さない', (tester) async {

@@ -1,7 +1,7 @@
 import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
-import 'package:reservation_app/core/firebase/firestore_write.dart';
+import 'package:reservation_app/core/firebase/write_state.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -104,23 +104,13 @@ Future<AsyncValue<void>> _write(
   String failureMessage,
   Future<void> Function(StoreSettingsRepository repository, String storeId)
   write,
-) async {
+) {
   // 書き込みの間に画面が閉じて、provider が破棄されることがあるので、先に取り出しておく。
   final repository = ref.read(storeSettingsRepositoryProvider);
   final storeId = ref.read(storeIdProvider);
-  final logger = ref.read(appLoggerProvider);
-  try {
-    await write(repository, storeId);
-    return const AsyncData(null);
-  } on Object catch (error, stackTrace) {
-    // リポジトリは WriteException に変えて投げるが、それ以外の失敗でも処理中のまま
-    // 止まらないよう、すべて捕まえてドメインのエラーにする（通信の失敗として扱う）。
-    final writeError = mapFirestoreWriteError(error);
-    logger.error(
-      failureMessage,
-      error: writeError.cause ?? writeError,
-      stackTrace: stackTrace,
-    );
-    return AsyncError(writeError, stackTrace);
-  }
+  return runWriteForState(
+    logger: ref.read(appLoggerProvider),
+    failureMessage: failureMessage,
+    write: () => write(repository, storeId),
+  );
 }

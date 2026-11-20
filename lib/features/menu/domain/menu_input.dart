@@ -58,7 +58,8 @@ abstract class MenuDraft with _$MenuDraft {
       priceText: '${menu.priceYen}',
       isPublished: menu.isPublished,
       image: image == MenuImage.fallback ? null : image,
-      requiresImage: menu.imageKey != null,
+      // 項目があれば、値が壊れていても（文字列でない・null）、選び直すまで保存させない。
+      requiresImage: menu.hasStoredImageKey || menu.imageKey != null,
     );
   }
 
@@ -67,6 +68,21 @@ abstract class MenuDraft with _$MenuDraft {
 
   /// 前後の空白を除いた名前。保存するのはこの値。
   String get trimmedName => name.trim();
+
+  /// 保存したあとの入力。保存した値を、保存済みのメニューから作る入力
+  /// （[MenuDraft.fromMenu]）と同じ形にしたもの（名前の前後の空白を除き、料金を
+  /// 半角の数字にし、画像を付けたなら外せないようにする）。
+  ///
+  /// 画面が「編集中か」を、保存済みの内容と比べて決めるために使う。保存できる入力
+  /// （[toInput] が `null` でない）のときだけ呼ぶ。
+  MenuDraft get asSaved {
+    final input = toInput()!;
+    return copyWith(
+      name: input.name,
+      priceText: '${input.priceYen}',
+      requiresImage: requiresImage || input.image != null,
+    );
+  }
 
   /// 保存する値。どれかの入力が正しくなければ `null`。
   MenuInput? toInput() {
@@ -77,7 +93,6 @@ abstract class MenuDraft with _$MenuDraft {
         priceYen == null ||
         durationMinutes == null ||
         !menuDurationOptions.contains(durationMinutes) ||
-        (image != null && !MenuImage.selectable.contains(image)) ||
         (requiresImage && image == null)) {
       return null;
     }

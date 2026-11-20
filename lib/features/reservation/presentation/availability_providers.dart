@@ -17,11 +17,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'availability_providers.g.dart';
 
-/// 公開中のメニュー（追加した順）。
+/// 公開中のメニュー（追加した順）。非公開のメニューはお客さんに出さない（要件 55）。
 @Riverpod(retry: noRetry)
 Stream<List<Menu>> publishedMenus(Ref ref) => ref
     .watch(menuRepositoryProvider)
-    .watchPublishedMenus(storeId: ref.watch(storeIdProvider));
+    .watchAllMenus(storeId: ref.watch(storeIdProvider))
+    .map(publishedMenusOf);
 
 /// 予約できる期間（翌日〜今日の 30 日後）。
 ///
