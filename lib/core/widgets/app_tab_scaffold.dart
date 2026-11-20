@@ -72,9 +72,11 @@ class _AppTabScaffoldState extends State<AppTabScaffold> {
     );
     final obscured = barBottom + AppGlassTabBar.height;
     // キーボードが出ているときは、中の画面をキーボードの上で終わらせ、タブバーは
-    // キーボードの後ろに残す。中の画面に渡す余白は、キーボードに隠れていない
-    // タブバーのぶんだけにする（Flutter の padding と viewInsets の関係に合わせる）。
+    // キーボードの後ろに残す。中の画面はすでにキーボードの上で終わるので、渡す
+    // 余白（padding・viewPadding とも）は、キーボードに隠れていないタブバーの
+    // ぶんだけにする。
     final keyboard = media.viewInsets.bottom;
+    final shown = math.max<double>(0, obscured - keyboard);
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: Stack(
@@ -85,10 +87,8 @@ class _AppTabScaffoldState extends State<AppTabScaffold> {
               data: media
                   .removeViewInsets(removeBottom: true)
                   .copyWith(
-                    padding: media.padding.copyWith(
-                      bottom: math.max(0, obscured - keyboard),
-                    ),
-                    viewPadding: media.viewPadding.copyWith(bottom: obscured),
+                    padding: media.padding.copyWith(bottom: shown),
+                    viewPadding: media.viewPadding.copyWith(bottom: shown),
                   ),
               // ScaffoldMessenger は、その下のいちばん外側の Scaffold に通知を出す。
               // ここで包むと、外枠ではなく中の画面の Scaffold に出る。

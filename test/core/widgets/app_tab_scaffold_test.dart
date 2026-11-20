@@ -226,4 +226,32 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'キーボードが出ている間は、中の画面に渡す下の余白（padding・viewPadding とも）から、キーボードに隠れたぶんを引く',
+    (
+      tester,
+    ) async {
+      late MediaQueryData inner;
+      await _pump(
+        tester,
+        Builder(
+          builder: (context) {
+            inner = MediaQuery.of(context);
+            return const SizedBox.expand();
+          },
+        ),
+      );
+      expect(inner.padding.bottom, 20 + AppGlassTabBar.height);
+      expect(inner.viewPadding.bottom, 20 + AppGlassTabBar.height);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      expect(inner.padding.bottom, 0);
+      expect(inner.viewPadding.bottom, 0);
+      expect(inner.viewInsets.bottom, 0, reason: '中の画面は、すでにキーボードの上で終わる');
+    },
+  );
 }
