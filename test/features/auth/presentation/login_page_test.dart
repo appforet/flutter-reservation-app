@@ -156,6 +156,26 @@ void main() {
       expect(find.text('メールアドレスまたはパスワードが違います'), findsNothing);
     });
 
+    testWidgets('失敗の通知が出ている間にログインし直して進んでも、通知を持ち込まない（#53）', (
+      tester,
+    ) async {
+      final auth = FakeAuthRepository()
+        ..accounts['hanako@example.com'] = 'password'
+        ..uidsByEmail['hanako@example.com'] = 'hanako'
+        ..nextError = const AuthNetworkException();
+      final app = await AppHarness.pump(tester, auth: auth);
+
+      await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
+      await app.enterText(LoginPage.passwordFieldKey, 'password');
+      await app.tap(LoginPage.loginButtonKey);
+      expect(find.byType(SnackBar), findsOneWidget);
+
+      await app.tap(LoginPage.loginButtonKey);
+
+      expect(app.location, '/home');
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
     testWidgets('処理中はどのボタンも押せず、二度押しでログインが 1 回しか呼ばれない', (tester) async {
       final auth = FakeAuthRepository()..gate = Completer<void>();
       final app = await AppHarness.pump(tester, auth: auth);

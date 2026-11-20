@@ -569,15 +569,14 @@ void main() {
     reservations.createGate!.complete();
     await tester.pump();
     expect(reservations.created, hasLength(1));
-    // 通知はボタンに重なるので、消してから押す。
-    tester
-        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
-        .hideCurrentSnackBar();
+    // 通知が出きっている間も、そのまま押し直せる（#53）。
     await tester.pumpAndSettle();
-
+    expect(find.byType(SnackBar), findsOneWidget);
     await _confirm(app);
 
     expect(app.location, '/reserve/complete');
+    // 1 回目の失敗の通知は、完了画面に持ち込まない。
+    expect(find.byType(SnackBar), findsNothing);
     expect(reservations.created, hasLength(1));
     expect(reservations.createdIds, ['new-1', 'new-1']);
   });
