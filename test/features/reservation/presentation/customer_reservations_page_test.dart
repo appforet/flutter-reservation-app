@@ -641,6 +641,30 @@ void main() {
       );
     });
 
+    testWidgets('予約日の 0:00 の直前にルールに拒否されたら、ログイン画面に戻さず「保存できませんでした。…」を出す', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      )..nextCancelError = const WriteSessionExpiredException();
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+        reservations: reservations,
+        // 明日 10:00 の予約の期限（明日の 0:00）の 30 秒前。
+        now: DateTime.parse('2026-11-12T23:59:30+09:00'),
+      );
+      app.router.go(AppRoutes.reservations);
+      await tester.pumpAndSettle();
+
+      await _tapCancel(app, 'tomorrow');
+      await app.tap(CancelReservationDialog.confirmKey);
+
+      expect(app.location, AppRoutes.reservations);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(app.auth.currentUser, isNotNull);
+    });
+
     testWidgets('認証の失効では、ログアウトしてログイン画面に戻る（要件 63）', (tester) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),

@@ -526,6 +526,18 @@ describe('予約の読み込み', () => {
         ...reservationData({ customerUid: OTHER_CUSTOMER_UID }),
         createdAt: Timestamp.fromDate(START),
       });
+      // 他人の、お客さんがキャンセルした予約（スタッフの予約一覧に残して出す、要件 41）。
+      await setDoc(doc(db, `${STORE_PATH}/reservations/others-cancelled`), {
+        ...reservationData({
+          customerUid: OTHER_CUSTOMER_UID,
+          startAt: Timestamp.fromDate(new Date('2026-11-13T15:00:00+09:00')),
+          endAt: Timestamp.fromDate(new Date('2026-11-13T16:00:00+09:00')),
+          status: 'cancelled',
+          cancelledAt: Timestamp.fromDate(START),
+          cancelledBy: 'customer',
+        }),
+        createdAt: Timestamp.fromDate(START),
+      });
     });
   });
 
@@ -566,7 +578,11 @@ describe('予約の読み込み', () => {
     const snapshot = await assertSucceeds(
       getDocs(staffDayQuery(dbOf(STAFF_UID))),
     );
-    assert.deepEqual(snapshot.docs.map((d) => d.id).sort(), ['mine', 'others']);
+    assert.deepEqual(snapshot.docs.map((d) => d.id).sort(), [
+      'mine',
+      'others',
+      'others-cancelled',
+    ]);
   });
 
   test('お客さんは、スタッフの予約一覧の読み方（日付のクエリ）で、他人の予約を読めない', async () => {

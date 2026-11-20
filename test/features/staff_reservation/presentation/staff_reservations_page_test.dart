@@ -199,6 +199,24 @@ void main() {
       );
     });
 
+    testWidgets('スマホの幅（390）でも、状態の印は 1 行に収まる', (tester) async {
+      await _openStaffReservations(tester);
+
+      for (final (id, label) in [
+        ('cancelled', 'キャンセル済み（お客さん）'),
+        ('afternoon', '予約済み'),
+      ]) {
+        final text = _textIn(StaffReservationsKeys.status(id), label);
+        final style = tester.widget<Text>(text).style!;
+        // 折り返すと、文字の高さが 1 行ぶんの 2 倍近くになる。
+        expect(
+          tester.getSize(text).height,
+          lessThan(style.fontSize! * 1.5),
+          reason: '$id の印が折り返している',
+        );
+      }
+    });
+
     testWidgets('お客さんのお名前がない予約は、お名前の行を出さない', (tester) async {
       await _openStaffReservations(
         tester,
@@ -285,6 +303,21 @@ void main() {
 
       expect(_dateText('11月13日（金）'), findsOneWidget);
       expect(_rowOrder(tester, _allIds), ['tomorrow']);
+    });
+
+    testWidgets('カレンダーの「今日」は、端末の今日ではなく、時計の日本時間の今日', (tester) async {
+      // 端末の時計（DateTime.now()）とは別の日にする。
+      final app = await _openStaffReservations(
+        tester,
+        now: DateTime.parse('2030-01-15T10:00:00+09:00'),
+      );
+
+      await app.tap(StaffReservationsKeys.date);
+
+      final dialog = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(dialog.currentDate, DateTime(2030, 1, 15));
     });
 
     testWidgets('日本時間の 0:30 に開くと、日本時間の今日（UTC では前の日）の予約が出る', (
@@ -427,6 +460,25 @@ void main() {
     });
   });
 
+  testWidgets('アプリが前面に戻ると、その時点の時刻で描き直す（スリープ中はタイマーが進まない）', (
+    tester,
+  ) async {
+    final app = await _openStaffReservations(tester);
+
+    // タイマーは鳴らさずに、時計だけが 15:00 を過ぎる。
+    app.clock.current = DateTime.parse('2026-11-12T15:30:00+09:00');
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(find.byKey(StaffReservationsKeys.cancel('afternoon')), findsNothing);
+    expect(
+      find.byKey(StaffReservationsKeys.cancel('evening')),
+      findsOneWidget,
+    );
+  });
+
   group('キャンセル', () {
     testWidgets('「キャンセル」で確認のダイアログが出て、「戻る」では何も変わらない', (tester) async {
       final app = await _openStaffReservations(tester);
@@ -553,6 +605,27 @@ void main() {
       await app.tap(CancelReservationDialog.confirmKey);
 
       expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('開始時刻の直前にルールに拒否されたら、ログイン画面に戻さず「保存できませんでした。…」を出す', (
+      tester,
+    ) async {
+      // サーバーに届いた時点で開始時刻を過ぎていて、permission-denied になった。
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      )..nextCancelError = const WriteSessionExpiredException();
+      final app = await _openStaffReservations(
+        tester,
+        reservations: reservations,
+        now: DateTime.parse('2026-11-12T14:59:30+09:00'),
+      );
+
+      await app.tap(StaffReservationsKeys.cancel('afternoon'));
+      await app.tap(CancelReservationDialog.confirmKey);
+
+      expect(app.location, AppRoutes.staffReservations);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(app.auth.currentUser, isNotNull);
     });
 
     testWidgets('確認のダイアログを開いている間に開始時刻を過ぎたら、キャンセルせずに「キャンセル」を消す', (

@@ -180,7 +180,7 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 
 お客さんの予約一覧は、`customerUid` が自分のものを、キャンセル済み・過去のものも含めてすべて購読します（1 つの項目の条件なので、複合インデックスは使いません）。「これからの予約」（予約済みで、開始時刻が今より後）と「過去の予約・キャンセル済み」に分けて並べるのは、アプリが行います（[customer_reservation_list.dart](../lib/features/reservation/domain/customer_reservation_list.dart)）。
 
-スタッフの予約一覧は、選んだ日（日本時間）の 0:00 から翌日の 0:00 より前までに `startAt` がある予約を、担当者・お客さんをまたいで、キャンセル済みのものも含めて、`startAt` の順に 1 回のクエリで購読します（技術的な決定 47。範囲の条件と並べ替えが `startAt` だけなので、複合インデックスは使いません）。予約に写した `customerName` をお名前として出します（技術的な決定 49）。「キャンセル」を出すのは「これからの予約」（予約済みで、開始時刻が今より後）だけで、当日の予約にも出します（[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart) の `canStaffCancel`）。
+スタッフの予約一覧は、選んだ日（日本時間）の 0:00 から翌日の 0:00 より前までに `startAt` がある予約を、担当者・お客さんをまたいで、キャンセル済みのものも含めて、`startAt` の順に 1 回のクエリで購読します（技術的な決定 47。範囲の条件と並べ替えが `startAt` だけなので、複合インデックスは使いません。範囲は [reservation_day_range.dart](../lib/features/reservation/domain/reservation_day_range.dart)）。予約に写した `customerName` をお名前として出します（技術的な決定 49）。「キャンセル」を出すのは「これからの予約」（予約済みで、開始時刻が今より後）だけで、当日の予約にも出します（[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart) の `canStaffCancel`）。
 
 確定の直前に、アプリは次の 3 つを同時に読みます。
 
@@ -290,16 +290,21 @@ sequenceDiagram
     else 予約日の 0:00 を過ぎていた（端末の時計の遅れなど）
         R-->>FS: だめ
         FS-->>App: 拒否（permission-denied）。何も書かない
-        Note over App: 認証の失効として、ログイン画面に戻す（技術的な決定 52）
+        alt 端末の時計で、期限まで 1 分以内か、もう過ぎている
+            Note over App: 期限を過ぎたための失敗として、画面を移動せずに<br/>「保存できませんでした。…」（要件 59）
+        else 期限まで 1 分より前（端末の時計が大きく遅れているなど）
+            Note over App: 認証の失効として、ログイン画面に戻す（技術的な決定 52）
+        end
     end
 ```
 
 - 予約がすでに同じ役割（お客さん）でキャンセル済みなら、何も書かずに成功とします。15 秒のタイムアウトのあとに前のキャンセルが成立していた場合に、もう一度押しても失敗にしないためです。確認の間に別の役割（スタッフ）がキャンセルしていたときは、何も書かずに失敗にし、「保存できませんでした。…」を出します（一覧には「キャンセル済み（スタッフ）」が出ます）。
 - 消すのは、読んだ占有の記録のうち、この予約を指すものだけです。占有の記録は同時に読みます。
-- スタッフのキャンセル（スタッフの予約一覧）も、同じ確認のダイアログとリポジトリの処理を `cancelledBy: staff` で使います。アプリとルールの両方で、開始時刻より前（当日も可）かを確かめます。お客さんへの通知は送りません（要件 47）。確認の間にお客さんがキャンセルしていたときは、上と同じく失敗として出します。
+- スタッフのキャンセル（スタッフの予約一覧）も、同じ確認のダイアログとリポジトリの処理を `cancelledBy: staff` で使います。アプリとルールの両方で、開始時刻より前（当日も可）かを確かめます。お客さんへの通知は送りません（要件 47）。確認の間にお客さんがキャンセルしていたときは、上と同じく失敗として出します。期限の近くでルールに拒否されたときの扱い（図の最後の分かれ道）も、お客さんと同じで、期限を開始時刻として判定します。
 - 失敗・15 秒のタイムアウトでは、画面を移動せずに「保存できませんでした。…」を出します（要件 59）。
+- ルールは、書き込みが届いた時点のサーバーの時刻で期限を確かめるので、端末の時計で期限の前に押しても、届いた時点で過ぎていれば拒否されます（`permission-denied`）。拒否は技術的な決定 52 では認証の失効ですが、端末の時計で期限まで 1 分以内（またはもう過ぎている）のときは、期限を過ぎたための失敗とみなして「保存できませんでした。…」を出します（[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart) の `isNearCancelDeadline`）。1 分は、15 秒のタイムアウトと端末の時計の少しのずれを見込んだ幅です。「キャンセル」は、端末の時計で期限を過ぎた時点で消えます。
 
-関係するコード: [customer_reservations_page.dart](../lib/features/reservation/presentation/customer_reservations_page.dart)（確認と結果の表示）・[customer_reservations_providers.dart](../lib/features/reservation/presentation/customer_reservations_providers.dart)（期限の確かめ）・[staff_reservations_page.dart](../lib/features/staff_reservation/presentation/staff_reservations_page.dart)・[staff_reservations_providers.dart](../lib/features/staff_reservation/presentation/staff_reservations_providers.dart)（スタッフのキャンセル）・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)（キャンセルの期限）・[firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart)（トランザクション）・[firestore.rules](../firestore.rules)（`reservations` の `update` と `slots` の `delete`）
+関係するコード: [customer_reservations_page.dart](../lib/features/reservation/presentation/customer_reservations_page.dart)（確認と結果の表示）・[staff_reservations_page.dart](../lib/features/staff_reservation/presentation/staff_reservations_page.dart)（スタッフの確認と結果の表示）・[reservation_canceller.dart](../lib/features/reservation/presentation/reservation_canceller.dart)（期限の確かめと、期限の近くの拒否の扱い。お客さんとスタッフで共通）・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)（キャンセルの期限）・[firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart)（トランザクション）・[firestore.rules](../firestore.rules)（`reservations` の `update` と `slots` の `delete`）
 
 ### ログインと役割による画面の振り分け
 

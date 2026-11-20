@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
@@ -16,6 +17,7 @@ import 'package:reservation_app/features/reservation/domain/customer_reservation
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/customer_reservations_providers.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_canceller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_status_label.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -64,13 +66,7 @@ class CustomerReservationsPage extends ConsumerStatefulWidget {
 
 class _CustomerReservationsPageState
     extends ConsumerState<CustomerReservationsPage>
-    with SingleNavigation {
-  /// 開いている間に、表示を分け直す時刻に描き直すためのタイマー。
-  Timer? _refreshTimer;
-
-  /// [_refreshTimer] を、どの時刻のために仕掛けたか。
-  DateTime? _refreshAt;
-
+    with SingleNavigation, RefreshTimer {
   /// キャンセルの処理中の予約の ID。
   String? _cancellingId;
 
@@ -78,34 +74,12 @@ class _CustomerReservationsPageState
   /// この間は、次の「キャンセル」を受け付けない（ダイアログが 2 つ開かないようにする）。
   bool _cancelInProgress = false;
 
-  /// アプリが前面に戻ったことを知るためのもの。
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、その時点の
-    // 時刻で分け直し、タイマーも仕掛け直す。
-    _lifecycle = AppLifecycleListener(onResume: _refreshNow);
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    _refreshTimer?.cancel();
-    super.dispose();
-  }
-
-  /// いまの時刻で描き直し、次に描き直す時刻を求め直させる。
-  void _refreshNow() {
-    if (!mounted) return;
-    setState(() => _refreshAt = null);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final busy = ref.watch(customerReservationCancellerProvider).isLoading;
+    final busy = ref
+        .watch(reservationCancellerProvider(CancelledBy.customer))
+        .isLoading;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.reservationsTitle),
@@ -117,7 +91,12 @@ class _CustomerReservationsPageState
         data: (reservations) {
           final now = ref.read(clockProvider).now();
           final list = CustomerReservationList.split(reservations, now: now);
-          _scheduleRefresh(now, list);
+          // 開いたまま時間がたったときに、表示を分け直す。次の 2 つのうち早いほう:
+          // - いちばん近い「これからの予約」の開始時刻（過去の予約に移る、要件 32。
+          //   開始時刻ちょうどは、もう「これからの予約」ではない）
+          // - 次の日本時間の 0:00（予約日になった予約の「キャンセル」を、
+          //   「当日のキャンセルは店舗へお電話ください」に替える、要件 35）
+          scheduleRefresh(now: now, deadline: list.nextStartAt);
           if (list.isEmpty) return _Empty(onReserve: _startReservation);
           return _ReservationList(
             list: list,
@@ -129,32 +108,6 @@ class _CustomerReservationsPageState
         },
       ),
     );
-  }
-
-  /// 開いたまま時間がたったときに、表示を分け直す。
-  ///
-  /// 次の 2 つのうち早いほうで描き直す。
-  /// - いちばん近い「これからの予約」の開始時刻（過去の予約に移る、要件 32）
-  /// - 次の日本時間の 0:00（予約日になった予約の「キャンセル」を、
-  ///   「当日のキャンセルは店舗へお電話ください」に替える、要件 35）
-  void _scheduleRefresh(DateTime now, CustomerReservationList list) {
-    final nextDay = JstDate.fromInstant(
-      now,
-    ).addDays(1).at(const JstTime(0, 0));
-    final nextStartAt = list.nextStartAt;
-    final at = nextStartAt != null && nextStartAt.isBefore(nextDay)
-        ? nextStartAt
-        : nextDay;
-    if (_refreshAt == at) return;
-    _refreshTimer?.cancel();
-    _refreshAt = at;
-    // 開始時刻ちょうどは、まだ「これからの予約」ではない（現在時刻より後ではない）ので、
-    // 描き直す時刻に入る。
-    //
-    // 鳴ったら、仕掛けた時刻を忘れてから描き直す。Timer は端末の時刻合わせの影響を
-    // 受けない時計で動くので、時計（clockProvider）ではまだ [at] の少し前のことがある。
-    // そのときも同じ [at] にタイマーを仕掛け直し、描き直しが止まらないようにする。
-    _refreshTimer = Timer(at.difference(now), _refreshNow);
   }
 
   /// 「予約する」タブのメニュー選択に、最初から進む（#33 要件 5、要件 29）。
@@ -180,7 +133,9 @@ class _CustomerReservationsPageState
     final confirmed = await showCancelReservationDialog(context);
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
-    final canceller = ref.read(customerReservationCancellerProvider.notifier);
+    final canceller = ref.read(
+      reservationCancellerProvider(CancelledBy.customer).notifier,
+    );
     setState(() => _cancellingId = reservation.id);
     final result = await canceller.cancel(reservation);
     if (!mounted) return;

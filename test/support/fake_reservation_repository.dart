@@ -4,6 +4,7 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
+import 'package:reservation_app/features/reservation/domain/reservation_day_range.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
 
 import 'fake_value_stream.dart';
@@ -89,17 +90,19 @@ class FakeReservationRepository implements ReservationRepository {
   final watchedDates = <JstDate>[];
 
   /// [watchReservationsOn] も [watched] から流す（`hold`・`error` も同じく効く）。
-  /// [reservations] のうち、開始時刻が [date] の日のものを、開始時刻の早い順に流す。
+  /// [reservations] のうち、開始時刻が [date] の日の範囲（本物のクエリと同じ
+  /// [ReservationDayRange]）に入るものを、開始時刻の早い順に流す。
   @override
   Stream<List<Reservation>> watchReservationsOn({
     required String storeId,
     required JstDate date,
   }) {
     watchedDates.add(date);
+    final range = ReservationDayRange.of(date);
     return watched.stream().map(
       (all) => [
         for (final reservation in all)
-          if (JstDate.fromInstant(reservation.startAt) == date) reservation,
+          if (range.contains(reservation.startAt)) reservation,
       ]..sort((a, b) => a.startAt.compareTo(b.startAt)),
     );
   }

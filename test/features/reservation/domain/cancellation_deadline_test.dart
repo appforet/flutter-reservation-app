@@ -106,4 +106,81 @@ void main() {
       );
     });
   });
+
+  group('期限の近く（要件 59・63、PR #58 のレビュー）', () {
+    test('スタッフは、開始時刻の 1 分前より後なら、期限の近く', () {
+      final now = _startAt.subtract(const Duration(seconds: 30));
+
+      expect(
+        isNearCancelDeadline(_reservation(), by: CancelledBy.staff, now: now),
+        isTrue,
+      );
+    });
+
+    test('スタッフは、開始時刻の 1 分前ちょうどなら、期限の近く', () {
+      final now = _startAt.subtract(cancelDeadlineMargin);
+
+      expect(
+        isNearCancelDeadline(_reservation(), by: CancelledBy.staff, now: now),
+        isTrue,
+      );
+    });
+
+    test('スタッフは、開始時刻の 1 分より前なら、期限の近くではない', () {
+      final now = _startAt.subtract(
+        cancelDeadlineMargin + const Duration(milliseconds: 1),
+      );
+
+      expect(
+        isNearCancelDeadline(_reservation(), by: CancelledBy.staff, now: now),
+        isFalse,
+      );
+    });
+
+    test('期限を過ぎていれば、期限の近く', () {
+      final now = _startAt.add(const Duration(minutes: 5));
+
+      expect(
+        isNearCancelDeadline(_reservation(), by: CancelledBy.staff, now: now),
+        isTrue,
+      );
+    });
+
+    test('お客さんは、予約日の 0:00 の近くかで決まる（開始時刻ではない）', () {
+      final beforeMidnight = DateTime.parse('2026-11-12T23:59:30+09:00');
+      final evening = DateTime.parse('2026-11-12T20:00:00+09:00');
+
+      expect(
+        isNearCancelDeadline(
+          _reservation(),
+          by: CancelledBy.customer,
+          now: beforeMidnight,
+        ),
+        isTrue,
+      );
+      expect(
+        isNearCancelDeadline(
+          _reservation(),
+          by: CancelledBy.customer,
+          now: evening,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('役割ごとのキャンセルの可否', () {
+    test('お客さんは予約日の 0:00 まで、スタッフは開始時刻まで', () {
+      final sameDay = DateTime.parse('2026-11-13T09:00:00+09:00');
+
+      expect(
+        canCancel(_reservation(), by: CancelledBy.customer, now: sameDay),
+        isFalse,
+      );
+      expect(
+        canCancel(_reservation(), by: CancelledBy.staff, now: sameDay),
+        isTrue,
+      );
+    });
+  });
 }

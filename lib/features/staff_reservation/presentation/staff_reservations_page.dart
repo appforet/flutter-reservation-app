@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
@@ -12,6 +13,7 @@ import 'package:reservation_app/features/auth/presentation/account_menu_button.d
 import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_canceller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_status_label.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -60,43 +62,14 @@ class StaffReservationsPage extends ConsumerStatefulWidget {
       _StaffReservationsPageState();
 }
 
-class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
-  /// 開いている間に、表示を求め直す時刻に描き直すためのタイマー。
-  Timer? _refreshTimer;
-
-  /// [_refreshTimer] を、どの時刻のために仕掛けたか。
-  DateTime? _refreshAt;
-
+class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
+    with RefreshTimer {
   /// キャンセルの処理中の予約の ID。
   String? _cancellingId;
 
   /// 確認のダイアログを開いてから、キャンセルの処理が終わるまでの間か。
   /// この間は、次の「キャンセル」を受け付けない（ダイアログが 2 つ開かないようにする）。
   bool _cancelInProgress = false;
-
-  /// アプリが前面に戻ったことを知るためのもの。
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、その時点の
-    // 時刻で描き直し、タイマーも仕掛け直す。
-    _lifecycle = AppLifecycleListener(onResume: _refreshNow);
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    _refreshTimer?.cancel();
-    super.dispose();
-  }
-
-  /// いまの時刻で描き直し、次に描き直す時刻を求め直させる。
-  void _refreshNow() {
-    if (!mounted) return;
-    setState(() => _refreshAt = null);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -105,9 +78,19 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
     final today = JstDate.fromInstant(now);
     final date = ref.watch(staffSelectedDateProvider);
     final provider = staffReservationsOnProvider(date);
-    final busy = ref.watch(staffReservationCancellerProvider).isLoading;
+    final busy = ref
+        .watch(reservationCancellerProvider(CancelledBy.staff))
+        .isLoading;
     final reservations = ref.watch(provider);
-    _scheduleRefresh(now, reservations.value ?? const []);
+    // 開いたまま時間がたったときに描き直す。次の 2 つのうち早いほう:
+    // - 出ている予約のうち、いちばん近い「これからの予約」の開始時刻（その予約の
+    //   「キャンセル」を消す、要件 46）
+    // - 次の日本時間の 0:00（「今日」の印を付け替える。読み込み中・失敗のときも要る
+    //   ので、データを読めたときだけでなく、描くたびに求める）
+    scheduleRefresh(
+      now: now,
+      deadline: _nextCancelDeadline(reservations.value ?? const [], now),
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.reservationsTitle),
@@ -143,31 +126,16 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
     );
   }
 
-  /// 開いたまま時間がたったときに、描き直す。
-  ///
-  /// 次の 2 つのうち早いほうで描き直す。
-  /// - 出ている予約のうち、いちばん近い「これからの予約」の開始時刻（その予約の
-  ///   「キャンセル」を消す、要件 46）
-  /// - 次の日本時間の 0:00（「今日」の印を付け替える）
-  void _scheduleRefresh(DateTime now, List<Reservation> reservations) {
-    final nextDay = JstDate.fromInstant(
-      now,
-    ).addDays(1).at(const JstTime(0, 0));
-    var at = nextDay;
+  /// [reservations] のうち、いちばん近い「これからの予約」の開始時刻。なければ `null`。
+  DateTime? _nextCancelDeadline(List<Reservation> reservations, DateTime now) {
+    DateTime? next;
     for (final reservation in reservations) {
       if (canStaffCancel(reservation, now: now) &&
-          reservation.startAt.isBefore(at)) {
-        at = reservation.startAt;
+          (next == null || reservation.startAt.isBefore(next))) {
+        next = reservation.startAt;
       }
     }
-    if (_refreshAt == at) return;
-    _refreshTimer?.cancel();
-    _refreshAt = at;
-    // 鳴ったら、仕掛けた時刻を忘れてから描き直す。Timer は端末の時刻合わせの影響を
-    // 受けない時計で動くので、時計（clockProvider）ではまだ [at] の少し前のことがある。
-    // そのときも同じ [at] にタイマーを仕掛け直し、描き直しが止まらないようにする
-    // （お客さんの予約一覧と同じ）。
-    _refreshTimer = Timer(at.difference(now), _refreshNow);
+    return next;
   }
 
   /// 日付を選ぶ（構成案: 日付の切り替えの真ん中を押す）。
@@ -183,6 +151,9 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
     final picked = await showDatePicker(
       context: context,
       initialDate: local(date),
+      // カレンダーの「今日」の丸を、日付の切り替えの「今日」の印と同じ日
+      // （時計の日本時間の今日）に付ける。渡さないと端末の今日になる。
+      currentDate: local(today),
       // 「‹」「›」で範囲の外に出ていても、選んでいる日を開けるようにする。
       firstDate: local(date.isBefore(first) ? date : first),
       lastDate: local(date.isAfter(last) ? date : last),
@@ -210,7 +181,9 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
     final confirmed = await showCancelReservationDialog(context);
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
-    final canceller = ref.read(staffReservationCancellerProvider.notifier);
+    final canceller = ref.read(
+      reservationCancellerProvider(CancelledBy.staff).notifier,
+    );
     setState(() => _cancellingId = reservation.id);
     final result = await canceller.cancel(reservation);
     if (!mounted) return;
@@ -474,34 +447,38 @@ class _Row extends StatelessWidget {
                   Row(
                     spacing: 8,
                     children: [
-                      Flexible(
-                        child: DecoratedBox(
-                          key: StaffReservationsKeys.status(id),
-                          decoration: BoxDecoration(
-                            color: booked
-                                ? colors.secondaryContainer
-                                : colors.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 2,
+                      // 印は空いた幅いっぱいまで広がれるようにし、左に寄せる
+                      // （Spacer と分け合うと、スマホの幅で折り返す）。
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: DecoratedBox(
+                            key: StaffReservationsKeys.status(id),
+                            decoration: BoxDecoration(
+                              color: booked
+                                  ? colors.secondaryContainer
+                                  : colors.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Text(
-                              statusLabelOf(l10n, reservation),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: booked
-                                    ? colors.onSecondaryContainer
-                                    : colors.onSurfaceVariant,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                statusLabelOf(l10n, reservation),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: booked
+                                      ? colors.onSecondaryContainer
+                                      : colors.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                      const Spacer(),
                       if (canCancel)
                         OutlinedButton(
                           key: StaffReservationsKeys.cancel(id),
