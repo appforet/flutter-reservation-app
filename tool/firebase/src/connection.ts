@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { get as httpGet } from 'node:http';
+import { join as joinPath } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { type ParseArgsOptionsConfig, parseArgs } from 'node:util';
 
@@ -91,6 +92,7 @@ export async function openSession<T>(
   if (target === 'production') {
     // 確認できない場所では必ず中止するので、本番に接続して読みにいく前に止める。
     requireConfirmable({ projectId, yes: values.yes, isInteractive });
+    requireNoServiceAccountKey(process.env);
   }
   // Admin SDK は process.env を読むので、接続の前に process.env を整える。
   applyTarget(target, process.env);
@@ -209,12 +211,71 @@ export function parseTarget(value: string): Target {
 }
 
 /**
+ * 本番の認証情報が、サービスアカウントの鍵ファイルなら中止する（技術的な決定 14: 鍵ファイルは使わない）。
+ *
+ * Admin SDK の `applicationDefault()` は、次の順に認証情報を探す。
+ * 1. 環境変数 `GOOGLE_APPLICATION_CREDENTIALS` が指すファイル
+ * 2. gcloud の保存場所の `application_default_credentials.json`（`gcloud auth application-default login` が作る）
+ *
+ * GitHub Actions の Workload Identity 連携も 1 の環境変数を使う（`type: external_account` のファイル）ので、
+ * 環境変数があることではなく、ファイルの `type` が `service_account` かどうかで判定する。
+ * なりすまし（`impersonated_service_account`）は、元の認証情報（`source_credentials`）が鍵ファイルなら止める。
+ * ファイルが読めない・JSON でないときは止めない（そのまま Admin SDK が認証のエラーを出す）。
+ */
+export function requireNoServiceAccountKey(
+  env: NodeJS.ProcessEnv,
+  {
+    readFile = (path: string) => readFileSync(path, 'utf8'),
+    platform = process.platform,
+  }: { readFile?: (path: string) => string; platform?: NodeJS.Platform } = {},
+): void {
+  const path = env.GOOGLE_APPLICATION_CREDENTIALS || defaultCredentialsPath(env, platform);
+  if (path === undefined) {
+    return;
+  }
+  let credentials: unknown;
+  try {
+    credentials = JSON.parse(readFile(path));
+  } catch {
+    return;
+  }
+  // なりすまし（impersonated_service_account）の認証情報は、元の認証情報（source_credentials）も見る。
+  const isKey = (value: unknown): boolean =>
+    isRecord(value) &&
+    (value.type === 'service_account' ||
+      (value.type === 'impersonated_service_account' && isKey(value.source_credentials)));
+  if (isKey(credentials)) {
+    throw new Error(
+      `本番への接続に、サービスアカウントの鍵ファイル（${path}）が使われようとしています。` +
+        '鍵ファイルは使いません。手元からは gcloud auth application-default login で認証してください' +
+        '（環境変数 GOOGLE_APPLICATION_CREDENTIALS が鍵ファイルを指しているなら、外してください）。',
+    );
+  }
+}
+
+/** gcloud がアプリケーションのデフォルト認証情報を保存する場所（google-auth-library と同じ決め方）。 */
+function defaultCredentialsPath(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform,
+): string | undefined {
+  const fileName = 'application_default_credentials.json';
+  if (env.CLOUDSDK_CONFIG) {
+    return joinPath(env.CLOUDSDK_CONFIG, fileName);
+  }
+  if (platform === 'win32') {
+    return env.APPDATA ? joinPath(env.APPDATA, 'gcloud', fileName) : undefined;
+  }
+  // HOME がないときは、google-auth-library も gcloud の保存場所を見ない。
+  return env.HOME ? joinPath(env.HOME, '.config', 'gcloud', fileName) : undefined;
+}
+
+/**
  * 接続先を決めて、Admin SDK の Auth と Firestore を返す。
  *
  * - `emulator`: 認証は不要。接続先は、先に {@link applyTarget} が環境変数に設定したものを使う。
  * - `production`: アプリケーションのデフォルト認証情報
  *   （`gcloud auth application-default login`、GitHub Actions では Workload Identity 連携）を使う。
- *   サービスアカウントの鍵ファイルは使わない。
+ *   サービスアカウントの鍵ファイルは使わない（{@link requireNoServiceAccountKey} で、接続の前に止める）。
  */
 function connect({
   target,

@@ -26,6 +26,9 @@ TEST_FIREBASE_PROJECT := demo-reservation-app
 TEST_FIREBASE_CONFIG := firebase.test.json
 # 開発者用のスクリプトとルールのテスト（Node.js）のフォルダ。
 FIREBASE_TOOLS_DIR := tool/firebase
+# make setup-node の npm ci に足すオプション。毎日のリセット（.github/workflows/reset-demo.yml）は、
+# スクリプトの依存だけを入れるため NPM_CI_FLAGS=--omit=dev を付ける（Firebase CLI とテスト用のパッケージは入らない）。
+NPM_CI_FLAGS ?=
 # Firebase CLI。版を package-lock.json で固定するため、tool/firebase の依存パッケージとして入れたものを使う。
 # 別に入れた CLI を使うときは `make emulators FIREBASE=firebase` のように指定する。
 FIREBASE_LOCAL := $(FIREBASE_TOOLS_DIR)/node_modules/.bin/firebase
@@ -60,7 +63,7 @@ setup: ## 初回やパッケージを変えたあとに実行する（パッケ�
 setup-node: ## Firebase CLI と、開発者用のスクリプト・ルールのテスト（Node.js）の依存パッケージを入れる（エミュレータは止めておく）
 	@node $(FIREBASE_TOOLS_DIR)/check_node_version.cjs \
 		|| echo "（依存パッケージは入れます。Firebase CLI だけを使うコマンド（make emulators など）は、この版でも使えます）"
-	npm --prefix $(FIREBASE_TOOLS_DIR) ci
+	npm --prefix $(FIREBASE_TOOLS_DIR) ci $(NPM_CI_FLAGS)
 	@cksum < $(FIREBASE_TOOLS_DIR)/package-lock.json > $(NODE_MODULES_STAMP)
 
 # スクリプト・型の検査・テスト（.ts を Node.js で実行するもの）の前提。Node.js の版と、依存パッケージを確かめる。

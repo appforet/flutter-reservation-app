@@ -13,6 +13,7 @@ import {
   parseDefaultProjectId,
   parseScriptArgs,
   requireEmulatorsReachable,
+  requireNoServiceAccountKey,
   parseTarget,
   resolveProjectId,
 } from '../../src/connection.ts';
@@ -69,6 +70,68 @@ test('本番に接続するときは、エミュレータの環境変数が 1 �
     /FIREBASE_AUTH_EMULATOR_HOST/,
   );
   assert.doesNotThrow(() => applyTarget('production', {}));
+});
+
+test('本番の認証情報がサービスアカウントの鍵ファイルなら、接続する前に止める', () => {
+  const files: Record<string, string> = {
+    '/keys/sa.json': '{"type": "service_account", "private_key": "x"}',
+    '/creds/wif.json': '{"type": "external_account"}',
+    '/home/me/.config/gcloud/application_default_credentials.json':
+      '{"type": "authorized_user"}',
+    '/gcloud/application_default_credentials.json': '{"type": "service_account"}',
+    '/appdata/gcloud/application_default_credentials.json': '{"type": "service_account"}',
+    '/keys/impersonated-from-key.json':
+      '{"type": "impersonated_service_account", "source_credentials": {"type": "service_account"}}',
+    '/keys/impersonated-from-user.json':
+      '{"type": "impersonated_service_account", "source_credentials": {"type": "authorized_user"}}',
+    '/broken.json': 'not json',
+  };
+  const readFile = (path: string): string => {
+    const text = files[path];
+    if (text === undefined) {
+      throw new Error(`ENOENT: ${path}`);
+    }
+    return text;
+  };
+  const check = (env: NodeJS.ProcessEnv, platform: NodeJS.Platform = 'darwin') =>
+    requireNoServiceAccountKey(env, { readFile, platform });
+
+  // 環境変数が鍵ファイルを指しているとき。
+  assert.throws(
+    () => check({ GOOGLE_APPLICATION_CREDENTIALS: '/keys/sa.json', HOME: '/home/me' }),
+    /鍵ファイル/,
+  );
+  // gcloud の保存場所（CLOUDSDK_CONFIG）にある認証情報が鍵ファイルのとき。
+  assert.throws(() => check({ CLOUDSDK_CONFIG: '/gcloud' }), /鍵ファイル/);
+  // Windows では、gcloud の保存場所は APPDATA の下にある。
+  assert.throws(() => check({ APPDATA: '/appdata' }, 'win32'), /鍵ファイル/);
+  // 鍵ファイルを元にした、なりすまし（impersonation）の認証情報のとき。
+  assert.throws(
+    () => check({ GOOGLE_APPLICATION_CREDENTIALS: '/keys/impersonated-from-key.json' }),
+    /鍵ファイル/,
+  );
+
+  // Workload Identity 連携（GitHub Actions）と、gcloud auth application-default login の認証情報は通す。
+  assert.doesNotThrow(() =>
+    check({ GOOGLE_APPLICATION_CREDENTIALS: '/creds/wif.json', HOME: '/home/me' }),
+  );
+  assert.doesNotThrow(() => check({ HOME: '/home/me' }));
+  // 利用者の認証情報を元にしたなりすまし（--impersonate-service-account で作るもの）は通す。
+  assert.doesNotThrow(() =>
+    check({ GOOGLE_APPLICATION_CREDENTIALS: '/keys/impersonated-from-user.json' }),
+  );
+  // 読めない・JSON でないときは、ここでは止めない（Admin SDK が認証のエラーを出す）。
+  assert.doesNotThrow(() => check({ GOOGLE_APPLICATION_CREDENTIALS: '/missing.json' }));
+  assert.doesNotThrow(() => check({ GOOGLE_APPLICATION_CREDENTIALS: '/broken.json' }));
+  // 保存場所が決まらないとき（HOME も APPDATA もない）は、テストを動かしている機械のファイルを見ずに通す
+  // （google-auth-library も、このときは gcloud の保存場所を見ない）。
+  const strict = (path: string): string => {
+    throw new Error(`読んではいけない: ${path}`);
+  };
+  assert.doesNotThrow(() =>
+    requireNoServiceAccountKey({}, { readFile: strict, platform: 'darwin' }),
+  );
+  assert.doesNotThrow(() => requireNoServiceAccountKey({}, { readFile: strict, platform: 'win32' }));
 });
 
 test('.firebaserc に既定のプロジェクトがない・空のときは、エラーにする', () => {

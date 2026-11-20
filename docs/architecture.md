@@ -8,7 +8,7 @@
 | --- | --- |
 | アプリの使い方（どんな画面で、どう予約するか） | `/client/` の 2 つの資料: [仕様の説明資料](../web/client/reservation-overview.html)（Hosting の `/client/reservation-overview.html`）と [画面遷移図](../web/client/screen-flow.html)（Hosting の `/client/screen-flow.html`） |
 | 要件と、決めた理由 | [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1) |
-| 公開とリセットの運用の手順 | [README](../README.md) |
+| 公開とリセットの運用の手順 | README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う)・[毎日のリセットを有効にする](../README.md#毎日のリセットを有効にする)・[割り切った点](../README.md#割り切った点) |
 | 実際の案件でのリリースと鍵の管理の設計 | [docs/release-operations.md](release-operations.md)（このプロジェクトでは実施していない） |
 
 - この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。Issue #1 と食い違ったときは、コードに合っているほうを正とします。
@@ -256,7 +256,7 @@ sequenceDiagram
 - 占有の記録は ID が開始時刻なので、同じ担当者の同じ時間に 1 件しか存在できません。予約本体と占有の記録は 1 回のトランザクションで書くので、片方だけが残ることもありません（技術的な決定 3・4）。
 - セキュリティルールは、占有の記録を作るのを予約本体と同じ書き込みの中でだけ許し、すでにある占有の記録を書き換えることを許しません（技術的な決定 50・51）。アプリを通さずに書いても二重予約は作れず、ルールに拒否されたとき（`permission-denied`）も、アプリは「枠の競合」として扱います（技術的な決定 52 の表）。
 - 15 秒のタイムアウトのあとにもう一度確定するときは、同じ予約 ID で送り直します。前の確定が成立していて、占有の記録がすべてその ID を指していれば、何も書かずに成功とします（予約は 2 件になりません）。
-- 「翌日から 30 日先まで」「同時に 3 件まで」「営業時間内」は、確定の前にアプリが確かめるだけで、セキュリティルールでは保証しません（技術的な決定 7。割り切った点は [README](../README.md)）。
+- 「翌日から 30 日先まで」「同時に 3 件まで」「営業時間内」は、確定の前にアプリが確かめるだけで、セキュリティルールでは保証しません（技術的な決定 7。割り切った点は [README の「割り切った点」](../README.md#割り切った点)）。
 - キャンセルも、状態の変更と占有の記録の削除を 1 回のトランザクションで行います（次の「予約のキャンセル」）。
 
 関係するコード: [firestore_reservation_repository.dart](../lib/features/reservation/data/firestore_reservation_repository.dart)（トランザクション）・[reservation_confirm_controller.dart](../lib/features/reservation/presentation/reservation_confirm_controller.dart)（予約 ID の決定と確定の前の確かめ）・[reservation_confirm_page.dart](../lib/features/reservation/presentation/reservation_confirm_page.dart)（日時選択に戻す）・[firestore_write.dart](../lib/core/firebase/firestore_write.dart)（失敗の変換）・[firestore.rules](../firestore.rules)（`slots` と `reservations` のルール）
