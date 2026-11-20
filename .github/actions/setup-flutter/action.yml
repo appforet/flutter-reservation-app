@@ -1,7 +1,6 @@
 # Flutter の準備（check・integration ジョブで共通）。
 # .fvmrc の版の Flutter を入れ、パッケージを取得し、コードを生成する（make gen）。
-# 呼ぶ前に actions/checkout でリポジトリを取得し、ジョブの環境変数で FLUTTER=flutter・DART=dart を指定しておく
-# （CI には fvm を入れないので、Makefile から flutter と dart を直接使う）。
+# 呼ぶ前に actions/checkout でリポジトリを取得しておく。
 name: Flutter の準備
 description: .fvmrc の版の Flutter を入れ、パッケージの取得とコードの生成（make gen）までを行う
 
@@ -24,13 +23,15 @@ runs:
         flutter-version: ${{ steps.fvm.outputs.flutter-version }}
         cache: true
 
+    # 式の値はスクリプトに直接埋め込まず、環境変数で渡す（値がシェルのコードとして実行されないように）。
     - name: 入れた Flutter の版が .fvmrc と一致しているか確かめる
       shell: bash
+      env:
+        EXPECTED: ${{ steps.fvm.outputs.flutter-version }}
       run: |
-        expected='${{ steps.fvm.outputs.flutter-version }}'
         actual="$(flutter --version --machine | jq -r '.frameworkVersion')"
-        echo "expected=$expected actual=$actual"
-        test "$expected" = "$actual"
+        echo "expected=$EXPECTED actual=$actual"
+        test "$EXPECTED" = "$actual"
 
     # pubspec.lock と pubspec.yaml が食い違っていたら、黙って解決し直さずに失敗させる。
     # 文言のコード（lib/l10n/gen/）は、pubspec.yaml の generate: true によりここで生成される。
@@ -39,6 +40,11 @@ runs:
       run: flutter pub get --enforce-lockfile
 
     # 生成されたファイル（*.g.dart・*.freezed.dart）はリポジトリに含めないので、ここで作る。
+    # CI には fvm を入れないので、Makefile から flutter と dart を直接使う。呼ぶ側のジョブの env に頼らず、
+    # この action だけで動くように、ここで指定する。
     - name: コードを生成する（build_runner）
       shell: bash
+      env:
+        FLUTTER: flutter
+        DART: dart
       run: make gen
