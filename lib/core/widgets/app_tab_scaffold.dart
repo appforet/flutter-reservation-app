@@ -63,6 +63,7 @@ class _AppTabScaffoldState extends State<AppTabScaffold> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    final theme = Theme.of(context);
     // タブバーの下のすき間。端末の下の安全な領域（ホームインジケータなど）が
     // 広ければ、その上に置く（キーボードが出ても動かないよう viewPadding で見る）。
     final barBottom = math.max(
@@ -91,7 +92,19 @@ class _AppTabScaffoldState extends State<AppTabScaffold> {
                   ),
               // ScaffoldMessenger は、その下のいちばん外側の Scaffold に通知を出す。
               // ここで包むと、外枠ではなく中の画面の Scaffold に出る。
-              child: ScaffoldMessenger(child: widget.child),
+              child: ScaffoldMessenger(
+                child: Theme(
+                  // 通知は浮いた形にする。帯の形（fixed）は、下部のボタンのない
+                  // 画面でタブバーのぶんの余白を中に取り込み、画面の下の端まで
+                  // 伸びる。浮いた形はその余白の上に出る。
+                  data: theme.copyWith(
+                    snackBarTheme: theme.snackBarTheme.copyWith(
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  ),
+                  child: widget.child,
+                ),
+              ),
             ),
           ),
           Positioned(

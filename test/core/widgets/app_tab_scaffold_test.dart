@@ -156,4 +156,74 @@ void main() {
       lessThanOrEqualTo(_tabBar(tester).top),
     );
   });
+
+  group('画面下部の通知（SnackBar）', () {
+    Future<void> showSnackBar(WidgetTester tester) async {
+      final context = tester.element(find.byType(ListView));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('保存しました')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('下部のボタンのない画面では、通知はタブバーの上に出て、下の端まで伸びない', (tester) async {
+      await _pump(
+        tester,
+        Scaffold(body: ListView(children: _rows())),
+      );
+
+      await showSnackBar(tester);
+
+      final snackBar = tester.getRect(find.byType(SnackBar));
+      expect(snackBar.bottom, lessThanOrEqualTo(_tabBar(tester).top));
+      expect(snackBar.height, lessThan(80), reason: 'タブバーのぶんの余白を取り込まない');
+    });
+
+    testWidgets('浮いたボタンのある画面では、ボタンは持ち上がらず、通知はボタンの上に重ならずに出る', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        Scaffold(
+          body: ListView(children: _rows()),
+          floatingActionButton: FloatingActionButton(
+            key: _save,
+            onPressed: () {},
+            child: const Icon(Icons.add),
+          ),
+        ),
+      );
+      final before = tester.getRect(find.byKey(_save));
+
+      await showSnackBar(tester);
+
+      final snackBar = tester.getRect(find.byType(SnackBar));
+      final button = tester.getRect(find.byKey(_save));
+      expect(button, before, reason: 'ボタンは通知の帯の上まで持ち上がらない');
+      expect(button.bottom, lessThanOrEqualTo(_tabBar(tester).top));
+      expect(snackBar.bottom, lessThanOrEqualTo(button.top));
+    });
+
+    testWidgets('下部のボタンのある画面では、通知はボタンの上に出る（#53）', (tester) async {
+      await _pump(
+        tester,
+        Scaffold(
+          body: ListView(children: _rows()),
+          bottomNavigationBar: SaveButton(
+            buttonKey: _save,
+            savingKey: const Key('saving'),
+            saving: false,
+            onPressed: () {},
+          ),
+        ),
+      );
+
+      await showSnackBar(tester);
+
+      expect(
+        tester.getRect(find.byType(SnackBar)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byKey(_save)).top),
+      );
+    });
+  });
 }
