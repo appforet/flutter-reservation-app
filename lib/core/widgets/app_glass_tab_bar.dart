@@ -81,26 +81,25 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
   /// なぞっている間の、指の位置（板の左上から）。なぞっていないときは null。
   Offset? _dragPosition;
 
-  /// 板の大きさ（なぞる判定に使う）。
-  Size _barSize = Size.zero;
-
   int get _count => widget.destinations.length;
 
   bool get _dragging => _dragPosition != null;
 
-  /// 板の上の位置 [position] で指を離したときに移るタブ。
-  int _releasedIndex(Offset position) => releasedTabIndex(
+  /// 大きさ [barSize] の板の上の位置 [position] で指を離したときに移るタブ。
+  int _releasedIndex(Offset position, Size barSize) => releasedTabIndex(
     position,
-    size: _barSize,
+    size: barSize,
     count: _count,
     startIndex: widget.selectedIndex,
     inset: AppGlassTabBar._padding,
   );
 
   /// 印と文字の色を付けるタブ。なぞっている間は、指を離したときに移るタブ。
-  int get _shownIndex {
+  int _shownIndex(Size barSize) {
     final position = _dragPosition;
-    return position == null ? widget.selectedIndex : _releasedIndex(position);
+    return position == null
+        ? widget.selectedIndex
+        : _releasedIndex(position, barSize);
   }
 
   void _onDragStart(DragStartDetails details) {
@@ -118,7 +117,8 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
     if (position == null) return;
     // 今のタブの上か、タブバーの外で離したときは何もしない（タップと違い、
     // そのタブの最初の画面にも戻さない）。
-    final index = _releasedIndex(position);
+    // 板の大きさは、この部品の大きさと同じ。
+    final index = _releasedIndex(position, context.size!);
     if (index != widget.selectedIndex) widget.onSelected(index);
   }
 
@@ -129,7 +129,6 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
-    final shownIndex = _shownIndex;
     return Container(
       height: AppGlassTabBar.height,
       decoration: const ShapeDecoration(
@@ -149,7 +148,8 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              _barSize = constraints.biggest;
+              final barSize = constraints.biggest;
+              final shownIndex = _shownIndex(barSize);
               return GestureDetector(
                 // 触れてすぐなぞれる（長押しで待たない）。指が少し動いた
                 // ところでなぞる動きになり、動かさずに離せば各タブを押した扱い。
@@ -168,7 +168,7 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
                     padding: const EdgeInsets.all(AppGlassTabBar._padding),
                     child: Stack(
                       children: [
-                        _lens(shownIndex),
+                        _lens(shownIndex, barSize),
                         Semantics(
                           role: SemanticsRole.tabBar,
                           container: true,
@@ -207,15 +207,15 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
   }
 
   /// 選んでいるタブ（なぞっている間は指の下）に付ける、ガラスのレンズのような印。
-  Widget _lens(int shownIndex) {
+  Widget _lens(int shownIndex, Size barSize) {
     // 印はタブの並び（板の内側）の中に置く。
     const padding = AppGlassTabBar._padding;
-    final trackWidth = _barSize.width - padding * 2;
+    final trackWidth = barSize.width - padding * 2;
     final cellWidth = trackWidth / _count;
     final position = _dragPosition;
     // なぞっている間は、指がタブバーの中にある限り、印を指に付いて動かす。
     // 外に出たら、離したときに戻るタブ（選んでいるタブ）に印を戻す。
-    final follow = position != null && isOnTabBar(position, size: _barSize);
+    final follow = position != null && isOnTabBar(position, size: barSize);
     final left = follow
         ? (position.dx - padding - cellWidth / 2).clamp(
             0.0,
