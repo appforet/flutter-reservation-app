@@ -47,7 +47,9 @@ class ReservationConfirmPage extends ConsumerWidget {
         switch (next) {
           case AsyncData() when previous?.isLoading ?? false:
             // 完了画面は、メニュー選択の上に置き換えて開く。完了画面の「戻る」は
-            // メニュー選択に戻り、内容の確認には戻らない（要件 28）。
+            // メニュー選択に戻り、内容の確認には戻らない（要件 28）。前の失敗の
+            // 通知が出ていれば、完了画面には持ち込まない。
+            ScaffoldMessenger.of(context).removeCurrentSnackBar();
             context.go(AppRoutes.reserveComplete);
           case AsyncError(:final error, isLoading: false):
             unawaited(_onFailed(context, ref, error));

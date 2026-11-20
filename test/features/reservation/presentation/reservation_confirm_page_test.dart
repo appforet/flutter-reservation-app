@@ -575,6 +575,8 @@ void main() {
     await _confirm(app);
 
     expect(app.location, '/reserve/complete');
+    // 1 回目の失敗の通知は、完了画面に持ち込まない。
+    expect(find.byType(SnackBar), findsNothing);
     expect(reservations.created, hasLength(1));
     expect(reservations.createdIds, ['new-1', 'new-1']);
   });
