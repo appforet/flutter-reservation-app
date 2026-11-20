@@ -7,6 +7,7 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
@@ -92,6 +93,8 @@ class ReservationConfirmPage extends ConsumerWidget {
                   ],
                 ),
               ),
+            // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+            const SnackBarInsetSpacer(),
           ],
         ),
         // 画面下部の通知は、bottomNavigationBar の上に出る（ボタンに重ならない、#53）。

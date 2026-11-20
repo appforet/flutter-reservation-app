@@ -127,25 +127,24 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
             child: AsyncSection(
               value: ref.watch(upcomingClosedDatesProvider),
               onRetry: () => ref.invalidate(upcomingClosedDatesProvider),
-              // 通知が出ている間も、いちばん下の行を通知の上まで出せる（#56）。
-              data: (dates) => SnackBarInsetBuilder(
-                builder: (context, inset) => ListView(
-                  key: ClosedDaysKeys.list,
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, inset),
-                  children: [
-                    for (final date in dates)
-                      _ClosedDayRow(
-                        date: date,
-                        onRemove: busy
-                            ? null
-                            : () => unawaited(
-                                ref
-                                    .read(closedDaysEditorProvider.notifier)
-                                    .remove(date),
-                              ),
-                      ),
-                  ],
-                ),
+              data: (dates) => ListView(
+                key: ClosedDaysKeys.list,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  for (final date in dates)
+                    _ClosedDayRow(
+                      date: date,
+                      onRemove: busy
+                          ? null
+                          : () => unawaited(
+                              ref
+                                  .read(closedDaysEditorProvider.notifier)
+                                  .remove(date),
+                            ),
+                    ),
+                  // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+                  const SnackBarInsetSpacer(),
+                ],
               ),
             ),
           ),

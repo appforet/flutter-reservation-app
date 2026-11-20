@@ -345,6 +345,50 @@ void main() {
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
+    testWidgets('押し直してまた失敗しても、いちばん下の行は通知の上に出たままで、スクロールし直さずに押せる（#56）', (
+      tester,
+    ) async {
+      final dates = {
+        for (var day = 1; day <= 20; day++) JstDate(2026, 12, day),
+      };
+      const last = JstDate(2026, 12, 20);
+      final storeSettings = FakeStoreSettingsRepository(closedDates: dates)
+        ..nextWriteError = const WriteNetworkException();
+      await _openClosedDays(tester, storeSettings: storeSettings);
+      final list = find.byKey(ClosedDaysKeys.list);
+      final remove = find.byKey(ClosedDaysKeys.remove(last));
+
+      await tester.drag(list, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      await tester.drag(list, const Offset(0, -500));
+      await tester.pumpAndSettle();
+
+      // 押し直して、また失敗する。
+      storeSettings.nextWriteError = const WriteNetworkException();
+      await tester.tap(remove);
+      await tester.pump();
+      // 通知が替わる間も、最後の行は通知に隠れない。
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(
+          tester.getRect(remove).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(SnackBar).last).top),
+        );
+      }
+      await tester.pumpAndSettle();
+
+      // スクロールし直さずに、もう一度押せる。
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+
+      expect(storeSettings.writes, [
+        for (var i = 0; i < 3; i++) 'removeClosedDate:2026-12-20',
+      ]);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+    });
+
     testWidgets('書き込みのエラーでない失敗でも、書き込みの失敗の表示を出し、また押せるようになる', (
       tester,
     ) async {

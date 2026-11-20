@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/login_controller.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -69,82 +70,92 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 72, 24, 32),
           child: Column(
+            // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+            // spacing の間隔を空けないよう、余白は外側の Column に置く。
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 32,
             children: [
-              const _StoreHeader(),
-              AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 20,
-                  children: [
-                    TextField(
-                      key: LoginPage.emailFieldKey,
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(labelText: l10n.emailLabel),
-                    ),
-                    TextField(
-                      key: LoginPage.passwordFieldKey,
-                      controller: _password,
-                      obscureText: true,
-                      autofillHints: const [AutofillHints.password],
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: busy ? null : (_) => _signIn(),
-                      decoration: InputDecoration(
-                        labelText: l10n.passwordLabel,
-                        errorText: state.showsInvalidCredential
-                            ? l10n.loginFailed
-                            : null,
-                      ),
-                    ),
-                    _ProgressButton.filled(
-                      key: LoginPage.loginButtonKey,
-                      label: l10n.loginButton,
-                      running: state.running == LoginAction.email,
-                      onPressed: busy ? null : _signIn,
-                    ),
-                  ],
-                ),
-              ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
+                spacing: 32,
                 children: [
-                  _DemoDivider(label: l10n.demoDivider),
-                  if (signupEnabled)
-                    TextButton(
-                      key: LoginPage.signupEntryKey,
-                      onPressed: busy
-                          ? null
-                          : () => context.push(AppRoutes.signup),
-                      child: Text(l10n.signupTitle),
-                    )
-                  else
-                    Text(
-                      l10n.signupClosedNotice,
-                      key: LoginPage.signupClosedNoticeKey,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        height: 1.7,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  const _StoreHeader(),
+                  AutofillGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 20,
+                      children: [
+                        TextField(
+                          key: LoginPage.emailFieldKey,
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            labelText: l10n.emailLabel,
+                          ),
+                        ),
+                        TextField(
+                          key: LoginPage.passwordFieldKey,
+                          controller: _password,
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.password],
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: busy ? null : (_) => _signIn(),
+                          decoration: InputDecoration(
+                            labelText: l10n.passwordLabel,
+                            errorText: state.showsInvalidCredential
+                                ? l10n.loginFailed
+                                : null,
+                          ),
+                        ),
+                        _ProgressButton.filled(
+                          key: LoginPage.loginButtonKey,
+                          label: l10n.loginButton,
+                          running: state.running == LoginAction.email,
+                          onPressed: busy ? null : _signIn,
+                        ),
+                      ],
                     ),
-                  _ProgressButton.tonal(
-                    key: LoginPage.tryAsCustomerKey,
-                    label: l10n.tryAsCustomer,
-                    running: state.running == LoginAction.tryAsCustomer,
-                    onPressed: busy ? null : controller.tryAsCustomer,
                   ),
-                  _ProgressButton.outlined(
-                    key: LoginPage.tryAsStaffKey,
-                    label: l10n.tryAsStaff,
-                    running: state.running == LoginAction.tryAsStaff,
-                    onPressed: busy ? null : controller.tryAsStaff,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 16,
+                    children: [
+                      _DemoDivider(label: l10n.demoDivider),
+                      if (signupEnabled)
+                        TextButton(
+                          key: LoginPage.signupEntryKey,
+                          onPressed: busy
+                              ? null
+                              : () => context.push(AppRoutes.signup),
+                          child: Text(l10n.signupTitle),
+                        )
+                      else
+                        Text(
+                          l10n.signupClosedNotice,
+                          key: LoginPage.signupClosedNoticeKey,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.7,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      _ProgressButton.tonal(
+                        key: LoginPage.tryAsCustomerKey,
+                        label: l10n.tryAsCustomer,
+                        running: state.running == LoginAction.tryAsCustomer,
+                        onPressed: busy ? null : controller.tryAsCustomer,
+                      ),
+                      _ProgressButton.outlined(
+                        key: LoginPage.tryAsStaffKey,
+                        label: l10n.tryAsStaff,
+                        running: state.running == LoginAction.tryAsStaff,
+                        onPressed: busy ? null : controller.tryAsStaff,
+                      ),
+                    ],
                   ),
                 ],
               ),
+              const SnackBarInsetSpacer(),
             ],
           ),
         ),

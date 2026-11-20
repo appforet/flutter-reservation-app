@@ -234,6 +234,8 @@ class _Empty extends StatelessWidget {
             ),
           ),
         ),
+        // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+        const SnackBarInsetSpacer(),
       ],
     );
   }
@@ -265,42 +267,41 @@ class _ReservationList extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    // 通知が出ている間も、いちばん下のカードを通知の上まで出せる（#56）。
-    return SnackBarInsetBuilder(
-      builder: (context, inset) => ListView(
-        key: CustomerReservationsKeys.list,
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + inset),
-        children: [
-          if (list.upcoming.isNotEmpty) ...[
-            _Heading(
-              key: CustomerReservationsKeys.upcomingHeading,
-              text: l10n.upcomingReservationsHeading,
-              color: colors.primary,
+    return ListView(
+      key: CustomerReservationsKeys.list,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      children: [
+        if (list.upcoming.isNotEmpty) ...[
+          _Heading(
+            key: CustomerReservationsKeys.upcomingHeading,
+            text: l10n.upcomingReservationsHeading,
+            color: colors.primary,
+          ),
+          for (final reservation in list.upcoming)
+            _UpcomingCard(
+              key: CustomerReservationsKeys.row(reservation.id),
+              reservation: reservation,
+              canCancel: canCustomerCancel(reservation, now: now),
+              busy: busy,
+              cancelling: cancellingId == reservation.id,
+              onCancel: () => onCancel(reservation),
             ),
-            for (final reservation in list.upcoming)
-              _UpcomingCard(
-                key: CustomerReservationsKeys.row(reservation.id),
-                reservation: reservation,
-                canCancel: canCustomerCancel(reservation, now: now),
-                busy: busy,
-                cancelling: cancellingId == reservation.id,
-                onCancel: () => onCancel(reservation),
-              ),
-          ],
-          if (list.past.isNotEmpty) ...[
-            _Heading(
-              key: CustomerReservationsKeys.pastHeading,
-              text: l10n.pastReservationsHeading,
-              color: colors.onSurfaceVariant,
-            ),
-            for (final reservation in list.past)
-              _PastCard(
-                key: CustomerReservationsKeys.row(reservation.id),
-                reservation: reservation,
-              ),
-          ],
         ],
-      ),
+        if (list.past.isNotEmpty) ...[
+          _Heading(
+            key: CustomerReservationsKeys.pastHeading,
+            text: l10n.pastReservationsHeading,
+            color: colors.onSurfaceVariant,
+          ),
+          for (final reservation in list.past)
+            _PastCard(
+              key: CustomerReservationsKeys.row(reservation.id),
+              reservation: reservation,
+            ),
+        ],
+        // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+        const SnackBarInsetSpacer(),
+      ],
     );
   }
 }

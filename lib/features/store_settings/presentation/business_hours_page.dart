@@ -119,24 +119,23 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
         onRetry: () => ref.invalidate(editingBusinessHoursProvider),
         data: (_) {
           if (draft == null) return const LoadingSection();
-          // 通知が出ている間も、いちばん下の行を通知の上まで出せる（#56）。
-          return SnackBarInsetBuilder(
-            builder: (context, inset) => ListView(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, inset),
-              children: [
-                for (
-                  var weekday = DateTime.monday;
-                  weekday <= DateTime.sunday;
-                  weekday++
-                )
-                  _DayRow(
-                    weekday: weekday,
-                    hours: draft.byWeekday[weekday]!,
-                    enabled: !saving,
-                    onChanged: (hours) => _update(weekday, hours),
-                  ),
-              ],
-            ),
+          return ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              for (
+                var weekday = DateTime.monday;
+                weekday <= DateTime.sunday;
+                weekday++
+              )
+                _DayRow(
+                  weekday: weekday,
+                  hours: draft.byWeekday[weekday]!,
+                  enabled: !saving,
+                  onChanged: (hours) => _update(weekday, hours),
+                ),
+              // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+              const SnackBarInsetSpacer(),
+            ],
           );
         },
       ),

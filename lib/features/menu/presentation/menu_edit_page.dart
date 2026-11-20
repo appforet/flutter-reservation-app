@@ -210,46 +210,45 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
     if (draft == null) return const LoadingSection();
     final enabled = !saving;
-    // 通知が出ている間も、いちばん下の項目を通知の上まで出せる（#56）。
-    return SnackBarInsetBuilder(
-      builder: (context, inset) => ListView(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 8 + inset),
-        children: [
-          _NameField(
-            controller: _nameController,
-            draft: draft,
-            enabled: enabled,
-          ),
-          const SizedBox(height: 16),
-          _ImageSelect(
-            selected: draft.image,
-            onSelected: enabled
-                ? (image) => _update((d) => d.copyWith(image: image))
-                : null,
-          ),
-          const SizedBox(height: 20),
-          _DurationSelect(
-            selected: draft.durationMinutes,
-            onSelected: enabled
-                ? (minutes) =>
-                      _update((d) => d.copyWith(durationMinutes: minutes))
-                : null,
-          ),
-          const SizedBox(height: 24),
-          _PriceField(
-            controller: _priceController,
-            draft: draft,
-            enabled: enabled,
-          ),
-          const SizedBox(height: 12),
-          _PublishedSwitch(
-            value: draft.isPublished,
-            onChanged: enabled
-                ? (value) => _update((d) => d.copyWith(isPublished: value))
-                : null,
-          ),
-        ],
-      ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      children: [
+        _NameField(
+          controller: _nameController,
+          draft: draft,
+          enabled: enabled,
+        ),
+        const SizedBox(height: 16),
+        _ImageSelect(
+          selected: draft.image,
+          onSelected: enabled
+              ? (image) => _update((d) => d.copyWith(image: image))
+              : null,
+        ),
+        const SizedBox(height: 20),
+        _DurationSelect(
+          selected: draft.durationMinutes,
+          onSelected: enabled
+              ? (minutes) =>
+                    _update((d) => d.copyWith(durationMinutes: minutes))
+              : null,
+        ),
+        const SizedBox(height: 24),
+        _PriceField(
+          controller: _priceController,
+          draft: draft,
+          enabled: enabled,
+        ),
+        const SizedBox(height: 12),
+        _PublishedSwitch(
+          value: draft.isPublished,
+          onChanged: enabled
+              ? (value) => _update((d) => d.copyWith(isPublished: value))
+              : null,
+        ),
+        // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+        const SnackBarInsetSpacer(),
+      ],
     );
   }
 
