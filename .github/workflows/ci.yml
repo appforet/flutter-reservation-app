@@ -1,5 +1,6 @@
 # プルリクエストごとに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルドと、
-# セキュリティルール・開発者用のスクリプトのテスト（Firebase のエミュレータ）を行う。
+# セキュリティルール・開発者用のスクリプトのテスト（Firebase のエミュレータ）と、
+# 統合テスト（Chrome とエミュレータ）を行う。
 # iOS / Android のビルドは含めない。本番への反映（firebase deploy など）も行わない。
 #
 # main へのプッシュ（PR のマージ）でも動かす。
@@ -132,3 +133,85 @@ jobs:
       # テスト用のプロジェクト（demo-）を使うので、本物の Firebase には接続しない。
       - name: セキュリティルールと開発者用のスクリプトのテスト
         run: make test-firebase
+
+  # 統合テスト（Web とエミュレータ、integration_test/）。Chrome でアプリを動かし、本物のリポジトリの実装で
+  # エミュレータ（Auth と Firestore）に接続して確かめる。手順は手元と同じく make test-integration
+  # （エミュレータを使い捨てで起動し、make seed で初期データを入れてから flutter drive を実行する）。
+  # エミュレータだけに接続するので、本物の Firebase には書き込まない。
+  integration:
+    name: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FLUTTER: flutter
+      DART: dart
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tool/firebase/package-lock.json
+
+      # エミュレータは Java 21 以上で動く（firebase ジョブと同じ）。
+      - name: JDK 21 を使う
+        run: |
+          test -n "$JAVA_HOME_21_X64"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+
+      - name: Firebase CLI と、スクリプトの依存パッケージを入れる
+        run: make setup-node
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('tool/firebase/package-lock.json') }}
+
+      # Flutter の入れ方は check ジョブと同じ。
+      - name: Flutter の版を .fvmrc から読む
+        id: fvm
+        run: |
+          version="$(jq -er '.flutter' .fvmrc)"
+          echo "flutter-version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ steps.fvm.outputs.flutter-version }}
+          cache: true
+
+      - name: 入れた Flutter の版が .fvmrc と一致しているか確かめる
+        run: |
+          expected='${{ steps.fvm.outputs.flutter-version }}'
+          actual="$(flutter --version --machine | jq -r '.frameworkVersion')"
+          echo "expected=$expected actual=$actual"
+          test "$expected" = "$actual"
+
+      - name: パッケージを取得する
+        run: flutter pub get --enforce-lockfile
+
+      - name: コードを生成する（build_runner）
+        run: make gen
+
+      # ランナーには Chrome と、その版に合った ChromeDriver が入っている（$CHROMEWEBDRIVER）。
+      # 後ろで動かしたままにして、次の手順の flutter drive から使う（ジョブが終わると止まる）。
+      - name: ChromeDriver を起動する
+        run: |
+          "$CHROMEWEBDRIVER/chromedriver" --port=4444 > chromedriver.log 2>&1 &
+          # 起動を待つ（応答がなければ失敗させる）。
+          for _ in $(seq 1 30); do
+            curl -sf http://localhost:4444/status > /dev/null && exit 0
+            sleep 1
+          done
+          cat chromedriver.log
+          exit 1
+
+      - name: 統合テスト（Web とエミュレータ）
+        run: make test-integration
+
+      # flutter drive の途中で Chrome が落ちた・版が合わないなどのときに、原因を追えるようにする。
+      - name: 失敗したときに ChromeDriver のログを出す
+        if: failure()
+        run: cat chromedriver.log

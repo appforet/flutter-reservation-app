@@ -35,7 +35,7 @@ abstract interface class AuthRepository {
   Future<void> signOut();
 }
 
-/// 認証のリポジトリ。`main.dart` で Firebase の実装に、テストでは偽物に差し替える。
+/// 認証のリポジトリ。`app_container.dart` で Firebase の実装に、テストでは偽物に差し替える。
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) =>
-    throw UnimplementedError('main.dart またはテストで差し替える');
+    throw UnimplementedError('app_container.dart またはテストで差し替える');
