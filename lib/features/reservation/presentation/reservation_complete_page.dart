@@ -79,7 +79,13 @@ class ReservationCompletePage extends ConsumerWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    16 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   child: FilledButton(
                     key: ReservationCompleteKeys.viewReservations,
                     style: FilledButton.styleFrom(

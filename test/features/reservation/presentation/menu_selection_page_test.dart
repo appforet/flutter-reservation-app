@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -163,5 +164,33 @@ void main() {
 
     await app.tap(MenuSelectionKeys.card('kata-kubi-30'));
     expect(app.location, '/reserve/datetime');
+  });
+
+  testWidgets('メニューが多くても、最後のカードが浮いたタブバーに隠れない位置までスクロールできる', (
+    tester,
+  ) async {
+    final many = [
+      for (var i = 0; i < 8; i++)
+        Menu(
+          id: 'menu-$i',
+          name: 'メニュー $i',
+          durationMinutes: 60,
+          priceYen: 6000,
+          isPublished: true,
+          imageKey: 'full_body',
+        ),
+    ];
+    await _openMenuSelection(tester, menus: FakeMenuRepository(menus: many));
+
+    await tester.drag(
+      find.byKey(MenuSelectionKeys.card('menu-0')),
+      const Offset(0, -5000),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(find.byKey(MenuSelectionKeys.card('menu-7'))).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
+    );
   });
 }

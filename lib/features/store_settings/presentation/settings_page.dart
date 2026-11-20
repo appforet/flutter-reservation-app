@@ -26,7 +26,11 @@ class SettingsPage extends StatelessWidget {
         actions: const [AccountMenuButton()],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(top: 8),
+        // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を空ける。
+        padding: EdgeInsets.only(
+          top: 8,
+          bottom: MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           _SettingsItem(
             key: SettingsKeys.hours,

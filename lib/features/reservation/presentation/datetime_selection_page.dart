@@ -108,7 +108,13 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
           if (menu != null)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  12 + MediaQuery.paddingOf(context).bottom,
+                ),
                 child: _Body(
                   menu: menu,
                   week: week,

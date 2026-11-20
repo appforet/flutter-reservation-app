@@ -71,7 +71,13 @@ class _MenuListState extends ConsumerState<_MenuList> with SingleNavigation {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
