@@ -36,6 +36,7 @@ Future<AppHarness> _openDatetime(
   FakeAvailabilityRepository? availability,
   DateTime? now,
   double textScale = 1,
+  Size size = const Size(390, 844),
   bool settle = true,
 }) async {
   final app = await AppHarness.pump(
@@ -45,6 +46,7 @@ Future<AppHarness> _openDatetime(
     availability: availability,
     now: now,
     textScale: textScale,
+    size: size,
   );
   await app.open('/reserve');
   await tester.tap(find.byKey(MenuSelectionKeys.card(menuId)));
@@ -604,6 +606,81 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.location, '/reserve/confirm');
+    });
+
+    testWidgets('縦の短い画面（横向き）でもはみ出さず、本文全体をスクロールして当日の案内まで出せる（#60）', (
+      tester,
+    ) async {
+      for (final size in const [Size(844, 390), Size(667, 375)]) {
+        final app = await _openDatetime(tester, size: size);
+        expect(tester.takeException(), isNull, reason: '$size');
+
+        // 表は見出しの行と、少なくとも 2 行を見せる高さを保つ。
+        final table = tester.getRect(find.byType(WeekTable));
+        final header = tester.getRect(_header(_friday));
+        final rowHeight = tester.getRect(_cell(_friday, _ten)).height;
+        expect(
+          table.height,
+          greaterThanOrEqualTo(header.height + rowHeight * 2),
+          reason: '$size',
+        );
+
+        // 本文全体をいちばん下までスクロールすると、電話番号がタブバーの上に出て押せる。
+        await tester.drag(
+          find.byKey(DatetimeSelectionKeys.yearMonth),
+          const Offset(0, -1000),
+        );
+        await tester.pumpAndSettle();
+        final phone = find.byKey(DatetimeSelectionKeys.phoneLink);
+        expect(
+          tester.getRect(phone).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
+          reason: '$size',
+        );
+        await tester.tap(phone);
+        await tester.pumpAndSettle();
+        expect(app.urlOpener.opened, hasLength(1), reason: '$size');
+
+        // 表の行も見て選べる。
+        await tester.drag(
+          find.byKey(DatetimeSelectionKeys.yearMonth),
+          const Offset(0, 1000),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(_cell(_friday, _ten));
+        await tester.pumpAndSettle();
+        expect(app.location, '/reserve/confirm', reason: '$size');
+
+        // 次の大きさのために、アプリを外す。
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets('縦の短い画面で通知が出ている間も、はみ出さず、電話番号まで通知の上に出せる（#56・#60）', (
+      tester,
+    ) async {
+      for (final size in const [Size(390, 500), Size(844, 390)]) {
+        await _openDatetime(tester, size: size);
+        showAppSnackBar(
+          tester.element(find.byType(WeekTable)),
+          'この時間は他の予約が入りました。別の時間をお選びください',
+          error: true,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size');
+
+        await tester.drag(
+          find.byKey(DatetimeSelectionKeys.yearMonth),
+          const Offset(0, -1000),
+        );
+        await tester.pumpAndSettle();
+        final snackBarTop = tester.getRect(find.byType(SnackBar)).top;
+        final phone = find.byKey(DatetimeSelectionKeys.phoneLink);
+        expect(tester.getRect(phone).bottom, lessThanOrEqualTo(snackBarTop));
+        expect(snackBarTop - tester.getRect(phone).bottom, closeTo(12, 0.01));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
   });
 

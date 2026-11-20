@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,9 @@ abstract final class DatetimeSelectionKeys {
   static const noAvailabilityThisWeek = Key('datetime.noAvailabilityThisWeek');
   static const noBookableDates = Key('datetime.noBookableDates');
   static const phoneLink = Key('datetime.phoneLink');
+
+  /// 本文全体のスクロール（縦が足りないときだけ動く、#60）。
+  static const body = Key('datetime.body');
 }
 
 /// 予約の流れの 2: 日時選択（`/reserve/datetime`、#33 要件 28〜44）。
@@ -108,26 +112,12 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
           // メニューを選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
           if (menu != null)
             Expanded(
-              // 通知が出ている間は、表・凡例・当日の案内（電話番号）を通知の上まで
-              // 縮める（#56）。表の下にも押せるものがあるので、表の中の余白では足りない。
-              // 通知は浮いたタブバーの上に出るので、下はタブバーのぶんの余白
-              // （外枠が渡す）と、通知の高さを重ねて空ける。
-              child: SnackBarInsetPadding(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    0,
-                    16,
-                    12 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  child: _Body(
-                    menu: menu,
-                    week: week,
-                    onWeekChanged: (week) =>
-                        setState(() => _weekStart = week.dates.first),
-                    onSelect: _select,
-                  ),
-                ),
+              child: _Body(
+                menu: menu,
+                week: week,
+                onWeekChanged: (week) =>
+                    setState(() => _weekStart = week.dates.first),
+                onSelect: _select,
               ),
             ),
         ],
@@ -151,26 +141,67 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        SelectedMenuBanner(menu: menu),
-        _WeekNavigator(week: week, onChanged: onWeekChanged),
-        Expanded(
-          child: AsyncSection(
-            value: ref.watch(slotAvailabilityProvider(menu.durationMinutes)),
-            onRetry: () => retrySlotAvailability(ref),
-            data: (availability) => _Table(
-              week: week,
-              availability: availability,
-              onSelect: onSelect,
+    // 縦が足りるときは、表が残りの高さいっぱいに広がり、表の中だけをスクロールする。
+    // 足りないとき（横向きのスマホなど、#60）は、表を見出しと数行ぶんの高さに
+    // 保ったまま、本文全体（帯・週の切り替え・表・凡例・当日の案内）をスクロールする。
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        key: DatetimeSelectionKeys.body,
+        // 通知は浮いたタブバーの上に出るので、下はタブバーのぶんの余白
+        // （外枠が渡す）に、通知の高さの余白（末尾の SnackBarInsetSpacer）を重ねる。
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          12 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(
+              0,
+              constraints.maxHeight - 12 - MediaQuery.paddingOf(context).bottom,
+            ),
+          ),
+          // 中身の高さ（表は最低の高さで数える）が画面より低ければ画面の高さに、
+          // 高ければ中身の高さにする。
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                SelectedMenuBanner(menu: menu),
+                _WeekNavigator(week: week, onChanged: onWeekChanged),
+                Expanded(
+                  // 高さは Expanded が決める。SizedBox は、IntrinsicHeight に
+                  // 表の最低の高さを伝えるためだけのもの。
+                  child: SizedBox(
+                    height: WeekTable.minHeightOf(context),
+                    child: AsyncSection(
+                      value: ref.watch(
+                        slotAvailabilityProvider(menu.durationMinutes),
+                      ),
+                      onRetry: () => retrySlotAvailability(ref),
+                      data: (availability) => _Table(
+                        week: week,
+                        availability: availability,
+                        onSelect: onSelect,
+                      ),
+                    ),
+                  ),
+                ),
+                const _Legend(),
+                // 通知が出ている間も、当日の案内（電話番号）まで通知の上に出せる
+                // （#56）。縦が足りるときは、表が通知の高さだけ縮む。余白の前に
+                // 列の間隔が入らないよう、当日の案内とまとめる。
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [_SameDayNotice(), SnackBarInsetSpacer()],
+                ),
+              ],
             ),
           ),
         ),
-        const _Legend(),
-        const _SameDayNotice(),
-      ],
+      ),
     );
   }
 }

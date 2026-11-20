@@ -38,12 +38,27 @@ class WeekTable extends StatelessWidget {
   /// 時刻の列の、文字の倍率が 1 のときの幅。
   static const _timeColumnWidth = 46.0;
 
+  /// 縦が足りないときにも保つ、表の高さ（見出しの行と 3 行ぶん）。
+  ///
+  /// 本文全体をスクロールする画面（日時選択、#60）が、表をこれより低くしない
+  /// ために使う。
+  static double minHeightOf(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    // 見出しの行: 上下の余白 8、日付と曜日の 2 段（行の高さ 1.2）、下の線。
+    final headerHeight = 8 + (scaler.scale(15) + scaler.scale(11)) * 1.2 + 1;
+    // 外枠の上下の線 2。
+    return headerHeight + _rowHeightOf(scaler) * 3 + 2;
+  }
+
+  /// 行の高さ。文字を大きくしても印が行からはみ出さないよう、文字に合わせて広げる。
+  static double _rowHeightOf(TextScaler scaler) =>
+      math.max(32, scaler.scale(15) * 1.5).toDouble();
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    // 文字を大きくしても印が行からはみ出さないよう、行の高さを文字に合わせて広げる。
-    final rowHeight = math.max(32, scaler.scale(15) * 1.5).toDouble();
+    final rowHeight = _rowHeightOf(scaler);
     final timeColumnWidth = math.max(
       _timeColumnWidth,
       scaler.scale(11) * 3.6,

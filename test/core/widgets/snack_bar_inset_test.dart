@@ -173,39 +173,4 @@ void main() {
     );
     expect(hero.tag.toString(), contains(_short));
   });
-
-  testWidgets('SnackBarInsetPadding は、通知が出ている間だけ、中身の下に通知の高さの余白を付ける', (
-    tester,
-  ) async {
-    const body = Key('body');
-    late BuildContext pageContext;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) {
-              pageContext = context;
-              return const SnackBarInsetPadding(
-                child: SizedBox.expand(key: body),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-    final full = tester.getRect(find.byKey(body));
-
-    showAppSnackBar(pageContext, _short, error: false);
-    await tester.pumpAndSettle();
-
-    expect(
-      tester.getRect(find.byKey(body)).bottom,
-      tester.getRect(find.byType(SnackBar)).top,
-    );
-
-    ScaffoldMessenger.of(pageContext).hideCurrentSnackBar();
-    await tester.pumpAndSettle();
-
-    expect(tester.getRect(find.byKey(body)), full);
-  });
 }

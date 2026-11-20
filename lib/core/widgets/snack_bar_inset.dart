@@ -194,31 +194,6 @@ class _RenderOnLayout extends RenderProxyBox {
   }
 }
 
-/// 画面下部の通知が出ている間だけ、[child] の下に通知の高さの余白を付ける。
-///
-/// 一覧が画面の一部だけで、その下にも押せるもの（電話番号など）が並ぶ画面に使う。
-/// 本文を通知の上までに縮めるので、一覧の中の [SnackBarInsetSpacer] は要らない。
-/// 余白が変わったときに作り直すのは、余白の部品だけ（[child] は作り直さない）。
-class SnackBarInsetPadding extends StatelessWidget {
-  const SnackBarInsetPadding({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return child;
-    return ValueListenableBuilder<double>(
-      valueListenable: snackBarInsetOf(messenger),
-      builder: (context, inset, child) => Padding(
-        padding: EdgeInsets.only(bottom: inset),
-        child: child,
-      ),
-      child: child,
-    );
-  }
-}
-
 /// 一覧の中身の末尾に置く、画面下部の通知が出ている間だけの余白。
 ///
 /// 通知が出ている間も、いちばん下の行を通知の上までスクロールして押せる。
