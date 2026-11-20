@@ -13,7 +13,6 @@
 //     --target=integration_test/reservation_test.dart \
 //     -d web-server --dart-define-from-file=config/dev.json
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -29,17 +28,19 @@ import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
-import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_repository.dart';
-import 'package:reservation_app/features/reservation/data/firestore_reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
+import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
+import 'package:reservation_app/features/reservation/domain/slot_minutes.dart';
+import 'package:reservation_app/features/reservation/presentation/availability_providers.dart';
 import 'package:reservation_app/features/reservation/presentation/customer_reservations_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
+import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 
 /// 予約するメニュー（初期データの「全身整体」60 分。tool/firebase/src/seed_data.ts）。
 const _menuId = 'zenshin-60';
@@ -87,14 +88,13 @@ void main() {
     await _tap(tester, find.byKey(MenuSelectionKeys.card(_menuId)));
     expect(location(), AppRoutes.reserveDatetime);
 
-    // 表の ○ のうち、最初のものを押す。サンプル予約の時間は × になっている。
-    final freeCell = find.ancestor(
-      of: find.text('○'),
-      matching: find.byWidgetPredicate((widget) => _slotCellOf(widget) != null),
-    );
-    await _pumpUntilFound(tester, freeCell);
-    final (date, time) = _slotCellOf(tester.widget(freeCell.first))!;
-    await _tap(tester, freeCell.first);
+    // 最初の週の表の ○ のうち、最初のものを押す。サンプル予約の時間は × になっている。
+    // 予約できる期間の初日（明日）は飛ばす。表を出してから確定するまでに日本時間の 0 時を
+    // 過ぎると、初日が当日になり、確定で期間の外として断られるため。
+    await _pumpUntilFound(tester, find.byKey(WeekTableKeys.body));
+    final week = BookingWeek.first(container.read(bookingPeriodProvider));
+    final (date, time) = _firstFreeCell(week.dates.skip(1));
+    await _tap(tester, find.byKey(WeekTableKeys.cell(date, time)));
 
     // 内容の確認 → 確定 → 完了画面の「予約一覧を見る」。
     expect(location(), AppRoutes.reserveConfirm);
@@ -154,50 +154,60 @@ void main() {
 
     // サンプル予約の時間を、エミュレータの占有の記録から特定する
     // （スクリプトが「翌日以降の数日」に入れるので、日時はテストの側では決めない）。
-    final sampleSlots = await FirebaseFirestore.instance
-        .collection('stores/$store/staffMembers/$staffMemberId/slots')
-        .where('reservationId', isEqualTo: _sampleReservationId)
-        .get()
-        .timeout(_timeout);
-    expect(sampleSlots.docs, isNotEmpty, reason: '初期データ（make seed）を入れてください');
-    final sampleStart = sampleSlots.docs
-        .map((doc) => (doc.data()['startAt']! as Timestamp).toDate().toUtc())
+    final slots = FirebaseFirestore.instance.collection(
+      'stores/$store/staffMembers/$staffMemberId/slots',
+    );
+    Future<Map<String, Map<String, Object?>>> slotsOf(String reservationId) =>
+        slots
+            .where('reservationId', isEqualTo: reservationId)
+            .get(const GetOptions(source: Source.server))
+            .timeout(_timeout)
+            .then(
+              (snapshot) => {
+                for (final doc in snapshot.docs) doc.id: doc.data(),
+              },
+            );
+    final sampleSlots = await slotsOf(_sampleReservationId);
+    expect(sampleSlots, isNotEmpty, reason: '初期データ（make seed）を入れてください');
+    final sampleStart = sampleSlots.values
+        .map((data) => (data['startAt']! as Timestamp).toDate().toUtc())
         .reduce((a, b) => a.isBefore(b) ? a : b);
 
-    NewReservation reservationAt(DateTime startAt) => NewReservation(
-      customerUid: customer.uid,
-      customerName: customerNameOf(customer.displayName),
-      staffMemberId: staffMemberId,
-      menu: menu!,
-      startAt: startAt,
-    );
-
-    // 同じ内容で時間だけを空いている時間に変えると、作れる（ルールにも通る内容であることの確認）。
-    // 予約できる期間（30 日先まで）の外は、画面からは予約されないので、空いている。
-    final freeStart = await _freeStartAfter(
-      sampleStart.add(const Duration(days: 60)),
-      store: store,
-      staffMemberId: staffMemberId,
-      menu: menu!,
-    );
-    await repository
-        .createReservation(
-          storeId: store,
-          reservationId: repository.newReservationId(storeId: store),
-          reservation: reservationAt(freeStart),
-        )
-        .timeout(_timeout);
-
     // サンプル予約と同じ時間に、本物のリポジトリの実装から直接作ろうとすると、枠の競合になる。
+    // リポジトリは、ルールの拒否（permission-denied）も枠の競合にする。占有の記録の判定が
+    // 壊れて書き込みに進んでも、ルールが拒否して同じ例外になるので、元の例外で区別し、
+    // Dart のトランザクションが占有の記録を見つけて断ったことを確かめる。
     final rejectedId = repository.newReservationId(storeId: store);
     await expectLater(
       repository.createReservation(
         storeId: store,
         reservationId: rejectedId,
-        reservation: reservationAt(sampleStart),
+        reservation: NewReservation(
+          customerUid: customer.uid,
+          customerName: customerNameOf(customer.displayName),
+          staffMemberId: staffMemberId,
+          menu: menu!,
+          startAt: sampleStart,
+        ),
       ),
-      throwsA(isA<WriteConflictException>()),
+      throwsA(
+        isA<WriteConflictException>().having(
+          (e) => e.cause,
+          'cause',
+          isNot(
+            isA<FirebaseException>().having(
+              (e) => e.code,
+              'code',
+              'permission-denied',
+            ),
+          ),
+        ),
+      ),
     );
+
+    // 拒否のあとも、サンプル予約の占有の記録はそのままで、拒否した予約を指す記録もない。
+    expect(await slotsOf(_sampleReservationId), sampleSlots);
+    expect(await slotsOf(rejectedId), isEmpty);
 
     // 拒否された予約は、作られていない。
     final mine = await repository
@@ -208,44 +218,21 @@ void main() {
   });
 }
 
-/// 週の表のます目の Key（`slotCell:2026-11-13T10:00`）から、日付と時刻を読む。
-/// ます目でなければ `null`。
-(JstDate, JstTime)? _slotCellOf(Widget widget) {
-  if (widget.key case ValueKey<String>(
-    :final value,
-  ) when value.startsWith('slotCell:')) {
-    final [date, time] = value.substring('slotCell:'.length).split('T');
-    return (JstDate.parse(date), JstTime.parse(time));
+/// [dates] の日の、週の表の ○ のます目のうち、最初のもの（日付の早い順、時刻の早い順）。
+///
+/// ます目は `WeekTableKeys.cell` で探す（Key の文字列の形には頼らない）。
+(JstDate, JstTime) _firstFreeCell(Iterable<JstDate> dates) {
+  for (final date in dates) {
+    for (var minutes = 0; minutes < 24 * 60; minutes += slotMinutes) {
+      final time = JstTime.fromMinutes(minutes);
+      final mark = find.descendant(
+        of: find.byKey(WeekTableKeys.cell(date, time)),
+        matching: find.text('○'),
+      );
+      if (mark.evaluate().isNotEmpty) return (date, time);
+    }
   }
-  return null;
-}
-
-/// [menu] の所要時間ぶんの占有の記録が 1 件もない開始時刻を、[from] から 1 日ずつ探す。
-/// 何度実行しても（初期データを入れ直さなくても）空いている時間を使えるようにする。
-Future<DateTime> _freeStartAfter(
-  DateTime from, {
-  required String store,
-  required String staffMemberId,
-  required Menu menu,
-}) async {
-  final slots = FirebaseFirestore.instance.collection(
-    'stores/$store/staffMembers/$staffMemberId/slots',
-  );
-  for (var day = 0; day < 30; day++) {
-    final start = from.add(Duration(days: day));
-    final snapshots = await Future.wait([
-      for (final slotStart in NewReservation(
-        customerUid: '',
-        customerName: '',
-        staffMemberId: staffMemberId,
-        menu: menu,
-        startAt: start,
-      ).slotStarts)
-        slots.doc(slotIdOf(slotStart)).get(),
-    ]).timeout(_timeout);
-    if (snapshots.every((snapshot) => !snapshot.exists)) return start;
-  }
-  throw StateError('空いている時間が見つかりません（make seed で初期データを入れ直してください）');
+  fail('週の表に、予約できる時間（○）がありません: $dates');
 }
 
 Finder _textIn(Finder parent, String text) =>

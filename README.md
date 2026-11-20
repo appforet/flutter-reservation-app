@@ -176,11 +176,15 @@ Web では `flutter test integration_test` を使えないので、ChromeDriver 
 ### 準備（初回だけ）
 
 - `make setup` と `make setup-node`（Node.js 24.12 以上・Java 21 以上が要ります。上の「開発者用のスクリプトとセキュリティルールのテスト」を参照）。
-- 手元の Chrome と同じ版の ChromeDriver を入れます。例えば次のコマンドで、Chrome for Testing の配布物を今のフォルダに取得できます（版は Chrome の「設定 → Chrome について」で確かめます）。
+- 手元の Chrome と同じ版の ChromeDriver を入れます。次のコマンドで、Chrome for Testing の配布物を、リポジトリの外（`~/.cache/chromedriver`）に取得できます（版は Chrome の「設定 → Chrome について」で確かめます）。
+  リポジトリの中で `--path` を付けずに実行すると、今のフォルダに `chromedriver/` ができるので、付けて実行します。
 
   ```sh
-  npx @puppeteer/browsers install chromedriver@<Chrome の版>   # 例: chromedriver@157.0.8103.79
+  npx @puppeteer/browsers install chromedriver@<Chrome の版> --path ~/.cache/chromedriver   # 例: chromedriver@157.0.8103.79
   ```
+
+  PATH は通らないので、最後に表示されるパス（例: `~/.cache/chromedriver/chromedriver/mac_arm-157.0.8103.79/chromedriver-mac-arm64/chromedriver`）で起動します。下の手順の `<ChromeDriver のパス>` は、このパスです。
+  Chrome が更新されて版が変わったら、新しい版で入れ直します。
 
 ### 実行する（まとめて）
 
@@ -188,7 +192,7 @@ Web では `flutter test integration_test` を使えないので、ChromeDriver 
 
 ```sh
 # ターミナル 1: ChromeDriver を起動したままにする
-chromedriver --port=4444
+<ChromeDriver のパス> --port=4444
 
 # ターミナル 2: エミュレータを使い捨てで起動し、初期データを入れてから統合テストを実行する（終わるとエミュレータも止まる）
 make test-integration
@@ -202,7 +206,7 @@ make test-integration
 
 ```sh
 make emulators              # ターミナル 1: エミュレータ（Auth と Firestore）を起動する
-chromedriver --port=4444    # ターミナル 2: ChromeDriver を起動する
+<ChromeDriver のパス> --port=4444    # ターミナル 2: ChromeDriver を起動する
 
 # ターミナル 3:
 make seed                   # 初期データ（サンプル予約を含む）を入れる
@@ -210,4 +214,4 @@ fvm flutter drive --driver=test_driver/integration_test.dart --target=integratio
 ```
 
 - サンプル予約の日時は、`make seed` が「翌日以降の営業する日」に入れます。テストはエミュレータの占有の記録を読んで、その時間を特定します。
-- テストは実行のたびに、新しい匿名のお客さんで予約を 2 件作ります（画面からの 1 件と、競合の確かめの前に空いている時間に作る 1 件）。`make seed` をやり直さなくても続けて実行できますが、予約は溜まっていきます。
+- テストは実行のたびに、新しい匿名のお客さんで予約を 1 件作ります（画面から、最初の週の表の 2 日目以降の最初の ○ に）。`make seed` をやり直さなくても続けて実行できますが、予約は溜まっていき、空いている時間（○）が最初の週になくなると失敗します。そのときは `make seed` で初期データを入れ直します。

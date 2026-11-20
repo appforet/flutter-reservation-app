@@ -210,3 +210,8 @@ jobs:
 
       - name: 統合テスト（Web とエミュレータ）
         run: make test-integration
+
+      # flutter drive の途中で Chrome が落ちた・版が合わないなどのときに、原因を追えるようにする。
+      - name: 失敗したときに ChromeDriver のログを出す
+        if: failure()
+        run: cat chromedriver.log
