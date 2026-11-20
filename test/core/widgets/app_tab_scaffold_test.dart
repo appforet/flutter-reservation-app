@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_tab_scaffold.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 const _lastRow = Key('last-row');
@@ -46,6 +48,19 @@ List<Widget> _rows() => [
     ),
 ];
 
+/// 一覧を最後までスクロールする。ListView はまだ並べていない行の高さを見積もるので、
+/// 1 回のドラッグでは最後の手前で止まることがある。最後に届くまで繰り返す。
+Future<void> _scrollToEnd(WidgetTester tester) async {
+  final position = tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position;
+  for (var i = 0; i < 5 && position.pixels < position.maxScrollExtent; i++) {
+    await tester.drag(find.byType(ListView), const Offset(0, -5000));
+    await tester.pumpAndSettle();
+  }
+  expect(position.pixels, position.maxScrollExtent, reason: '最後まで届いた');
+}
+
 Rect _tabBar(WidgetTester tester) =>
     tester.getRect(find.byType(AppGlassTabBar));
 
@@ -75,8 +90,7 @@ void main() {
       Scaffold(body: ListView(children: _rows())),
     );
 
-    await tester.drag(find.byType(ListView), const Offset(0, -5000));
-    await tester.pumpAndSettle();
+    await _scrollToEnd(tester);
 
     expect(
       tester.getRect(find.byKey(_lastRow)).bottom,
@@ -104,8 +118,7 @@ void main() {
       ),
     );
 
-    await tester.drag(find.byType(ListView), const Offset(0, -5000));
-    await tester.pumpAndSettle();
+    await _scrollToEnd(tester);
 
     expect(
       tester.getRect(find.byKey(_lastRow)).bottom,
@@ -130,8 +143,7 @@ void main() {
     final save = tester.getRect(find.byKey(_save));
     expect(save.bottom, lessThanOrEqualTo(_tabBar(tester).top));
 
-    await tester.drag(find.byType(ListView), const Offset(0, -5000));
-    await tester.pumpAndSettle();
+    await _scrollToEnd(tester);
     expect(
       tester.getRect(find.byKey(_lastRow)).bottom,
       lessThanOrEqualTo(save.top),
@@ -155,6 +167,99 @@ void main() {
       tester.getRect(find.byKey(_save)).bottom,
       lessThanOrEqualTo(_tabBar(tester).top),
     );
+  });
+
+  group('通知が出ている間の一覧の最後の行（#56 の余白と重ねる）', () {
+    /// padding を指定し、外枠が渡す下の余白を足して、末尾に通知のぶんの余白を置いた一覧。
+    Widget paddedList() => Builder(
+      builder: (context) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [..._rows(), const SnackBarInsetSpacer()],
+      ),
+    );
+
+    Future<void> showAndScrollToEnd(WidgetTester tester) async {
+      showAppSnackBar(
+        tester.element(find.byType(ListView)),
+        '保存しました',
+        error: false,
+      );
+      await tester.pumpAndSettle();
+      await _scrollToEnd(tester);
+    }
+
+    testWidgets('最後の行は、浮いた通知にもタブバーにも隠れず、余白も二重にならない', (tester) async {
+      await _pump(tester, Scaffold(body: paddedList()));
+
+      await showAndScrollToEnd(tester);
+
+      final snackBar = tester.getRect(find.byType(SnackBar));
+      final last = tester.getRect(find.byKey(_lastRow));
+      expect(snackBar.bottom, lessThanOrEqualTo(_tabBar(tester).top));
+      expect(last.bottom, lessThanOrEqualTo(snackBar.top));
+      expect(
+        snackBar.top - last.bottom,
+        16,
+        reason: '一覧の下の余白 16 だけ空く（タブバーのぶんと通知の高さが二重にならない）',
+      );
+    });
+
+    testWidgets('padding を指定しない一覧でも、最後の行は浮いた通知にもタブバーにも隠れない', (tester) async {
+      await _pump(
+        tester,
+        Scaffold(
+          body: ListView(children: [..._rows(), const SnackBarInsetSpacer()]),
+        ),
+      );
+
+      await showAndScrollToEnd(tester);
+
+      final snackBar = tester.getRect(find.byType(SnackBar));
+      expect(snackBar.bottom, lessThanOrEqualTo(_tabBar(tester).top));
+      expect(
+        tester.getRect(find.byKey(_lastRow)).bottom,
+        lessThanOrEqualTo(snackBar.top),
+      );
+    });
+
+    testWidgets('浮いたボタンのある画面では、最後の行は、ボタンの上に出る通知に隠れない', (tester) async {
+      await _pump(
+        tester,
+        Scaffold(
+          body: Builder(
+            // ボタンのぶん（88、ホームやメニュー管理と同じ）も空ける一覧。
+            builder: (context) => ListView(
+              padding: EdgeInsets.only(
+                bottom: 88 + MediaQuery.paddingOf(context).bottom,
+              ),
+              children: [..._rows(), const SnackBarInsetSpacer()],
+            ),
+          ),
+          floatingActionButton: FloatingActionButton(
+            key: _save,
+            onPressed: () {},
+            child: const Icon(Icons.add),
+          ),
+        ),
+      );
+
+      await showAndScrollToEnd(tester);
+
+      final snackBar = tester.getRect(find.byType(SnackBar));
+      expect(
+        snackBar.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byKey(_save)).top),
+      );
+      expect(
+        tester.getRect(find.byKey(_lastRow)).bottom,
+        lessThanOrEqualTo(snackBar.top),
+      );
+    });
   });
 
   group('画面下部の通知（SnackBar）', () {
