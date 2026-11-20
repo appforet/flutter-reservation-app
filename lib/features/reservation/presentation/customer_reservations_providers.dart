@@ -47,15 +47,18 @@ class CustomerReservationCanceller extends _$CustomerReservationCanceller {
   @override
   FutureOr<void> build() {}
 
-  /// [reservation] をお客さんとしてキャンセルし、成功したら `true` を返す。
+  /// [reservation] をお客さんとしてキャンセルし、その結果を返す。
   ///
-  /// 失敗したとき（状態は [AsyncError]）と、処理中の二度目は `false`。確認のダイアログを
-  /// 開いている間に予約日の 0:00（日本時間）を過ぎたときも、何も書かずに `false` を返す
-  /// （状態は変えない。ルールにも拒否される）。
-  Future<bool> cancel(Reservation reservation) async {
-    if (state.isLoading) return false;
+  /// 成功は [AsyncData]、失敗は [WriteException] の [AsyncError]。何もしなかったときは
+  /// `null` を返す（処理中の二度目と、確認のダイアログを開いている間に予約日の 0:00
+  /// （日本時間）を過ぎたとき。後者はルールにも拒否される）。
+  ///
+  /// 画面は、[state] を読み直さずに、返した結果で表示を決める。何もしなかったときに、
+  /// 前のキャンセルの失敗が [state] に残っていても、それを出さないため。
+  Future<AsyncValue<void>?> cancel(Reservation reservation) async {
+    if (state.isLoading) return null;
     if (!canCustomerCancel(reservation, now: ref.read(clockProvider).now())) {
-      return false;
+      return null;
     }
     state = const AsyncLoading();
     // 書き込みの間に画面が閉じて、provider が破棄されることがあるので、先に取り出しておく。
@@ -71,6 +74,6 @@ class CustomerReservationCanceller extends _$CustomerReservationCanceller {
       ),
     );
     if (ref.mounted) state = result;
-    return result is AsyncData;
+    return result;
   }
 }

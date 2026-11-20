@@ -180,10 +180,16 @@ class FakeReservationRepository implements ReservationRepository {
       throw error;
     }
     final index = reservations.indexWhere((r) => r.id == reservationId);
-    // すでにキャンセル済みなら、何も書かずに成功とする（本物と同じ）。
-    if (index < 0 ||
-        reservations[index].status == ReservationStatus.cancelled) {
-      return;
+    // 本物と同じく、ない予約は失敗にする。
+    if (index < 0) {
+      throw WriteNetworkException(StateError('予約 $reservationId がありません'));
+    }
+    final current = reservations[index];
+    if (current.status == ReservationStatus.cancelled) {
+      // 同じ役割でキャンセル済みなら、何も書かずに成功とする。別の役割でキャンセル済み
+      // なら失敗にする（本物と同じ）。
+      if (current.cancelledBy == cancelledBy) return;
+      throw WriteNetworkException(StateError('予約 $reservationId はキャンセル済みです'));
     }
     reservations[index] = reservations[index].copyWith(
       status: ReservationStatus.cancelled,

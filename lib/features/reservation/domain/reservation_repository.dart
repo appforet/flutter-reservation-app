@@ -60,9 +60,11 @@ abstract interface class ReservationRepository {
   /// （サーバーの時刻）と `cancelledBy`（[cancelledBy]）を書き、この予約を指す占有の
   /// 記録を削除する。15 秒で完了しなければ `WriteNetworkException` を投げる。
   ///
-  /// すでにキャンセル済みなら、何も書かずに成功とする（前のキャンセルが
-  /// タイムアウトのあとに成立していた場合）。お客さんのキャンセルとスタッフの
-  /// キャンセルの両方で使う。いつまでキャンセルできるかは、呼び出す側が確かめる。
+  /// すでに [cancelledBy] と同じ役割でキャンセル済みなら、何も書かずに成功とする
+  /// （前のキャンセルがタイムアウトのあとに成立していた場合）。別の役割でキャンセル済み
+  /// のときと、予約がない・読めないときは、何も書かずに `WriteNetworkException` を投げる。
+  /// お客さんのキャンセルとスタッフのキャンセルの両方で使う。いつまでキャンセルできるかは、
+  /// 呼び出す側が確かめる。
   Future<void> cancelReservation({
     required String storeId,
     required String reservationId,

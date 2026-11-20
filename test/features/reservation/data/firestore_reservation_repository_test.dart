@@ -140,8 +140,9 @@ void main() {
   });
 
   group('キャンセルする予約の読み取り', () {
-    Map<String, Object?> data({String status = 'booked'}) => {
+    Map<String, Object?> data({String status = 'booked', String? by}) => {
       'status': status,
+      'cancelledBy': ?by,
       'staffMemberId': 'incho',
       'startAt': Timestamp.fromDate(start),
       'durationMinutes': 120,
@@ -150,21 +151,25 @@ void main() {
     test('担当者と、所要時間ぶんの占有の記録の時刻を取り出す', () {
       final target = cancellationTargetOf(data())!;
 
-      expect(target.alreadyCancelled, isFalse);
+      expect(target.status, ReservationStatus.booked);
+      expect(target.cancelledBy, isNull);
       expect(target.staffMemberId, 'incho');
       expect(target.slotStarts, reservation.slotStarts);
     });
 
-    test('キャンセル済みの予約は、キャンセル済みとして取り出す', () {
-      expect(
-        cancellationTargetOf(data(status: 'cancelled'))!.alreadyCancelled,
-        isTrue,
-      );
+    test('キャンセル済みの予約は、誰がキャンセルしたかも取り出す', () {
+      final target = cancellationTargetOf(
+        data(status: 'cancelled', by: 'staff'),
+      )!;
+
+      expect(target.status, ReservationStatus.cancelled);
+      expect(target.cancelledBy, CancelledBy.staff);
     });
 
     test('ドキュメントがない、または読めないときは null', () {
       expect(cancellationTargetOf(null), isNull);
       expect(cancellationTargetOf({'status': 'booked'}), isNull);
+      expect(cancellationTargetOf(data(status: 'pending')), isNull);
     });
   });
 }

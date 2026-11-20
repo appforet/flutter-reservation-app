@@ -341,6 +341,40 @@ void main() {
       expect(_isInPast(tester, 'today'), isTrue);
     });
 
+    testWidgets('タイマーが時計より少し早く鳴っても、仕掛け直して、開始時刻に過去の予約へ移す', (
+      tester,
+    ) async {
+      final app = await _openReservations(tester);
+
+      // 時計がまだ 18:00 の 1 ミリ秒前のときに、18:00 のタイマーが鳴る。
+      app.clock.current = DateTime.parse(
+        '2026-11-12T18:00:00+09:00',
+      ).subtract(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(hours: 4));
+      expect(_isInPast(tester, 'today'), isFalse);
+
+      app.clock.current = DateTime.parse('2026-11-12T18:00:00+09:00');
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(_isInPast(tester, 'today'), isTrue);
+    });
+
+    testWidgets('アプリが前面に戻ると、その時点の時刻で分け直す（スリープ中はタイマーが進まない）', (
+      tester,
+    ) async {
+      final app = await _openReservations(tester);
+
+      // タイマーは鳴らさずに、時計だけが 18:00 を過ぎる。
+      app.clock.current = DateTime.parse('2026-11-12T18:30:00+09:00');
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(_isInPast(tester, 'today'), isTrue);
+    });
+
     testWidgets('開いたまま予約日の 0:00 になると、「キャンセル」が「当日のキャンセルは店舗へお電話ください」に替わる', (
       tester,
     ) async {
@@ -515,6 +549,97 @@ void main() {
         expect(app.logger.errors, isNotEmpty);
       });
     }
+
+    // いまの Flutter では、Navigator がダイアログを開くときに次の描画まで入力を
+    // 受け付けないので、画面のガード（_cancelInProgress）がなくても通る。ガードは
+    // 念のためのもので、このテストは、ダイアログが 1 つだけ開くことを確かめる。
+    testWidgets('「キャンセル」をダイアログが出る前に二度押しても、確認のダイアログは 1 つだけ', (
+      tester,
+    ) async {
+      final app = await _openReservations(tester);
+
+      final cancel = find.byKey(CustomerReservationsKeys.cancel('tomorrow'));
+      await tester.tap(cancel);
+      await tester.tap(cancel, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CancelReservationDialog), findsOneWidget);
+      await app.tap(CancelReservationDialog.backKey);
+      expect(find.byType(CancelReservationDialog), findsNothing);
+      // 閉じたあとは、また押せる。
+      await _tapCancel(app, 'tomorrow');
+      expect(find.byType(CancelReservationDialog), findsOneWidget);
+    });
+
+    testWidgets('前のキャンセルが失敗したあと、確認の間に 0:00 を過ぎても、失敗の表示をもう一度出さない', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      )..nextCancelError = const WriteNetworkException();
+      final app = await _openReservations(
+        tester,
+        reservations: reservations,
+        size: _tallScreen,
+      );
+
+      await _tapCancel(app, 'tomorrow');
+      await app.tap(CancelReservationDialog.confirmKey);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      // 失敗の表示が消えるのを待つ。
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(CustomerReservationsKeys.list)),
+      ).hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+      expect(find.byKey(WriteFeedbackKeys.failed), findsNothing);
+
+      // 11 月 20 日の予約の確認を開いている間に、その日の 0:00 になる。
+      await _tapCancel(app, 'later');
+      app.clock.current = DateTime.parse('2026-11-20T00:00:00+09:00');
+      await app.tap(CancelReservationDialog.confirmKey);
+
+      expect(reservations.cancelCalls, hasLength(1));
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        find.byKey(CustomerReservationsKeys.sameDayNotice('later')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('確認の間にスタッフがキャンセルしていたら、「キャンセルしました」を出さず、失敗として出す', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      );
+      final app = await _openReservations(
+        tester,
+        reservations: reservations,
+        size: _tallScreen,
+      );
+
+      await _tapCancel(app, 'tomorrow');
+      final index = reservations.reservations.indexWhere(
+        (r) => r.id == 'tomorrow',
+      );
+      reservations.reservations[index] = reservations.reservations[index]
+          .copyWith(
+            status: ReservationStatus.cancelled,
+            cancelledBy: CancelledBy.staff,
+          );
+      reservations.publish();
+      await app.tap(CancelReservationDialog.confirmKey);
+
+      expect(find.text('キャンセルしました'), findsNothing);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(
+        _textIn(
+          CustomerReservationsKeys.status('tomorrow'),
+          'キャンセル済み（スタッフ）',
+        ),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('認証の失効では、ログアウトしてログイン画面に戻る（要件 63）', (tester) async {
       final reservations = FakeReservationRepository(

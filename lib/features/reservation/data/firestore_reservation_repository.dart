@@ -119,9 +119,10 @@ class FirestoreReservationRepository implements ReservationRepository {
     try {
       await _firestore.runTransaction((transaction) async {
         occupied = false;
-        final slots = [
-          for (final slotRef in slotRefs) await transaction.get(slotRef),
-        ];
+        // 互いに関係しないので、同時に読む。
+        final slots = await Future.wait([
+          for (final slotRef in slotRefs) transaction.get(slotRef),
+        ]);
         final existing = slots.where((slot) => slot.exists).toList();
         if (existing.isEmpty) {
           transaction.set(reservationRef, reservationToFirestore(reservation));
@@ -154,60 +155,63 @@ class FirestoreReservationRepository implements ReservationRepository {
     required String storeId,
     required String reservationId,
     required CancelledBy cancelledBy,
-  }) async {
+  }) {
     final reservationRef = _firestore.doc(
       'stores/$storeId/reservations/$reservationId',
     );
-    // 予約が読めなかったこと（ないか、壊れている）は、この印で伝える。トランザクションの
-    // 中で投げた例外は、Web では別の例外に包まれて届くことがあるため。
-    var unreadable = false;
-    try {
-      // ほかの書き込み（runFirestoreWrite）と同じく、Future 全体にも 15 秒の期限を付ける（要件 59）。
-      await _firestore
-          .runTransaction((transaction) async {
-            unreadable = false;
-            final snapshot = await transaction.get(reservationRef);
-            final target = cancellationTargetOf(snapshot.data());
-            if (target == null) {
-              unreadable = true;
-              throw StateError('予約 $reservationId が読めないので、キャンセルできません');
-            }
-            // 前のキャンセルが、タイムアウトのあとに成立していた。
-            if (target.alreadyCancelled) return;
-            final slotsPath =
-                'stores/$storeId/staffMembers/${target.staffMemberId}/slots';
-            // 書く前に、すべて読む（トランザクションの決まり）。
-            final slots = [
-              for (final start in target.slotStarts)
-                await transaction.get(
-                  _firestore.doc('$slotsPath/${slotIdOf(start)}'),
-                ),
-            ];
-            transaction.update(
-              reservationRef,
-              cancellationToFirestore(cancelledBy),
-            );
-            // この予約を指す占有の記録だけを消す。ルールも、消す記録がキャンセルする
-            // 予約を指していることを確かめる（技術的な決定 51）。
-            for (final slot in slots) {
-              if (slot.data()?['reservationId'] == reservationId) {
-                transaction.delete(slot.reference);
-              }
-            }
-          }, timeout: firestoreWriteTimeout)
-          .timeout(firestoreWriteTimeout);
-    } on Object catch (error) {
-      // 読めない予約は、ほかの失敗と同じく書き込みの失敗として出す（要件 59）。
-      if (unreadable) throw WriteNetworkException(error);
-      // permission-denied は、予約の作成ではないので認証の失効にする（技術的な決定 52）。
-      throw mapFirestoreWriteError(error);
-    }
+    // 15 秒で失敗にし、失敗をドメインのエラーに変える（要件 59、技術的な決定 52）。
+    // permission-denied は、予約の作成ではないので認証の失効になる。
+    return runFirestoreWrite(
+      () => _firestore.runTransaction<void>((transaction) async {
+        final snapshot = await transaction.get(reservationRef);
+        final target = cancellationTargetOf(snapshot.data());
+        // 予約がない、または読めない。ほかの失敗と同じく、書き込みの失敗として出す。
+        if (target == null) {
+          throw WriteNetworkException(
+            StateError('予約 $reservationId が読めないので、キャンセルできません'),
+          );
+        }
+        if (target.status == ReservationStatus.cancelled) {
+          // 同じ役割の前のキャンセルが、タイムアウトのあとに成立していた。
+          if (target.cancelledBy == cancelledBy) return;
+          // 確認の間に、別の役割の人（お客さんとスタッフ）がキャンセルしていた。
+          // こちらのキャンセルは成立していないので、成功にはしない（その他の失敗）。
+          // 一覧は購読しているので、相手のキャンセル済みの印が出る。
+          throw WriteNetworkException(
+            StateError(
+              '予約 $reservationId は、すでに ${target.cancelledBy?.name} がキャンセルしています',
+            ),
+          );
+        }
+        final slotsPath =
+            'stores/$storeId/staffMembers/${target.staffMemberId}/slots';
+        // 書く前に、すべて読む（トランザクションの決まり）。互いに関係しないので、同時に読む。
+        final slots = await Future.wait([
+          for (final start in target.slotStarts)
+            transaction.get(_firestore.doc('$slotsPath/${slotIdOf(start)}')),
+        ]);
+        transaction.update(
+          reservationRef,
+          cancellationToFirestore(cancelledBy),
+        );
+        // この予約を指す占有の記録だけを消す。ルールも、消す記録がキャンセルする
+        // 予約を指していることを確かめる（技術的な決定 51）。
+        for (final slot in slots) {
+          if (slot.data()?['reservationId'] == reservationId) {
+            transaction.delete(slot.reference);
+          }
+        }
+      }, timeout: firestoreWriteTimeout),
+    );
   }
 }
 
 /// キャンセルする予約の、トランザクションの中で使う中身。
 typedef CancellationTarget = ({
-  bool alreadyCancelled,
+  ReservationStatus status,
+
+  /// 誰がキャンセルしたか。キャンセル済みの予約だけが持つ。
+  CancelledBy? cancelledBy,
   String staffMemberId,
   List<DateTime> slotStarts,
 });
@@ -215,15 +219,16 @@ typedef CancellationTarget = ({
 /// 予約のドキュメントの中身 [data] から、キャンセルに要るものを取り出す。
 /// ドキュメントがない、または読めないときは `null`。
 CancellationTarget? cancellationTargetOf(Map<String, Object?>? data) {
+  final status = ReservationStatus.values.asNameMap()[data?['status']];
   if (data case {
-    'status': final String status,
     'staffMemberId': final String staffMemberId,
     'startAt': final Timestamp startAt,
     'durationMinutes': final int durationMinutes,
-  }) {
+  } when status != null) {
     final start = startAt.toDate().toUtc();
     return (
-      alreadyCancelled: status == ReservationStatus.cancelled.name,
+      status: status,
+      cancelledBy: CancelledBy.values.asNameMap()[data['cancelledBy']],
       staffMemberId: staffMemberId,
       slotStarts: [
         for (var m = 0; m < durationMinutes; m += slotMinutes)

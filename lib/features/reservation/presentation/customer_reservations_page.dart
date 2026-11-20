@@ -73,10 +73,32 @@ class _CustomerReservationsPageState
   /// キャンセルの処理中の予約の ID。
   String? _cancellingId;
 
+  /// 確認のダイアログを開いてから、キャンセルの処理が終わるまでの間か。
+  /// この間は、次の「キャンセル」を受け付けない（ダイアログが 2 つ開かないようにする）。
+  bool _cancelInProgress = false;
+
+  /// アプリが前面に戻ったことを知るためのもの。
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、その時点の
+    // 時刻で分け直し、タイマーも仕掛け直す。
+    _lifecycle = AppLifecycleListener(onResume: _refreshNow);
+  }
+
   @override
   void dispose() {
+    _lifecycle.dispose();
     _refreshTimer?.cancel();
     super.dispose();
+  }
+
+  /// いまの時刻で描き直し、次に描き直す時刻を求め直させる。
+  void _refreshNow() {
+    if (!mounted) return;
+    setState(() => _refreshAt = null);
   }
 
   @override
@@ -127,9 +149,11 @@ class _CustomerReservationsPageState
     _refreshAt = at;
     // 開始時刻ちょうどは、まだ「これからの予約」ではない（現在時刻より後ではない）ので、
     // 描き直す時刻に入る。
-    _refreshTimer = Timer(at.difference(now), () {
-      if (mounted) setState(() {});
-    });
+    //
+    // 鳴ったら、仕掛けた時刻を忘れてから描き直す。Timer は端末の時刻合わせの影響を
+    // 受けない時計で動くので、時計（clockProvider）ではまだ [at] の少し前のことがある。
+    // そのときも同じ [at] にタイマーを仕掛け直し、描き直しが止まらないようにする。
+    _refreshTimer = Timer(at.difference(now), _refreshNow);
   }
 
   /// 「予約する」タブのメニュー選択に、最初から進む（#33 要件 5、要件 29）。
@@ -139,28 +163,39 @@ class _CustomerReservationsPageState
   });
 
   /// 確認のダイアログを出し、「キャンセルする」ならキャンセルする（要件 36・59・62）。
+  ///
+  /// ダイアログが出る前の二度押しや、処理中の「キャンセル」では何もしない（要件 60）。
   Future<void> _cancel(Reservation reservation) async {
+    if (_cancelInProgress) return;
+    _cancelInProgress = true;
+    try {
+      await _confirmAndCancel(reservation);
+    } finally {
+      _cancelInProgress = false;
+    }
+  }
+
+  Future<void> _confirmAndCancel(Reservation reservation) async {
     final confirmed = await showCancelReservationDialog(context);
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final canceller = ref.read(customerReservationCancellerProvider.notifier);
     setState(() => _cancellingId = reservation.id);
-    final cancelled = await canceller.cancel(reservation);
+    final result = await canceller.cancel(reservation);
     if (!mounted) return;
-    // 確認の間に予約日になっていたときは、何も書いていない。描き直して、
+    // 確認の間に予約日になっていたとき（結果が null）は、何も書いていない。描き直して、
     // 「当日のキャンセルは店舗へお電話ください」に替える。
     setState(() => _cancellingId = null);
-    if (cancelled) {
-      // 元の画面のまま、画面下部に出す（要件 62）。
-      showWriteSucceeded(context, l10n.reservationCancelled);
-      return;
-    }
-    if (ref.read(customerReservationCancellerProvider) case AsyncError(
-      :final error,
-    )) {
-      // 認証の失効はログイン画面へ（要件 63）。それ以外は、画面を移動せずに
-      // 「保存できませんでした。…」を出す（要件 59）。
-      await handleWriteFailure(context, ref, error);
+    switch (result) {
+      case AsyncData():
+        // 元の画面のまま、画面下部に出す（要件 62）。
+        showWriteSucceeded(context, l10n.reservationCancelled);
+      case AsyncError(:final error):
+        // 認証の失効はログイン画面へ（要件 63）。それ以外は、画面を移動せずに
+        // 「保存できませんでした。…」を出す（要件 59）。
+        await handleWriteFailure(context, ref, error);
+      case AsyncLoading() || null:
+        break;
     }
   }
 }

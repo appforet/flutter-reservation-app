@@ -719,6 +719,23 @@ function cancelReservation(
   });
 }
 
+/**
+ * 予約を読まずに、予約の update だけを書く。予約を読めない人（他人・スタッフでなくなった
+ * アカウント）のキャンセルを、読み込みのルールや占有の記録の delete のルールではなく、
+ * 予約の update のルールで確かめるために使う。
+ */
+function cancelOnlyReservation(
+  db: TestFirestore,
+  reservationId: string,
+  cancelledBy: string,
+): Promise<void> {
+  return updateDoc(doc(db, `${STORE_PATH}/reservations/${reservationId}`), {
+    status: 'cancelled',
+    cancelledAt: serverTimestamp(),
+    cancelledBy,
+  });
+}
+
 /** ルールを通さずに読んだ、予約の状態と、残っている占有の記録の数。 */
 async function stateOf(
   reservationId: string,
@@ -777,6 +794,27 @@ describe('予約のキャンセル', () => {
       cancelledBy: 'staff',
       slots: 0,
     });
+  });
+
+  test('お客さんは、明日の予約を今日キャンセルできる（期限は、開始の 24 時間前ではなく予約日の 0:00）', async () => {
+    // 明日の 0:00 ちょうどの予約。期限（予約日の 0:00）は開始時刻と同じで、
+    // 開始の 24 時間前（今日の 0:00）はもう過ぎている。
+    await seedReservation('tomorrow', jstAt(1, 0));
+
+    await assertSucceeds(
+      cancelReservation(customerDb(), 'tomorrow', { cancelledBy: 'customer' }),
+    );
+  });
+
+  test('スタッフは、当日のこれからの予約をキャンセルできる（期限は、予約日の 0:00 ではなく開始時刻）', async () => {
+    // 数分後の予約。日本時間の 23:55 より後に動かすと翌日の予約になり、当日の
+    // 確かめにならない（それでも、開始時刻より前なので成功する）。
+    const start = new Date(Math.ceil((Date.now() + 5 * 60 * 1000) / 1000) * 1000);
+    await seedReservation('soon', start);
+
+    await assertSucceeds(
+      cancelReservation(dbOf(STAFF_UID), 'soon', { cancelledBy: 'staff' }),
+    );
   });
 
   test('お客さんが当日に自分の予約をキャンセルできない', async () => {
@@ -860,13 +898,16 @@ describe('予約のキャンセル', () => {
   });
 
   test('他人の予約をキャンセルできない', async () => {
-    await seedReservation('mine', twoDaysLater());
+    const start = twoDaysLater();
+    await seedReservation('mine', start);
 
+    // 他人は予約を読めないので、読まずに予約の update だけを書く（update のルールで
+    // 拒否されることを確かめる）。
     await assertFails(
-      cancelReservation(dbOf(OTHER_CUSTOMER_UID), 'mine', {
-        cancelledBy: 'customer',
-      }),
+      cancelOnlyReservation(dbOf(OTHER_CUSTOMER_UID), 'mine', 'customer'),
     );
+    // 同じ書き方で、持ち主ならキャンセルできる。
+    await assertSucceeds(cancelOnlyReservation(customerDb(), 'mine', 'customer'));
   });
 
   test('他人の予約の占有の記録を削除できない', async () => {
@@ -917,11 +958,16 @@ describe('予約のキャンセル', () => {
   });
 
   test('メンバーのドキュメントを消したアカウントは、スタッフとしてキャンセルできない', async () => {
-    await seedReservation('customers', twoDaysLater());
+    const start = twoDaysLater();
+    await seedReservation('customers', start);
     await asAdmin((db) => deleteDoc(doc(db, `${STORE_PATH}/members/${STAFF_UID}`)));
 
-    await assertFails(
-      cancelReservation(dbOf(STAFF_UID), 'customers', { cancelledBy: 'staff' }),
+    // スタッフでなくなったアカウントは予約を読めないので、読まずに予約の update だけを書く。
+    await assertFails(cancelOnlyReservation(dbOf(STAFF_UID), 'customers', 'staff'));
+    // 同じ書き方で、メンバーのドキュメントを戻せばキャンセルできる。
+    await asAdmin((db) =>
+      setDoc(doc(db, `${STORE_PATH}/members/${STAFF_UID}`), { role: 'staff' }),
     );
+    await assertSucceeds(cancelOnlyReservation(dbOf(STAFF_UID), 'customers', 'staff'));
   });
 });
