@@ -708,5 +708,30 @@
   "reservationCancelled": "キャンセルしました",
   "@reservationCancelled": {
     "description": "キャンセルが成功したときに、画面下部に通常の色で出す（要件 62）。"
+  },
+  "staffNoReservations": "この日の予約はありません",
+  "@staffNoReservations": {
+    "description": "スタッフの予約一覧で、選んだ日に予約がないとき（要件 45）。"
+  },
+  "todayBadge": "今日",
+  "@todayBadge": {
+    "description": "スタッフの予約一覧の日付の切り替えで、選んだ日が今日のときに出す印（画面の構成）。"
+  },
+  "previousDay": "前の日",
+  "@previousDay": {
+    "description": "スタッフの予約一覧の、1 日前に切り替えるボタン（「‹」）の読み上げ（構成案）。"
+  },
+  "nextDay": "次の日",
+  "@nextDay": {
+    "description": "スタッフの予約一覧の、1 日後に切り替えるボタン（「›」）の読み上げ（構成案）。"
+  },
+  "staffReservationEnd": "〜{end}",
+  "@staffReservationEnd": {
+    "description": "スタッフの予約一覧の行の終了時刻（開始時刻の下に出す）。例: 〜11:00",
+    "placeholders": {
+      "end": {
+        "type": "String"
+      }
+    }
   }
 }
