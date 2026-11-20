@@ -173,8 +173,8 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
         ? l10n.menuNewTitle
         : l10n.menuEditTitle;
     final menus = widget.menuId == null ? null : ref.watch(staffMenusProvider);
-    // 入力の欄を出すときだけ、画面下部に「保存する」を出す。編集で、メニューの
-    // 読み込み中・失敗・見つからないときは出さない。
+    // 入力の欄と「保存する」を出すか。追加なら出す。編集なら、メニューの一覧を
+    // 読み込めて、そのメニューがあるときだけ出す。本文とボタンは、この判定だけを使う。
     final formShown =
         menus == null ||
         (AsyncSection.showsData(menus) &&
@@ -190,15 +190,12 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
           : AsyncSection(
               value: menus,
               onRetry: () => ref.invalidate(staffMenusProvider),
-              data: (menus) {
-                // ないメニュー（URL の誤りなど）は、読み込めなかったものとして扱う。
-                if (_findMenu(menus) == null) {
-                  return LoadFailedSection(
-                    onRetry: () => ref.invalidate(staffMenusProvider),
-                  );
-                }
-                return _form(saving: saving);
-              },
+              // ないメニュー（URL の誤りなど）は、読み込めなかったものとして扱う。
+              data: (_) => formShown
+                  ? _form(saving: saving)
+                  : LoadFailedSection(
+                      onRetry: () => ref.invalidate(staffMenusProvider),
+                    ),
             ),
       // 画面下部の通知は、bottomNavigationBar の上に出る（「保存する」に重ならない、#53）。
       bottomNavigationBar: draft == null
@@ -254,14 +251,11 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
 
   Widget _saveButton(MenuDraft draft, {required bool saving}) {
     final input = draft.toInput();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: SaveButton(
-        buttonKey: MenuEditKeys.save,
-        savingKey: MenuEditKeys.saving,
-        saving: saving,
-        onPressed: input == null ? null : () => unawaited(_save(draft, input)),
-      ),
+    return SaveButton(
+      buttonKey: MenuEditKeys.save,
+      savingKey: MenuEditKeys.saving,
+      saving: saving,
+      onPressed: input == null ? null : () => unawaited(_save(draft, input)),
     );
   }
 }

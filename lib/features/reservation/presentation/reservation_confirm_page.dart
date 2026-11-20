@@ -95,17 +95,16 @@ class ReservationConfirmPage extends ConsumerWidget {
           ],
         ),
         // 画面下部の通知は、bottomNavigationBar の上に出る（ボタンに重ならない、#53）。
-        bottomNavigationBar:
-            menu != null && startAt != null && controller != null
-            ? Padding(
+        bottomNavigationBar: controller == null
+            ? null
+            : Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: _ConfirmButton(
                   busy: busy,
                   onPressed: () =>
                       unawaited(ref.read(controller.notifier).confirm()),
                 ),
-              )
-            : null,
+              ),
       ),
     );
   }

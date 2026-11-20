@@ -139,14 +139,11 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       // 画面下部の通知は、bottomNavigationBar の上に出る（「保存する」に重ならない、#53）。
       bottomNavigationBar: draft == null
           ? null
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: SaveButton(
-                buttonKey: BusinessHoursKeys.save,
-                savingKey: BusinessHoursKeys.saving,
-                saving: saving,
-                onPressed: draft.canSave ? () => unawaited(_save(draft)) : null,
-              ),
+          : SaveButton(
+              buttonKey: BusinessHoursKeys.save,
+              savingKey: BusinessHoursKeys.saving,
+              saving: saving,
+              onPressed: draft.canSave ? () => unawaited(_save(draft)) : null,
             ),
     );
   }
