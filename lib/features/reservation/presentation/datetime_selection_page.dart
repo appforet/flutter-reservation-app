@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -141,30 +140,32 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 空き枠の購読は build の中で取る（LayoutBuilder などの builder の中で取ると、
+    // 描き直すたびに購読が切れて、つなぎ直しになる）。
+    final availability = ref.watch(
+      slotAvailabilityProvider(menu.durationMinutes),
+    );
     // 縦が足りるときは、表が残りの高さいっぱいに広がり、表の中だけをスクロールする。
-    // 足りないとき（横向きのスマホなど、#60）は、表を見出しと数行ぶんの高さに
+    // 足りないとき（横向きのスマホなど、#60）は、表を見出しと 3 行ぶんの高さに
     // 保ったまま、本文全体（帯・週の切り替え・表・凡例・当日の案内）をスクロールする。
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        key: DatetimeSelectionKeys.body,
-        // 通知は浮いたタブバーの上に出るので、下はタブバーのぶんの余白
-        // （外枠が渡す）に、通知の高さの余白（末尾の SnackBarInsetSpacer）を重ねる。
-        padding: EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          12 + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: math.max(
+    // SliverFillRemaining は、中身の高さ（表は最低の高さで数える）が表示域より
+    // 低ければ表示域の高さに、高ければ中身の高さにする。
+    return CustomScrollView(
+      key: DatetimeSelectionKeys.body,
+      // iOS でステータスバーを押したときに戻るのは、これまでどおり表の中にする。
+      primary: false,
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            // 通知は浮いたタブバーの上に出るので、下はタブバーのぶんの余白
+            // （外枠が渡す）に、通知の高さの余白（末尾の SnackBarInsetSpacer）を重ねる。
+            padding: EdgeInsets.fromLTRB(
+              16,
               0,
-              constraints.maxHeight - 12 - MediaQuery.paddingOf(context).bottom,
+              16,
+              12 + MediaQuery.paddingOf(context).bottom,
             ),
-          ),
-          // 中身の高さ（表は最低の高さで数える）が画面より低ければ画面の高さに、
-          // 高ければ中身の高さにする。
-          child: IntrinsicHeight(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
@@ -172,20 +173,28 @@ class _Body extends ConsumerWidget {
                 SelectedMenuBanner(menu: menu),
                 _WeekNavigator(week: week, onChanged: onWeekChanged),
                 Expanded(
-                  // 高さは Expanded が決める。SizedBox は、IntrinsicHeight に
-                  // 表の最低の高さを伝えるためだけのもの。
-                  child: SizedBox(
-                    height: WeekTable.minHeightOf(context),
-                    child: AsyncSection(
-                      value: ref.watch(
-                        slotAvailabilityProvider(menu.durationMinutes),
-                      ),
-                      onRetry: () => retrySlotAvailability(ref),
-                      data: (availability) => _Table(
-                        week: week,
-                        availability: availability,
-                        onSelect: onSelect,
-                      ),
+                  // 高さは Expanded が決める。最低の高さは、本文全体の高さを
+                  // 求めるときに、表を見出しと 3 行ぶんで数えるためのもの
+                  // （読み込み中・失敗の表示でも、同じ高さを空けておく）。
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: WeekTable.minHeightOf(context),
+                    ),
+                    child: Builder(
+                      builder: (context) =>
+                          NotificationListener<OverscrollNotification>(
+                            onNotification: (notification) =>
+                                _passOverscrollToBody(context, notification),
+                            child: AsyncSection(
+                              value: availability,
+                              onRetry: () => retrySlotAvailability(ref),
+                              data: (availability) => _Table(
+                                week: week,
+                                availability: availability,
+                                onSelect: onSelect,
+                              ),
+                            ),
+                          ),
                     ),
                   ),
                 ),
@@ -201,8 +210,31 @@ class _Body extends ConsumerWidget {
             ),
           ),
         ),
-      ),
+      ],
     );
+  }
+
+  /// 表の中を端までスクロールしたあとのドラッグを、本文全体のスクロールに渡す
+  /// （縦が足りないとき、表の上をなぞっても電話番号まで下ろせる、#60）。
+  ///
+  /// [context] は本文全体のスクロールの内側のもの。縦が足りるときは本文全体が
+  /// 動かないので、何もしない。マウスのホイールは、表が動けないときは Flutter が
+  /// 本文全体に渡すので、ここではドラッグだけを扱う。
+  static bool _passOverscrollToBody(
+    BuildContext context,
+    OverscrollNotification notification,
+  ) {
+    if (notification.depth != 0 || notification.dragDetails == null) {
+      return false;
+    }
+    final body = Scrollable.maybeOf(context)?.position;
+    if (body == null) return false;
+    final target = (body.pixels + notification.overscroll).clamp(
+      body.minScrollExtent,
+      body.maxScrollExtent,
+    );
+    if (target != body.pixels) body.jumpTo(target);
+    return false;
   }
 }
 
@@ -291,7 +323,13 @@ class _Table extends StatelessWidget {
             ),
           ),
         Expanded(
-          child: WeekTable(grid: grid, onSelect: onSelect),
+          // 高さは Expanded が決める。SizedBox は、本文全体の高さを求めるときに、
+          // 表を（全部の行ではなく）見出しと 3 行ぶんで数えるためのもの。案内が
+          // 出ても、そのぶんを足して数えるので、表はこの高さを保つ。
+          child: SizedBox(
+            height: WeekTable.minHeightOf(context),
+            child: WeekTable(grid: grid, onSelect: onSelect),
+          ),
         ),
       ],
     );
