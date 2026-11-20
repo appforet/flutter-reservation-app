@@ -70,7 +70,7 @@ class ReservationConfirmPage extends ConsumerWidget {
           children: [
             const ReservationSteps(current: ReservationStep.confirm),
             // 日時まで選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
-            if (menu != null && startAt != null && controller != null) ...[
+            if (menu != null && startAt != null)
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -90,17 +90,20 @@ class ReservationConfirmPage extends ConsumerWidget {
                   ],
                 ),
               ),
-              Padding(
+          ],
+        ),
+        // 画面下部の通知は、bottomNavigationBar の上に出る（ボタンに重ならない、#53）。
+        bottomNavigationBar:
+            menu != null && startAt != null && controller != null
+            ? Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: _ConfirmButton(
                   busy: busy,
                   onPressed: () =>
                       unawaited(ref.read(controller.notifier).confirm()),
                 ),
-              ),
-            ],
-          ],
-        ),
+              )
+            : null,
       ),
     );
   }

@@ -18,6 +18,11 @@ class AppTabDestination {
 ///
 /// 下部タブの部品は [AppTabBar] だけで、ガラス風のタブバー（#36）に替えるときは
 /// [AppTabBar] の中身だけを差し替える。
+///
+/// 中の画面の画面下部の通知（SnackBar）は、外枠ではなく、中の画面の Scaffold に
+/// 出す（#53）。外枠に出すと、中の画面の下部のボタン（「保存する」など）に重なり、
+/// 通知が消えるまで押せない。中の画面は、下部のボタンを `bottomNavigationBar` に
+/// 置けば、通知はその上に出る。
 class AppTabScaffold extends StatelessWidget {
   const AppTabScaffold({
     required this.destinations,
@@ -35,7 +40,9 @@ class AppTabScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: child,
+      // ScaffoldMessenger は、その下のいちばん外側の Scaffold に通知を出す。ここで
+      // 包むと、外枠ではなく中の画面の Scaffold に出る。
+      body: ScaffoldMessenger(child: child),
       bottomNavigationBar: AppTabBar(
         destinations: destinations,
         selectedIndex: selectedIndex,

@@ -172,15 +172,23 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     final title = widget.menuId == null
         ? l10n.menuNewTitle
         : l10n.menuEditTitle;
+    final menus = widget.menuId == null ? null : ref.watch(staffMenusProvider);
+    // 入力の欄を出すときだけ、画面下部に「保存する」を出す。編集で、メニューの
+    // 読み込み中・失敗・見つからないときは出さない。
+    final formShown =
+        menus == null ||
+        (AsyncSection.showsData(menus) &&
+            _findMenu(menus.requireValue) != null);
+    final draft = formShown ? _draft : null;
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
         actions: const [AccountMenuButton()],
       ),
-      body: widget.menuId == null
+      body: menus == null
           ? _form(saving: saving)
           : AsyncSection(
-              value: ref.watch(staffMenusProvider),
+              value: menus,
               onRetry: () => ref.invalidate(staffMenusProvider),
               data: (menus) {
                 // ないメニュー（URL の誤りなど）は、読み込めなかったものとして扱う。
@@ -192,6 +200,10 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
                 return _form(saving: saving);
               },
             ),
+      // 画面下部の通知は、bottomNavigationBar の上に出る（「保存する」に重ならない、#53）。
+      bottomNavigationBar: draft == null
+          ? null
+          : _saveButton(draft, saving: saving),
     );
   }
 
@@ -199,63 +211,57 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     final draft = _draft;
     // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
     if (draft == null) return const LoadingSection();
-    final input = draft.toInput();
     final enabled = !saving;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            children: [
-              _NameField(
-                controller: _nameController,
-                draft: draft,
-                enabled: enabled,
-              ),
-              const SizedBox(height: 16),
-              _ImageSelect(
-                selected: draft.image,
-                onSelected: enabled
-                    ? (image) => _update((d) => d.copyWith(image: image))
-                    : null,
-              ),
-              const SizedBox(height: 20),
-              _DurationSelect(
-                selected: draft.durationMinutes,
-                onSelected: enabled
-                    ? (minutes) =>
-                          _update((d) => d.copyWith(durationMinutes: minutes))
-                    : null,
-              ),
-              const SizedBox(height: 24),
-              _PriceField(
-                controller: _priceController,
-                draft: draft,
-                enabled: enabled,
-              ),
-              const SizedBox(height: 12),
-              _PublishedSwitch(
-                value: draft.isPublished,
-                onChanged: enabled
-                    ? (value) => _update((d) => d.copyWith(isPublished: value))
-                    : null,
-              ),
-            ],
-          ),
+        _NameField(
+          controller: _nameController,
+          draft: draft,
+          enabled: enabled,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: SaveButton(
-            buttonKey: MenuEditKeys.save,
-            savingKey: MenuEditKeys.saving,
-            saving: saving,
-            onPressed: input == null
-                ? null
-                : () => unawaited(_save(draft, input)),
-          ),
+        const SizedBox(height: 16),
+        _ImageSelect(
+          selected: draft.image,
+          onSelected: enabled
+              ? (image) => _update((d) => d.copyWith(image: image))
+              : null,
+        ),
+        const SizedBox(height: 20),
+        _DurationSelect(
+          selected: draft.durationMinutes,
+          onSelected: enabled
+              ? (minutes) =>
+                    _update((d) => d.copyWith(durationMinutes: minutes))
+              : null,
+        ),
+        const SizedBox(height: 24),
+        _PriceField(
+          controller: _priceController,
+          draft: draft,
+          enabled: enabled,
+        ),
+        const SizedBox(height: 12),
+        _PublishedSwitch(
+          value: draft.isPublished,
+          onChanged: enabled
+              ? (value) => _update((d) => d.copyWith(isPublished: value))
+              : null,
         ),
       ],
+    );
+  }
+
+  Widget _saveButton(MenuDraft draft, {required bool saving}) {
+    final input = draft.toInput();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: SaveButton(
+        buttonKey: MenuEditKeys.save,
+        savingKey: MenuEditKeys.saving,
+        saving: saving,
+        onPressed: input == null ? null : () => unawaited(_save(draft, input)),
+      ),
     );
   }
 }
@@ -535,7 +541,6 @@ class _Fieldset extends StatelessWidget {
     ],
   );
 }
-
 
 /// メニューの画像の名前（画像の一覧の下に出す）。
 extension MenuImageName on AppLocalizations {

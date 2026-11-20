@@ -105,54 +105,49 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       }
     });
 
+    final hours = ref.watch(editingBusinessHoursProvider);
+    // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
+    final draft = AsyncSection.showsData(hours) ? _draft : null;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.businessHoursTitle),
         actions: const [AccountMenuButton()],
       ),
       body: AsyncSection(
-        value: ref.watch(editingBusinessHoursProvider),
+        value: hours,
         onRetry: () => ref.invalidate(editingBusinessHoursProvider),
         data: (_) {
-          // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
-          final draft = _draft;
           if (draft == null) return const LoadingSection();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          return ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    for (
-                      var weekday = DateTime.monday;
-                      weekday <= DateTime.sunday;
-                      weekday++
-                    )
-                      _DayRow(
-                        weekday: weekday,
-                        hours: draft.byWeekday[weekday]!,
-                        enabled: !saving,
-                        onChanged: (hours) => _update(weekday, hours),
-                      ),
-                  ],
+              for (
+                var weekday = DateTime.monday;
+                weekday <= DateTime.sunday;
+                weekday++
+              )
+                _DayRow(
+                  weekday: weekday,
+                  hours: draft.byWeekday[weekday]!,
+                  enabled: !saving,
+                  onChanged: (hours) => _update(weekday, hours),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: SaveButton(
-                  buttonKey: BusinessHoursKeys.save,
-                  savingKey: BusinessHoursKeys.saving,
-                  saving: saving,
-                  onPressed: draft.canSave
-                      ? () => unawaited(_save(draft))
-                      : null,
-                ),
-              ),
             ],
           );
         },
       ),
+      // 画面下部の通知は、bottomNavigationBar の上に出る（「保存する」に重ならない、#53）。
+      bottomNavigationBar: draft == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: SaveButton(
+                buttonKey: BusinessHoursKeys.save,
+                savingKey: BusinessHoursKeys.saving,
+                saving: saving,
+                onPressed: draft.canSave ? () => unawaited(_save(draft)) : null,
+              ),
+            ),
     );
   }
 }

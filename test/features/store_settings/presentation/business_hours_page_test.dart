@@ -370,6 +370,21 @@ void main() {
       expect(_saveEnabled(tester), isTrue);
     });
 
+    testWidgets('失敗の表示が出ている間も、「保存する」をすぐに押し直せる（#53）', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      await app.tap(BusinessHoursKeys.save);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+
+      // 表示が消えるのを待たずに押す。表示はボタンに重ならない。
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(storeSettings.writes, ['saveBusinessHours', 'saveBusinessHours']);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+    });
+
     testWidgets('認証の失効で保存できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
       final storeSettings = FakeStoreSettingsRepository()
         ..nextWriteError = const WriteSessionExpiredException();

@@ -70,13 +70,18 @@ class AsyncSection<T> extends StatelessWidget {
   final Widget Function(T data) data;
   final VoidCallback onRetry;
 
+  /// [value] のとき、成功（`data`）の表示を出すか。画面下部のボタンなど、
+  /// この部品の外に置くものを、成功の表示と一緒に出し入れするときに使う。
+  static bool showsData(AsyncValue<Object?> value) =>
+      value.hasValue && !value.hasError;
+
   @override
   Widget build(BuildContext context) {
     final value = this.value;
     if (value.hasError && !value.isLoading) {
       return LoadFailedSection(onRetry: onRetry);
     }
-    if (value.hasValue && !value.hasError) {
+    if (showsData(value)) {
       return data(value.requireValue);
     }
     return const LoadingSection();

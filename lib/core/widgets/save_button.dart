@@ -3,6 +3,9 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 設定の画面の下部の「保存する」。処理中は押せず、進行表示を出す（要件 60）。
 ///
+/// 画面の Scaffold の `bottomNavigationBar` に置く。画面下部の通知は、その上に出るので、
+/// 通知が出ている間も押し直せる（#53）。
+///
 /// 操作の対象の Key（文言の変更で壊れないもの）は、各画面が [buttonKey] と [savingKey] に渡す。
 class SaveButton extends StatelessWidget {
   const SaveButton({
