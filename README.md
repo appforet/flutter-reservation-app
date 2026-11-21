@@ -326,7 +326,8 @@ make staff-role TARGET=production ARGS="grant --email someone@example.com"
 - `set-quota-project` について: Firebase Auth のユーザー管理の API（Identity Toolkit）は、利用者の認証情報で呼ぶときに「どのプロジェクトの割り当てで呼ぶか」（quota project）の指定を求めます。
   Admin SDK は、アプリケーションのデフォルト認証情報に保存された quota project（または環境変数 `GOOGLE_CLOUD_QUOTA_PROJECT`）を `x-goog-user-project` ヘッダーで送ります（`firebase-admin` 14.5.1 のコードで確認）。
   `gcloud auth application-default login` が quota project を自動で設定することもありますが、設定されなかった場合はアカウントの一覧・削除・更新が失敗するので、上のとおり明示的に設定します。GitHub Actions の定期実行（サービスアカウントとして呼ぶ）では要りません。
-- **本番に向けたスクリプトの実行と `set-quota-project` の手順は、開発の時点ではまだ実行して確かめていません**（エミュレータにだけ実行しています。エミュレータには認証が要りません）。初めて実行したときに、結果をこの README に反映します。
+- 本番に向けた `make seed` は、GitHub Actions の毎日のリセット（サービスアカウントとして、Workload Identity 連携で認証）で、2026-11-21 に実行して確かめました（下の「毎日のリセットを有効にする」）。
+- **手元から（利用者の認証情報で）本番に向けて実行する手順と、`set-quota-project` の手順は、まだ実行して確かめていません。** 初めて実行したときに、結果をこの README に反映します。
 
 #### 4. `main` ブランチを保護し、リポジトリを公開する
 
@@ -372,8 +373,8 @@ gcloud iam workload-identity-pools providers create-oidc reservation-app \
 # 3. リセット専用のサービスアカウントを作り、Firebase Auth のユーザー管理と Firestore の読み書きの権限だけを与える。
 #    鍵は作らない（gcloud iam service-accounts keys create は実行しない）。
 gcloud iam service-accounts create demo-reset --project="$PROJECT_ID" --display-name="公開デモのリセット"
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA}" --role=roles/firebaseauth.admin
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA}" --role=roles/datastore.user
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA}" --role=roles/firebaseauth.admin --condition=None
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA}" --role=roles/datastore.user --condition=None
 #    このリポジトリ（から連携の条件を通った実行）だけが、このサービスアカウントとして動けるようにする。
 gcloud iam service-accounts add-iam-policy-binding "$SA" --project="$PROJECT_ID" \
   --role=roles/iam.workloadIdentityUser \
@@ -385,7 +386,11 @@ gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo "$REPO" \
 gh variable set GCP_SERVICE_ACCOUNT --repo "$REPO" --body "$SA"
 ```
 
-設定のあと、Actions → 「公開デモのリセット」→ **Run workflow** で 1 回実行し、成功することを確かめます。
+設定のあと、Actions → 「公開デモのリセット」→ **Run workflow** で 1 回実行し、成功することを確かめます（この手順で設定し、2026-11-21 に成功を確かめています）。
+
+- `--condition=None` は、プロジェクトにすでに条件付きの権限があるときに、条件を付けるかを聞かれて止まらないようにするためのものです。
+- サービスアカウントを作った直後は、権限の付与で「サービスアカウントが存在しない」と出ることがあります。30 秒ほど待ってから、その行を実行し直します。
+- 手元の `gcloud` で行うときは、ほかのプロジェクトの設定を書き換えないよう、このプロジェクト用の構成を作ってから行うと安全です（`gcloud config configurations create reservation-app` → `gcloud auth login` → `gcloud config set project <プロジェクト ID>`）。
 
 この設定で、必ず押さえておく点が 3 つあります（技術的な決定 22）。
 
