@@ -12,7 +12,7 @@
 **公開デモ（Web 版）: https://flutter-reservation-app-cfe3b.web.app/**
 
 - 登録は要りません。ログイン画面の「お客さんとして試す」で、自分専用の匿名アカウント（例: ゲスト-A1B2）が作られます。「スタッフとして試す」は、共用のデモ用スタッフアカウントで入ります。
-- 毎日 0:00（日本時間）ごろに、アカウント・予約・設定が初期状態に戻ります（[毎日のリセット](#毎日のリセットを有効にする)）。訪問者の個人情報は保存しません。
+- 毎日 0:17（日本時間）ごろに、アカウント・予約・設定が初期状態に戻ります（[毎日のリセット](#毎日のリセットを有効にする)）。訪問者の個人情報は保存しません。
 - お客さま向けの説明資料: [仕様の説明資料](https://flutter-reservation-app-cfe3b.web.app/client/reservation-overview.html)・[画面遷移図](https://flutter-reservation-app-cfe3b.web.app/client/screen-flow.html)（[クライアント向けの資料](#クライアント向けの資料)）
 
 ## 2. スクリーンショット
@@ -339,10 +339,11 @@ make staff-role TARGET=production ARGS="grant --email someone@example.com"
 
 ### 毎日のリセットを有効にする
 
-`.github/workflows/reset-demo.yml` が、毎日 15:00 UTC（日本時間 0:00）に `make seed TARGET=production ARGS=--yes` を実行して、公開デモを初期状態に戻します（リセットの中身は下の「[初期データの投入・リセット](#初期データの投入リセット)」）。
+`.github/workflows/reset-demo.yml` が、毎日 15:17 UTC（日本時間 0:17）に `make seed TARGET=production ARGS=--yes` を実行して、公開デモを初期状態に戻します（リセットの中身は下の「[初期データの投入・リセット](#初期データの投入リセット)」）。
 GitHub の画面の Actions → 「公開デモのリセット」→ **Run workflow**（`main` を選ぶ）から、手動でも実行できます。
 
-- 定期実行は UTC で指定します。GitHub の混み具合で、数分から数十分遅れることがあります。
+- 定期実行は UTC で指定します。GitHub の定期実行は、混み具合で数時間遅れることや、まれに実行されないことがあります（2026-11-22 は、0:00 の予定が 5:48 に動きました）。
+  毎時 0 分は世界中の定期実行が集中して遅れやすいので、GitHub の案内に従い、0 分からずらして 0:17 にしています。
 - GitHub Actions から Firebase への認証には、**Workload Identity 連携**を使います。GitHub が実行ごとに発行する ID トークンを、Google Cloud のサービスアカウントの短時間だけ有効な認証情報に替えるので、**鍵ファイルを作らず、シークレットにも何も置きません。**
 - リポジトリの変数（下の手順の 4）を両方登録するまでは、定期実行はジョブを飛ばします（失敗の通知は出ません）。手動の実行は、変数がないときや、`main` 以外のブランチを選んだときに失敗します。
 
