@@ -62,9 +62,9 @@
 
 設計の方針:
 
-- **機能ごとのフォルダと 3 つの層**: `lib/features/` の下に機能（`auth`・`reservation`・`staff_reservation`・`store_settings`・`menu`・`home`）を置き、それぞれを `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（Firestore と Firebase Auth での実装）・`presentation`（画面と Riverpod のプロバイダー）に分けています。機能をまたいで参照してよいのは、他の機能の `domain` だけです（変更前の技術的な決定 24・25）。
-  仕様書では L26 で、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) に合わせた 4 つの層（`data`・`domain`・`application`・`presentation`）に変え、依存の向きに沿っていれば、ほかの機能の `data`・`application` も参照してよいことにしました。作り直し（#71〜#76）が終わったら、この節を書き直します。
-- **テストで差し替えられる境界**: 画面と状態管理は Firebase を直接呼ばず、リポジトリ越しに使います（今はインターフェース越し。L26 で、インターフェースを置かない具体的なクラスに変えます）。現在時刻・乱数・環境の設定も Riverpod で提供し、テストで固定の値に差し替えます（テスト方針 1）。
+- **機能ごとのフォルダと 3 つの層**: `lib/features/` の下に機能（`auth`・`reservation`・`staff_reservation`・`store_settings`・`menu`・`home`）を置き、それぞれを `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（Firestore と Firebase Auth での実装）・`presentation`（画面と Riverpod のプロバイダー）に分けています。機能をまたいで参照してよいのは、他の機能の `domain` だけ、という決まりでした（仕様書 [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の Interview Ledger の L19・L21。L26 で置き換え）。ただし今のコードには、ほかの機能の `presentation` を使っているところがあり、作り直しで直します。
+  仕様書では、Interview Ledger の L26 で、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) に合わせた 4 つの層（`data`・`domain`・`application`・`presentation`）に変え、依存の向きに沿っていれば、ほかの機能の `data`・`application` と、`presentation` の画面の部品（widget）も参照してよいことにしました（技術的な決定 24〜27。ほかの機能のコントローラーと画面の状態は使いません）。作り直し（#71〜#76）が終わったら、この節を書き直します。
+- **テストで差し替えられる境界**: 画面と状態管理は Firebase を直接呼ばず、リポジトリ越しに使います（今はインターフェース越し。仕様書の L26 で、インターフェースを置かない具体的なクラスに変えました）。現在時刻・乱数・環境の設定も Riverpod で提供し、テストで固定の値に差し替えます（テスト方針 1）。
 - **サーバーなしで守る**: Cloud Functions は使いません。書き込みはすべて `runTransaction` で行い、データの正しさはセキュリティルール（`firestore.rules`）で保証します（技術的な決定 2・6・9）。
 - **拡張に備えたデータの形**: データは `stores/{storeId}` の下に置き、予約が占有する時間は担当者ごとに記録します。MVP では店舗も担当者も 1 件ですが、データの形とルールを変えずに増やせます（[今後の拡張](#今後の拡張)）。
 - **文言は 1 か所に**: 画面の文言は日本語だけの ARB ファイル（`lib/l10n/app_ja.arb`）にまとめています（技術的な決定 58）。
@@ -113,7 +113,7 @@
 | 統合テスト | Chrome でアプリを動かし、エミュレータに本物のリポジトリの実装で接続して、予約が一覧に出ること・同じ時間の 2 件目が拒否されること | `make test-integration`（エミュレータと ChromeDriver が要る） |
 
 - 偽物のリポジトリは手書きのクラスで作ります。Stream で値を流し直せるので、リアルタイムの更新と確定の時点での競合を再現できます。
-- 呼ばれ方（どのメソッドを何回呼んだか、呼ばなかったか）そのものを確かめたい単体テストでは、`mocktail` を使ってよいことにしています（今はまだ使っていません。仕様書の [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 2）。
+- 呼ばれ方（どのメソッドを、どの引数で、何回呼んだか、呼ばなかったか）そのものを確かめたい単体テストでは、`mocktail` を使ってよいことにしています。`pubspec.yaml` には、最初に使う作業項目で足します（仕様書の [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 2・技術的な決定 32）。
 - 見た目の画像比較テストと、本物の Firebase プロジェクトに接続するテストは書いていません。
 - CI（`.github/workflows/ci.yml`）は、プルリクエストと `main` へのプッシュのたびに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルド（`check`）、ルールとスクリプトのテスト（`firebase`）、統合テスト（`integration`）を行います。iOS / Android のビルドは含めません。
 - `main` へのプッシュでは、`coverage-badge` のジョブがカバー率を計算し、バッジ用のブランチ（`badges`）の `coverage.json` に書きます。外部のサービスやシークレットは使いません。バッジは shields.io がこのファイルを読んで表示するので、リポジトリが公開されてから表示されます。
