@@ -40,7 +40,7 @@ void showWriteFailed(BuildContext context) {
 /// - それ以外: [showWriteFailed]
 ///
 /// `lib/core/` は機能を参照しない（技術的な決定 24）ので、ログアウトの処理
-/// （`auth` のリポジトリの `signOut`）は呼び出し元の画面から受け取る。
+/// （`auth` のサービスの `signOutAfterSessionExpired`）は呼び出し元の画面から受け取る。
 ///
 /// 枠の競合（要件 31）は、予約の確定の画面が先に受け持つ。ここに届いたときは
 /// 書き込みの失敗として出す。

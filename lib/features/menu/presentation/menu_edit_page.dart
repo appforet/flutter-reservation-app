@@ -7,7 +7,7 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/data/auth_repository.dart';
+import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -168,7 +168,7 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
               context,
               ref,
               error,
-              signOut: ref.read(authRepositoryProvider).signOut,
+              signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
             ),
           );
         case AsyncData():

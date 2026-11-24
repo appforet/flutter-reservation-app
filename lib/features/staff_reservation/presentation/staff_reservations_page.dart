@@ -10,7 +10,7 @@ import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/data/auth_repository.dart';
+import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
@@ -203,7 +203,7 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
           context,
           ref,
           error,
-          signOut: ref.read(authRepositoryProvider).signOut,
+          signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
         );
       case AsyncLoading() || null:
         break;
