@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/store_settings/data/firestore_store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 
 void main() {

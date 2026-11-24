@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/app.dart';
@@ -13,10 +14,10 @@ import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/url/url_opener.dart';
 import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/member_repository.dart';
-import 'package:reservation_app/features/menu/domain/menu_repository.dart';
+import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 
 import 'fake_auth_repository.dart';
 import 'fake_availability_repository.dart';
@@ -32,6 +33,33 @@ import 'sequence_random.dart';
 /// テストの既定の現在時刻。日本時間 2026-11-12（木）9:00
 /// （デザイン案の日時選択と同じ日。表は 13 日（金）〜19 日（木）、16 日（月）は定休日）。
 final defaultTestNow = DateTime.utc(2026, 11, 12);
+
+/// すべてのリポジトリを偽物に差し替える上書き（テスト方針 1）。
+///
+/// 渡さなかったリポジトリも、空の偽物に差し替える。リポジトリのプロバイダーは
+/// 自分で Firebase の実装を作るので、差し替え忘れがあると、初期化していない
+/// Firebase に触れて失敗する。[ProviderContainer] を自分で作るテストも、これを使う。
+List<Override> fakeRepositoryOverrides({
+  FakeAuthRepository? auth,
+  FakeMemberRepository? members,
+  FakeMenuRepository? menus,
+  FakeStoreSettingsRepository? storeSettings,
+  FakeAvailabilityRepository? availability,
+  FakeReservationRepository? reservations,
+}) => [
+  authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
+  memberRepositoryProvider.overrideWithValue(members ?? FakeMemberRepository()),
+  menuRepositoryProvider.overrideWithValue(menus ?? FakeMenuRepository()),
+  storeSettingsRepositoryProvider.overrideWithValue(
+    storeSettings ?? FakeStoreSettingsRepository(),
+  ),
+  availabilityRepositoryProvider.overrideWithValue(
+    availability ?? FakeAvailabilityRepository(),
+  ),
+  reservationRepositoryProvider.overrideWithValue(
+    reservations ?? FakeReservationRepository(),
+  ),
+];
 
 /// 偽物のリポジトリでアプリ全体を動かすテストの土台。
 class AppHarness {
@@ -108,16 +136,14 @@ class AppHarness {
     final logger = RecordingLogger();
     final container = ProviderContainer.test(
       overrides: [
-        authRepositoryProvider.overrideWithValue(authRepository),
-        memberRepositoryProvider.overrideWithValue(memberRepository),
-        menuRepositoryProvider.overrideWithValue(menuRepository),
-        storeSettingsRepositoryProvider.overrideWithValue(
-          storeSettingsRepository,
+        ...fakeRepositoryOverrides(
+          auth: authRepository,
+          members: memberRepository,
+          menus: menuRepository,
+          storeSettings: storeSettingsRepository,
+          availability: availabilityRepository,
+          reservations: reservationRepository,
         ),
-        availabilityRepositoryProvider.overrideWithValue(
-          availabilityRepository,
-        ),
-        reservationRepositoryProvider.overrideWithValue(reservationRepository),
         clockProvider.overrideWithValue(clock),
         urlOpenerProvider.overrideWithValue(urlOpener),
         appEnvironmentProvider.overrideWithValue(

@@ -8,19 +8,17 @@ import 'package:reservation_app/features/auth/data/firebase_auth_repository.dart
 import 'package:reservation_app/features/auth/data/firestore_member_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/member_repository.dart';
-import 'package:reservation_app/features/menu/data/firestore_menu_repository.dart';
-import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 import 'package:reservation_app/features/reservation/data/firestore_availability_repository.dart';
 import 'package:reservation_app/features/reservation/data/firestore_reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
-import 'package:reservation_app/features/store_settings/data/firestore_store_settings_repository.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 
 /// アプリの ProviderContainer を作る。
 ///
 /// リポジトリのインターフェース（domain）に、Firebase の実装（data）をつなぐ。
 /// 実装は初めて使われるときに作られるので、[startFirebase] より後になる。
+/// メニューと店舗設定のリポジトリは、プロバイダーが自分で Firebase の実装を
+/// 作るので、ここでは差し替えない（技術的な決定 24・25）。
 /// `main.dart` と統合テスト（`integration_test/`）の両方がこれを使い、
 /// 同じつなぎ方でアプリを動かす。
 ProviderContainer createAppContainer() => ProviderContainer(
@@ -33,18 +31,6 @@ ProviderContainer createAppContainer() => ProviderContainer(
     ),
     memberRepositoryProvider.overrideWith(
       (ref) => FirestoreMemberRepository(firestore: FirebaseFirestore.instance),
-    ),
-    menuRepositoryProvider.overrideWith(
-      (ref) => FirestoreMenuRepository(
-        firestore: FirebaseFirestore.instance,
-        logger: ref.watch(appLoggerProvider),
-      ),
-    ),
-    storeSettingsRepositoryProvider.overrideWith(
-      (ref) => FirestoreStoreSettingsRepository(
-        firestore: FirebaseFirestore.instance,
-        logger: ref.watch(appLoggerProvider),
-      ),
     ),
     availabilityRepositoryProvider.overrideWith(
       (ref) => FirestoreAvailabilityRepository(

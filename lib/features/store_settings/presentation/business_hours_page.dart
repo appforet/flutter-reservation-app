@@ -9,6 +9,7 @@ import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
 import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
@@ -59,7 +60,7 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
   void initState() {
     super.initState();
     // 届いた値の反映は、描画（build）ではなく、届いたときに行う。
-    ref.listenManual(editingBusinessHoursProvider, (_, next) {
+    ref.listenManual(businessHoursProvider, (_, next) {
       if (next case AsyncData(:final value)) _receive(value);
     }, fireImmediately: true);
   }
@@ -106,7 +107,7 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       }
     });
 
-    final hours = ref.watch(editingBusinessHoursProvider);
+    final hours = ref.watch(businessHoursProvider);
     // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
     final draft = AsyncSection.showsData(hours) ? _draft : null;
     return Scaffold(
@@ -116,7 +117,7 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       ),
       body: AsyncSection(
         value: hours,
-        onRetry: () => ref.invalidate(editingBusinessHoursProvider),
+        onRetry: () => ref.invalidate(businessHoursProvider),
         data: (_) {
           if (draft == null) return const LoadingSection();
           return ListView(

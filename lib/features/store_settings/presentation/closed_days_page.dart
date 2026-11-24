@@ -10,6 +10,7 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
 import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -78,9 +79,11 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final busy = ref.watch(closedDaysEditorProvider).isLoading;
-    // 開いたまま日付が変わったら、「今日」を求め直す（過ぎた日を一覧に残さない）。
+    // 一覧に出すのは、今日以降の休業日。開いたまま日付が変わったら、「今日」を
+    // 求め直す（過ぎた日を一覧に残さない）。
+    final today = ref.watch(closedDaysTodayProvider);
     callOnDayChange(
-      today: ref.watch(closedDaysTodayProvider),
+      today: today,
       now: ref.read(clockProvider).now(),
       onDayChange: () => ref.invalidate(closedDaysTodayProvider),
     );
@@ -125,8 +128,8 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
           ),
           Expanded(
             child: AsyncSection(
-              value: ref.watch(upcomingClosedDatesProvider),
-              onRetry: () => ref.invalidate(upcomingClosedDatesProvider),
+              value: ref.watch(upcomingClosedDatesProvider(today)),
+              onRetry: () => ref.invalidate(upcomingClosedDatesProvider(today)),
               data: (dates) => ListView(
                 key: ClosedDaysKeys.list,
                 // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を空ける。

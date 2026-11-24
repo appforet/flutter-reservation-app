@@ -3,32 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
-import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 import '../../../support/app_harness.dart';
-import '../../../support/fake_auth_repository.dart';
-import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_menu_repository.dart';
-import '../../../support/fake_store_settings_repository.dart';
 import '../../../support/fixed_clock.dart';
 
 void main() {
   testWidgets('指定した日を含む週を開ける（確定の時点で埋まっていたときに使う）', (tester) async {
     final container = ProviderContainer.test(
       overrides: [
-        authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-        storeSettingsRepositoryProvider.overrideWithValue(
-          FakeStoreSettingsRepository(),
-        ),
-        availabilityRepositoryProvider.overrideWithValue(
-          FakeAvailabilityRepository(),
-        ),
+        ...fakeRepositoryOverrides(),
         clockProvider.overrideWithValue(FixedClock(defaultTestNow)),
       ],
     );

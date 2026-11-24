@@ -4,25 +4,16 @@ import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/occupied_slot.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/staff_member.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'availability_providers.g.dart';
-
-/// 公開中のメニュー（追加した順）。非公開のメニューはお客さんに出さない（要件 55）。
-@Riverpod(retry: noRetry)
-Stream<List<Menu>> publishedMenus(Ref ref) => ref
-    .watch(menuRepositoryProvider)
-    .watchAllMenus(storeId: ref.watch(storeIdProvider))
-    .map(publishedMenusOf);
 
 /// 予約できる期間（翌日〜今日の 30 日後）。
 ///
@@ -32,22 +23,6 @@ Stream<List<Menu>> publishedMenus(Ref ref) => ref
 @riverpod
 BookingPeriod bookingPeriod(Ref ref) =>
     BookingPeriod.at(ref.watch(clockProvider).now());
-
-/// 営業時間。
-@Riverpod(retry: noRetry)
-Stream<BusinessHours> businessHours(Ref ref) => ref
-    .watch(storeSettingsRepositoryProvider)
-    .watchBusinessHours(storeId: ref.watch(storeIdProvider));
-
-/// [period] の休業日。
-@Riverpod(retry: noRetry)
-Stream<Set<JstDate>> closedDates(Ref ref, BookingPeriod period) => ref
-    .watch(storeSettingsRepositoryProvider)
-    .watchClosedDates(
-      storeId: ref.watch(storeIdProvider),
-      from: period.first,
-      to: period.last,
-    );
 
 /// 予約を受け付ける担当者（MVP の 1 人）。
 @Riverpod(retry: noRetry)

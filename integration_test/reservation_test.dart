@@ -28,7 +28,7 @@ import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
-import 'package:reservation_app/features/menu/domain/menu_repository.dart';
+import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
