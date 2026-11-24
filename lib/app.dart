@@ -4,7 +4,7 @@ import 'package:reservation_app/core/layout/mobile_width_frame.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
-import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/demo_staff_notice.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 書き込みの結果の、画面下部の表示の Key（文言の変更で壊れないもの）。
@@ -36,23 +35,28 @@ void showWriteFailed(BuildContext context) {
 
 /// 書き込みの失敗 [error] を、種類ごとの画面の動きにする（技術的な決定 52）。
 ///
-/// - 認証の失効: ログアウトして、ログイン画面に戻す（要件 63。移動は行き先の振り分けに任せる）
+/// - 認証の失効: [signOut] でログアウトして、ログイン画面に戻す（要件 63。移動は
+///   行き先の振り分けに任せる）
 /// - それ以外: [showWriteFailed]
+///
+/// `lib/core/` は機能を参照しない（技術的な決定 24）ので、ログアウトの処理
+/// （`auth` のサービスの `signOutAfterSessionExpired`）は呼び出し元の画面から受け取る。
 ///
 /// 枠の競合（要件 31）は、予約の確定の画面が先に受け持つ。ここに届いたときは
 /// 書き込みの失敗として出す。
 Future<void> handleWriteFailure(
   BuildContext context,
   WidgetRef ref,
-  Object error,
-) async {
+  Object error, {
+  required Future<void> Function() signOut,
+}) async {
   if (error is! WriteSessionExpiredException) {
     showWriteFailed(context);
     return;
   }
   final logger = ref.read(appLoggerProvider);
   try {
-    await ref.read(authRepositoryProvider).signOut();
+    await signOut();
   } on Object catch (signOutError, stackTrace) {
     logger.error(
       '認証の失効のあと、ログアウトできませんでした',

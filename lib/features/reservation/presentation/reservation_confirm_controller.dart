@@ -6,7 +6,7 @@ import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';

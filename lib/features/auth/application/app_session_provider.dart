@@ -1,10 +1,10 @@
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/store/store_id.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
+import 'package:reservation_app/features/auth/data/member_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/auth/domain/member_repository.dart';
 import 'package:reservation_app/features/auth/domain/user_role.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 

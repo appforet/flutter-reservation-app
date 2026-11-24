@@ -8,6 +8,7 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
@@ -99,7 +100,14 @@ class _BusinessHoursPageState extends ConsumerState<BusinessHoursPage> {
       if (previous?.isLoading != true || next.isLoading) return;
       switch (next) {
         case AsyncError(:final error):
-          unawaited(handleWriteFailure(context, ref, error));
+          unawaited(
+            handleWriteFailure(
+              context,
+              ref,
+              error,
+              signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+            ),
+          );
         case AsyncData(value: true):
           showWriteSucceeded(context, l10n.saved);
         case AsyncData() || AsyncLoading():

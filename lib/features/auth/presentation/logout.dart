@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
-import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// ログアウトする。右上のメニューと、役割の読み込みに失敗した画面から使う。

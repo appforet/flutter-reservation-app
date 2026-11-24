@@ -1,6 +1,6 @@
 import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'signup_controller.g.dart';

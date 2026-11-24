@@ -1,13 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/environment/firebase_emulator_settings.dart';
 import 'package:reservation_app/core/firebase/firebase_initializer.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
-import 'package:reservation_app/features/auth/data/firebase_auth_repository.dart';
-import 'package:reservation_app/features/auth/data/firestore_member_repository.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
-import 'package:reservation_app/features/auth/domain/member_repository.dart';
 import 'package:reservation_app/features/reservation/data/firestore_availability_repository.dart';
 import 'package:reservation_app/features/reservation/data/firestore_reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
@@ -17,21 +12,12 @@ import 'package:reservation_app/features/reservation/domain/reservation_reposito
 ///
 /// リポジトリのインターフェース（domain）に、Firebase の実装（data）をつなぐ。
 /// 実装は初めて使われるときに作られるので、[startFirebase] より後になる。
-/// メニューと店舗設定のリポジトリは、プロバイダーが自分で Firebase の実装を
-/// 作るので、ここでは差し替えない（技術的な決定 24・25）。
+/// 認証・メンバー・メニュー・店舗設定のリポジトリは、プロバイダーが自分で
+/// Firebase の実装を作るので、ここでは差し替えない（技術的な決定 24・25）。
 /// `main.dart` と統合テスト（`integration_test/`）の両方がこれを使い、
 /// 同じつなぎ方でアプリを動かす。
 ProviderContainer createAppContainer() => ProviderContainer(
   overrides: [
-    authRepositoryProvider.overrideWith(
-      (ref) => FirebaseAuthRepository(
-        auth: FirebaseAuth.instance,
-        logger: ref.watch(appLoggerProvider),
-      ),
-    ),
-    memberRepositoryProvider.overrideWith(
-      (ref) => FirestoreMemberRepository(firestore: FirebaseFirestore.instance),
-    ),
     availabilityRepositoryProvider.overrideWith(
       (ref) => FirestoreAvailabilityRepository(
         firestore: FirebaseFirestore.instance,

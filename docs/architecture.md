@@ -19,7 +19,7 @@
 
 構成図は、アプリが動いているときの構成と、作って本番に届けるまでの構成の 2 枚に分けています。
 
-> 仕様書（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）では、Interview Ledger の L26 で、機能のフォルダの層を 4 つ（`presentation`・`application`・`data`・`domain`）に変えました（技術的な決定 24〜27）。いまは作り直しの途中で、メニュー（`menu`）と店舗の設定（`store_settings`）が 4 つの層になっています。ほかの機能（`auth`・`reservation`。`home` と `staff_reservation` は、ほかの機能のものを読む）は、リポジトリのインターフェースを `domain` に、Firebase の実装を `data` に置く、前の 3 つの層（`domain`・`data`・`presentation`）のままです。
+> 仕様書（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）では、Interview Ledger の L26 で、機能のフォルダの層を 4 つ（`presentation`・`application`・`data`・`domain`）に変えました（技術的な決定 24〜27）。いまは作り直しの途中で、ログイン（`auth`）・メニュー（`menu`）・店舗の設定（`store_settings`）が 4 つの層になっています。ほかの機能（`reservation`。`home` と `staff_reservation` は、ほかの機能のものを読む）は、リポジトリのインターフェースを `domain` に、Firebase の実装を `data` に置く、前の 3 つの層（`domain`・`data`・`presentation`）のままです。
 >
 > 下の図の「画面・状態管理・サービス・リポジトリ」は、処理の役割の分け方です。フォルダの層と 1 対 1 ではありません（画面と状態管理は、どちらも `presentation` にあります）。
 
@@ -57,6 +57,8 @@ flowchart LR
 
     UI -- "書く: 操作" --> State
     State -- "書く" --> Repo
+    UI -- "書く: 認証の失効のあとのログアウト" --> Service
+    Service -- "書く" --> Repo
     Repo -- "書く: 1 回のトランザクション" --> Rules
     Rules -- "判定して、許したときだけ書く" --> Data
 
@@ -66,25 +68,25 @@ flowchart LR
     Service -. "読む: 組み合わせた結果<br/>（例: 設定の変更にかかる予約の件数）" .-> State
     State -. "読む: 表示する値" .-> UI
 
-    Repo -- "ログイン・ログイン状態" --> Auth
+    Repo -- "ログイン・ログアウト・ログイン状態" --> Auth
 ```
 
 - Firestore とのやり取りは、実線が書くとき、点線が読むときの流れです。読むときも、読める範囲はセキュリティルールが判定します（[データモデル](#3-データモデル)の「誰が読める」）。
 - 画面・状態管理・サービスは Firebase を直接呼ばず、リポジトリ越しに使います。テストでは、リポジトリを偽物に差し替えます（テスト方針 1、Interview Ledger の L26）。
-- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）です。4 つの層になった機能では、状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。
+- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証とメンバーのリポジトリを組み合わせて読むログイン状態と役割（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。4 つの層になった機能では、状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。
 - 書き込みは、オフラインのときに保留されて後から送られないよう、すべてトランザクションで行います（技術的な決定 9）。
 - スマホ版はストアに出さず、開発者がシミュレータで動かすだけです（技術的な決定 35）。
 
-アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分けています。4 つの層になった機能（`menu`・`store_settings`）は、その中を次の 4 つに分けています（技術的な決定 25、Interview Ledger の L26）。上の層から下の層だけを参照します（ほかの機能のものも、この向きなら参照します）。
+アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分けています。4 つの層になった機能（`auth`・`menu`・`store_settings`）は、その中を次の 4 つに分けています（技術的な決定 25、Interview Ledger の L26）。上の層から下の層だけを参照します（ほかの機能のものも、この向きなら参照します）。
 
 | 層 | 置くもの | 図の役割 |
 | --- | --- | --- |
 | `presentation` | 画面と、画面の状態を持つコントローラー | 画面・状態管理 |
-| `application` | 複数のリポジトリを組み合わせるサービス（`Ref` を受け取るクラス） | サービス |
-| `data` | リポジトリ（Firestore を読み書きする具体的なクラス）と、そのプロバイダー、そのリポジトリ 1 つから読むだけのプロバイダー（例: 公開中のメニュー、営業時間、休業日）。インターフェースは作らず、テストの偽物はこのクラスを `implements` する | リポジトリ |
+| `application` | 複数のリポジトリを組み合わせるサービス（`Ref` を受け取るクラス）と、組み合わせて読むプロバイダー（例: ログイン状態と役割） | サービス |
+| `data` | リポジトリ（Firestore・Firebase Auth を読み書きする具体的なクラス）と、そのプロバイダー、そのリポジトリ 1 つから読むだけのプロバイダー（例: 公開中のメニュー、営業時間、休業日）。インターフェースは作らず、テストの偽物はこのクラスを `implements` する | リポジトリ |
 | `domain` | データの型と、純粋なロジック | － |
 
-ほかの機能（`auth`・`reservation`）は、まだ `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（リポジトリの実装）・`presentation`（画面と状態管理）の 3 つです（Interview Ledger の L19・L21）。
+ほかの機能（`reservation`）は、まだ `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（リポジトリの実装）・`presentation`（画面と状態管理）の 3 つです（Interview Ledger の L19・L21）。
 
 | 機能 | 担当する画面 | 主なファイルの場所 |
 | --- | --- | --- |
@@ -232,7 +234,7 @@ erDiagram
 | --- | --- |
 | ログイン済みの人（1 件ずつの読み取りだけ） | アプリからは書けない |
 
-#### メンバー `stores/{storeId}/members/{uid}`（アプリでの実装: [firestore_member_repository.dart](../lib/features/auth/data/firestore_member_repository.dart)。読むだけ）
+#### メンバー `stores/{storeId}/members/{uid}`（アプリでの実装: [member_repository.dart](../lib/features/auth/data/member_repository.dart)。読むだけ）
 
 ID はアカウント（Firebase Auth）の ID です。ドキュメントがあり `role` が `staff` のときにスタッフとして扱い、それ以外（ドキュメントがないときを含む）はお客さんとして扱います（技術的な決定 10）。アプリは、サーバーから読んだ結果だけで役割を決めます（オフラインのときに端末のキャッシュから流れる結果は使いません）。
 
@@ -495,7 +497,7 @@ sequenceDiagram
 - ログインしていない人が URL を直接開いたときはログイン画面に移し、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
 
-関係するコード: [login_controller.dart](../lib/features/auth/presentation/login_controller.dart)（お試しのログイン）・[firebase_auth_repository.dart](../lib/features/auth/data/firebase_auth_repository.dart)（ログインとお名前の保存）・[app_session_provider.dart](../lib/features/auth/presentation/app_session_provider.dart)（ログイン状態と役割）・[firestore_member_repository.dart](../lib/features/auth/data/firestore_member_repository.dart)（メンバーの読み込み）・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[app_router.dart](../lib/core/routing/app_router.dart)（振り分け）
+関係するコード: [login_controller.dart](../lib/features/auth/presentation/login_controller.dart)（お試しのログイン）・[auth_repository.dart](../lib/features/auth/data/auth_repository.dart)（ログインとお名前の保存）・[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)（ログイン状態と役割）・[member_repository.dart](../lib/features/auth/data/member_repository.dart)（メンバーの読み込み）・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[app_router.dart](../lib/core/routing/app_router.dart)（振り分け）
 
 ### 毎日のリセット
 

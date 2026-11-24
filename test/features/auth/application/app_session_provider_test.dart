@@ -4,13 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/auth/domain/member_repository.dart';
 import 'package:reservation_app/features/auth/domain/user_role.dart';
-import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
 
+import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_member_repository.dart';
 import '../../../support/recording_logger.dart';
@@ -24,8 +23,7 @@ const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 ) {
   final container = ProviderContainer.test(
     overrides: [
-      authRepositoryProvider.overrideWithValue(auth),
-      memberRepositoryProvider.overrideWithValue(members),
+      ...fakeRepositoryOverrides(auth: auth, members: members),
       appLoggerProvider.overrideWithValue(RecordingLogger()),
     ],
   );
