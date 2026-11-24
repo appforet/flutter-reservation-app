@@ -62,8 +62,9 @@ class SettingsImpactService {
     readRange,
     required StoreSchedule Function(StoreSchedule current) applyChange,
   }) async {
-    // 読む間に、呼んだ画面が閉じて provider が破棄されることがあるので、await より前に
-    // 使うものをすべて取り出しておく。
+    // このサービスのプロバイダーは自動で破棄されるので、コントローラーが `ref.read`
+    // したあと、すぐに破棄される（画面が開いていても）。await のあとに [ref] を
+    // 使わないよう、使うものは await より前にすべて取り出しておく。
     final settingsRepository = ref.read(storeSettingsRepositoryProvider);
     final reservationRepository = ref.read(reservationRepositoryProvider);
     final storeId = ref.read(storeIdProvider);

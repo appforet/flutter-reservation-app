@@ -24,6 +24,9 @@ typedef HomeHours = ({BusinessHours hours, List<JstDate> closedDays});
 ///
 /// 2 つを 1 つの部分として、まとめて読み込み中・失敗にする（#33 要件 15）。
 /// どちらかが更新されると、表示も変わる（#33 要件 13）。
+///
+/// 休業日は範囲ごとに別の購読になるので、開いたまま 0 時をまたいで範囲が変わった
+/// ときは、新しい範囲の休業日が届くまで、いったん読み込み中になる。
 @riverpod
 AsyncValue<HomeHours> homeHours(Ref ref) {
   final range = ref.watch(homeClosedDaysRangeProvider);

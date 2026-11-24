@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/clock/clock.dart';
@@ -33,7 +35,12 @@ void main() {
   late FakeStoreSettingsRepository storeSettings;
   late FakeReservationRepository reservations;
   late RecordingLogger logger;
-  late SettingsImpactService service;
+  late ProviderContainer container;
+
+  // コントローラーと同じく、購読せずに読んで、すぐ呼ぶ（プロバイダーが破棄された
+  // あとに Ref を使っていれば、失敗する）。
+  SettingsImpactService service() =>
+      container.read(settingsImpactServiceProvider);
 
   setUp(() {
     storeSettings = FakeStoreSettingsRepository();
@@ -45,7 +52,7 @@ void main() {
       ],
     );
     logger = RecordingLogger();
-    final container = ProviderContainer.test(
+    container = ProviderContainer.test(
       overrides: [
         ...fakeRepositoryOverrides(
           storeSettings: storeSettings,
@@ -55,13 +62,6 @@ void main() {
         appLoggerProvider.overrideWithValue(logger),
       ],
     );
-    // 自動で破棄されないよう、テストの間は購読しておく。
-    final subscription = container.listen(
-      settingsImpactServiceProvider,
-      (_, _) {},
-    );
-    addTearDown(subscription.close);
-    service = subscription.read();
   });
 
   test('営業時間の変更で、新しく定休日になる曜日の予約を数える', () async {
@@ -70,7 +70,7 @@ void main() {
       DayHours.defaultClosed,
     );
 
-    expect(await service.countAffectedByBusinessHours(hours), 2);
+    expect(await service().countAffectedByBusinessHours(hours), 2);
     // 終了時刻が今より後の予約を読む。
     expect(reservations.fetchBookedRanges, [
       (after: defaultTestNow, before: null),
@@ -78,7 +78,7 @@ void main() {
   });
 
   test('休業日の追加で、その日の予約を数える（その日と翌日に終わる予約を読む）', () async {
-    expect(await service.countAffectedByClosedDate(_nov14), 1);
+    expect(await service().countAffectedByClosedDate(_nov14), 1);
     expect(reservations.fetchBookedRanges, [
       (
         after: _nov14.at(const JstTime(0, 0)),
@@ -90,14 +90,26 @@ void main() {
   test('すでに休業日の日を足しても、新しくかかる予約はない', () async {
     storeSettings.closed.emit({_nov13});
 
-    expect(await service.countAffectedByClosedDate(_nov13), 0);
+    expect(await service().countAffectedByClosedDate(_nov13), 0);
+  });
+
+  test('読んでいる間にサービスのプロバイダーが破棄されても、数え終えられる', () async {
+    final gate = Completer<void>();
+    reservations.fetchBookedGate = gate;
+
+    final count = service().countAffectedByClosedDate(_nov13);
+    // 購読していないので、次の回でサービスのプロバイダーが破棄される。
+    await Future<void>.delayed(Duration.zero);
+    gate.complete();
+
+    expect(await count, 2);
   });
 
   test('予約を読めなかったら、記録して書き込みの失敗を投げる', () async {
     reservations.nextFetchBookedError = const WriteNetworkException();
 
     await expectLater(
-      service.countAffectedByClosedDate(_nov13),
+      service().countAffectedByClosedDate(_nov13),
       throwsA(isA<WriteNetworkException>()),
     );
     expect(logger.errors, ['設定の変更にかかる予約を数えられませんでした']);

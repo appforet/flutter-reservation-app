@@ -80,7 +80,9 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
     final l10n = AppLocalizations.of(context);
     final busy = ref.watch(closedDaysEditorProvider).isLoading;
     // 一覧に出すのは、今日以降の休業日。開いたまま日付が変わったら、「今日」を
-    // 求め直す（過ぎた日を一覧に残さない）。
+    // 求め直す（過ぎた日を一覧に残さない）。今日ごとに別の購読になるので、0 時を
+    // またいだときは、新しい今日からの一覧が届くまで、いったん読み込み中の表示に
+    // なる（前日を含む古い一覧は出し続けない）。
     final today = ref.watch(closedDaysTodayProvider);
     callOnDayChange(
       today: today,
