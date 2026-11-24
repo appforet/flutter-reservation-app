@@ -55,7 +55,13 @@ void main() {
         appLoggerProvider.overrideWithValue(logger),
       ],
     );
-    service = container.read(settingsImpactServiceProvider);
+    // 自動で破棄されないよう、テストの間は購読しておく。
+    final subscription = container.listen(
+      settingsImpactServiceProvider,
+      (_, _) {},
+    );
+    addTearDown(subscription.close);
+    service = subscription.read();
   });
 
   test('営業時間の変更で、新しく定休日になる曜日の予約を数える', () async {
