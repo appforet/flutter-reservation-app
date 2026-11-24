@@ -17,7 +17,133 @@
 
 ## 2. 全体の構成とデータの流れ
 
-未作成。作業項目 #30（全体の構成図・毎日のリセットのシーケンス図・仕上げ）で書く。
+構成図は、アプリが動いているときの構成と、作って本番に届けるまでの構成の 2 枚に分けています。
+
+### 動いているときの構成
+
+この図で分かること: 使う人の操作が、アプリの 3 つの層を通って Firebase に届くこと。読むときはリアルタイムの更新が画面まで流れ、書くときはトランザクションをセキュリティルールが判定すること。
+
+```mermaid
+flowchart LR
+    subgraph People["使う人"]
+        Browser["ブラウザ（Web 版）"]
+        Phone["スマホ（iOS・Android）"]
+    end
+
+    subgraph App["Flutter アプリ（Web・iOS・Android で同じコード）"]
+        direction TB
+        UI["画面"]
+        State["状態管理"]
+        Repo["リポジトリ"]
+    end
+
+    subgraph Firebase["Firebase（無料プランのまま）"]
+        Hosting["Hosting<br/>Web 版とクライアント向けの資料を配信する"]
+        Auth["Auth<br/>メールアドレスとパスワード・匿名"]
+        subgraph Firestore["Firestore"]
+            Rules["セキュリティルール"]
+            Data["データ<br/>stores/demo-store の下"]
+        end
+        NoFunctions["※ Cloud Functions は使わない。<br/>二重予約などの正しさは、トランザクションと<br/>セキュリティルールで守る"]
+    end
+
+    Browser -- "Web 版を読み込む" --> Hosting
+    Browser --> UI
+    Phone --> UI
+
+    UI -- "書く: 操作" --> State
+    State -- "書く" --> Repo
+    Repo -- "書く: 1 回のトランザクション" --> Rules
+    Rules -- "判定して、許したときだけ書く" --> Data
+
+    Data -. "読む: リアルタイムの更新" .-> Repo
+    Repo -. "読む" .-> State
+    State -. "読む: 表示する値" .-> UI
+
+    Repo -- "ログイン・ログイン状態" --> Auth
+```
+
+- 実線が書くとき、点線が読むときの流れです。読むときも、読める範囲はセキュリティルールが判定します（[データモデル](#3-データモデル)の「誰が読める」）。
+- 画面と状態管理は Firebase を直接呼ばず、リポジトリのインターフェース越しに使います。テストでは、リポジトリを偽物に差し替えます（技術的な決定 25）。
+- 書き込みは、オフラインのときに保留されて後から送られないよう、すべてトランザクションで行います（技術的な決定 9）。
+- スマホ版はストアに出さず、開発者がシミュレータで動かすだけです（技術的な決定 35）。
+
+アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、それぞれの中を `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（リポジトリの実装）・`presentation`（画面と状態管理）の 3 つに分けています（技術的な決定 24・25）。
+
+| 機能 | 担当する画面 | 主なファイルの場所 |
+| --- | --- | --- |
+| ログイン（`auth`） | ログイン（`/login`）・新規登録（`/signup`）。ログイン状態と役割（お客さんかスタッフか）を決める | [lib/features/auth/](../lib/features/auth/) |
+| ホーム（`home`） | お客さんのホーム（`/home`）。自分の `data` は持たず、メニュー・営業時間・休業日は、ほかの機能のものを読む | [lib/features/home/](../lib/features/home/) |
+| 予約（`reservation`） | メニュー選択・日時選択・内容の確認・完了（`/reserve` の下）、お客さんの予約一覧（`/reservations`） | [lib/features/reservation/](../lib/features/reservation/) |
+| スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`）。自分の `data` は持たず、予約の読み込みとキャンセルは、予約の機能のリポジトリを使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
+| 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）・営業時間（`/staff/settings/hours`）・休業日（`/staff/settings/closed-days`） | [lib/features/store_settings/](../lib/features/store_settings/) |
+| メニュー（`menu`） | スタッフのメニュー一覧・追加・編集（`/staff/settings/menus` の下） | [lib/features/menu/](../lib/features/menu/) |
+
+- 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。
+- ホームは、お客さんの最初の画面として #33 で足した機能です（技術的な決定 24 の 5 つのあとに足したもの）。
+
+使っている主なパッケージ:
+
+- 状態管理: Riverpod（コード生成）。技術的な決定 26
+- 画面の移動と、役割による振り分け: go_router。技術的な決定 28
+- データの型: freezed。技術的な決定 27
+
+### 作って届けるまでの構成
+
+この図で分かること: コードは PR と CI を通って `main` に入り、本番への反映は開発者が手元から手動で行うこと。毎日のリセットだけは、GitHub Actions の定期実行が鍵ファイルなしで本番に接続して行うこと。
+
+```mermaid
+flowchart LR
+    subgraph Local["開発者の手元"]
+        Code["コード"]
+        Emulator["エミュレータ<br/>Auth・Firestore"]
+        DevScripts["開発者用スクリプト<br/>初期データの投入・リセット<br/>スタッフの役割の付与・解除"]
+        Deploy["手動の firebase deploy<br/>Web 版／ルールとインデックス"]
+    end
+
+    subgraph GitHub["GitHub"]
+        PR["プルリクエスト"]
+        CI["CI のジョブ<br/>check: 静的解析・テスト・Web 版のビルド<br/>firebase: ルールとスクリプトのテスト<br/>integration: 統合テスト"]
+        Main["main"]
+        Badge["coverage-badge<br/>カバー率のバッジを書く"]
+        subgraph Actions["GitHub Actions の定期実行（毎日 0:17・1:47 日本時間）"]
+            ResetScript["リセットのスクリプト<br/>（初期データの投入・リセットと同じもの）"]
+        end
+        NoAutoDeploy["※ CI から自動ではデプロイしない"]
+    end
+
+    GoogleCloud["Google Cloud<br/>Workload Identity 連携"]
+
+    subgraph Production["Firebase（本番）"]
+        Hosting["Hosting"]
+        Rules["セキュリティルール・インデックス"]
+        Auth["Auth"]
+        Firestore["Firestore"]
+    end
+
+    Code -- "動かして確かめる" --> Emulator
+    DevScripts -- "ふだんはエミュレータに" --> Emulator
+    Code -- "プッシュ" --> PR
+    PR --> CI
+    CI -- "通ったらスカッシュマージ" --> Main
+    Main -- "プッシュのとき" --> Badge
+    Main -- "マージのあと、手元で" --> Deploy
+    Deploy -- "Web 版" --> Hosting
+    Deploy -- "ルールとインデックス" --> Rules
+
+    Actions -- "鍵ファイルなしで認証する" --> GoogleCloud
+    ResetScript -- "アカウントを作り直す・消す" --> Auth
+    ResetScript -- "店舗のデータを初期状態に戻す" --> Firestore
+    DevScripts -. "本番を指定したときだけ" .-> Auth
+    DevScripts -. "本番を指定したときだけ" .-> Firestore
+```
+
+- 本番への反映（Web 版と、ルール・インデックス）は、開発者が手元で手動で行います（技術的な決定 36）。手順は README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う) にあります。
+- CI の `firebase`・`integration` のジョブは、ジョブの中でエミュレータを起動して確かめます。本物の Firebase には接続しません。
+- 開発者用スクリプトは、ふだんはエミュレータに向けて実行します。本番を指定したときは、鍵ファイルではなく、開発者の Google アカウントの認証情報で接続します（技術的な決定 14・20）。
+- 毎日のリセットは、Workload Identity 連携で、GitHub の ID トークンを短時間だけ有効な認証情報に替えて接続します（技術的な決定 22）。順番は、下の[毎日のリセット](#毎日のリセット)のシーケンス図にあります。
+
+関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）
 
 ## 3. データモデル
 
@@ -74,8 +200,8 @@ erDiagram
 
 ### コレクションごとの項目と、誰が読める・書けるか
 
-- 型は Firestore の型で書きます。型の出どころは、技術的な決定 47〜49 と、初期データを書く開発者用スクリプト（[tool/firebase/src/](../tool/firebase/src/)）です。どちらからも決まらない項目は「未定（#N で決まる）」と書いています。
-- 「誰が読める」「誰が書ける」は、[firestore.rules](../firestore.rules) にあるルールだけを書いています。ルールがまだないところは「未実装（#N で追加）」と書いています。ルールがないパスは、アプリからは読むことも書くこともできません。
+- 型は Firestore の型で書きます。型の出どころは、技術的な決定 47〜49、[firestore.rules](../firestore.rules) の型の確かめ、初期データを書く開発者用スクリプト（[tool/firebase/src/](../tool/firebase/src/)）です。
+- 「誰が読める」「誰が書ける」は、[firestore.rules](../firestore.rules) にあるルールだけを書いています。ここにないパスは、アプリからは読むことも書くこともできません。
 - 文字数などの入力値の細かい制限は、ここには書きません。[firestore.rules](../firestore.rules) を見てください。
 - 開発者用スクリプト（Admin SDK）は、ルールに関係なくすべてを読み書きします（初期データの投入・リセット・スタッフの役割の付与。技術的な決定 19）。
 
@@ -356,7 +482,46 @@ sequenceDiagram
 
 ### 毎日のリセット
 
-未作成。作業項目 #30（全体の構成図・毎日のリセットのシーケンス図・仕上げ）で書く。
+この図で分かること: 毎日、夜中に GitHub Actions が鍵ファイルなしで本番に接続し、デモ用スタッフアカウントを先に作り直してから、ほかのアカウントと店舗のデータを初期状態に戻すこと（要件 70・71、技術的な決定 19・21・22）。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant GA as GitHub Actions（定期実行）
+    participant GC as Google Cloud（Workload Identity 連携）
+    participant S as リセットのスクリプト
+    participant Auth as Firebase Auth
+    participant FS as Firestore
+
+    Note over GA: 毎日 0:17 と 1:47（日本時間）に起動する。<br/>GitHub の混み具合で、数時間遅れることや、飛ばされることがある
+    GA->>GA: 実行するブランチが main で、連携の設定（リポジトリの変数）があるかを確かめる
+    GA->>GC: GitHub が発行した ID トークンを渡す
+    GC-->>GA: リセット専用のサービスアカウントの、短時間だけ有効な認証情報
+    GA->>S: 本番を初期状態に戻す（確認の入力を省く）
+    S->>S: 認証情報が鍵ファイルでないことを確かめる
+    S->>Auth: デモ用スタッフアカウントを削除する
+    S->>Auth: 初期値のメールアドレスを使う別のアカウントがあれば、削除する
+    S->>Auth: デモ用スタッフアカウントを、同じ ID・初期値で作り直す
+    Note over S,Auth: 作り直しの途中で失敗したら、少し待って削除からやり直す（3 回まで）
+    S->>Auth: アカウントの一覧を読み、デモ用スタッフ以外をすべて削除する（匿名を含む）
+    loop 訪問者の予約とぶつかったら、少し待ってやり直す（3 回まで）
+        loop 消すものが残っていないことを確かめられるまで（5 回まで）
+            S->>FS: 店舗のデータのうち、初期データにないものを消す<br/>（予約・占有の記録・休業日・追加されたメニューや担当者・ほかのメンバー）
+        end
+        S->>FS: 初期データ（店舗・スタッフの役割・営業時間・初期のメニューと担当者）を、1 回の書き込みで上書きする
+        opt 消すものが残っていないことを確かめられたとき
+            S->>FS: サンプル予約 4 件と占有の記録を、まだないことを条件に 1 回で書く
+            FS-->>S: 成功（同じ時間に訪問者の予約があれば、全体が失敗する）
+        end
+    end
+    S-->>GA: 削除したアカウントの数と、サンプル予約の数
+```
+
+- アカウントの作り直しを店舗のデータより先に行うので、途中で失敗しても、スタッフはログインできます。初期データにあるドキュメントは消さずに上書きするので、リセットの間も、スタッフの役割と設定がなくなる時間はありません。
+- リセットの間も、訪問者の書き込みは止めていません。削除を繰り返すのと、サンプル予約を「まだないこと」を条件に書くのは、予約と占有の記録の片方だけが残らないようにするためです。
+- リセットの時点でログイン中だった人は、アプリの次回起動時か、ログインのトークンの更新（最大 1 時間以内）でログイン画面に戻ります（要件 72。README の [割り切った点](../README.md#割り切った点)）。設定と再開の手順は README の [毎日のリセットを有効にする](../README.md#毎日のリセットを有効にする) に、リセットの中身の説明は [初期データの投入・リセット](../README.md#初期データの投入リセット) にあります。
+
+関係するコード: [reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行と Workload Identity 連携）・[seed.ts](../tool/firebase/src/seed.ts)（スクリプトの入口）・[connection.ts](../tool/firebase/src/connection.ts)（本番への接続と、鍵ファイルの確かめ）・[reset_demo_data.ts](../tool/firebase/src/reset_demo_data.ts)（リセットの順番）・[seed_data.ts](../tool/firebase/src/seed_data.ts)（初期データとサンプル予約）
 
 ## 5. 図を直すルール
 
@@ -366,8 +531,8 @@ sequenceDiagram
 | --- | --- |
 | Firestore のコレクション・項目・型、`firestore.rules` の読み書きの条件 | データモデル |
 | 予約の確定・キャンセルの書き込みの順番、ログインと振り分けの流れ、リセットのスクリプトや定期実行 | 該当するシーケンス図 |
-| 層の分け方（画面・状態管理・リポジトリ）、CI のジョブ、開発者用スクリプトの種類 | 全体の構成 |
+| 層の分け方（画面・状態管理・リポジトリ）、機能のフォルダ（`lib/features/` の下）とその画面、CI のジョブ、公開の手順、開発者用スクリプトの種類 | 全体の構成（図の下の機能の表を含む） |
 | デザイン案の画面の追加・削除・名前の変更、画面のつながり | 画面遷移図（生成し直す） |
 
 - レビュー（`/code-review`）のときに、この表に当たる変更があれば、図の中身がコードと合っているかも見ます。
-- データモデルの「未実装」「未定」の欄と「予定」の印、シーケンス図の章の「（#N で実装）」の印は、該当する作業項目の PR が直します。
+- 図と説明には、「未実装」「未定」「予定」「（#N で実装）」のような、まだできていないことを示す印を残しません。できていない機能は図に描かず、作る作業項目の PR で書き足します。
