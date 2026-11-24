@@ -62,8 +62,9 @@
 
 設計の方針:
 
-- **機能ごとのフォルダと 3 つの層**: `lib/features/` の下に機能（`auth`・`reservation`・`staff_reservation`・`store_settings`・`menu`・`home`）を置き、それぞれを `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（Firestore と Firebase Auth での実装）・`presentation`（画面と Riverpod のプロバイダー）に分けています。機能をまたいで参照してよいのは、他の機能の `domain` だけです（技術的な決定 24・25）。
-- **テストで差し替えられる境界**: 画面と状態管理は Firebase を直接呼ばず、リポジトリのインターフェース越しに使います。現在時刻・乱数・環境の設定も Riverpod で提供し、テストで固定の値に差し替えます（テスト方針 1）。
+- **機能ごとのフォルダと 3 つの層**: `lib/features/` の下に機能（`auth`・`reservation`・`staff_reservation`・`store_settings`・`menu`・`home`）を置き、それぞれを `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（Firestore と Firebase Auth での実装）・`presentation`（画面と Riverpod のプロバイダー）に分けています。機能をまたいで参照してよいのは、他の機能の `domain` だけです（変更前の技術的な決定 24・25）。
+  仕様書では L26 で、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) に合わせた 4 つの層（`data`・`domain`・`application`・`presentation`）に変え、依存の向きに沿っていれば、ほかの機能の `data`・`application` も参照してよいことにしました。作り直し（#71〜#76）が終わったら、この節を書き直します。
+- **テストで差し替えられる境界**: 画面と状態管理は Firebase を直接呼ばず、リポジトリ越しに使います（今はインターフェース越し。L26 で、インターフェースを置かない具体的なクラスに変えます）。現在時刻・乱数・環境の設定も Riverpod で提供し、テストで固定の値に差し替えます（テスト方針 1）。
 - **サーバーなしで守る**: Cloud Functions は使いません。書き込みはすべて `runTransaction` で行い、データの正しさはセキュリティルール（`firestore.rules`）で保証します（技術的な決定 2・6・9）。
 - **拡張に備えたデータの形**: データは `stores/{storeId}` の下に置き、予約が占有する時間は担当者ごとに記録します。MVP では店舗も担当者も 1 件ですが、データの形とルールを変えずに増やせます（[今後の拡張](#今後の拡張)）。
 - **文言は 1 か所に**: 画面の文言は日本語だけの ARB ファイル（`lib/l10n/app_ja.arb`）にまとめています（技術的な決定 58）。
