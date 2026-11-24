@@ -3,9 +3,9 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/firebase/write_state.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
+import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
-import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'menu_admin_providers.g.dart';

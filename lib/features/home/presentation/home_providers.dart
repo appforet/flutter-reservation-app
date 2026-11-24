@@ -1,13 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/async/combine_async.dart';
-import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/home/domain/upcoming_closed_days.dart';
-import 'package:reservation_app/features/reservation/presentation/availability_providers.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'home_providers.g.dart';
@@ -19,38 +16,37 @@ part 'home_providers.g.dart';
 UpcomingClosedDays homeClosedDaysRange(Ref ref) =>
     UpcomingClosedDays.at(ref.watch(clockProvider).now());
 
-/// ホームに出す休業日（今日〜今日の 30 日後、早い順）。
-@Riverpod(retry: noRetry)
-Stream<List<JstDate>> homeClosedDays(Ref ref) {
-  final range = ref.watch(homeClosedDaysRangeProvider);
-  return ref
-      .watch(storeSettingsRepositoryProvider)
-      .watchClosedDates(
-        storeId: ref.watch(storeIdProvider),
-        from: range.from,
-        to: range.to,
-      )
-      .map(range.pick);
-}
-
 /// ホームの営業時間の部分に出すもの。
 typedef HomeHours = ({BusinessHours hours, List<JstDate> closedDays});
 
-/// ホームの営業時間の部分（曜日ごとの営業時間と、これからの休業日）。
+/// ホームの営業時間の部分（曜日ごとの営業時間と、今日〜今日の 30 日後の休業日を
+/// 早い順に並べたもの）。
 ///
 /// 2 つを 1 つの部分として、まとめて読み込み中・失敗にする（#33 要件 15）。
 /// どちらかが更新されると、表示も変わる（#33 要件 13）。
+///
+/// 休業日は範囲ごとに別の購読になるので、開いたまま 0 時をまたいで範囲が変わった
+/// ときは、新しい範囲の休業日が届くまで、いったん読み込み中になる。
 @riverpod
 AsyncValue<HomeHours> homeHours(Ref ref) {
+  final range = ref.watch(homeClosedDaysRangeProvider);
   final hours = ref.watch(businessHoursProvider);
-  final closedDays = ref.watch(homeClosedDaysProvider);
+  final closedDates = ref.watch(
+    closedDatesBetweenProvider(range.from, range.to),
+  );
   return combineAsync(
-    [hours, closedDays],
-    () => (hours: hours.requireValue, closedDays: closedDays.requireValue),
+    [hours, closedDates],
+    () => (
+      hours: hours.requireValue,
+      closedDays: range.pick(closedDates.requireValue),
+    ),
   );
 }
 
 /// ホームの営業時間の部分を読み直す（「再試行」）。
-void retryHomeHours(WidgetRef ref) => ref
-  ..invalidate(businessHoursProvider)
-  ..invalidate(homeClosedDaysProvider);
+void retryHomeHours(WidgetRef ref) {
+  final range = ref.read(homeClosedDaysRangeProvider);
+  ref
+    ..invalidate(businessHoursProvider)
+    ..invalidate(closedDatesBetweenProvider(range.from, range.to));
+}

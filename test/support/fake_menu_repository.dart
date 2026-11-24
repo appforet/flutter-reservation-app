@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
-import 'package:reservation_app/features/menu/domain/menu_repository.dart';
 
 import 'fake_value_stream.dart';
 

@@ -12,9 +12,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
@@ -628,9 +626,11 @@ void main() {
       final logger = RecordingLogger();
       final container = ProviderContainer.test(
         overrides: [
-          storeSettingsRepositoryProvider.overrideWithValue(storeSettings),
-          reservationRepositoryProvider.overrideWithValue(
-            FakeReservationRepository(reservations: _reservations()),
+          ...fakeRepositoryOverrides(
+            storeSettings: storeSettings,
+            reservations: FakeReservationRepository(
+              reservations: _reservations(),
+            ),
           ),
           clockProvider.overrideWithValue(FixedClock(defaultTestNow)),
           appLoggerProvider.overrideWithValue(logger),

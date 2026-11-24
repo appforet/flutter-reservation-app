@@ -1,20 +1,27 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/closed_days.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-/// [StoreSettingsRepository] を Firestore で実装したもの。
+part 'store_settings_repository.g.dart';
+
+/// 店舗設定（営業時間・休業日）の読み書き（Firestore）。
 ///
-/// 書き込みは `runTransaction` で行う（技術的な決定 9）。オフラインでは失敗し、
-/// あとで送り直されない。
+/// 書き込みは `runTransaction` で行い（技術的な決定 9）、失敗は
+/// `WriteException`（`lib/core/errors/write_exception.dart`）に変えて投げる（技術的な決定 52）。
+/// オフラインでは失敗し、あとで送り直されない。
 ///
 /// 形のおかしいデータがあっても、その部分だけを安全な側（定休日・休業日なし）に
 /// 倒して記録し、ストリーム全体は失敗させない。1 か所のために、すべての
 /// お客さんの日時選択が読めなくならないようにするためである。
-class FirestoreStoreSettingsRepository implements StoreSettingsRepository {
-  FirestoreStoreSettingsRepository({
+class StoreSettingsRepository {
+  StoreSettingsRepository({
     required FirebaseFirestore firestore,
     required AppLogger logger,
   }) : _firestore = firestore,
@@ -23,7 +30,7 @@ class FirestoreStoreSettingsRepository implements StoreSettingsRepository {
   final FirebaseFirestore _firestore;
   final AppLogger _logger;
 
-  @override
+  /// 営業時間を購読する。まだ決まっていなければ [BusinessHours.allClosed]。
   Stream<BusinessHours> watchBusinessHours({required String storeId}) =>
       _firestore
           .doc('stores/$storeId/settings/businessHours')
@@ -35,7 +42,7 @@ class FirestoreStoreSettingsRepository implements StoreSettingsRepository {
             ),
           );
 
-  @override
+  /// [from]〜[to]（両端を含む）の休業日を購読する。
   Stream<Set<JstDate>> watchClosedDates({
     required String storeId,
     required JstDate from,
@@ -52,7 +59,7 @@ class FirestoreStoreSettingsRepository implements StoreSettingsRepository {
         ], onInvalid: _logger.error),
       );
 
-  @override
+  /// [from] 以降（[from] を含む）の休業日を購読する。スタッフの休業日の一覧に使う。
   Stream<Set<JstDate>> watchClosedDatesFrom({
     required String storeId,
     required JstDate from,
@@ -66,7 +73,7 @@ class FirestoreStoreSettingsRepository implements StoreSettingsRepository {
         ], onInvalid: _logger.error),
       );
 
-  @override
+  /// 営業時間を保存する。月〜日のすべてを書き換える。
   Future<void> saveBusinessHours({
     required String storeId,
     required BusinessHours hours,
@@ -77,7 +84,7 @@ class FirestoreStoreSettingsRepository implements StoreSettingsRepository {
     );
   }
 
-  @override
+  /// [date] を休業日に追加する。すでに休業日なら、そのままにする。
   Future<void> addClosedDate({
     required String storeId,
     required JstDate date,
@@ -88,7 +95,7 @@ class FirestoreStoreSettingsRepository implements StoreSettingsRepository {
     );
   }
 
-  @override
+  /// [date] を休業日から外す。
   Future<void> removeClosedDate({
     required String storeId,
     required JstDate date,
@@ -230,3 +237,47 @@ JstDate? _parseDate(Object? value) {
 }
 
 void _ignore(String message) {}
+
+/// 店舗設定のリポジトリ。Firebase の初期化（`startFirebase`）の後に、初めて使われる
+/// ときに作られる。テストでは、このクラスを `implements` した偽物に差し替える。
+@Riverpod(keepAlive: true)
+StoreSettingsRepository storeSettingsRepository(Ref ref) =>
+    StoreSettingsRepository(
+      firestore: FirebaseFirestore.instance,
+      logger: ref.watch(appLoggerProvider),
+    );
+
+/// 営業時間。お客さんのホーム・日時選択と、スタッフの営業時間の画面が読む。
+@Riverpod(retry: noRetry)
+Stream<BusinessHours> businessHours(Ref ref) => ref
+    .watch(storeSettingsRepositoryProvider)
+    .watchBusinessHours(storeId: ref.watch(storeIdProvider));
+
+/// 予約できる期間 [period] の休業日。
+@Riverpod(retry: noRetry)
+Stream<Set<JstDate>> closedDates(Ref ref, BookingPeriod period) => ref
+    .watch(storeSettingsRepositoryProvider)
+    .watchClosedDates(
+      storeId: ref.watch(storeIdProvider),
+      from: period.first,
+      to: period.last,
+    );
+
+/// [from]〜[to]（両端を含む）の休業日。お客さんのホームが読む。
+@Riverpod(retry: noRetry)
+Stream<Set<JstDate>> closedDatesBetween(Ref ref, JstDate from, JstDate to) =>
+    ref
+        .watch(storeSettingsRepositoryProvider)
+        .watchClosedDates(
+          storeId: ref.watch(storeIdProvider),
+          from: from,
+          to: to,
+        );
+
+/// [from] 以降の休業日（早い順）。スタッフの休業日の一覧が、今日を渡して読む
+/// （過ぎた休業日は一覧に出さない）。
+@Riverpod(retry: noRetry)
+Stream<List<JstDate>> upcomingClosedDates(Ref ref, JstDate from) => ref
+    .watch(storeSettingsRepositoryProvider)
+    .watchClosedDatesFrom(storeId: ref.watch(storeIdProvider), from: from)
+    .map(sortedClosedDates);

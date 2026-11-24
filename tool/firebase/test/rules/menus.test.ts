@@ -134,7 +134,7 @@ function updateAsStaff(path: string, data: Record<string, unknown>) {
 }
 
 /**
- * スタッフとして、アプリと同じ形（firestore_menu_repository.dart の _save）でメニューを保存する。
+ * スタッフとして、アプリと同じ形（lib/features/menu/data/menu_repository.dart の _save）でメニューを保存する。
  * トランザクションの中で読み、なければ createdAt をサーバーの時刻にして作り、あれば createdAt を
  * 読んだ値のまま、ドキュメントを丸ごと書き換える（画像を選んでいなければ、文字列の imageKey を残す）。
  */

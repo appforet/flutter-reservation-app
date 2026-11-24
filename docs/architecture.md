@@ -19,13 +19,13 @@
 
 構成図は、アプリが動いているときの構成と、作って本番に届けるまでの構成の 2 枚に分けています。
 
-> 仕様書（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）では、Interview Ledger の L26 で、機能のフォルダの層を 4 つ（`data`・`domain`・`application`・`presentation`）に変えました（技術的な決定 24〜27）。作り直し（#71〜#76）が終わるまで、この節は今の 3 つのフォルダの層（`domain`・`data`・`presentation`）の実装を描きます。
+> 仕様書（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）では、Interview Ledger の L26 で、機能のフォルダの層を 4 つ（`presentation`・`application`・`data`・`domain`）に変えました（技術的な決定 24〜27）。いまは作り直しの途中で、メニュー（`menu`）と店舗の設定（`store_settings`）が 4 つの層になっています。ほかの機能（`auth`・`reservation`。`home` と `staff_reservation` は、ほかの機能のものを読む）は、リポジトリのインターフェースを `domain` に、Firebase の実装を `data` に置く、前の 3 つの層（`domain`・`data`・`presentation`）のままです。
 >
-> 下の図の「画面・状態管理・リポジトリ」は、処理の役割の分け方です。フォルダの層と 1 対 1 ではありません（画面と状態管理は、どちらも `presentation` にあります）。
+> 下の図の「画面・状態管理・サービス・リポジトリ」は、処理の役割の分け方です。フォルダの層と 1 対 1 ではありません（画面と状態管理は、どちらも `presentation` にあります）。
 
 ### 動いているときの構成
 
-この図で分かること: 使う人の操作が、アプリの画面・状態管理・リポジトリを通って Firebase に届くこと。読むときはリアルタイムの更新が画面まで流れ、書くときはトランザクションをセキュリティルールが判定すること。
+この図で分かること: 使う人の操作が、アプリの画面・状態管理・サービス・リポジトリを通って Firebase に届くこと。読むときはリアルタイムの更新が画面まで流れ、書くときはトランザクションをセキュリティルールが判定すること。
 
 ```mermaid
 flowchart LR
@@ -37,6 +37,7 @@ flowchart LR
     subgraph App["Flutter アプリ（Web・iOS・Android で同じコード）"]
         UI["画面"]
         State["状態管理"]
+        Service["サービス<br/>複数のリポジトリを組み合わせる処理"]
         Repo["リポジトリ"]
     end
 
@@ -61,22 +62,34 @@ flowchart LR
 
     Data -. "読む: リアルタイムの更新" .-> Repo
     Repo -. "読む" .-> State
+    Repo -. "読む: 組み合わせる値" .-> Service
+    Service -. "読む: 組み合わせた結果<br/>（例: 設定の変更にかかる予約の件数）" .-> State
     State -. "読む: 表示する値" .-> UI
 
     Repo -- "ログイン・ログイン状態" --> Auth
 ```
 
 - Firestore とのやり取りは、実線が書くとき、点線が読むときの流れです。読むときも、読める範囲はセキュリティルールが判定します（[データモデル](#3-データモデル)の「誰が読める」）。
-- 画面と状態管理は Firebase を直接呼ばず、リポジトリのインターフェース越しに使います。テストでは、リポジトリを偽物に差し替えます（Interview Ledger の L19・L21。L26 で置き換え）。
+- 画面・状態管理・サービスは Firebase を直接呼ばず、リポジトリ越しに使います。テストでは、リポジトリを偽物に差し替えます（テスト方針 1、Interview Ledger の L26）。
+- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）です。4 つの層になった機能では、状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。
 - 書き込みは、オフラインのときに保留されて後から送られないよう、すべてトランザクションで行います（技術的な決定 9）。
 - スマホ版はストアに出さず、開発者がシミュレータで動かすだけです（技術的な決定 35）。
 
-アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、それぞれの中を `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（リポジトリの実装）・`presentation`（画面と状態管理）の 3 つに分けています（Interview Ledger の L19・L21。L26 で置き換え）。
+アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分けています。4 つの層になった機能（`menu`・`store_settings`）は、その中を次の 4 つに分けています（技術的な決定 25、Interview Ledger の L26）。上の層から下の層だけを参照します（ほかの機能のものも、この向きなら参照します）。
+
+| 層 | 置くもの | 図の役割 |
+| --- | --- | --- |
+| `presentation` | 画面と、画面の状態を持つコントローラー | 画面・状態管理 |
+| `application` | 複数のリポジトリを組み合わせるサービス（`Ref` を受け取るクラス） | サービス |
+| `data` | リポジトリ（Firestore を読み書きする具体的なクラス）と、そのプロバイダー、そのリポジトリ 1 つから読むだけのプロバイダー（例: 公開中のメニュー、営業時間、休業日）。インターフェースは作らず、テストの偽物はこのクラスを `implements` する | リポジトリ |
+| `domain` | データの型と、純粋なロジック | － |
+
+ほかの機能（`auth`・`reservation`）は、まだ `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（リポジトリの実装）・`presentation`（画面と状態管理）の 3 つです（Interview Ledger の L19・L21）。
 
 | 機能 | 担当する画面 | 主なファイルの場所 |
 | --- | --- | --- |
 | ログイン（`auth`） | ログイン（`/login`）・新規登録（`/signup`）。ログイン状態と役割（お客さんかスタッフか）を決める | [lib/features/auth/](../lib/features/auth/) |
-| ホーム（`home`） | お客さんのホーム（`/home`）。自分の `data` は持たず、メニュー・営業時間・休業日は、ほかの機能のものを読む | [lib/features/home/](../lib/features/home/) |
+| ホーム（`home`） | お客さんのホーム（`/home`）。自分の `data` は持たず、メニューは `menu` の、営業時間・休業日は `store_settings` の `data` の読み込みを使う | [lib/features/home/](../lib/features/home/) |
 | 予約（`reservation`） | メニュー選択・日時選択・内容の確認・完了（`/reserve` の下）、お客さんの予約一覧（`/reservations`） | [lib/features/reservation/](../lib/features/reservation/) |
 | スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`）。自分の `data` は持たず、予約の読み込みとキャンセルは、予約の機能のリポジトリを使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
 | 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）・営業時間（`/staff/settings/hours`）・休業日（`/staff/settings/closed-days`） | [lib/features/store_settings/](../lib/features/store_settings/) |
@@ -257,7 +270,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 | --- | --- |
 | ログイン済みの人 | 作成: 予約本体と同じ書き込みの中でだけ。予約の持ち主がログイン中のアカウントで、パスの担当者が予約の `staffMemberId` と同じで、時刻がその予約の占有する時間の中の 30 分の区切りにあるとき（技術的な決定 51）<br>更新: できない<br>削除: 予約本体のキャンセルと同じ書き込みの中でだけ。記録が指す予約がその書き込みで「予約済み」から「キャンセル済み」になり、パスの担当者が予約の `staffMemberId` と同じで、消す人がその予約の持ち主かその店舗のスタッフのとき（技術的な決定 51） |
 
-#### メニュー `stores/{storeId}/menus/{menuId}`（アプリでの実装: [firestore_menu_repository.dart](../lib/features/menu/data/firestore_menu_repository.dart)。読み書き）
+#### メニュー `stores/{storeId}/menus/{menuId}`（アプリでの実装: [menu_repository.dart](../lib/features/menu/data/menu_repository.dart)。読み書き）
 
 アプリは `createdAt` の順に全件を読み、`isPublished` が true のものだけをお客さんに出します（`where` と `orderBy` を別の項目にかけると複合インデックスが要るため、絞り込みは読んだあとに行います）。スタッフのメニュー一覧には、非公開のものも含めてすべてを出します。
 
@@ -276,7 +289,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 | --- | --- |
 | ログイン済みの人（非公開のメニューも読める。画面に出さないのはアプリの側で行う） | 作成: その店舗のスタッフ。ID が英数字・`_`・`-` の 40 文字まで（自動で振られる ID が収まる形）で、`createdAt` がサーバーの時刻のもの<br>変更: その店舗のスタッフ。`createdAt` を変えず、`imageKey` を持つメニューから `imageKey` を消さないもの<br>どちらも、項目は上の表のものだけで、`name` は空でない 30 文字まで、`durationMinutes` は 30・60・90・120 のどれか、`priceYen` は 0 以上の整数、`imageKey` は 5 つの値のどれか<br>削除: できない |
 
-#### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart)。読み書き）
+#### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: [store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart)。読み書き）
 
 曜日ごとの営業時間を、1 つのドキュメントに持ちます。ドキュメントがないとき、または曜日の項目がないときは、アプリはその曜日を定休日として扱います。スタッフの営業時間の画面は、月〜日のすべて（定休日の曜日も時刻を持つ）を、1 回のトランザクションでまとめて書きます（技術的な決定 9）。
 
@@ -291,7 +304,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 | --- | --- |
 | ログイン済みの人 | 作成・変更: その店舗のスタッフ（月〜日のすべてがそろい、各曜日の時刻が `"HH:mm"` の形のものだけ。営業する曜日は、時刻が 30 分単位で、終了が開始より後）<br>削除: できない |
 
-#### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: [firestore_store_settings_repository.dart](../lib/features/store_settings/data/firestore_store_settings_repository.dart)。読み書き）
+#### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: [store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart)。読み書き）
 
 ID は日本時間の日付です。日時選択は予約できる期間（翌日〜今日の 30 日後）の分を、お客さんのホームは今日〜今日の 30 日後の分を、スタッフの休業日の画面は今日以降の分を、`date` の範囲で購読します。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。スタッフの休業日の画面は、1 日ずつ 1 回のトランザクションで追加・削除します。過去の日付（日本時間の今日より前）を追加できないことは、アプリとルールの両方で確かめます。ルールは、端末の時計とサーバーの時刻のずれで拒否しないよう、1 時間前の時刻の日付を「今日」とします（日本時間の 0:00〜1:00 は前日も追加できます）。
 
@@ -318,7 +331,7 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 - 自分の「これからの予約」: `customerUid`・`status`・`startAt` の複合インデックスを使い、4 件まで読んで、同時 3 件の上限を数える（技術的な決定 7）。
 - 予約を受け付ける担当者。
 
-スタッフが営業時間を保存する前と、休業日を追加する前には、`status` が `booked` の予約を、`status`・`endAt` の複合インデックスで担当者をまたいでサーバーから読みます（技術的な決定 47）。営業時間の保存では `endAt` が今より後のものを、休業日の追加では `endAt` がその日の 0:00（今日なら今）より後で翌々日の 0:00 より前のものを読みます。あわせて、いま保存されている営業時間と今日以降の休業日を読みます（こちらは購読の最初の値を使うので、キャッシュから届くことがあります）。そのうち開始時刻が今より後で、変更によって新しく営業時間の外・定休日・休業日にかかる予約（変更の前からかかっていたものは除く）を数え、1 件以上なら確認を出します（要件 53）。これらの読み込みに失敗したときは、保存しません。予約は自動ではキャンセルも変更もしません（要件 52）。
+スタッフが営業時間を保存する前と、休業日を追加する前には、店舗の設定のサービス（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）が、`status` が `booked` の予約を、`status`・`endAt` の複合インデックスで担当者をまたいでサーバーから読みます（技術的な決定 47）。営業時間の保存では `endAt` が今より後のものを、休業日の追加では `endAt` がその日の 0:00（今日なら今）より後で翌々日の 0:00 より前のものを読みます。あわせて、いま保存されている営業時間と今日以降の休業日を読みます（こちらは購読の最初の値を使うので、キャッシュから届くことがあります）。そのうち開始時刻が今より後で、変更によって新しく営業時間の外・定休日・休業日にかかる予約（変更の前からかかっていたものは除く）を数え、1 件以上なら確認を出します（要件 53）。これらの読み込みに失敗したときは、保存しません。予約は自動ではキャンセルも変更もしません（要件 52）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -536,7 +549,7 @@ sequenceDiagram
 | --- | --- |
 | Firestore のコレクション・項目・型、`firestore.rules` の読み書きの条件 | データモデル |
 | 予約の確定・キャンセルの書き込みの順番、ログインと振り分けの流れ、リセットのスクリプトや定期実行 | 該当するシーケンス図 |
-| 層の分け方（画面・状態管理・リポジトリ）、機能のフォルダ（`lib/features/` の下）とその画面、CI のジョブ、公開の手順、開発者用スクリプトの種類 | 全体の構成（図の下の機能の表を含む） |
+| 層の分け方（画面・状態管理・サービス・リポジトリ）、機能のフォルダ（`lib/features/` の下）とその画面、CI のジョブ、公開の手順、開発者用スクリプトの種類 | 全体の構成（図の下の機能の表を含む） |
 | デザイン案の画面の追加・削除・名前の変更、画面のつながり | 画面遷移図（生成し直す） |
 
 - レビュー（`/code-review`）のときに、この表に当たる変更があれば、図の中身がコードと合っているかも見ます。

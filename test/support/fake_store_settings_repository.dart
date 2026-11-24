@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 
 import 'fake_value_stream.dart';
 

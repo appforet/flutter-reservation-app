@@ -10,14 +10,11 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
-import 'package:reservation_app/features/store_settings/domain/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
-import '../../../support/fake_reservation_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
 import '../../../support/fixed_clock.dart';
 
@@ -420,10 +417,7 @@ void main() {
     ProviderContainer containerWith(FakeStoreSettingsRepository repository) =>
         ProviderContainer.test(
           overrides: [
-            storeSettingsRepositoryProvider.overrideWithValue(repository),
-            reservationRepositoryProvider.overrideWithValue(
-              FakeReservationRepository(),
-            ),
+            ...fakeRepositoryOverrides(storeSettings: repository),
             // 日本時間 2026-11-12 9:00。
             clockProvider.overrideWithValue(FixedClock(defaultTestNow)),
           ],
@@ -434,10 +428,7 @@ void main() {
       final clock = FixedClock(DateTime.utc(2026, 11, 12, 14, 50));
       final container = ProviderContainer.test(
         overrides: [
-          storeSettingsRepositoryProvider.overrideWithValue(repository),
-          reservationRepositoryProvider.overrideWithValue(
-            FakeReservationRepository(),
-          ),
+          ...fakeRepositoryOverrides(storeSettings: repository),
           clockProvider.overrideWithValue(clock),
         ],
       );
