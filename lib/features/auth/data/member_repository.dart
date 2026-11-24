@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:reservation_app/features/auth/data/firebase_error_mapping.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
-import 'package:reservation_app/features/auth/domain/member_repository.dart';
 import 'package:reservation_app/features/auth/domain/user_role.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'member_repository.g.dart';
 
 /// 役割の判定に使う、メンバーのドキュメントの読み込み結果。
 typedef MemberSnapshot = ({bool isFromCache, Map<String, Object?>? data});
@@ -12,14 +14,15 @@ typedef MemberSnapshot = ({bool isFromCache, Map<String, Object?>? data});
 /// 最初の役割をサーバーから読むまでの待ち時間（技術的な決定 52 の 15 秒）。
 const memberFirstReadTimeout = Duration(seconds: 15);
 
-/// [MemberRepository] を Firestore で実装したもの。
-class FirestoreMemberRepository implements MemberRepository {
-  FirestoreMemberRepository({required FirebaseFirestore firestore})
+/// メンバー（`stores/{storeId}/members/{uid}`。Firestore）。アカウントの役割を知るために使う。
+class MemberRepository {
+  MemberRepository({required FirebaseFirestore firestore})
     : _firestore = firestore;
 
   final FirebaseFirestore _firestore;
 
-  @override
+  /// [uid] の役割を購読する。ドキュメントがあり `role` が `staff` ならスタッフ、
+  /// なければお客さん。失敗は `AuthException` の各クラスで流す。
   Stream<UserRole> watchRole({required String storeId, required String uid}) =>
       roleFromMemberSnapshots(
         _firestore
@@ -36,6 +39,11 @@ class FirestoreMemberRepository implements MemberRepository {
         firstReadTimeout: memberFirstReadTimeout,
       );
 }
+
+/// メンバーのリポジトリ。テストでは偽物に差し替える。
+@Riverpod(keepAlive: true)
+MemberRepository memberRepository(Ref ref) =>
+    MemberRepository(firestore: FirebaseFirestore.instance);
 
 /// メンバーのドキュメントの読み込み結果から、役割を求める。
 ///

@@ -6,7 +6,7 @@ import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_tab_scaffold.dart';
-import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';

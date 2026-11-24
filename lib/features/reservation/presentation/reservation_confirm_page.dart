@@ -9,6 +9,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
 import 'package:reservation_app/features/reservation/presentation/availability_providers.dart';
@@ -139,7 +140,12 @@ class ReservationConfirmPage extends ConsumerWidget {
       default:
         // 認証の失効はログアウトしてログイン画面へ（要件 63）。それ以外は、画面を
         // 移動せず、選んだ内容も消さずに「保存できませんでした。…」を出す（要件 59）。
-        await handleWriteFailure(context, ref, error);
+        await handleWriteFailure(
+          context,
+          ref,
+          error,
+          signOut: ref.read(authRepositoryProvider).signOut,
+        );
     }
   }
 

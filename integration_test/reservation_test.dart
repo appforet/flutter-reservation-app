@@ -25,7 +25,7 @@ import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';

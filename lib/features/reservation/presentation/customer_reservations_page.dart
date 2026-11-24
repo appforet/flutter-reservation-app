@@ -12,6 +12,7 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
 import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
@@ -150,7 +151,12 @@ class _CustomerReservationsPageState
       case AsyncError(:final error):
         // 認証の失効はログイン画面へ（要件 63）。それ以外は、画面を移動せずに
         // 「保存できませんでした。…」を出す（要件 59）。
-        await handleWriteFailure(context, ref, error);
+        await handleWriteFailure(
+          context,
+          ref,
+          error,
+          signOut: ref.read(authRepositoryProvider).signOut,
+        );
       case AsyncLoading() || null:
         break;
     }

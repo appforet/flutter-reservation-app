@@ -1,7 +1,7 @@
 import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/store/store_id.dart';
-import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

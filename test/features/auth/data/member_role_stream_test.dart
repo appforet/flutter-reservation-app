@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reservation_app/features/auth/data/firestore_member_repository.dart';
+import 'package:reservation_app/features/auth/data/member_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/user_role.dart';
 

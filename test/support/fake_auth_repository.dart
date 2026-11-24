@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/domain/demo_staff_account.dart';
 

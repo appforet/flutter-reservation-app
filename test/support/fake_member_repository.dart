@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:reservation_app/features/auth/domain/member_repository.dart';
+import 'package:reservation_app/features/auth/data/member_repository.dart';
 import 'package:reservation_app/features/auth/domain/user_role.dart';
 
 /// 手書きの偽物のメンバー。uid ごとの役割を Stream で流し直せる。

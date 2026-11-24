@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/domain/demo_staff_account.dart';
-import 'package:reservation_app/features/auth/presentation/app_session_provider.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// デモ用スタッフアカウントでログインしている間、画面の最上部（上部バーの上）に

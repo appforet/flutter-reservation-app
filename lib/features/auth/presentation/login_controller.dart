@@ -1,7 +1,7 @@
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/random/random.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
-import 'package:reservation_app/features/auth/domain/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/demo_staff_account.dart';
 import 'package:reservation_app/features/auth/domain/guest_name.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

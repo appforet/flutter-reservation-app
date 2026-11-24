@@ -9,6 +9,7 @@ import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
@@ -94,7 +95,14 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
       if (previous?.isLoading != true || next.isLoading) return;
       switch (next) {
         case AsyncError(:final error):
-          unawaited(handleWriteFailure(context, ref, error));
+          unawaited(
+            handleWriteFailure(
+              context,
+              ref,
+              error,
+              signOut: ref.read(authRepositoryProvider).signOut,
+            ),
+          );
         case AsyncData(value: true):
           showWriteSucceeded(context, l10n.saved);
         case AsyncData() || AsyncLoading():
