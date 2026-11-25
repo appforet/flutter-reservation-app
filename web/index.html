@@ -31,8 +31,43 @@
 
   <title>reservation_app</title>
   <link rel="manifest" href="manifest.json">
+
+  <!--
+    起動画面（要件 6）。デザイン案の「スプラッシュ」（docs/design/Main.dc.html）。
+    画像は tool/app_icon/generate.py で作る。Flutter の最初のフレームが出たら消す。
+  -->
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    #splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #3D7A5A;
+    }
+
+    #splash img {
+      width: 300px;
+      height: auto;
+    }
+  </style>
 </head>
 <body>
+  <div id="splash" aria-hidden="true">
+    <img src="splash/splash-1x.png"
+         srcset="splash/splash-1x.png 1x, splash/splash-2x.png 2x, splash/splash-3x.png 3x, splash/splash-4x.png 4x"
+         alt="">
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      document.getElementById('splash')?.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

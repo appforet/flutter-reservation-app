@@ -27,6 +27,8 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.7.1
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
   flutter_test:
     sdk: flutter
   freezed: ^3.2.3
@@ -67,3 +69,39 @@ flutter:
           weight: 500
         - asset: assets/fonts/NotoSansJP-Bold.ttf
           weight: 700
+
+# アプリのアイコン（要件 6）。デザイン案の「アプリアイコン・ロゴ」の A 案（メインカラー地）。
+# 元画像は tool/app_icon/generate.py で作る。作り直すときは `fvm dart run flutter_launcher_icons`。
+# このツールは、iOS の AppIcon.appiconset/Contents.json を 1 行に詰めて古い iPad 用のサイズ（50・57・72）を足し、
+# ios/Runner.xcodeproj/project.pbxproj の ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS を書き換える。
+# 実行したあとは、この 2 つのファイルを git で元に戻し、足された Icon-App-{50x50,57x57,72x72}@*.png を消す。
+flutter_launcher_icons:
+  image_path: tool/app_icon/images/icon.png
+  ios: true
+  remove_alpha_ios: true
+  background_color_ios: "#3D7A5A"
+  android: true
+  # Android 8 からのアダプティブアイコン。前景の画像に余白を描いてあるので、ツールの余白（既定 16%）は付けない。
+  adaptive_icon_background: "#3D7A5A"
+  adaptive_icon_foreground: tool/app_icon/images/icon_foreground.png
+  adaptive_icon_foreground_inset: 0
+  web:
+    generate: true
+    image_path: tool/app_icon/images/icon.png
+    background_color: "#3D7A5A"
+    theme_color: "#3D7A5A"
+
+# 起動画面（要件 6）。デザイン案の「スプラッシュ」（docs/design/Main.dc.html）。
+# 元画像は tool/app_icon/generate.py で作る。作り直すときは `fvm dart run flutter_native_splash:create`。
+# このツールは ios/Runner/Info.plist の字下げを書き直し、UIStatusBarHidden を足すので、実行したあとは git で元に戻す。
+# Web は、このツールだと消すためにパッケージを実行時に読み込む必要があるので、web/index.html に手で書いてある。
+flutter_native_splash:
+  color: "#3D7A5A"
+  image: tool/app_icon/images/splash.png
+  # Android 12 からは、中央の丸に切り抜いたアイコンしか出せない（店名などの文字は出せない）。
+  android_12:
+    color: "#3D7A5A"
+    image: tool/app_icon/images/splash_android12.png
+  ios: true
+  android: true
+  web: false
