@@ -310,30 +310,30 @@ class _StepperButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 読み上げの名前は、アイコンに付けてボタンにまとめる（ボタンの押す操作と同じところで読む）。
     return Tooltip(
       message: tooltip,
       excludeFromSemantics: true,
-      child: Semantics(
-        label: tooltip,
-        button: true,
-        excludeSemantics: true,
-        child: OutlinedButton(
-          onPressed: onPressed,
-          style: OutlinedButton.styleFrom(
-            backgroundColor: AppColors.surface,
-            foregroundColor: AppColors.ink,
-            fixedSize: const Size.square(AppSizes.tapTarget),
-            minimumSize: const Size.square(AppSizes.tapTarget),
-            padding: EdgeInsets.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            side: const BorderSide(color: AppColors.line),
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(
-                Radius.circular(AppSizes.stepperButtonRadius),
-              ),
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.ink,
+          fixedSize: const Size.square(AppSizes.tapTarget),
+          minimumSize: const Size.square(AppSizes.tapTarget),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          side: const BorderSide(color: AppColors.line),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(
+              Radius.circular(AppSizes.stepperButtonRadius),
             ),
           ),
-          child: Icon(icon, size: AppSizes.stepperButtonIconSize),
+        ),
+        child: Icon(
+          icon,
+          size: AppSizes.stepperButtonIconSize,
+          semanticLabel: tooltip,
         ),
       ),
     );

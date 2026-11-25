@@ -189,9 +189,6 @@ class _HoursRange extends StatelessWidget {
     return Container(
       key: BusinessHoursKeys.hoursRange(weekday),
       constraints: const BoxConstraints(minHeight: AppSizes.tapTarget),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSizes.scheduleTimeHorizontalPadding,
-      ),
       decoration: BoxDecoration(
         color: AppColors.bg,
         border: Border.all(
@@ -207,8 +204,12 @@ class _HoursRange extends StatelessWidget {
         runAlignment: WrapAlignment.center,
         spacing: AppSizes.scheduleTimeSeparatorGap,
         children: [
+          // 枠の左右の余白（`padding:0 12px`）は、それぞれの時刻の押せる範囲に含める。
           _TimeSelect(
             key: BusinessHoursKeys.openTime(weekday),
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSizes.scheduleTimeHorizontalPadding,
+            ),
             label: l10n.openTimeLabel,
             value: hours.openTime,
             onChanged: enabled
@@ -218,6 +219,9 @@ class _HoursRange extends StatelessWidget {
           Text(l10n.businessHoursSeparator, style: _timeStyle),
           _TimeSelect(
             key: BusinessHoursKeys.closeTime(weekday),
+            padding: const EdgeInsetsDirectional.only(
+              end: AppSizes.scheduleTimeHorizontalPadding,
+            ),
             label: l10n.closeTimeLabel,
             value: hours.closeTime,
             onChanged: enabled
@@ -245,13 +249,18 @@ const _timeStyle = TextStyle(
 /// 時刻の選択。30 分単位の時刻だけを選べる（要件 49）。
 ///
 /// 押す前は時刻だけを出す（枠と矢印は出さず、[_HoursRange] の枠に収める）。
+/// 押せる範囲は 44×44 以上（枠の高さいっぱい）にする。
 class _TimeSelect extends StatelessWidget {
   const _TimeSelect({
+    required this.padding,
     required this.label,
     required this.value,
     required this.onChanged,
     super.key,
   });
+
+  /// 時刻の文字のまわりの、押せる範囲に含める余白。
+  final EdgeInsetsGeometry padding;
 
   final String label;
   final JstTime value;
@@ -267,31 +276,38 @@ class _TimeSelect extends StatelessWidget {
     return Semantics(
       container: true,
       label: label,
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<JstTime>(
-          value: value,
-          onChanged: onChanged == null
-              ? null
-              : (time) {
-                  if (time != null) onChanged!(time);
-                },
-          isDense: true,
-          icon: const SizedBox.shrink(),
-          menuMaxHeight: 320,
-          style: _timeStyle,
-          // 押す前の表示には Key を付けない（開いた一覧の行と Key が重ならないように）。
-          selectedItemBuilder: (context) => [
-            for (final option in options)
-              Center(child: Text(formatTime(option))),
-          ],
-          items: [
-            for (final option in options)
-              DropdownMenuItem(
-                key: BusinessHoursKeys.timeOption(option),
-                value: option,
-                child: Text(formatTime(option)),
-              ),
-          ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: AppSizes.tapTarget,
+          minHeight: AppSizes.tapTarget,
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<JstTime>(
+            value: value,
+            onChanged: onChanged == null
+                ? null
+                : (time) {
+                    if (time != null) onChanged!(time);
+                  },
+            isDense: true,
+            padding: padding,
+            icon: const SizedBox.shrink(),
+            menuMaxHeight: 320,
+            style: _timeStyle,
+            // 押す前の表示には Key を付けない（開いた一覧の行と Key が重ならないように）。
+            selectedItemBuilder: (context) => [
+              for (final option in options)
+                Center(child: Text(formatTime(option))),
+            ],
+            items: [
+              for (final option in options)
+                DropdownMenuItem(
+                  key: BusinessHoursKeys.timeOption(option),
+                  value: option,
+                  child: Text(formatTime(option)),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -145,6 +145,11 @@ void main() {
       expect(range.contains(open.center), isTrue);
       expect(range.contains(close.center), isTrue);
       expect(range.height, greaterThanOrEqualTo(44));
+      // 押せる範囲は、それぞれの時刻で 44×44 以上（枠の高さいっぱい）。
+      for (final rect in [open, close]) {
+        expect(rect.height, greaterThanOrEqualTo(44));
+        expect(rect.width, greaterThanOrEqualTo(44));
+      }
       expect(toggle.left, greaterThan(range.right));
       expect(
         tester.getRect(find.text('火')).right,

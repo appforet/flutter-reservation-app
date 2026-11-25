@@ -130,6 +130,29 @@ void main() {
       expect(find.byTooltip('増やす'), findsOneWidget);
     });
 
+    testWidgets('−・＋ は「減らす」「増やす」と読み上げ、読み上げからも押せる', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openSchedule(tester);
+
+      for (final (key, label) in [
+        (ScheduleKeys.capacityDecrease, '減らす'),
+        (ScheduleKeys.capacityIncrease, '増やす'),
+      ]) {
+        await tester.ensureVisible(find.byKey(key));
+        expect(
+          tester.getSemantics(
+            find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(OutlinedButton),
+            ),
+          ),
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+          reason: label,
+        );
+      }
+      semantics.dispose();
+    });
+
     for (final (name, key) in [
       ('＋', ScheduleKeys.capacityIncrease),
       ('−', ScheduleKeys.capacityDecrease),
