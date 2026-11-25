@@ -13,6 +13,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_reservation_steps.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -292,8 +293,8 @@ class _SelectedMenu extends StatelessWidget {
       child: Row(
         spacing: AppSizes.selectedMenuGap,
         children: [
-          const Icon(
-            Icons.format_list_bulleted_rounded,
+          const AppIcon(
+            AppIconGlyph.list,
             size: AppSizes.smallIconSize,
             color: AppColors.pd,
           ),
@@ -356,7 +357,7 @@ class _WeekNavigator extends StatelessWidget {
       children: [
         _WeekButton(
           key: DatetimeSelectionKeys.previousWeek,
-          icon: Icons.chevron_left_rounded,
+          icon: AppIconGlyph.chevronLeft,
           tooltip: l10n.previousWeek,
           onPressed: week.hasPrevious ? () => onChanged(week.previous) : null,
         ),
@@ -381,7 +382,7 @@ class _WeekNavigator extends StatelessWidget {
         ),
         _WeekButton(
           key: DatetimeSelectionKeys.nextWeek,
-          icon: Icons.chevron_right_rounded,
+          icon: AppIconGlyph.chevronRight,
           tooltip: l10n.nextWeek,
           onPressed: week.hasNext ? () => onChanged(week.next) : null,
         ),
@@ -400,7 +401,7 @@ class _WeekButton extends StatelessWidget {
     super.key,
   });
 
-  final IconData icon;
+  final AppIconGlyph icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
@@ -409,7 +410,7 @@ class _WeekButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
-      icon: Icon(icon),
+      icon: AppIcon(icon),
       iconSize: AppSizes.smallIconSize,
       style: IconButton.styleFrom(
         minimumSize: const Size.square(AppSizes.tapTarget),

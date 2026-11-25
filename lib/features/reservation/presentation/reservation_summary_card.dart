@@ -3,6 +3,7 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -47,7 +48,7 @@ class ReservationSummaryCard extends StatelessWidget {
     final name = customerName;
     final rows = [
       _Row(
-        icon: Icons.calendar_month_outlined,
+        icon: AppIconGlyph.calendar,
         label: l10n.reservationDateTimeLabel,
         value: l10n.reservationDateTimeValue(
           l10n.monthDayWeekdayOf(JstDate.fromInstant(startAt)),
@@ -56,7 +57,7 @@ class ReservationSummaryCard extends StatelessWidget {
         valueKey: ReservationSummaryKeys.dateTime,
       ),
       _Row(
-        icon: Icons.format_list_bulleted_rounded,
+        icon: AppIconGlyph.list,
         label: l10n.reservationMenuLabel,
         value: l10n.menuNameWithDuration(
           menu.name,
@@ -66,14 +67,14 @@ class ReservationSummaryCard extends StatelessWidget {
       ),
       if (showPrice)
         _Row(
-          icon: Icons.currency_yen_rounded,
+          icon: AppIconGlyph.yen,
           label: l10n.reservationPriceLabel,
           value: l10n.reservationPriceValue(menu.priceYen),
           valueKey: ReservationSummaryKeys.price,
         ),
       if (name != null && name.isNotEmpty)
         _Row(
-          icon: Icons.person_outline_rounded,
+          icon: AppIconGlyph.person,
           label: l10n.reservationNameLabel,
           value: l10n.customerNameWithHonorific(name),
           valueKey: ReservationSummaryKeys.customerName,
@@ -109,7 +110,7 @@ class _Row extends StatelessWidget {
     required this.valueKey,
   });
 
-  final IconData icon;
+  final AppIconGlyph icon;
   final String label;
   final String value;
   final Key valueKey;
@@ -124,7 +125,7 @@ class _Row extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSizes.summaryRowGap,
         children: [
-          Icon(icon, size: AppSizes.smallIconSize, color: AppColors.pd),
+          AppIcon(icon, size: AppSizes.smallIconSize, color: AppColors.pd),
           Expanded(
             child: MergeSemantics(
               child: Column(

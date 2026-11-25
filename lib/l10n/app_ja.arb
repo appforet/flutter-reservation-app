@@ -494,6 +494,10 @@
       }
     }
   },
+  "menuImagePlaceholder": "画像",
+  "@menuImagePlaceholder": {
+    "description": "メニュー選択のカードの、画像の置き場の文字（デザイン案 BookMenu）。"
+  },
   "menuNameWithDuration": "{name}（{duration}）",
   "@menuNameWithDuration": {
     "description": "メニュー名と所要時間。例: 全身整体コース（60分）（デザイン案 BookMenu・BookDate・BookConfirm）",

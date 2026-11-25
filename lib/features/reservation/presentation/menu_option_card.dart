@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
-/// メニュー選択のカード。画像・名前・所要時間と料金・選択の印を並べ、押すと
+/// メニュー選択のカード。画像の置き場・名前・所要時間と料金・選択の印を並べ、押すと
 /// [onTap] を呼ぶ。選んでいるカードは、メインの色の枠線と薄い地にする。
 ///
 /// 押す対象の Key は、画面が [key] に渡す（カード全体が押せる）。
 ///
 /// デザイン案: docs/design/BookMenu.dc.html のメニューのボタン
-/// （`padding:14px;border-radius:16px;gap:14px`、画像は 72×72・角丸 12、
+/// （`padding:14px;border-radius:16px;gap:14px`、画像の置き場は 72×72・角丸 12、
 /// 選択の印は 24×24）
 class MenuOptionCard extends StatelessWidget {
   const MenuOptionCard({
@@ -53,7 +53,7 @@ class MenuOptionCard extends StatelessWidget {
             child: Row(
               spacing: AppSizes.menuOptionContentGap,
               children: [
-                _SquareImageFrame(menu: menu),
+                const _ImagePlaceholder(),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,34 +91,43 @@ class MenuOptionCard extends StatelessWidget {
   }
 }
 
-/// メニューの画像を 72×72 の角丸の正方形に切り抜いて出す。
+/// メニューの画像の置き場（72×72、薄い緑の地に画像のアイコンと「画像」）。
 ///
-/// 同梱の画像は横 4: 縦 3 なので、高さを合わせて左右を切る。
-class _SquareImageFrame extends StatelessWidget {
-  const _SquareImageFrame({required this.menu});
-
-  final Menu menu;
+/// デザイン案のとおり、画像はまだ出さず、置き場だけを出す。
+class _ImagePlaceholder extends StatelessWidget {
+  const _ImagePlaceholder();
 
   @override
   Widget build(BuildContext context) {
-    const size = AppSizes.menuOptionImageSize;
-    return ClipRRect(
-      borderRadius: const BorderRadius.all(
-        Radius.circular(AppSizes.menuOptionImageRadius),
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      width: AppSizes.menuOptionImageSize,
+      height: AppSizes.menuOptionImageSize,
+      decoration: BoxDecoration(
+        color: AppColors.soft,
+        borderRadius: BorderRadius.circular(AppSizes.menuOptionImageRadius),
       ),
-      child: SizedBox.square(
-        dimension: size,
-        child: FittedBox(
-          fit: BoxFit.cover,
-          clipBehavior: Clip.hardEdge,
-          child: SizedBox(
-            width: size * MenuImageView.aspectRatio,
-            height: size,
-            child: MenuImageView(
-              image: menu.image,
-              width: size * MenuImageView.aspectRatio,
-              borderRadius: BorderRadius.zero,
-            ),
+      // 置き場の大きさは決まっているので、文字は大きくしない。
+      child: ExcludeSemantics(
+        child: MediaQuery.withNoTextScaling(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: AppSizes.menuImagePlaceholderGap,
+            children: [
+              const AppIcon(
+                AppIconGlyph.image,
+                size: AppSizes.smallIconSize,
+                color: AppColors.pd,
+              ),
+              Text(
+                l10n.menuImagePlaceholder,
+                style: const TextStyle(
+                  fontSize: AppSizes.menuImagePlaceholderFontSize,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.pd,
+                ),
+              ),
+            ],
           ),
         ),
       ),

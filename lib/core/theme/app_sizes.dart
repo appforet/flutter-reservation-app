@@ -133,6 +133,9 @@ abstract final class AppSizes {
   /// ステップ表示の済んだ手順のチェックの大きさ。
   static const double stepCheckIconSize = 16;
 
+  /// ステップ表示の済んだ手順のチェックの線の太さ（`stroke-width="2.4"`）。
+  static const double stepCheckStrokeWidth = 2.4;
+
   /// ステップ表示のまだの手順の丸の枠線の太さ。
   static const double stepCircleBorderWidth = 1.5;
 
@@ -205,6 +208,12 @@ abstract final class AppSizes {
 
   /// メニュー選択のカードの画像の角丸。
   static const double menuOptionImageRadius = 12;
+
+  /// メニュー選択のカードの画像の置き場の、アイコンと「画像」の間隔（`gap:6px`）。
+  static const double menuImagePlaceholderGap = 6;
+
+  /// メニュー選択のカードの画像の置き場の「画像」の文字の大きさ（`font-size:10px`、500）。
+  static const double menuImagePlaceholderFontSize = 10;
 
   /// メニュー選択のカードのメニュー名の文字の大きさ（700）。
   static const double menuOptionNameFontSize = 16;
@@ -361,6 +370,9 @@ abstract final class AppSizes {
 
   /// 予約完了の印のチェックの大きさ。
   static const double bookingDoneCheckIconSize = 38;
+
+  /// 予約完了の印のチェックの線の太さ（`stroke-width="2.6"`）。
+  static const double bookingDoneCheckStrokeWidth = 2.6;
 
   /// 予約完了の見出しの文字の大きさ（h1 `font-size:24px`、Zen Maru Gothic 700）。
   static const double bookingDoneTitleFontSize = 24;

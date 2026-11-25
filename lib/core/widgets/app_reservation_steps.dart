@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約の流れの手順。
@@ -122,10 +123,11 @@ class _Step extends StatelessWidget {
               ),
       ),
       child: switch (state) {
-        _StepState.done => Icon(
-          Icons.check_rounded,
+        _StepState.done => AppIcon(
+          AppIconGlyph.check,
           size: AppSizes.stepCheckIconSize,
           color: AppColors.onp,
+          strokeWidth: AppSizes.stepCheckStrokeWidth,
           semanticLabel: l10n.reserveStepDone,
         ),
         _StepState.current => Text(

@@ -1,0 +1,63 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
+
+import '../../support/component_host.dart';
+
+void main() {
+  group('線の形（デザイン案の SVG と同じ範囲）', () {
+    // SVG の座標から求めた、線の中心の外接の四角（24×24 の枠の座標）。
+    final expected = {
+      AppIconGlyph.chevronLeft: const Rect.fromLTRB(9, 6, 15, 18),
+      AppIconGlyph.chevronRight: const Rect.fromLTRB(9, 6, 15, 18),
+      AppIconGlyph.check: const Rect.fromLTRB(5, 7, 19, 17),
+      AppIconGlyph.list: const Rect.fromLTRB(4.5, 6, 20, 18),
+      AppIconGlyph.image: const Rect.fromLTRB(3, 4, 21, 20),
+      AppIconGlyph.calendar: const Rect.fromLTRB(3, 3, 21, 21),
+      AppIconGlyph.yen: const Rect.fromLTRB(6, 4, 18, 20),
+      AppIconGlyph.person: const Rect.fromLTRB(4, 4, 20, 21),
+    };
+    for (final glyph in AppIconGlyph.values) {
+      test(glyph.name, () {
+        final bounds = pathOf(glyph).getBounds();
+        final want = expected[glyph]!;
+        expect(bounds.left, closeTo(want.left, 0.02));
+        expect(bounds.top, closeTo(want.top, 0.02));
+        expect(bounds.right, closeTo(want.right, 0.02));
+        expect(bounds.bottom, closeTo(want.bottom, 0.02));
+      });
+    }
+  });
+
+  testWidgets('大きさを渡さないと、IconTheme の大きさになる', (tester) async {
+    await pumpComponent(
+      tester,
+      const IconTheme(
+        data: IconThemeData(size: 20, color: AppColors.pd),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: AppIcon(AppIconGlyph.list),
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(AppIcon)), const Size(20, 20));
+  });
+
+  testWidgets('読み上げ用の名前を渡したときだけ読み上げる', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpComponent(
+      tester,
+      const Row(
+        children: [
+          AppIcon(AppIconGlyph.check, semanticLabel: '済み'),
+          AppIcon(AppIconGlyph.list),
+        ],
+      ),
+    );
+
+    expect(find.bySemanticsLabel('済み'), findsOneWidget);
+    semantics.dispose();
+  });
+}

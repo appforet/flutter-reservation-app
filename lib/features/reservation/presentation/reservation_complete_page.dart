@@ -6,6 +6,7 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
@@ -120,10 +121,11 @@ class _DoneMark extends StatelessWidget {
           color: AppColors.primary,
           shape: BoxShape.circle,
         ),
-        child: const Icon(
-          Icons.check_rounded,
+        child: const AppIcon(
+          AppIconGlyph.check,
           size: AppSizes.bookingDoneCheckIconSize,
           color: AppColors.onp,
+          strokeWidth: AppSizes.bookingDoneCheckStrokeWidth,
         ),
       ),
     );
