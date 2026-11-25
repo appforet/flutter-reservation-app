@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
-import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -21,7 +22,7 @@ const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 const int _monday = DateTime.monday;
 const int _tuesday = DateTime.tuesday;
 
-/// スタッフでログインして、営業時間の画面を開く。
+/// スタッフでログインして、営業時間・予約枠の画面を開く。
 Future<AppHarness> _openHours(
   WidgetTester tester, {
   FakeStoreSettingsRepository? storeSettings,
@@ -32,7 +33,7 @@ Future<AppHarness> _openHours(
     auth: FakeAuthRepository(signedInUser: _staff),
     storeSettings: storeSettings,
   );
-  app.router.go(AppRoutes.staffHours);
+  app.router.go(AppRoutes.staffSchedule);
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -88,10 +89,10 @@ Finder _textIn(Key key, String text) => find.descendant(
 
 void main() {
   group('表示', () {
-    testWidgets('見出し「営業時間」と、月〜日の行・「保存する」が出る', (tester) async {
+    testWidgets('欄の見出し「曜日ごとの営業時間」と、月〜日の行・「保存する」が出る', (tester) async {
       await _openHours(tester);
 
-      expect(find.widgetWithText(AppBar, '営業時間'), findsOneWidget);
+      expect(find.text('曜日ごとの営業時間'), findsOneWidget);
       for (final day in ['月', '火', '水', '木', '金', '土', '日']) {
         expect(find.text(day), findsOneWidget, reason: day);
       }
@@ -126,13 +127,57 @@ void main() {
       expect(find.text('〜'), findsNWidgets(6));
     });
 
-    testWidgets('スイッチには「○曜日に営業する」、時刻には「開始時刻」「終了時刻」の読み上げが付く', (
+    testWidgets('行は、曜日・営業時間の枠・スイッチの順に並び、時刻は 1 つの枠に収まる', (tester) async {
+      await _openHours(tester);
+
+      final range = tester.getRect(
+        find.byKey(BusinessHoursKeys.hoursRange(_tuesday)),
+      );
+      final open = tester.getRect(
+        find.byKey(BusinessHoursKeys.openTime(_tuesday)),
+      );
+      final close = tester.getRect(
+        find.byKey(BusinessHoursKeys.closeTime(_tuesday)),
+      );
+      final toggle = tester.getRect(
+        find.byKey(BusinessHoursKeys.openSwitch(_tuesday)),
+      );
+      expect(range.contains(open.center), isTrue);
+      expect(range.contains(close.center), isTrue);
+      expect(range.height, greaterThanOrEqualTo(44));
+      expect(toggle.left, greaterThan(range.right));
+      expect(
+        tester.getRect(find.text('火')).right,
+        lessThanOrEqualTo(range.left),
+      );
+    });
+
+    testWidgets('終了時刻が開始時刻と同じか前の行は、営業時間の枠を差し色にする', (tester) async {
+      await _openHours(tester);
+
+      Color borderOf(int weekday) {
+        final box = tester.widget<Container>(
+          find.byKey(BusinessHoursKeys.hoursRange(weekday)),
+        );
+        return ((box.decoration! as BoxDecoration).border! as Border).top.color;
+      }
+
+      expect(borderOf(_tuesday), AppColors.line);
+      await _selectTime(
+        tester,
+        BusinessHoursKeys.closeTime(_tuesday),
+        const JstTime(10, 0),
+      );
+      expect(borderOf(_tuesday), AppColors.accent);
+    });
+
+    testWidgets('スイッチには「○曜日を営業日にする」、時刻には「開始時刻」「終了時刻」の読み上げが付く', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
       await _openHours(tester);
 
-      expect(find.bySemanticsLabel('月曜日に営業する'), findsOneWidget);
+      expect(find.bySemanticsLabel('月曜日を営業日にする'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^開始時刻')), findsNWidgets(6));
       expect(find.bySemanticsLabel(RegExp('^終了時刻')), findsNWidgets(6));
       semantics.dispose();
@@ -315,7 +360,7 @@ void main() {
       expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOne);
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
       expect(snackBar.backgroundColor, isNull);
-      expect(app.location, AppRoutes.staffHours);
+      expect(app.location, AppRoutes.staffSchedule);
       expect(_textIn(BusinessHoursKeys.closeTime(_monday), '15:00'), findsOne);
     });
 
@@ -343,7 +388,7 @@ void main() {
       expect(_saveEnabled(tester), isTrue);
       expect(_switchEnabled(tester, _monday), isTrue);
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
-      expect(app.location, AppRoutes.staffHours);
+      expect(app.location, AppRoutes.staffSchedule);
     });
 
     testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、入力した内容を消さない', (tester) async {
@@ -363,7 +408,7 @@ void main() {
       );
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
       expect(snackBar.backgroundColor, AppTheme.light().colorScheme.error);
-      expect(app.location, AppRoutes.staffHours);
+      expect(app.location, AppRoutes.staffSchedule);
       // 入力した内容（月曜を営業にした）は残っていて、保存し直せる。
       expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsOneWidget);
       expect(storeSettings.businessHours.value, seedBusinessHours);

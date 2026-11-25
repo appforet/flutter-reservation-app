@@ -69,6 +69,36 @@ void main() {
     });
   });
 
+  group('legacyRedirectFor', () {
+    test('古い営業時間・休業日の URL は /staff/schedule に置き換える（#87 の技術的な決定 5）', () {
+      for (final path in [
+        '/staff/settings/hours',
+        '/staff/settings/closed-days',
+      ]) {
+        expect(legacyRedirectFor(Uri.parse(path)), '/staff/schedule');
+      }
+    });
+
+    test('問い合わせの引数は残す', () {
+      expect(
+        legacyRedirectFor(Uri.parse('/staff/settings/hours?from=x')),
+        '/staff/schedule?from=x',
+      );
+    });
+
+    test('古い URL でなければ置き換えない', () {
+      for (final path in [
+        '/staff/schedule',
+        '/staff/settings',
+        '/staff/settings/hours/extra',
+        '/home',
+        '/login',
+      ]) {
+        expect(legacyRedirectFor(Uri.parse(path)), isNull, reason: path);
+      }
+    });
+  });
+
   group('redirectFor', () {
     test('役割の読み込みが終わるまでは、どの URL でも行き先を決めない', () {
       for (final access in [null, ...RouteAccess.values]) {

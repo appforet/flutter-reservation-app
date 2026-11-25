@@ -143,8 +143,7 @@ void main() {
     const staffPaths = [
       '/staff/reservations',
       '/staff/settings',
-      '/staff/settings/hours',
-      '/staff/settings/closed-days',
+      '/staff/schedule',
       '/staff/settings/menus',
       '/staff/settings/menus/new',
       '/staff/settings/menus/m1',
@@ -386,6 +385,60 @@ void main() {
       final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
       expect(bar.selectedIndex, 1);
     });
+
+    testWidgets('営業時間・予約枠（/staff/schedule）でも、「設定」を選んだ状態にする', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+      );
+
+      await app.open('/staff/schedule');
+
+      final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
+      expect(bar.selectedIndex, 1);
+    });
+  });
+
+  group('古い URL（#87 の技術的な決定 5）', () {
+    const legacyPaths = [
+      '/staff/settings/hours',
+      '/staff/settings/closed-days',
+    ];
+
+    for (final path in legacyPaths) {
+      testWidgets('スタッフが $path を開くと /staff/schedule に移る', (tester) async {
+        final app = await AppHarness.pump(
+          tester,
+          auth: FakeAuthRepository(signedInUser: _staff),
+        );
+
+        await app.open(path);
+
+        expect(app.location, '/staff/schedule');
+        expect(find.byKey(AppPageKeys.of('/staff/schedule')), findsOneWidget);
+      });
+
+      testWidgets('ログインしていない人が $path を開くと、置き換えたあとログイン画面に移る', (
+        tester,
+      ) async {
+        final app = await AppHarness.pump(tester);
+
+        await app.open(path);
+
+        expect(app.location, '/login');
+      });
+
+      testWidgets('お客さんが $path を開くと、置き換えたあと /home に移る', (tester) async {
+        final app = await AppHarness.pump(
+          tester,
+          auth: FakeAuthRepository(signedInUser: _customer),
+        );
+
+        await app.open(path);
+
+        expect(app.location, '/home');
+      });
+    }
   });
 
   testWidgets('仮置きのホームの上部バーに、見出し「ホーム」と右上のメニューがある', (tester) async {

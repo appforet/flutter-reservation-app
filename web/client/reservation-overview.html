@@ -387,7 +387,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   <section id="staff">
     <div class="sec-head">
       <h2>店舗側（スタッフ）の画面</h2>
-      <p class="lead">下のタブは「予約一覧」と「設定」の 2 つです。設定には「営業時間」「休業日」「メニュー」が並びます。</p>
+      <p class="lead">下のタブは「予約一覧」と「設定」の 2 つです。設定には「営業時間・予約枠」「メニュー」が並びます。</p>
       <p><a href="screen-flow.html#staff">スタッフの画面のつながりを図で見る（画面遷移図）</a></p>
     </div>
     <div class="phones">
@@ -398,10 +398,10 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <p>日付を選ぶと、その日の予約が開始時刻順に並びます。最初は今日の日付です。まだ始まっていない予約は、当日でもキャンセルできます。</p>
       </div>
       <div class="step">
-        <div class="step-label">営業時間と休業日</div>
-        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminSchedule.html" title="営業時間と休業日の設定の画面例" width="390" height="1500" loading="lazy" tabindex="-1"></iframe></div>
+        <div class="step-label">営業時間・予約枠</div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminSchedule.html" title="営業時間・予約枠の画面例" width="390" height="1500" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/AdminSchedule.html">拡大して見る</a>
-        <p>曜日ごとに「営業する／定休日」と開始・終了時刻を 30 分単位で決めます。昼休みなどの中抜けはありません。</p>
+        <p>1 つの画面で、曜日ごとに「営業日にする／定休日」と開始・終了時刻を 30 分単位で決め（「保存する」で保存）、臨時休業の日を追加・削除します（押したときに保存）。昼休みなどの中抜けはありません。「同時に受け付ける人数」は準備中で、1 名で固定です。</p>
         <p>休業日の追加や営業時間の短縮が、入っている予約にかかるときは、保存前に「この変更の対象に予約済みの予約が 2 件あります。予約は自動ではキャンセルされません」のように件数をお知らせします。予約が勝手に消えることはありません。</p>
       </div>
       <div class="step">

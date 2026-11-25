@@ -77,6 +77,31 @@ void main() {
   });
 
   group('枠線のボタン', () {
+    testWidgets('処理中は押せず、アイコンの代わりに進行表示を出す', (tester) async {
+      var taps = 0;
+      const busyKey = Key('busy');
+      await pumpComponent(
+        tester,
+        AppOutlinedButton(
+          label: '休業日を追加',
+          icon: Icons.add,
+          busy: true,
+          busyKey: busyKey,
+          onPressed: () => taps++,
+        ),
+      );
+
+      expect(find.byKey(busyKey), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.text('休業日を追加'), findsOneWidget);
+      expect(
+        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).enabled,
+        isFalse,
+      );
+      await tester.tap(find.byType(OutlinedButton), warnIfMissed: false);
+      expect(taps, 0);
+    });
+
     testWidgets('メインの色の枠線（1.5）と濃い緑の 16px 太字で、高さ 52', (tester) async {
       var taps = 0;
       await pumpComponent(
