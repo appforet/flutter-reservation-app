@@ -20,7 +20,7 @@ import 'package:reservation_app/features/reservation/domain/cancellation_deadlin
 import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_canceller.dart';
+import 'package:reservation_app/features/reservation/presentation/customer_reservation_cancel_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_status_label.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -81,7 +81,7 @@ class _CustomerReservationsPageState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final busy = ref
-        .watch(reservationCancellerProvider(CancelledBy.customer))
+        .watch(customerReservationCancelControllerProvider)
         .isLoading;
     return Scaffold(
       appBar: AppBar(
@@ -137,7 +137,7 @@ class _CustomerReservationsPageState
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final canceller = ref.read(
-      reservationCancellerProvider(CancelledBy.customer).notifier,
+      customerReservationCancelControllerProvider.notifier,
     );
     setState(() => _cancellingId = reservation.id);
     final result = await canceller.cancel(reservation);

@@ -1,0 +1,267 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/reservation/application/reservation_service.dart';
+import 'package:reservation_app/features/reservation/domain/reservation.dart';
+import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
+
+import '../../../support/app_harness.dart';
+import '../../../support/fake_auth_repository.dart';
+import '../../../support/fake_availability_repository.dart';
+import '../../../support/fake_menu_repository.dart';
+import '../../../support/fake_reservation_repository.dart';
+import '../../../support/fixed_clock.dart';
+import '../../../support/recording_logger.dart';
+
+// 予約の確定とキャンセルの手順（技術的な決定 25・26）。
+// 今は、日本時間 2026-11-12（木）9:00。
+
+const _customer = AuthUser(
+  uid: 'c1',
+  isAnonymous: true,
+  displayName: 'ゲスト-A1B2',
+);
+
+const _nov13 = JstDate(2026, 11, 13); // 金曜（明日）
+const _ten = JstTime(10, 0);
+final Menu _menu = seedMenus.first;
+
+Reservation _booked(String id, DateTime startAt) => Reservation(
+  id: id,
+  menuName: '全身整体',
+  durationMinutes: 60,
+  priceYen: 6000,
+  startAt: startAt,
+  status: ReservationStatus.booked,
+);
+
+/// メニューの読み込みで、WriteException でない失敗を投げる偽物。
+class _BrokenMenuRepository extends FakeMenuRepository {
+  @override
+  Future<Menu?> fetchMenu({required String storeId, required String menuId}) =>
+      Future.error(StateError('読み込めない'));
+}
+
+void main() {
+  late FakeAuthRepository auth;
+  late FakeMenuRepository menus;
+  late FakeAvailabilityRepository availability;
+  late FakeReservationRepository reservations;
+  late FixedClock clock;
+  late RecordingLogger logger;
+
+  ProviderContainer newContainer() => ProviderContainer.test(
+    overrides: [
+      ...fakeRepositoryOverrides(
+        auth: auth,
+        menus: menus,
+        availability: availability,
+        reservations: reservations,
+      ),
+      clockProvider.overrideWithValue(clock),
+      appLoggerProvider.overrideWithValue(logger),
+    ],
+  );
+
+  // コントローラーと同じく、購読せずに読んで、すぐ呼ぶ。サービスのプロバイダーは
+  // keepAlive なので、書き込みの間に破棄されることはない。
+  ReservationService service() =>
+      newContainer().read(reservationServiceProvider);
+
+  setUp(() {
+    auth = FakeAuthRepository(signedInUser: _customer);
+    menus = FakeMenuRepository();
+    availability = FakeAvailabilityRepository();
+    reservations = FakeReservationRepository();
+    clock = FixedClock(defaultTestNow);
+    logger = RecordingLogger();
+  });
+
+  group('予約の確定', () {
+    Future<void> confirm({
+      String reservationId = 'r1',
+      Menu? menu,
+      DateTime? startAt,
+    }) => service().confirmReservation(
+      reservationId: reservationId,
+      menu: menu ?? _menu,
+      startAt: startAt ?? _nov13.at(_ten),
+    );
+
+    test('予約の ID は、予約のリポジトリで決める', () {
+      expect(service().newReservationId(), 'new-1');
+      expect(reservations.createCalls, 0);
+    });
+
+    test('選んだメニューとお客さんのお名前を写し、担当者に、渡した ID で予約する', () async {
+      await confirm();
+
+      expect(reservations.createdIds, ['r1']);
+      final created = reservations.created['r1']!;
+      expect(created.customerUid, 'c1');
+      expect(created.customerName, 'ゲスト-A1B2');
+      expect(created.staffMemberId, seedStaffMember.id);
+      expect(created.menu, _menu);
+      expect(created.startAt, _nov13.at(_ten));
+    });
+
+    test('予約できる期間の外（今日）なら、何も読まず、予約を作らない', () async {
+      await expectLater(
+        confirm(startAt: JstDate.fromInstant(defaultTestNow).at(_ten)),
+        throwsA(isA<OutsideBookingPeriodRejection>()),
+      );
+      expect(reservations.fetchCalls, 0);
+      expect(reservations.createCalls, 0);
+    });
+
+    test('ログインしていなければ、認証の失効として、予約を作らない', () async {
+      auth = FakeAuthRepository();
+
+      await expectLater(
+        confirm(),
+        throwsA(isA<WriteSessionExpiredException>()),
+      );
+      expect(reservations.createCalls, 0);
+    });
+
+    test('選んだあとにメニューの料金が変わったら、予約を作らない', () async {
+      menus.fetchOverrides[_menu.id] = _menu.copyWith(priceYen: 7000);
+
+      await expectLater(confirm(), throwsA(isA<MenuChangedRejection>()));
+      expect(reservations.createCalls, 0);
+    });
+
+    test('選んだあとにメニューが非公開になったら、予約を作らない', () async {
+      menus.fetchOverrides[_menu.id] = _menu.copyWith(isPublished: false);
+
+      await expectLater(confirm(), throwsA(isA<MenuChangedRejection>()));
+      expect(reservations.createCalls, 0);
+    });
+
+    test('これからの予約が 3 件あれば、予約を作らない', () async {
+      reservations = FakeReservationRepository(
+        reservations: [
+          for (var day = 14; day <= 16; day++)
+            _booked('b$day', JstDate(2026, 11, day).at(_ten)),
+        ],
+      );
+
+      await expectLater(confirm(), throwsA(isA<UpcomingLimitRejection>()));
+      expect(reservations.createCalls, 0);
+    });
+
+    test('送り直しでは、同じ ID の予約（前の確定）を上限に数えない', () async {
+      reservations = FakeReservationRepository(
+        reservations: [
+          _booked('b14', const JstDate(2026, 11, 14).at(_ten)),
+          _booked('b15', const JstDate(2026, 11, 15).at(_ten)),
+          _booked('r1', _nov13.at(_ten)),
+        ],
+      );
+
+      await confirm();
+
+      expect(reservations.createdIds, ['r1']);
+    });
+
+    test('予約を受け付ける担当者がいなければ、枠の競合として、予約を作らない', () async {
+      availability = FakeAvailabilityRepository(staffMember: null);
+
+      await expectLater(confirm(), throwsA(isA<WriteConflictException>()));
+      expect(reservations.createCalls, 0);
+    });
+
+    test('書き込みの失敗は、そのまま投げる', () async {
+      reservations.nextCreateError = const WriteConflictException();
+
+      await expectLater(confirm(), throwsA(isA<WriteConflictException>()));
+    });
+
+    test('リポジトリの外の失敗は、通信の失敗にして、予約を作らない', () async {
+      menus = _BrokenMenuRepository();
+
+      await expectLater(confirm(), throwsA(isA<WriteNetworkException>()));
+      expect(reservations.createCalls, 0);
+    });
+  });
+
+  group('キャンセル', () {
+    // 明日 10:00 の予約。お客さんの期限は明日の 0:00、スタッフの期限は明日の 10:00。
+    final tomorrow = _booked('b1', _nov13.at(_ten));
+
+    setUp(() {
+      reservations = FakeReservationRepository(reservations: [tomorrow]);
+    });
+
+    for (final (by, deadline) in [
+      (CancelledBy.customer, _nov13.at(const JstTime(0, 0))),
+      (CancelledBy.staff, _nov13.at(_ten)),
+    ]) {
+      group(by.name, () {
+        test('期限の直前なら、その役割でキャンセルする', () async {
+          clock.current = deadline.subtract(const Duration(minutes: 1));
+
+          expect(await service().cancelReservation(tomorrow, by: by), isTrue);
+          expect(reservations.cancelCalls, [
+            (reservationId: 'b1', cancelledBy: by),
+          ]);
+          expect(reservations.reservations.single.cancelledBy, by);
+        });
+
+        test('期限ちょうどなら、何も書かずに false を返す', () async {
+          clock.current = deadline;
+
+          expect(await service().cancelReservation(tomorrow, by: by), isFalse);
+          expect(reservations.cancelCalls, isEmpty);
+        });
+
+        test('期限の近くでルールに拒否されたら、通信の失敗にして、記録する', () async {
+          clock.current = deadline.subtract(const Duration(seconds: 30));
+          reservations.nextCancelError = const WriteSessionExpiredException();
+
+          await expectLater(
+            service().cancelReservation(tomorrow, by: by),
+            throwsA(isA<WriteNetworkException>()),
+          );
+          expect(logger.errors, [
+            '予約 b1 を ${by.name} としてキャンセルできませんでした',
+          ]);
+        });
+
+        test('期限から遠いところでの認証の失効は、そのまま投げる', () async {
+          clock.current = deadline.subtract(const Duration(hours: 1));
+          reservations.nextCancelError = const WriteSessionExpiredException();
+
+          await expectLater(
+            service().cancelReservation(tomorrow, by: by),
+            throwsA(isA<WriteSessionExpiredException>()),
+          );
+        });
+      });
+    }
+
+    test('別の役割がキャンセル済みなら、失敗にする', () async {
+      reservations = FakeReservationRepository(
+        reservations: [
+          tomorrow.copyWith(
+            status: ReservationStatus.cancelled,
+            cancelledBy: CancelledBy.customer,
+          ),
+        ],
+      );
+
+      // キャンセル済みの予約は、画面に「キャンセル」が出ない。届いた予約が古いときの
+      // 書き込みを再現するため、予約済みのままの予約を渡す。
+      await expectLater(
+        service().cancelReservation(tomorrow, by: CancelledBy.staff),
+        throwsA(isA<WriteNetworkException>()),
+      );
+      expect(logger.errors, hasLength(1));
+    });
+  });
+}

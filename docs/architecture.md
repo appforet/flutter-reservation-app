@@ -19,7 +19,7 @@
 
 構成図は、アプリが動いているときの構成と、作って本番に届けるまでの構成の 2 枚に分けています。
 
-> 仕様書（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）では、Interview Ledger の L26 で、機能のフォルダの層を 4 つ（`presentation`・`application`・`data`・`domain`）に変えました（技術的な決定 24〜27）。いまは作り直しの途中で、ログイン（`auth`）・メニュー（`menu`）・店舗の設定（`store_settings`）・予約（`reservation`）が 4 つの層になっています（`home` と `staff_reservation` は、自分の `data` を持たず、ほかの機能のものを読む）。ただし、予約の確定とキャンセルの書き込みの手順は、まだ予約の機能の `presentation` の状態管理（[reservation_confirm_controller.dart](../lib/features/reservation/presentation/reservation_confirm_controller.dart)・[reservation_canceller.dart](../lib/features/reservation/presentation/reservation_canceller.dart)）にあり、リポジトリを直接呼んでいます。
+> 仕様書（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）では、Interview Ledger の L26 で、機能のフォルダの層を 4 つ（`presentation`・`application`・`data`・`domain`）に変えました（技術的な決定 24〜27）。いまは作り直しの途中で、ログイン（`auth`）・メニュー（`menu`）・店舗の設定（`store_settings`）・予約（`reservation`）が 4 つの層になっています（`home` と `staff_reservation` は、自分の `data` を持たず、ほかの機能のものを読む）。
 >
 > 下の図の「画面・状態管理・サービス・リポジトリ」は、処理の役割の分け方です。フォルダの層と 1 対 1 ではありません（画面と状態管理は、どちらも `presentation` にあります）。
 
@@ -56,7 +56,8 @@ flowchart LR
     Phone --> UI
 
     UI -- "書く: 操作" --> State
-    State -- "書く" --> Repo
+    State -- "書く: 1 回書くだけの処理<br/>（例: メニューの保存）" --> Repo
+    State -- "書く: 予約の確定・キャンセル" --> Service
     UI -- "書く: 認証の失効のあとのログアウト" --> Service
     Service -- "書く" --> Repo
     Repo -- "書く: 1 回のトランザクション" --> Rules
@@ -73,7 +74,7 @@ flowchart LR
 
 - Firestore とのやり取りは、実線が書くとき、点線が読むときの流れです。読むときも、読める範囲はセキュリティルールが判定します（[データモデル](#3-データモデル)の「誰が読める」）。
 - 画面・状態管理・サービスは Firebase を直接呼ばず、リポジトリ越しに使います。テストでは、リポジトリを偽物に差し替えます（テスト方針 1、Interview Ledger の L26）。
-- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証とメンバーのリポジトリを組み合わせて読むログイン状態と役割（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、営業時間・休業日と担当者・占有の記録を組み合わせて読む空き枠の判定（[slot_availability_providers.dart](../lib/features/reservation/application/slot_availability_providers.dart)）、ログイン中のアカウントの ID で読むお客さんの予約一覧（[signed_in_customer_reservations_provider.dart](../lib/features/reservation/application/signed_in_customer_reservations_provider.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。4 つの層になった機能では、状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。
+- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証とメンバーのリポジトリを組み合わせて読むログイン状態と役割（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、営業時間・休業日と担当者・占有の記録を組み合わせて読む空き枠の判定（[slot_availability_providers.dart](../lib/features/reservation/application/slot_availability_providers.dart)）、ログイン中のアカウントの ID で読むお客さんの予約一覧（[signed_in_customer_reservations_provider.dart](../lib/features/reservation/application/signed_in_customer_reservations_provider.dart)）、確定の直前の確かめと書き込み・お客さんとスタッフで共通のキャンセルの手順を持つ予約のサービス（[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。4 つの層になった機能では、状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。予約のキャンセルも、リポジトリ 1 回の書き込みですが、お客さんとスタッフで期限の確かめと期限の近くの拒否の扱いを共通にするため、予約のサービスにまとめています。
 - 書き込みは、オフラインのときに保留されて後から送られないよう、すべてトランザクションで行います（技術的な決定 9）。
 - スマホ版はストアに出さず、開発者がシミュレータで動かすだけです（技術的な決定 35）。
 
@@ -91,7 +92,7 @@ flowchart LR
 | ログイン（`auth`） | ログイン（`/login`）・新規登録（`/signup`）。ログイン状態と役割（お客さんかスタッフか）を決める | [lib/features/auth/](../lib/features/auth/) |
 | ホーム（`home`） | お客さんのホーム（`/home`）。自分の `data` は持たず、メニューは `menu` の、営業時間・休業日は `store_settings` の `data` の読み込みを使う | [lib/features/home/](../lib/features/home/) |
 | 予約（`reservation`） | メニュー選択・日時選択・内容の確認・完了（`/reserve` の下）、お客さんの予約一覧（`/reservations`） | [lib/features/reservation/](../lib/features/reservation/) |
-| スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを、キャンセルは予約の機能のキャンセルの処理を使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
+| スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを、キャンセルは `reservation` の `application` の予約のサービスを使う。`reservation` の `presentation` からは、画面の部品（確認のダイアログ・状態の表示）だけを使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
 | 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）・営業時間（`/staff/settings/hours`）・休業日（`/staff/settings/closed-days`） | [lib/features/store_settings/](../lib/features/store_settings/) |
 | メニュー（`menu`） | スタッフのメニュー一覧・追加・編集（`/staff/settings/menus` の下） | [lib/features/menu/](../lib/features/menu/) |
 
@@ -402,7 +403,7 @@ sequenceDiagram
 - 「翌日から 30 日先まで」「同時に 3 件まで」「営業時間内」は、確定の前にアプリが確かめるだけで、セキュリティルールでは保証しません（技術的な決定 7。割り切った点は [README の「割り切った点」](../README.md#割り切った点)）。
 - キャンセルも、状態の変更と占有の記録の削除を 1 回のトランザクションで行います（次の「予約のキャンセル」）。
 
-関係するコード: [reservation_repository.dart](../lib/features/reservation/data/reservation_repository.dart)（トランザクション）・[reservation_confirm_controller.dart](../lib/features/reservation/presentation/reservation_confirm_controller.dart)（予約 ID の決定と確定の前の確かめ）・[reservation_confirm_page.dart](../lib/features/reservation/presentation/reservation_confirm_page.dart)（日時選択に戻す）・[firestore_write.dart](../lib/core/firebase/firestore_write.dart)（失敗の変換）・[firestore.rules](../firestore.rules)（`slots` と `reservations` のルール）
+関係するコード: [reservation_repository.dart](../lib/features/reservation/data/reservation_repository.dart)（トランザクション）・[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)（確定の前の確かめと書き込み、タイムアウト）・[reservation_confirm_controller.dart](../lib/features/reservation/presentation/reservation_confirm_controller.dart)（二度押しの防止と、送り直す予約 ID の保持）・[reservation_confirm_page.dart](../lib/features/reservation/presentation/reservation_confirm_page.dart)（日時選択に戻す）・[firestore_write.dart](../lib/core/firebase/firestore_write.dart)（失敗の変換）・[firestore.rules](../firestore.rules)（`slots` と `reservations` のルール）
 
 ### 予約のキャンセル
 
@@ -443,11 +444,11 @@ sequenceDiagram
 
 - 予約がすでに同じ役割（お客さん）でキャンセル済みなら、何も書かずに成功とします。15 秒のタイムアウトのあとに前のキャンセルが成立していた場合に、もう一度押しても失敗にしないためです。確認の間に別の役割（スタッフ）がキャンセルしていたときは、何も書かずに失敗にし、「保存できませんでした。…」を出します（一覧には「キャンセル済み（スタッフ）」が出ます）。
 - 消すのは、読んだ占有の記録のうち、この予約を指すものだけです。占有の記録は同時に読みます。
-- スタッフのキャンセル（スタッフの予約一覧）も、同じ確認のダイアログとリポジトリの処理を `cancelledBy: staff` で使います。アプリとルールの両方で、開始時刻より前（当日も可）かを確かめます。お客さんへの通知は送りません（要件 47）。確認の間にお客さんがキャンセルしていたときは、上と同じく失敗として出します。期限の近くでルールに拒否されたときの扱い（図の最後の分かれ道）も、お客さんと同じで、期限を開始時刻として判定します。
+- スタッフのキャンセル（スタッフの予約一覧）も、同じ確認のダイアログと、予約のサービスのキャンセルの手順を `cancelledBy: staff` で使います。アプリとルールの両方で、開始時刻より前（当日も可）かを確かめます。お客さんへの通知は送りません（要件 47）。確認の間にお客さんがキャンセルしていたときは、上と同じく失敗として出します。期限の近くでルールに拒否されたときの扱い（図の最後の分かれ道）も、お客さんと同じで、期限を開始時刻として判定します。
 - 失敗・15 秒のタイムアウトでは、画面を移動せずに「保存できませんでした。…」を出します（要件 59）。
 - ルールは、書き込みが届いた時点のサーバーの時刻で期限を確かめるので、端末の時計で期限の前に押しても、届いた時点で過ぎていれば拒否されます（`permission-denied`）。拒否は技術的な決定 52 では認証の失効ですが、端末の時計で期限まで 1 分以内（またはもう過ぎている）のときは、期限を過ぎたための失敗とみなして「保存できませんでした。…」を出します（[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart) の `isNearCancelDeadline`）。1 分は、15 秒のタイムアウトと端末の時計の少しのずれを見込んだ幅です。「キャンセル」は、端末の時計で期限を過ぎた時点で消えます。
 
-関係するコード: [customer_reservations_page.dart](../lib/features/reservation/presentation/customer_reservations_page.dart)（確認と結果の表示）・[staff_reservations_page.dart](../lib/features/staff_reservation/presentation/staff_reservations_page.dart)（スタッフの確認と結果の表示）・[reservation_canceller.dart](../lib/features/reservation/presentation/reservation_canceller.dart)（期限の確かめと、期限の近くの拒否の扱い。お客さんとスタッフで共通）・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)（キャンセルの期限）・[reservation_repository.dart](../lib/features/reservation/data/reservation_repository.dart)（トランザクション）・[firestore.rules](../firestore.rules)（`reservations` の `update` と `slots` の `delete`）
+関係するコード: [customer_reservations_page.dart](../lib/features/reservation/presentation/customer_reservations_page.dart)（確認と結果の表示）・[staff_reservations_page.dart](../lib/features/staff_reservation/presentation/staff_reservations_page.dart)（スタッフの確認と結果の表示）・[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)（期限の確かめと書き込みと、期限の近くの拒否の扱い。お客さんとスタッフで共通）・[customer_reservation_cancel_controller.dart](../lib/features/reservation/presentation/customer_reservation_cancel_controller.dart)・[staff_reservation_cancel_controller.dart](../lib/features/staff_reservation/presentation/staff_reservation_cancel_controller.dart)（それぞれの一覧のキャンセルの状態）・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)（キャンセルの期限）・[reservation_repository.dart](../lib/features/reservation/data/reservation_repository.dart)（トランザクション）・[firestore.rules](../firestore.rules)（`reservations` の `update` と `slots` の `delete`）
 
 ### ログインと役割による画面の振り分け
 

@@ -16,8 +16,8 @@ import 'package:reservation_app/features/reservation/data/reservation_repository
 import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_canceller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_status_label.dart';
+import 'package:reservation_app/features/staff_reservation/presentation/staff_reservation_cancel_controller.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -81,9 +81,7 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
     final today = JstDate.fromInstant(now);
     final date = ref.watch(staffSelectedDateProvider);
     final provider = staffReservationsOnProvider(date);
-    final busy = ref
-        .watch(reservationCancellerProvider(CancelledBy.staff))
-        .isLoading;
+    final busy = ref.watch(staffReservationCancelControllerProvider).isLoading;
     final reservations = ref.watch(provider);
     // 開いたまま時間がたったときに描き直す。次の 2 つのうち早いほう:
     // - 出ている予約のうち、いちばん近い「これからの予約」の開始時刻（その予約の
@@ -185,7 +183,7 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final canceller = ref.read(
-      reservationCancellerProvider(CancelledBy.staff).notifier,
+      staffReservationCancelControllerProvider.notifier,
     );
     setState(() => _cancellingId = reservation.id);
     final result = await canceller.cancel(reservation);
