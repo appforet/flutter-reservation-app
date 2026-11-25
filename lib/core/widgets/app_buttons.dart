@@ -15,6 +15,7 @@ class AppPrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.loading = false,
     super.key,
   });
 
@@ -25,6 +26,9 @@ class AppPrimaryButton extends StatelessWidget {
 
   /// 文字の前に置くアイコン。
   final IconData? icon;
+
+  /// 処理中か。処理中は文字の代わりに進行表示を出し、押せない。
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -50,8 +54,8 @@ class AppPrimaryButton extends StatelessWidget {
             fontWeight: AppSizes.buttonFontWeight,
           ),
         ),
-        onPressed: onPressed,
-        child: _ButtonContent(label: label, icon: icon),
+        onPressed: loading ? null : onPressed,
+        child: _ButtonContent(label: label, icon: icon, loading: loading),
       ),
     );
   }
@@ -78,6 +82,7 @@ class AppOutlinedButton extends StatelessWidget {
     required this.onPressed,
     this.tone = AppOutlinedButtonTone.primary,
     this.icon,
+    this.loading = false,
     super.key,
   });
 
@@ -90,6 +95,9 @@ class AppOutlinedButton extends StatelessWidget {
 
   /// 文字の前に置くアイコン。
   final IconData? icon;
+
+  /// 処理中か。処理中は文字の代わりに進行表示を出し、押せない。
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -138,21 +146,39 @@ class AppOutlinedButton extends StatelessWidget {
             fontWeight: fontWeight,
           ),
         ),
-        onPressed: onPressed,
-        child: _ButtonContent(label: label, icon: icon),
+        onPressed: loading ? null : onPressed,
+        child: _ButtonContent(label: label, icon: icon, loading: loading),
       ),
     );
   }
 }
 
 class _ButtonContent extends StatelessWidget {
-  const _ButtonContent({required this.label, required this.icon});
+  const _ButtonContent({
+    required this.label,
+    required this.icon,
+    required this.loading,
+  });
 
   final String label;
   final IconData? icon;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
+    if (loading) {
+      // 押せない間の文字の色（押せないボタンの文字の色）で回す。
+      return Semantics(
+        label: label,
+        child: SizedBox.square(
+          dimension: AppSizes.buttonProgressSize,
+          child: CircularProgressIndicator(
+            strokeWidth: AppSizes.buttonProgressStrokeWidth,
+            color: DefaultTextStyle.of(context).style.color,
+          ),
+        ),
+      );
+    }
     final text = Text(label, textAlign: TextAlign.center);
     if (icon == null) return text;
     return Row(

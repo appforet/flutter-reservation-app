@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/routing/app_redirect.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
@@ -61,19 +60,16 @@ GoRouter appRouter(Ref ref) {
       session.value = next;
     })
     ..onDispose(session.dispose);
-  // 公開デモ用のビルドでは、新規登録の経路を作らない（一覧にない URL になる）。
-  final signupEnabled = ref.read(appEnvironmentProvider).useEmulator;
-
   final signedOutRoutes = <RouteBase>[
     GoRoute(
       path: AppRoutes.login,
       builder: (context, state) => const LoginPage(),
     ),
-    if (signupEnabled)
-      GoRoute(
-        path: AppRoutes.signup,
-        builder: (context, state) => const SignupPage(),
-      ),
+    // 公開デモのビルドでも作る（登録はできない。#87 要件 26）。
+    GoRoute(
+      path: AppRoutes.signup,
+      builder: (context, state) => const SignupPage(),
+    ),
   ];
   final customerRoutes = <RouteBase>[
     _tabShell(

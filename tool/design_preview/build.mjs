@@ -358,6 +358,7 @@ ${sections}
 const SCREEN_FLOW = {
   screens: {
     'Login.dc.html': 'ログイン',
+    'SignUp.dc.html': 'アカウント登録',
     'Home.dc.html': 'ホーム',
     'BookMenu.dc.html': 'メニュー選択',
     'BookDate.dc.html': '日時選択',
@@ -372,7 +373,6 @@ const SCREEN_FLOW = {
   excluded: {
     'Main.dc.html': '起動中に一瞬だけ出る画面で、ボタンで移る先ではないため',
     'Welcome.dc.html': '今のアプリにはない画面のため',
-    'SignUp.dc.html': '開発環境だけの画面のため',
     'PasswordReset.dc.html': '今のアプリにはない画面のため',
     'ShopInfo.dc.html': '今のアプリにはない画面のため',
     'Notifications.dc.html': '今のアプリにはない画面のため',
@@ -437,6 +437,22 @@ const SCREEN_FLOW = {
               next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
             } },
           ],
+        } }],
+      },
+    },
+    {
+      id: 'signup',
+      heading: 'アカウント登録の画面のつながり',
+      notes: [
+        '公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。',
+        '開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。',
+        'ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。',
+      ],
+      flow: {
+        screen: 'Login.dc.html',
+        next: [{ action: { button: '新規登録' }, to: {
+          screen: 'SignUp.dc.html',
+          next: [{ action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } }],
         } }],
       },
     },

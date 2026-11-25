@@ -23,6 +23,15 @@ abstract final class AppSizes {
   /// ボタンの文字の太さ。
   static const FontWeight buttonFontWeight = FontWeight.w700;
 
+  /// ボタンの処理中の進行表示の大きさ。
+  static const double buttonProgressSize = 20;
+
+  /// ボタンの処理中の進行表示の線の太さ。
+  static const double buttonProgressStrokeWidth = 2;
+
+  /// 縦に並べたボタンの間隔（`gap:10px`）。
+  static const double buttonGap = 10;
+
   // 枠線のボタン（`height:52px;border:1.5px solid primary` と `border:1px solid line`）
 
   /// 枠線のボタンの最小の高さ。
@@ -116,6 +125,9 @@ abstract final class AppSizes {
   /// 上部のバーの余白。
   static const double topBarPadding = 8;
 
+  /// 上部のバーの高さ（戻るの 44 と上下の余白）。
+  static const double topBarHeight = tapTarget + topBarPadding * 2;
+
   /// 上部のバーの戻るの角丸。
   static const double topBarButtonRadius = 12;
 
@@ -150,4 +162,45 @@ abstract final class AppSizes {
 
   /// ステップ表示の余白。
   static const EdgeInsets stepsPadding = EdgeInsets.fromLTRB(24, 4, 24, 16);
+
+  // 画面の本文（`padding:8px 16px 32px`）と、ログイン・新規登録の見出し・説明
+
+  /// 画面の本文の余白。
+  static const EdgeInsets pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
+
+  /// 画面の本文の大見出しの文字の大きさ（Zen Maru Gothic 700。ログインの「ログイン」）。
+  static const double pageTitleFontSize = 26;
+
+  /// 大見出しと説明の間隔（`gap:8px`）。
+  static const double pageTitleGap = 8;
+
+  /// 見出しの下の説明の文字の大きさ（sub の色）。
+  static const double leadFontSize = 14;
+
+  /// 見出しの下の説明の行の高さ。
+  static const double leadLineHeight = 1.7;
+
+  /// 入力欄を縦に並べた間隔（`form` の `gap:18px`）。
+  static const double formGap = 18;
+
+  /// ログイン画面のまとまり（見出し・入力欄・区切り・ボタン）の間隔（`gap:26px`）。
+  static const double loginSectionGap = 26;
+
+  /// 新規登録画面のまとまり（説明・入力欄）の間隔（`gap:22px`）。
+  static const double signupSectionGap = 22;
+
+  /// 区切りの線の中の文字（「または」）の大きさ。
+  static const double dividerLabelFontSize = 13;
+
+  /// 区切りの線と文字の間隔。
+  static const double dividerLabelGap = 12;
+
+  /// 文の中のリンク（「新規登録」）と、その前の文の文字の大きさ。
+  static const double inlineLinkFontSize = 14;
+
+  /// 文の中のリンクと、その前の文の間隔（`gap:4px`）。
+  static const double inlineLinkGap = 4;
+
+  /// 入力欄の右のアイコン（パスワードの表示の切り替え）の大きさ。
+  static const double inputIconSize = 22;
 }
