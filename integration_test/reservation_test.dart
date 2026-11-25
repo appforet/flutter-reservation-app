@@ -37,6 +37,7 @@ import 'package:reservation_app/features/reservation/domain/new_reservation.dart
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/slot_minutes.dart';
 import 'package:reservation_app/features/reservation/presentation/customer_reservations_page.dart';
+import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
@@ -83,23 +84,27 @@ void main() {
     await _pumpUntilFound(tester, find.byKey(HomeKeys.reserveButton));
     expect(location(), AppRoutes.home);
 
-    // 浮いた「予約する」→ メニュー選択 → 日時選択の週の表。
+    // 浮いた「予約する」→ メニュー選択（カード →「日時を選ぶ」）→ 日時選択の週の表。
     await _tap(tester, find.byKey(HomeKeys.reserveButton));
     await _tap(tester, find.byKey(MenuSelectionKeys.card(_menuId)));
+    await _tap(tester, find.byKey(MenuSelectionKeys.next));
     expect(location(), AppRoutes.reserveDatetime);
 
-    // 最初の週の表の ○ のうち、最初のものを押す。サンプル予約の時間は × になっている。
+    // 最初の週の表の ◎ のうち、最初のものを選んで「確認画面へ」。サンプル予約の時間は × になっている。
     // 予約できる期間の初日（明日）は飛ばす。表を出してから確定するまでに日本時間の 0 時を
     // 過ぎると、初日が当日になり、確定で期間の外として断られるため。
     await _pumpUntilFound(tester, find.byKey(WeekTableKeys.body));
     final week = BookingWeek.first(container.read(bookingPeriodProvider));
     final (date, time) = _firstFreeCell(week.dates.skip(1));
     await _tap(tester, find.byKey(WeekTableKeys.cell(date, time)));
+    await _tap(tester, find.byKey(DatetimeSelectionKeys.next));
 
-    // 内容の確認 → 確定 → 完了画面の「予約一覧を見る」。
+    // 内容の確認 → 確定 → 完了画面の「ホームに戻る」→ 予約一覧のタブ。
     expect(location(), AppRoutes.reserveConfirm);
     await _tap(tester, find.byKey(ReservationConfirmKeys.confirmButton));
-    await _tap(tester, find.byKey(ReservationCompleteKeys.viewReservations));
+    await _tap(tester, find.byKey(ReservationCompleteKeys.backToHome));
+    expect(location(), AppRoutes.home);
+    await _tap(tester, find.byKey(AppTabKeys.customerReservations));
     expect(location(), AppRoutes.reservations);
 
     // 作った予約を、本物のリポジトリでエミュレータから読む。新しい匿名のお客さんなので 1 件だけ。
@@ -218,7 +223,7 @@ void main() {
   });
 }
 
-/// [dates] の日の、週の表の ○ のます目のうち、最初のもの（日付の早い順、時刻の早い順）。
+/// [dates] の日の、週の表の ◎ のます目のうち、最初のもの（日付の早い順、時刻の早い順）。
 ///
 /// ます目は `WeekTableKeys.cell` で探す（Key の文字列の形には頼らない）。
 (JstDate, JstTime) _firstFreeCell(Iterable<JstDate> dates) {
@@ -227,12 +232,12 @@ void main() {
       final time = JstTime.fromMinutes(minutes);
       final mark = find.descendant(
         of: find.byKey(WeekTableKeys.cell(date, time)),
-        matching: find.text('○'),
+        matching: find.text('◎'),
       );
       if (mark.evaluate().isNotEmpty) return (date, time);
     }
   }
-  fail('週の表に、予約できる時間（○）がありません: $dates');
+  fail('週の表に、予約できる時間（◎）がありません: $dates');
 }
 
 Finder _textIn(Finder parent, String text) =>

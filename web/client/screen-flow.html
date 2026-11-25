@@ -137,14 +137,14 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                       <div class="shot" style="--w: 390"><iframe src="design/screens/BookMenu.html" title="メニュー選択の画面" width="390" height="1120" loading="lazy" tabindex="-1" inert></iframe></div>
                       <a class="open" href="design/screens/BookMenu.html" aria-label="メニュー選択の画面を実物の大きさで開く"></a>
                     </figure>
-                    <div class="arrow"><span class="label">メニューを選ぶ</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="arrow"><span class="label">メニューを選んで「日時を選ぶ」を押す</span><span class="line" aria-hidden="true"></span></div>
                     <div class="row">
                       <figure class="node">
                         <figcaption>日時選択</figcaption>
                         <div class="shot" style="--w: 390"><iframe src="design/screens/BookDate.html" title="日時選択の画面" width="390" height="1460" loading="lazy" tabindex="-1" inert></iframe></div>
                         <a class="open" href="design/screens/BookDate.html" aria-label="日時選択の画面を実物の大きさで開く"></a>
                       </figure>
-                      <div class="arrow"><span class="label">空いている時間（○）を選ぶ</span><span class="line" aria-hidden="true"></span></div>
+                      <div class="arrow"><span class="label">空いている時間（◎）を選んで「確認画面へ」を押す</span><span class="line" aria-hidden="true"></span></div>
                       <div class="row">
                         <figure class="node">
                           <figcaption>内容の確認</figcaption>
@@ -158,12 +158,12 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                             <div class="shot" style="--w: 390"><iframe src="design/screens/BookDone.html" title="完了の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
                             <a class="open" href="design/screens/BookDone.html" aria-label="完了の画面を実物の大きさで開く"></a>
                           </figure>
-                          <div class="arrow"><span class="label">「予約一覧を見る」</span><span class="line" aria-hidden="true"></span></div>
+                          <div class="arrow"><span class="label">「ホームに戻る」</span><span class="line" aria-hidden="true"></span></div>
                           <div class="row">
                             <figure class="node">
-                              <figcaption>マイページ（予約一覧）</figcaption>
-                              <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html" title="マイページ（予約一覧）の画面" width="390" height="1180" loading="lazy" tabindex="-1" inert></iframe></div>
-                              <a class="open" href="design/screens/MyPage.html" aria-label="マイページ（予約一覧）の画面を実物の大きさで開く"></a>
+                              <figcaption>ホーム</figcaption>
+                              <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html" title="ホームの画面" width="390" height="1320" loading="lazy" tabindex="-1" inert></iframe></div>
+                              <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
                             </figure>
                           </div>
                         </div>
@@ -181,6 +181,16 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                     </figure>
                   </div>
                 </div>
+                <div class="branch">
+                  <div class="arrow"><span class="label">下のタブの「予約一覧」を押す</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="row">
+                    <figure class="node">
+                      <figcaption>マイページ（予約一覧）</figcaption>
+                      <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html" title="マイページ（予約一覧）の画面" width="390" height="1180" loading="lazy" tabindex="-1" inert></iframe></div>
+                      <a class="open" href="design/screens/MyPage.html" aria-label="マイページ（予約一覧）の画面を実物の大きさで開く"></a>
+                    </figure>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -192,16 +202,17 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <ol class="steps">
         <li>ログインの画面で、「お客さんとして試す」を押す → ホーム</li>
         <li>ホームの画面で、右下の「予約する」を押す → メニュー選択</li>
-        <li>メニュー選択の画面で、メニューを選ぶ → 日時選択</li>
-        <li>日時選択の画面で、空いている時間（○）を選ぶ → 内容の確認</li>
+        <li>メニュー選択の画面で、メニューを選んで「日時を選ぶ」を押す → 日時選択</li>
+        <li>日時選択の画面で、空いている時間（◎）を選んで「確認画面へ」を押す → 内容の確認</li>
         <li>内容の確認の画面で、「予約を確定する」を押す → 完了</li>
-        <li>完了の画面で、「予約一覧を見る」を押す → マイページ（予約一覧）</li>
+        <li>完了の画面で、「ホームに戻る」を押す → ホーム</li>
         <li>ホームの画面で、メニューのカードを押す → 日時選択</li>
+        <li>ホームの画面で、下のタブの「予約一覧」を押す → マイページ（予約一覧）</li>
       </ol>
     </div>
     <ul class="notes">
       <li>ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。</li>
-      <li>完了の画面からは、予約一覧に進むことも、下のタブの「予約する」から続けて次の予約をすることもできます。</li>
+      <li>完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。</li>
       <li>下のタブ（「ホーム」「予約する」「予約一覧」）で、いつでも行き来できます。</li>
       <li>お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。</li>
       <li>予約一覧で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>

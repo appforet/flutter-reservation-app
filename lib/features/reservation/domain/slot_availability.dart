@@ -51,6 +51,13 @@ class SlotAvailability {
     return hours.of(date);
   }
 
+  /// [date] がお休み（定休日・休業日）か。日時選択の表で、その日の列を「休」にする。
+  ///
+  /// 予約できる期間の外の日（今日など）も、曜日の営業時間と休業日で決める。
+  /// 営業する日の営業時間外や、期間の外の営業日は、お休みではない（「-」）。
+  bool isClosedOn(JstDate date) =>
+      closedDates.contains(date) || hours.of(date) == null;
+
   /// [date] の [time] から予約できるかの印。
   SlotMark markAt(JstDate date, JstTime time) {
     final dayHours = acceptingHoursOf(date);

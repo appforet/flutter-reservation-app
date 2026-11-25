@@ -183,58 +183,13 @@
       }
     }
   },
-  "previousWeek": "前の週へ",
+  "previousWeek": "前の週",
   "@previousWeek": {
-    "description": "日時選択の、表を 7 日前に動かすボタン（#33 要件 33）。"
+    "description": "日時選択の、表を 7 日前に動かすボタンの読み上げ（デザイン案 BookDate）。"
   },
-  "nextWeek": "次の週へ",
+  "nextWeek": "次の週",
   "@nextWeek": {
-    "description": "日時選択の、表を 7 日後に動かすボタン（#33 要件 33）。"
-  },
-  "yearMonth": "{year}年{month}月",
-  "@yearMonth": {
-    "description": "日時選択の表の上の年月（#33 要件 30）。例: 2026年11月",
-    "placeholders": {
-      "year": {
-        "type": "int"
-      },
-      "month": {
-        "type": "int"
-      }
-    }
-  },
-  "yearMonthSpan": "{year}年{startMonth}月〜{endMonth}月",
-  "@yearMonthSpan": {
-    "description": "表の 7 日が月をまたぐときの年月。例: 2026年11月〜12月",
-    "placeholders": {
-      "year": {
-        "type": "int"
-      },
-      "startMonth": {
-        "type": "int"
-      },
-      "endMonth": {
-        "type": "int"
-      }
-    }
-  },
-  "yearMonthSpanYears": "{startYear}年{startMonth}月〜{endYear}年{endMonth}月",
-  "@yearMonthSpanYears": {
-    "description": "表の 7 日が年をまたぐときの年月。例: 2026年12月〜2027年1月",
-    "placeholders": {
-      "startYear": {
-        "type": "int"
-      },
-      "startMonth": {
-        "type": "int"
-      },
-      "endYear": {
-        "type": "int"
-      },
-      "endMonth": {
-        "type": "int"
-      }
-    }
+    "description": "日時選択の、表を 7 日後に動かすボタンの読み上げ（デザイン案 BookDate）。"
   },
   "weekdayShort": "{weekday, select, mon{月} tue{火} wed{水} thu{木} fri{金} sat{土} sun{日} other{}}",
   "@weekdayShort": {
@@ -300,29 +255,29 @@
       }
     }
   },
-  "slotMarkAvailable": "○",
+  "slotMarkAvailable": "◎",
   "@slotMarkAvailable": {
-    "description": "ます目の印: 予約できる（#33 要件 35）。"
+    "description": "ます目の印: 予約できる（デザイン案 BookDate）。"
   },
   "slotMarkUnavailable": "×",
   "@slotMarkUnavailable": {
     "description": "ます目の印: 予約できない（#33 要件 35）。"
   },
-  "slotMarkNotAccepting": "-",
+  "slotMarkNotAccepting": "−",
   "@slotMarkNotAccepting": {
-    "description": "ます目の印: 受け付けていない（#33 要件 35）。"
+    "description": "ます目の印: 営業時間外・予約できる期間の外で、受け付けていない（デザイン案 BookDate）。"
   },
   "legendAvailable": "予約できます",
   "@legendAvailable": {
     "description": "凡例の ○ の説明（#33 要件 37）。"
   },
-  "legendUnavailable": "予約できません",
+  "legendUnavailable": "予約済み",
   "@legendUnavailable": {
-    "description": "凡例の × の説明（#33 要件 37）。"
+    "description": "凡例の × の説明（デザイン案 BookDate の言葉）。"
   },
-  "legendNotAccepting": "受け付けていません",
+  "legendNotAccepting": "受付時間外",
   "@legendNotAccepting": {
-    "description": "凡例の - の説明（#33 要件 37）。"
+    "description": "凡例の「−」の説明。デザイン案 BookDate の凡例にないので、ほかの 3 つと 1 行に並ぶ短さで足す。"
   },
   "legendLabel": "印の意味",
   "@legendLabel": {
@@ -490,9 +445,9 @@
   "@businessHoursSeparator": {
     "description": "スタッフの営業時間の画面の、開始時刻と終了時刻の選択の間に置く記号。"
   },
-  "confirmHeading": "予約の内容を確認してください",
+  "confirmHeading": "内容をご確認ください",
   "@confirmHeading": {
-    "description": "内容の確認の見出し（要件 25）。"
+    "description": "内容の確認の見出し（デザイン案 BookConfirm）。"
   },
   "confirmButton": "予約を確定する",
   "@confirmButton": {
@@ -506,10 +461,6 @@
   "@reservationPriceLabel": {
     "description": "内容の確認・完了の、料金の項目の名前。"
   },
-  "reservationContentLabel": "予約の内容",
-  "@reservationContentLabel": {
-    "description": "内容の確認・完了の、予約の内容のまとまりの読み上げ。"
-  },
   "timeRange": "{start}〜{end}",
   "@timeRange": {
     "description": "開始〜終了の時刻。例: 10:00〜11:00",
@@ -522,17 +473,220 @@
       }
     }
   },
-  "reservationCompleted": "予約が完了しました",
+  "reservationCompleted": "ご予約が確定しました",
   "@reservationCompleted": {
-    "description": "完了画面の見出し（要件 25）。"
+    "description": "完了画面の見出し（デザイン案 BookDone）。"
   },
-  "viewReservations": "予約一覧を見る",
-  "@viewReservations": {
-    "description": "完了画面のボタン。予約一覧に移る（要件 25）。"
+  "reserveFlowTitle": "ご予約",
+  "@reserveFlowTitle": {
+    "description": "予約の流れ（メニュー選択・日時選択・内容の確認）の上部バーの見出し（デザイン案 BookMenu など）。"
   },
-  "backToMenuSelection": "メニュー選択に戻る",
-  "@backToMenuSelection": {
-    "description": "完了画面の「戻る」の読み上げ。メニュー選択に戻る（要件 28）。"
+  "menuOptionSummary": "{duration}・¥{price}",
+  "@menuOptionSummary": {
+    "description": "メニュー選択のカードの、所要時間と料金。例: 60分・¥6,000（デザイン案 BookMenu）",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      },
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "menuNameWithDuration": "{name}（{duration}）",
+  "@menuNameWithDuration": {
+    "description": "メニュー名と所要時間。例: 全身整体コース（60分）（デザイン案 BookMenu・BookDate・BookConfirm）",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "selectedMenuLabel": "選択中",
+  "@selectedMenuLabel": {
+    "description": "メニュー選択の下の、選んでいるメニューの項目の名前（デザイン案 BookMenu）。"
+  },
+  "notSelected": "未選択",
+  "@notSelected": {
+    "description": "メニュー選択・日時選択の下の、まだ選んでいないときの表示。"
+  },
+  "selectDatetimeButton": "日時を選ぶ",
+  "@selectDatetimeButton": {
+    "description": "メニュー選択のボタン。選んだメニューで日時選択に進む（デザイン案 BookMenu）。"
+  },
+  "changeMenu": "変更",
+  "@changeMenu": {
+    "description": "日時選択の、選んだメニューの横のリンク。メニュー選択に戻る（デザイン案 BookDate）。"
+  },
+  "weekRange": "{year}年 {startMonth}月{startDay}日〜{endDay}日",
+  "@weekRange": {
+    "description": "日時選択の表の上の、表の 7 日の範囲。例: 2026年 11月23日〜29日（デザイン案 BookDate）",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "startMonth": {
+        "type": "int"
+      },
+      "startDay": {
+        "type": "int"
+      },
+      "endDay": {
+        "type": "int"
+      }
+    }
+  },
+  "weekRangeSpanMonths": "{year}年 {startMonth}月{startDay}日〜{endMonth}月{endDay}日",
+  "@weekRangeSpanMonths": {
+    "description": "月をまたぐ週の範囲。例: 2026年 11月30日〜12月6日",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "startMonth": {
+        "type": "int"
+      },
+      "startDay": {
+        "type": "int"
+      },
+      "endMonth": {
+        "type": "int"
+      },
+      "endDay": {
+        "type": "int"
+      }
+    }
+  },
+  "weekRangeSpanYears": "{startYear}年 {startMonth}月{startDay}日〜{endYear}年 {endMonth}月{endDay}日",
+  "@weekRangeSpanYears": {
+    "description": "年をまたぐ週の範囲。例: 2026年 12月28日〜2027年 1月3日",
+    "placeholders": {
+      "startYear": {
+        "type": "int"
+      },
+      "startMonth": {
+        "type": "int"
+      },
+      "startDay": {
+        "type": "int"
+      },
+      "endYear": {
+        "type": "int"
+      },
+      "endMonth": {
+        "type": "int"
+      },
+      "endDay": {
+        "type": "int"
+      }
+    }
+  },
+  "timeColumnHeader": "時間",
+  "@timeColumnHeader": {
+    "description": "日時選択の表の、時刻の列の見出し（デザイン案 BookDate）。"
+  },
+  "monthDaySlash": "{month}/{day}",
+  "@monthDaySlash": {
+    "description": "日時選択の表の列の見出しの日付。例: 11/23（デザイン案 BookDate）",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "slotMarkClosed": "休",
+  "@slotMarkClosed": {
+    "description": "ます目の印: お休み（定休日・休業日）の日（デザイン案 BookDate）。"
+  },
+  "legendClosed": "定休日",
+  "@legendClosed": {
+    "description": "凡例の「休」の説明（デザイン案 BookDate の言葉）。"
+  },
+  "slotClosedLabel": "{date}{time}、お休みです",
+  "@slotClosedLabel": {
+    "description": "ます目の読み上げ: お休み（定休日・休業日）の日。例: 11月16日（月）10:00、お休みです",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "selectedDateTimeLabel": "選択中の日時",
+  "@selectedDateTimeLabel": {
+    "description": "日時選択の下の、選んでいる日時の項目の名前（デザイン案 BookDate）。"
+  },
+  "selectedDateTimeValue": "{date}{time}〜",
+  "@selectedDateTimeValue": {
+    "description": "日時選択の下の、選んでいる日時。例: 11月24日（火）12:00〜（デザイン案 BookDate）",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "toConfirmButton": "確認画面へ",
+  "@toConfirmButton": {
+    "description": "日時選択のボタン。選んだ日時で内容の確認に進む（デザイン案 BookDate）。"
+  },
+  "reservationMenuLabel": "メニュー",
+  "@reservationMenuLabel": {
+    "description": "内容の確認・完了の、メニューの項目の名前（デザイン案 BookConfirm）。"
+  },
+  "reservationNameLabel": "お名前",
+  "@reservationNameLabel": {
+    "description": "内容の確認の、お名前の項目の名前（デザイン案 BookConfirm）。"
+  },
+  "customerNameWithHonorific": "{name} 様",
+  "@customerNameWithHonorific": {
+    "description": "内容の確認のお名前。例: 山田 花子 様（デザイン案 BookConfirm）",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationDateTimeValue": "{date}{timeRange}",
+  "@reservationDateTimeValue": {
+    "description": "内容の確認・完了の日時。例: 11月24日（火）12:00〜13:00（デザイン案 BookConfirm）",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "timeRange": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationPriceValue": "¥{price}（税込）・店頭でお支払い",
+  "@reservationPriceValue": {
+    "description": "内容の確認の料金。例: ¥6,000（税込）・店頭でお支払い（デザイン案 BookConfirm）",
+    "placeholders": {
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "reservationCompletedMessage": "当日お会いできるのを楽しみにしています。",
+  "@reservationCompletedMessage": {
+    "description": "完了画面の見出しの下の文（デザイン案 BookDone。確認メールの文は、メールを送るまで出さない）。"
+  },
+  "backToHome": "ホームに戻る",
+  "@backToHome": {
+    "description": "完了画面のボタン。ホームに移る（デザイン案 BookDone）。"
   },
   "slotConflict": "この時間は他の予約が入りました。別の時間をお選びください",
   "@slotConflict": {

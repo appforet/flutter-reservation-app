@@ -7,22 +7,26 @@ import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_reservation_steps.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/week_grid.dart';
+import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_steps.dart';
-import 'package:reservation_app/features/reservation/presentation/selected_menu_banner.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -31,10 +35,21 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 abstract final class DatetimeSelectionKeys {
   static const previousWeek = Key('datetime.previousWeek');
   static const nextWeek = Key('datetime.nextWeek');
+
+  /// 表の上の、表の 7 日の範囲（「2026年 11月23日〜29日」）。
   static const yearMonth = Key('datetime.yearMonth');
   static const noAvailabilityThisWeek = Key('datetime.noAvailabilityThisWeek');
   static const noBookableDates = Key('datetime.noBookableDates');
   static const phoneLink = Key('datetime.phoneLink');
+
+  /// 選んだメニューの欄の「変更」。
+  static const changeMenu = Key('datetime.changeMenu');
+
+  /// 下の欄の、選んでいる日時の表示。
+  static const selected = Key('datetime.selected');
+
+  /// 「確認画面へ」。
+  static const next = Key('datetime.next');
 
   /// 本文全体のスクロール（縦が足りないときだけ動く、#60）。
   static const body = Key('datetime.body');
@@ -42,8 +57,10 @@ abstract final class DatetimeSelectionKeys {
 
 /// 予約の流れの 2: 日時選択（`/reserve/datetime`、#33 要件 28〜44）。
 ///
-/// 選んだメニューの帯と、週の空き枠の表を出す。○ を押すと、その日時を選んで
-/// 内容の確認に進む。
+/// 選んだメニューの欄と、週の空き枠の表を出す。◎ を押すと、その日時を選ぶ
+/// （下の欄の「選択中の日時」に出る）。「確認画面へ」で内容の確認に進む。
+///
+/// デザイン案: docs/design/BookDate.dc.html
 class DatetimeSelectionPage extends ConsumerStatefulWidget {
   const DatetimeSelectionPage({this.initialDate, super.key});
 
@@ -58,7 +75,7 @@ class DatetimeSelectionPage extends ConsumerStatefulWidget {
 }
 
 class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
-    with SingleNavigation, DayChangeTimer {
+    with DayChangeTimer {
   /// 表に出している週の最初の日。`null` なら、まだ決めていない。
   ///
   /// 週（[BookingWeek]）そのものではなく日付で持つ。開いたまま日付が変わって
@@ -74,10 +91,8 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     if (date != null && date != oldWidget.initialDate) _weekStart = date;
   }
 
-  void _select(JstDate date, JstTime time) => navigateOnce(() {
-    ref.read(reservationFlowProvider.notifier).selectStartAt(date.at(time));
-    unawaited(context.push(AppRoutes.reserveConfirm));
-  });
+  void _select(JstDate date, JstTime time) =>
+      ref.read(reservationFlowProvider.notifier).selectStartAt(date.at(time));
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +101,7 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     final menu = draft.menu;
     final period = ref.watch(bookingPeriodProvider);
     // 開いたまま日付が変わったら、予約できる期間を求め直す（要件 18。当日になった
-    // 日を ○ のまま残さない）。
+    // 日を ◎ のまま残さない）。
     callOnDayChange(
       today: period.today,
       now: ref.read(clockProvider).now(),
@@ -102,14 +117,14 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
           },
     );
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.reserveTitle),
-        actions: const [AccountMenuButton()],
+      appBar: AppTopBar(
+        title: l10n.reserveFlowTitle,
+        onBack: () => Navigator.maybePop(context),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const ReservationSteps(current: ReservationStep.datetime),
+          const AppReservationSteps(current: ReservationStep.datetime),
           // メニューを選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
           if (menu != null)
             Expanded(
@@ -123,8 +138,27 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
             ),
         ],
       ),
+      // 画面下部の通知は、この欄の上に出る（ボタンに重ならない、#53）。
+      bottomNavigationBar: menu == null ? null : _NextBar(menu: menu),
     );
   }
+}
+
+/// 選んでいる日時のうち、今も予約できるもの（◎ の枠）。
+///
+/// 確定の時点で埋まっていて日時選択に戻されたとき（#33 要件 40）や、選んだあとに
+/// 枠が埋まったときは、選んでいないことにする（埋まった日時で先に進ませない）。
+DateTime? _bookableSelection(WidgetRef ref, Menu menu) {
+  final startAt = ref.watch(reservationFlowProvider.select((d) => d.startAt));
+  final availability = ref
+      .watch(slotAvailabilityProvider(menu.durationMinutes))
+      .value;
+  if (startAt == null || availability == null) return null;
+  final mark = availability.markAt(
+    JstDate.fromInstant(startAt),
+    JstTime.fromInstant(startAt),
+  );
+  return mark == SlotMark.available ? startAt : null;
 }
 
 class _Body extends ConsumerWidget {
@@ -160,20 +194,18 @@ class _Body extends ConsumerWidget {
         SliverFillRemaining(
           hasScrollBody: false,
           child: Padding(
-            // 通知は浮いたタブバーの上に出るので、下はタブバーのぶんの余白
-            // （外枠が渡す）に、通知の高さの余白（末尾の SnackBarInsetSpacer）を重ねる。
-            padding: EdgeInsets.fromLTRB(
-              16,
-              0,
-              16,
-              12 + MediaQuery.paddingOf(context).bottom,
+            // 下の欄が下のタブのぶんの余白を受け持つ。通知の高さの余白は、
+            // 末尾の SnackBarInsetSpacer が足す。
+            padding: AppSizes.bookingBodyPadding.copyWith(
+              bottom: AppSizes.bookingDateGap,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
+              spacing: AppSizes.bookingDateGap,
               children: [
-                SelectedMenuBanner(menu: menu),
+                _SelectedMenu(menu: menu),
                 _WeekNavigator(week: week, onChanged: onWeekChanged),
+                const _Legend(),
                 Expanded(
                   // 高さは Expanded が決める。最低の高さは、本文全体の高さを
                   // 求めるときに、表を見出しと 3 行ぶんで数えるためのもの
@@ -193,6 +225,7 @@ class _Body extends ConsumerWidget {
                               data: (availability) => _Table(
                                 week: week,
                                 availability: availability,
+                                selected: _bookableSelection(ref, menu),
                                 onSelect: onSelect,
                               ),
                             ),
@@ -200,7 +233,6 @@ class _Body extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const _Legend(),
                 // 通知が出ている間も、当日の案内（電話番号）まで通知の上に出せる
                 // （#56）。縦が足りるときは、表が通知の高さだけ縮む。余白の前に
                 // 列の間隔が入らないよう、当日の案内とまとめる。
@@ -240,7 +272,76 @@ class _Body extends ConsumerWidget {
   }
 }
 
-/// 「前の週へ」・年月・「次の週へ」（#33 要件 30・33）。
+/// 選んだメニューの欄（名前と所要時間、「変更」でメニュー選択に戻る、#33 要件 29）。
+class _SelectedMenu extends StatelessWidget {
+  const _SelectedMenu({required this.menu});
+
+  final Menu menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: AppSizes.selectedMenuPadding,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(AppSizes.selectedMenuRadius),
+      ),
+      child: Row(
+        spacing: AppSizes.selectedMenuGap,
+        children: [
+          const Icon(
+            Icons.format_list_bulleted_rounded,
+            size: AppSizes.smallIconSize,
+            color: AppColors.pd,
+          ),
+          Expanded(
+            child: Text(
+              l10n.menuNameWithDuration(
+                menu.name,
+                l10n.menuDuration(menu.durationMinutes),
+              ),
+              style: const TextStyle(
+                fontSize: AppSizes.selectedMenuFontSize,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
+          Semantics(
+            link: true,
+            child: InkWell(
+              key: DatetimeSelectionKeys.changeMenu,
+              // メニュー選択はこの画面の下にある（ホームのメニューのカードから
+              // 来たときも、`go` で「メニュー選択 → 日時選択」と積まれている）。
+              onTap: () => Navigator.maybePop(context),
+              borderRadius: BorderRadius.circular(AppSizes.weekButtonRadius),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: AppSizes.tapTarget,
+                  minHeight: AppSizes.tapTarget,
+                ),
+                child: Center(
+                  child: Text(
+                    l10n.changeMenu,
+                    style: const TextStyle(
+                      fontSize: AppSizes.selectedMenuLinkFontSize,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.pd,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 前の週・表の 7 日の範囲・次の週（#33 要件 30・33）。
 class _WeekNavigator extends StatelessWidget {
   const _WeekNavigator({required this.week, required this.onChanged});
 
@@ -250,38 +351,79 @@ class _WeekNavigator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final style = OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 36),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-    );
     return Row(
-      spacing: 4,
       children: [
-        OutlinedButton.icon(
+        _WeekButton(
           key: DatetimeSelectionKeys.previousWeek,
-          style: style,
+          icon: Icons.chevron_left_rounded,
+          tooltip: l10n.previousWeek,
           onPressed: week.hasPrevious ? () => onChanged(week.previous) : null,
-          icon: const Icon(Icons.chevron_left, size: 18),
-          label: Text(l10n.previousWeek),
         ),
         Expanded(
-          child: Text(
-            l10n.yearMonthOf(week.yearMonth),
-            key: DatetimeSelectionKeys.yearMonth,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          // 1 行に収まらないとき（文字を大きくしたときなど）は、縮めて 1 行で出す。
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              l10n.weekRangeOf(week.dates),
+              key: DatetimeSelectionKeys.yearMonth,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: AppFonts.heading,
+                fontFamilyFallback: AppFonts.headingFallback,
+                fontSize: AppSizes.weekRangeFontSize,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
           ),
         ),
-        OutlinedButton.icon(
+        _WeekButton(
           key: DatetimeSelectionKeys.nextWeek,
-          style: style,
-          iconAlignment: IconAlignment.end,
+          icon: Icons.chevron_right_rounded,
+          tooltip: l10n.nextWeek,
           onPressed: week.hasNext ? () => onChanged(week.next) : null,
-          icon: const Icon(Icons.chevron_right, size: 18),
-          label: Text(l10n.nextWeek),
         ),
       ],
+    );
+  }
+}
+
+/// 前の週・次の週のボタン（44×44、白の地に line の枠線、角丸 12）。
+/// 押せないときは、アイコンを補足の色にする（デザイン案の「前の週」）。
+class _WeekButton extends StatelessWidget {
+  const _WeekButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    super.key,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon),
+      iconSize: AppSizes.smallIconSize,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(AppSizes.tapTarget),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        backgroundColor: AppColors.surface,
+        disabledBackgroundColor: AppColors.surface,
+        foregroundColor: AppColors.ink,
+        disabledForegroundColor: AppColors.line,
+        side: const BorderSide(color: AppColors.line),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppSizes.weekButtonRadius),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -291,11 +433,13 @@ class _Table extends StatelessWidget {
   const _Table({
     required this.week,
     required this.availability,
+    required this.selected,
     required this.onSelect,
   });
 
   final BookingWeek week;
   final SlotAvailability availability;
+  final DateTime? selected;
   final void Function(JstDate date, JstTime time) onSelect;
 
   @override
@@ -312,16 +456,16 @@ class _Table extends StatelessWidget {
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+      spacing: AppSizes.bookingActionBarGap,
       children: [
         if (message != null)
           Text(
             message.$2,
             key: message.$1,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              color: AppColors.sub,
             ),
           ),
         Expanded(
@@ -330,7 +474,11 @@ class _Table extends StatelessWidget {
           // 出ても、そのぶんを足して数えるので、表はこの高さを保つ。
           child: SizedBox(
             height: WeekTable.minHeightOf(context),
-            child: WeekTable(grid: grid, onSelect: onSelect),
+            child: WeekTable(
+              grid: grid,
+              selected: selected,
+              onSelect: onSelect,
+            ),
           ),
         ),
       ],
@@ -338,58 +486,57 @@ class _Table extends StatelessWidget {
   }
 }
 
-/// 凡例「○ 予約できます」「× 予約できません」「- 受け付けていません」（#33 要件 37）。
+/// 凡例「◎ 予約できます」「× 予約済み」「休 定休日」「− 受け付けていません」
+/// （#33 要件 37、デザイン案 BookDate）。「−」はデザイン案にないので、同じ形で足す。
 class _Legend extends StatelessWidget {
   const _Legend();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final primary = Theme.of(context).colorScheme.primary;
-    Widget item(Widget mark, String label) => Row(
+    Widget item(String mark, TextStyle markStyle, String label) => Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
-      children: [mark, Text(label)],
+      children: [
+        Text(mark, style: markStyle),
+        Text(label),
+      ],
+    );
+    const closedStyle = TextStyle(
+      fontSize: AppSizes.legendClosedMarkFontSize,
+      fontWeight: FontWeight.w700,
     );
     return Semantics(
       container: true,
       label: l10n.legendLabel,
       child: DefaultTextStyle.merge(
-        style: const TextStyle(fontSize: 12),
+        style: const TextStyle(
+          fontSize: AppSizes.legendFontSize,
+          color: AppColors.sub,
+        ),
         child: Wrap(
-          spacing: 14,
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSizes.legendGap,
           runSpacing: 4,
           children: [
             item(
-              Text(
-                l10n.slotMarkAvailable,
-                style: TextStyle(color: primary, fontWeight: FontWeight.w700),
+              l10n.slotMarkAvailable,
+              const TextStyle(
+                fontSize: AppSizes.legendAvailableMarkFontSize,
+                color: AppColors.primary,
               ),
               l10n.legendAvailable,
             ),
             item(
-              Text(
-                l10n.slotMarkUnavailable,
-                style: const TextStyle(color: AppColors.sub),
-              ),
+              l10n.slotMarkUnavailable,
+              const TextStyle(fontSize: AppSizes.legendUnavailableMarkFontSize),
               l10n.legendUnavailable,
             ),
+            item(l10n.slotMarkClosed, closedStyle, l10n.legendClosed),
             item(
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.line,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: Text(
-                    l10n.slotMarkNotAccepting,
-                    style: const TextStyle(
-                      color: AppColors.sub,
-                    ),
-                  ),
-                ),
-              ),
+              l10n.slotMarkNotAccepting,
+              closedStyle,
               l10n.legendNotAccepting,
             ),
           ],
@@ -406,7 +553,6 @@ class _SameDayNotice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     final phoneNumber = l10n.storePhoneNumber;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -414,7 +560,10 @@ class _SameDayNotice extends ConsumerWidget {
       children: [
         Text(
           l10n.sameDayReservationNotice,
-          style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+          style: const TextStyle(
+            fontSize: AppSizes.legendFontSize,
+            color: AppColors.sub,
+          ),
         ),
         Semantics(
           link: true,
@@ -425,18 +574,69 @@ class _SameDayNotice extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(
                 phoneNumber,
-                style: TextStyle(
-                  fontSize: 12,
+                style: const TextStyle(
+                  fontSize: AppSizes.legendFontSize,
                   fontWeight: FontWeight.w700,
-                  color: colors.primary,
+                  color: AppColors.pd,
                   decoration: TextDecoration.underline,
-                  decorationColor: colors.primary,
+                  decorationColor: AppColors.pd,
                 ),
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 下の欄: 「選択中の日時」と「確認画面へ」。
+class _NextBar extends ConsumerStatefulWidget {
+  const _NextBar({required this.menu});
+
+  final Menu menu;
+
+  @override
+  ConsumerState<_NextBar> createState() => _NextBarState();
+}
+
+class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
+  void _open() => navigateOnce(() {
+    // 積み重ねて開き、内容の確認の「戻る」で日時選択に戻れるようにする。
+    unawaited(context.push(AppRoutes.reserveConfirm));
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final selected = _bookableSelection(ref, widget.menu);
+    return BookingActionBar(
+      label: l10n.selectedDateTimeLabel,
+      value: Text(
+        selected == null
+            ? l10n.notSelected
+            : l10n.selectedDateTimeValue(
+                l10n.monthDayWeekdayOf(JstDate.fromInstant(selected)),
+                formatTime(JstTime.fromInstant(selected)),
+              ),
+        key: DatetimeSelectionKeys.selected,
+        textAlign: TextAlign.end,
+        style: selected == null
+            ? const TextStyle(
+                fontSize: AppSizes.bookingActionBarFontSize,
+                color: AppColors.sub,
+              )
+            : const TextStyle(
+                fontSize: AppSizes.bookingActionBarValueFontSize,
+                fontWeight: FontWeight.w700,
+                color: AppColors.pd,
+              ),
+      ),
+      button: AppPrimaryButton(
+        key: DatetimeSelectionKeys.next,
+        label: l10n.toConfirmButton,
+        onPressed: selected == null ? null : _open,
+      ),
     );
   }
 }

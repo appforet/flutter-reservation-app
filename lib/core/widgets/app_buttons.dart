@@ -15,6 +15,8 @@ class AppPrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.busy = false,
+    this.progressKey,
     super.key,
   });
 
@@ -25,6 +27,16 @@ class AppPrimaryButton extends StatelessWidget {
 
   /// 文字の前に置くアイコン。
   final IconData? icon;
+
+  /// 処理中か。処理中は押せず、文字の前に進行表示を出す（要件 30・60）。
+  final bool busy;
+
+  /// 処理中の進行表示の Key（テストで使う）。
+  final Key? progressKey;
+
+  /// 進行表示の大きさと線の太さ。
+  static const double _progressSize = 20;
+  static const double _progressStrokeWidth = 2.5;
 
   @override
   Widget build(BuildContext context) {
@@ -50,8 +62,20 @@ class AppPrimaryButton extends StatelessWidget {
             fontWeight: AppSizes.buttonFontWeight,
           ),
         ),
-        onPressed: onPressed,
-        child: _ButtonContent(label: label, icon: icon),
+        onPressed: busy ? null : onPressed,
+        child: _ButtonContent(
+          label: label,
+          icon: icon,
+          leading: busy
+              ? SizedBox.square(
+                  dimension: _progressSize,
+                  child: CircularProgressIndicator(
+                    key: progressKey,
+                    strokeWidth: _progressStrokeWidth,
+                  ),
+                )
+              : null,
+        ),
       ),
     );
   }
@@ -146,20 +170,25 @@ class AppOutlinedButton extends StatelessWidget {
 }
 
 class _ButtonContent extends StatelessWidget {
-  const _ButtonContent({required this.label, required this.icon});
+  const _ButtonContent({required this.label, required this.icon, this.leading});
 
   final String label;
   final IconData? icon;
 
+  /// 文字の前に置く部品（処理中の進行表示）。[icon] より優先する。
+  final Widget? leading;
+
   @override
   Widget build(BuildContext context) {
     final text = Text(label, textAlign: TextAlign.center);
-    if (icon == null) return text;
+    final leading =
+        this.leading ?? (icon == null ? null : Icon(icon, size: 20));
+    if (leading == null) return text;
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
-        Icon(icon, size: 20),
+        leading,
         Flexible(child: text),
       ],
     );

@@ -4,24 +4,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_reservation_steps.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_card.dart';
+import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
+import 'package:reservation_app/features/reservation/presentation/menu_option_card.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_steps.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニュー選択の Key（文言の変更で壊れないもの）。
 abstract final class MenuSelectionKeys {
   static Key card(String menuId) => ValueKey('menuCard:$menuId');
   static const empty = Key('menuSelection.empty');
+
+  /// 「日時を選ぶ」。
+  static const next = Key('menuSelection.next');
+
+  /// 下の欄の、選んでいるメニューの表示。
+  static const selected = Key('menuSelection.selected');
 }
 
 /// 予約の流れの 1: メニュー選択（`/reserve`、要件 25-1、#33 要件 25）。
+///
+/// メニューのカードを押すと、そのメニューを選ぶ（下の欄の「選択中」に出る）。
+/// 「日時を選ぶ」で、選んだメニューの日時選択に進む。日時選択から戻ったときは、
+/// 選んでいたメニューを選んだままにする。
 ///
 /// ほかの画面から `/reserve` に入ってきたとき（この画面がいちばん上で作られたとき）は、
 /// 予約の流れを最初からやり直す（要件 29）。日時選択などの下に作られたとき
@@ -30,6 +45,8 @@ abstract final class MenuSelectionKeys {
 /// [menuId] を受け取ったとき（`/reserve?menuId=<ID>`、ホームのメニューのカードから）は、
 /// 公開中のメニューを読み込んでから、その ID のメニューを選んで日時選択に置き換えて進む。
 /// 見つからない・非公開のときは、メニュー選択のまま止まる（要件 66、技術的な決定 25）。
+///
+/// デザイン案: docs/design/BookMenu.dc.html
 class MenuSelectionPage extends ConsumerStatefulWidget {
   const MenuSelectionPage({this.menuId, super.key});
 
@@ -116,43 +133,121 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
       if (_pendingMenuId == null || !next.hasValue) return;
       WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingMenu());
     });
+    // 選ぶメニューが決まるまでは、一覧を出さずに読み込み中のままにする
+    // （日時選択に進むときに、一覧を一瞬出さない）。失敗は失敗の表示にする。
+    final shown = _pendingMenuId != null && !menus.hasError
+        ? const AsyncLoading<List<Menu>>()
+        : menus;
+    final listed = shown.hasValue && !shown.isLoading ? shown.value : null;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.reserveTitle),
-        actions: const [AccountMenuButton()],
+      appBar: AppTopBar(
+        title: l10n.reserveFlowTitle,
+        onBack: () => context.go(AppRoutes.home),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const ReservationSteps(current: ReservationStep.menu),
+          const AppReservationSteps(current: ReservationStep.menu),
           Expanded(
             child: AsyncSection(
-              // 選ぶメニューが決まるまでは、一覧を出さずに読み込み中のままにする
-              // （日時選択に進むときに、一覧を一瞬出さない）。失敗は失敗の表示にする。
-              value: _pendingMenuId != null && !menus.hasError
-                  ? const AsyncLoading<List<Menu>>()
-                  : menus,
+              value: shown,
               onRetry: () => ref.invalidate(publishedMenusProvider),
               data: (menus) => _MenuList(menus: menus),
             ),
           ),
         ],
       ),
+      // 画面下部の通知は、この欄の上に出る（ボタンに重ならない、#53）。
+      bottomNavigationBar: listed == null || listed.isEmpty
+          ? null
+          : _NextBar(menus: listed),
     );
   }
 }
 
-class _MenuList extends ConsumerStatefulWidget {
+/// 選んでいるメニュー（予約の流れで選んだ ID の、今の公開中のメニュー）。
+///
+/// 選んだあとにメニューが非公開になったときは、選んでいないことにする。
+Menu? _selectedOf(WidgetRef ref, List<Menu> menus) {
+  final id = ref.watch(reservationFlowProvider.select((d) => d.menu?.id));
+  if (id == null) return null;
+  return menus.where((menu) => menu.id == id).firstOrNull;
+}
+
+class _MenuList extends ConsumerWidget {
   const _MenuList({required this.menus});
 
   final List<Menu> menus;
 
   @override
-  ConsumerState<_MenuList> createState() => _MenuListState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final selected = _selectedOf(ref, menus);
+    const padding = AppSizes.bookingBodyPadding;
+    return ListView(
+      // 下の欄がないとき（メニューがないとき）は、浮いたタブバーのぶんの余白
+      // （外枠が渡す）を足す。下の欄があるときは、その欄が余白を受け持つ。
+      padding: padding.copyWith(
+        bottom: padding.bottom + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.selectMenuHeading,
+            style: const TextStyle(
+              fontFamily: AppFonts.heading,
+              fontFamilyFallback: AppFonts.headingFallback,
+              fontSize: AppSizes.bookingHeadingFontSize,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSizes.bookingMenuGap),
+        if (menus.isEmpty)
+          Padding(
+            key: MenuSelectionKeys.empty,
+            padding: const EdgeInsets.symmetric(
+              vertical: AppSizes.bookingMenuGap * 2,
+            ),
+            child: Text(
+              l10n.noMenusAvailable,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.sub),
+            ),
+          ),
+        for (final (index, menu) in menus.indexed) ...[
+          if (index > 0) const SizedBox(height: AppSizes.menuOptionGap),
+          MenuOptionCard(
+            key: MenuSelectionKeys.card(menu.id),
+            menu: menu,
+            selected: menu.id == selected?.id,
+            onTap: () =>
+                ref.read(reservationFlowProvider.notifier).selectMenu(menu),
+          ),
+        ],
+        // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+        const SnackBarInsetSpacer(),
+      ],
+    );
+  }
 }
 
-class _MenuListState extends ConsumerState<_MenuList> with SingleNavigation {
+/// 下の欄: 「選択中」のメニューと「日時を選ぶ」。
+class _NextBar extends ConsumerStatefulWidget {
+  const _NextBar({required this.menus});
+
+  final List<Menu> menus;
+
+  @override
+  ConsumerState<_NextBar> createState() => _NextBarState();
+}
+
+class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
   void _open(Menu menu) => navigateOnce(() {
+    // 選んだあとにスタッフが料金などを変えていたら、今のメニューで進む
+    // （同じ ID なので、選んでいた日時は残る）。
     ref.read(reservationFlowProvider.notifier).selectMenu(menu);
     // 積み重ねて開き、日時選択の「戻る」でメニュー選択に戻れるようにする。
     unawaited(context.push(AppRoutes.reserveDatetime));
@@ -160,45 +255,30 @@ class _MenuListState extends ConsumerState<_MenuList> with SingleNavigation {
 
   @override
   Widget build(BuildContext context) {
-    final menus = widget.menus;
     final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    return ListView(
-      // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        16,
-        24 + MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Text(
-            l10n.selectMenuHeading,
-            style: textTheme.titleMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
+    final selected = _selectedOf(ref, widget.menus);
+    return BookingActionBar(
+      label: l10n.selectedMenuLabel,
+      value: Text(
+        selected == null
+            ? l10n.notSelected
+            : l10n.menuNameWithDuration(
+                selected.name,
+                l10n.menuDuration(selected.durationMinutes),
+              ),
+        key: MenuSelectionKeys.selected,
+        textAlign: TextAlign.end,
+        style: TextStyle(
+          fontSize: AppSizes.bookingActionBarFontSize,
+          fontWeight: FontWeight.w700,
+          color: selected == null ? AppColors.sub : AppColors.ink,
         ),
-        if (menus.isEmpty)
-          Padding(
-            key: MenuSelectionKeys.empty,
-            padding: const EdgeInsets.symmetric(vertical: 32),
-            child: Text(l10n.noMenusAvailable, textAlign: TextAlign.center),
-          ),
-        for (final menu in menus)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: MenuCard(
-              key: MenuSelectionKeys.card(menu.id),
-              menu: menu,
-              onTap: () => _open(menu),
-            ),
-          ),
-        // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
-        const SnackBarInsetSpacer(),
-      ],
+      ),
+      button: AppPrimaryButton(
+        key: MenuSelectionKeys.next,
+        label: l10n.selectDatetimeButton,
+        onPressed: selected == null ? null : () => _open(selected),
+      ),
     );
   }
 }

@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
@@ -44,6 +46,26 @@ Future<AppHarness> _openMenuSelection(
   return app;
 }
 
+String _selectedText(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(MenuSelectionKeys.selected)).data!;
+
+bool _nextEnabled(WidgetTester tester) =>
+    tester
+        .widget<ButtonStyleButton>(
+          find.descendant(
+            of: find.byKey(MenuSelectionKeys.next),
+            matching: find.byType(FilledButton),
+          ),
+        )
+        .onPressed !=
+    null;
+
+/// [menuId] のカードを押して選び、「日時を選ぶ」で日時選択に進む。
+Future<void> _choose(AppHarness app, String menuId) async {
+  await app.tap(MenuSelectionKeys.card(menuId));
+  await app.tap(MenuSelectionKeys.next);
+}
+
 MenuImage _imageIn(WidgetTester tester, String menuId) => tester
     .widget<MenuImageView>(
       find.descendant(
@@ -69,7 +91,7 @@ void main() {
     expect(ys, orderedEquals([...ys]..sort()));
 
     final first = find.byKey(MenuSelectionKeys.card('zenshin-60'));
-    for (final text in ['全身整体', '60分', '6,000円（税込）']) {
+    for (final text in ['全身整体', '60分・¥6,000']) {
       expect(
         find.descendant(of: first, matching: find.text(text)),
         findsOneWidget,
@@ -114,6 +136,11 @@ void main() {
     );
 
     expect(find.text('現在予約できるメニューはありません'), findsOneWidget);
+    expect(
+      find.byType(BookingActionBar),
+      findsNothing,
+      reason: '選べるメニューがないので「日時を選ぶ」も出さない',
+    );
   });
 
   testWidgets('読み込み中は一覧の部分に進行表示を出す', (tester) async {
@@ -121,7 +148,8 @@ void main() {
     await _openMenuSelection(tester, menus: menus, settle: false);
 
     expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
-    expect(find.text('予約する'), findsWidgets, reason: '上部バーと下部タブは出したまま');
+    expect(find.text('ご予約'), findsOneWidget, reason: '上部バーは出したまま');
+    expect(find.text('予約する'), findsOneWidget, reason: '下部タブは出したまま');
 
     menus.all.release();
     await tester.pumpAndSettle();
@@ -147,31 +175,118 @@ void main() {
     expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
   });
 
-  testWidgets('メニューのカードを押すと、そのメニューの日時選択に進む', (tester) async {
+  testWidgets('最初は何も選んでおらず、「日時を選ぶ」は押せない', (tester) async {
+    await _openMenuSelection(tester);
+
+    expect(_selectedText(tester), '未選択');
+    expect(_nextEnabled(tester), isFalse);
+  });
+
+  testWidgets('メニューのカードを押すと、そのメニューを選び、「選択中」に名前と所要時間が出る', (
+    tester,
+  ) async {
     final app = await _openMenuSelection(tester);
 
     await app.tap(MenuSelectionKeys.card('kata-kubi-30'));
 
+    expect(app.location, '/reserve', reason: '押しただけでは進まない');
+    expect(_selectedText(tester), '肩・首集中ケア（30分）');
+    expect(_nextEnabled(tester), isTrue);
+    bool selected(String id) => tester
+        .widget<Semantics>(
+          find
+              .descendant(
+                of: find.byKey(MenuSelectionKeys.card(id)),
+                matching: find.byType(Semantics),
+              )
+              .first,
+        )
+        .properties
+        .selected!;
+    expect(selected('kata-kubi-30'), isTrue);
+    expect(selected('zenshin-60'), isFalse);
+
+    // 別のカードを押すと、選び直せる。
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+    expect(_selectedText(tester), '全身整体（60分）');
+    expect(selected('kata-kubi-30'), isFalse);
+  });
+
+  testWidgets('「日時を選ぶ」で、選んだメニューの日時選択に進む', (tester) async {
+    final app = await _openMenuSelection(tester);
+
+    await _choose(app, 'kata-kubi-30');
+
     expect(app.location, '/reserve/datetime');
-    expect(find.text('肩・首集中ケア'), findsOneWidget);
+    expect(find.text('肩・首集中ケア（30分）'), findsOneWidget);
+  });
+
+  testWidgets('「日時を選ぶ」をすばやく 2 回押しても、日時選択は 1 枚だけ開く', (tester) async {
+    final app = await _openMenuSelection(tester);
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+
+    await tester.tap(find.byKey(MenuSelectionKeys.next));
+    await tester.tap(find.byKey(MenuSelectionKeys.next), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DatetimeSelectionPage), findsOneWidget);
+    await app.tap(AppTopBarKeys.back);
+    expect(app.location, '/reserve');
+  });
+
+  testWidgets('選んだメニューが非公開になったら、選んでいないことにする', (tester) async {
+    final app = await _openMenuSelection(tester);
+    await app.tap(MenuSelectionKeys.card('kata-kubi-30'));
+
+    app.menus.all.emit([
+      for (final menu in seedMenus)
+        if (menu.id != 'kata-kubi-30') menu,
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(_selectedText(tester), '未選択');
+    expect(_nextEnabled(tester), isFalse);
+  });
+
+  testWidgets('選んだあとに料金が変わったら、今のメニューで日時選択に進む', (tester) async {
+    final app = await _openMenuSelection(tester);
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+
+    app.menus.all.emit([
+      for (final menu in seedMenus)
+        if (menu.id == 'zenshin-60') menu.copyWith(priceYen: 7000) else menu,
+    ]);
+    await tester.pumpAndSettle();
+    await app.tap(MenuSelectionKeys.next);
+
+    expect(app.container.read(reservationFlowProvider).menu?.priceYen, 7000);
+  });
+
+  testWidgets('上部バーの「戻る」でホームに戻る', (tester) async {
+    final app = await _openMenuSelection(tester);
+
+    await app.tap(AppTopBarKeys.back);
+
+    expect(app.location, '/home');
   });
 
   testWidgets('日時選択から「予約する」タブでメニュー選択に戻ったあとも、カードで先へ進める', (
     tester,
   ) async {
     final app = await _openMenuSelection(tester);
-    await app.tap(MenuSelectionKeys.card('kata-kubi-30'));
+    await _choose(app, 'kata-kubi-30');
     expect(app.location, '/reserve/datetime');
 
     // 「予約する」タブでは、メニュー選択の画面は作り直されずに残る。
     await app.tap(AppTabKeys.customerReserve);
     expect(app.location, '/reserve');
+    expect(_selectedText(tester), '未選択', reason: 'やり直しになる');
 
-    await app.tap(MenuSelectionKeys.card('kata-kubi-30'));
+    await _choose(app, 'kata-kubi-30');
     expect(app.location, '/reserve/datetime');
   });
 
-  testWidgets('メニューが多くても、最後のカードが浮いたタブバーに隠れない位置までスクロールできる', (
+  testWidgets('メニューが多くても、最後のカードが下の欄と浮いたタブバーに隠れない位置までスクロールできる', (
     tester,
   ) async {
     final many = [
@@ -193,9 +308,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final bar = tester.getRect(find.byType(BookingActionBar));
     expect(
       tester.getRect(find.byKey(MenuSelectionKeys.card('menu-7'))).bottom,
+      lessThanOrEqualTo(bar.top),
+    );
+    expect(
+      tester.getRect(find.byKey(MenuSelectionKeys.next)).bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
+      reason: '下の欄のボタンは浮いたタブバーの上に置く',
     );
   });
 
@@ -243,7 +364,8 @@ void main() {
     await tester.tap(last);
     await tester.pumpAndSettle();
 
-    expect(app.location, '/reserve/datetime');
+    expect(app.container.read(reservationFlowProvider).menu?.id, 'menu-8');
+    expect(app.location, '/reserve');
   });
 
   group('?menuId= で開いたとき（要件 66、ホームのメニューのカードから）', () {
@@ -263,7 +385,11 @@ void main() {
 
       expect(app.router.state.uri.toString(), '/reserve/datetime');
       expect(find.byType(DatetimeSelectionPage), findsOneWidget);
-      expect(find.text('肩・首集中ケア'), findsOneWidget, reason: '選んだメニューの帯');
+      expect(
+        find.text('肩・首集中ケア（30分）'),
+        findsOneWidget,
+        reason: '選んだメニューの欄',
+      );
       expect(
         app.container.read(reservationFlowProvider).menu?.id,
         'kata-kubi-30',
@@ -335,7 +461,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(app.location, '/reserve/datetime');
-      expect(find.text('肩・首集中ケア'), findsOneWidget);
+      expect(find.text('肩・首集中ケア（30分）'), findsOneWidget);
     });
 
     testWidgets('読み込みに失敗したら、メニュー選択の失敗の表示にする', (tester) async {
@@ -433,8 +559,7 @@ void main() {
         find.byType(MenuSelectionPage, skipOffstage: false),
       );
 
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
+      await app.tap(AppTopBarKeys.back);
 
       expect(app.router.state.uri.toString(), '/reserve');
       expect(find.byType(DatetimeSelectionPage), findsNothing);
@@ -448,6 +573,7 @@ void main() {
         'kata-kubi-30',
         reason: '1 つ前の画面に戻っても、選んだ内容を保持する（要件 28）',
       );
+      expect(_selectedText(tester), '肩・首集中ケア（30分）');
 
       // メニューが更新されても、また進まない。
       app.menus.all.emit([...seedMenus]);
@@ -484,7 +610,7 @@ void main() {
     await app.open('/reserve/datetime');
 
     expect(app.location, '/reserve/datetime');
-    expect(find.text('肩・首集中ケア'), findsOneWidget);
+    expect(find.text('肩・首集中ケア（30分）'), findsOneWidget);
     expect(
       app.container.read(reservationFlowProvider).menu?.id,
       'kata-kubi-30',

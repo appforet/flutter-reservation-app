@@ -49,6 +49,28 @@ void main() {
       );
     });
 
+    testWidgets('処理中は押せず、文字の前に進行表示を出す', (tester) async {
+      var taps = 0;
+      const progressKey = Key('progress');
+      await pumpComponent(
+        tester,
+        AppPrimaryButton(
+          label: '予約を確定する',
+          onPressed: () => taps++,
+          busy: true,
+          progressKey: progressKey,
+        ),
+      );
+
+      final button = find.byType(FilledButton);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(find.byKey(progressKey), findsOneWidget);
+      expect(find.text('予約を確定する'), findsOneWidget);
+      expect(tester.getSize(button).height, 54);
+      await tester.tap(button);
+      expect(taps, 0);
+    });
+
     testWidgets('アイコンを文字の前に出せる', (tester) async {
       await pumpComponent(
         tester,

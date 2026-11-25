@@ -2,105 +2,130 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 完了画面の Key（文言の変更で壊れないもの）。
 abstract final class ReservationCompleteKeys {
-  static const back = Key('complete.back');
-  static const viewReservations = Key('complete.viewReservations');
+  /// 「ホームに戻る」。
+  static const backToHome = Key('complete.backToHome');
 }
 
 /// 予約の流れの 4: 完了（`/reserve/complete`、要件 25・28、#33 要件 24）。
 ///
-/// 手順の表示は出さない（画面に共通の決まり 2）。
+/// 手順の表示と上部のバーは出さない。端末の「戻る」はメニュー選択に戻り、
+/// 内容の確認には戻らない（要件 28。完了画面はメニュー選択の上に置き換えて開く）。
+///
+/// デザイン案: docs/design/BookDone.dc.html
 class ReservationCompletePage extends ConsumerWidget {
   const ReservationCompletePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     final draft = ref.watch(reservationFlowProvider);
     final menu = draft.menu;
     final startAt = draft.startAt;
+    const padding = AppSizes.bookingDonePadding;
     return Scaffold(
-      appBar: AppBar(
-        // 「戻る」はメニュー選択に戻る。内容の確認には戻らない（要件 28）。
-        leading: IconButton(
-          key: ReservationCompleteKeys.back,
-          tooltip: l10n.backToMenuSelection,
-          icon: const BackButtonIcon(),
-          onPressed: () => context.go(AppRoutes.reserve),
-        ),
-        title: Text(l10n.reserveTitle),
-        actions: const [AccountMenuButton()],
-      ),
       // 予約が完了していないときは、経路の redirect でメニュー選択に戻す。
       body: menu == null || startAt == null
           ? const SizedBox.shrink()
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-                    children: [
-                      Center(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.secondaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(18),
-                            child: Icon(
-                              Icons.check,
-                              size: 44,
-                              color: colors.onSecondaryContainer,
+          : SafeArea(
+              // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
+              bottom: false,
+              child: CustomScrollView(
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: padding.copyWith(
+                        bottom:
+                            padding.bottom +
+                            MediaQuery.paddingOf(context).bottom,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: AppSizes.bookingDoneGap,
+                        children: [
+                          const Center(child: _DoneMark()),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              l10n.reservationCompleted,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: AppFonts.heading,
+                                fontFamilyFallback: AppFonts.headingFallback,
+                                fontSize: AppSizes.bookingDoneTitleFontSize,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                              ),
                             ),
                           ),
-                        ),
+                          Text(
+                            l10n.reservationCompletedMessage,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: AppSizes.bookingDoneMessageFontSize,
+                              height: AppSizes.bookingDoneMessageLineHeight,
+                              color: AppColors.sub,
+                            ),
+                          ),
+                          ReservationSummaryCard(menu: menu, startAt: startAt),
+                          const Spacer(),
+                          AppPrimaryButton(
+                            key: ReservationCompleteKeys.backToHome,
+                            label: l10n.backToHome,
+                            onPressed: () => context.go(AppRoutes.home),
+                          ),
+                          // 通知が出ている間も、ボタンを通知の上に出せる（#56）。
+                          const SnackBarInsetSpacer(),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        l10n.reservationCompleted,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      ReservationSummaryCard(menu: menu, startAt: startAt),
-                      // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
-                      const SnackBarInsetSpacer(),
-                    ],
-                  ),
-                ),
-                Padding(
-                  // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    0,
-                    16,
-                    16 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  child: FilledButton(
-                    key: ReservationCompleteKeys.viewReservations,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      textStyle: const TextStyle(fontSize: 16),
                     ),
-                    onPressed: () => context.go(AppRoutes.reservations),
-                    child: Text(l10n.viewReservations),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+    );
+  }
+}
+
+/// 完了の印（薄い丸の中に、メインの色の丸とチェック）。
+class _DoneMark extends StatelessWidget {
+  const _DoneMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppSizes.bookingDoneOuterCircleSize,
+      height: AppSizes.bookingDoneOuterCircleSize,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: AppColors.soft,
+        shape: BoxShape.circle,
+      ),
+      child: Container(
+        width: AppSizes.bookingDoneInnerCircleSize,
+        height: AppSizes.bookingDoneInnerCircleSize,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: AppColors.primary,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.check_rounded,
+          size: AppSizes.bookingDoneCheckIconSize,
+          color: AppColors.onp,
+        ),
+      ),
     );
   }
 }
