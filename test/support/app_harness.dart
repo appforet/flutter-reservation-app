@@ -15,8 +15,8 @@ import 'package:reservation_app/core/url/url_opener.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/data/member_repository.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
-import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
+import 'package:reservation_app/features/reservation/data/availability_repository.dart';
+import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 
 import 'fake_auth_repository.dart';

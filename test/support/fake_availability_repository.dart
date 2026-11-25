@@ -1,4 +1,4 @@
-import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
+import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/occupied_slot.dart';
 import 'package:reservation_app/features/reservation/domain/staff_member.dart';
 

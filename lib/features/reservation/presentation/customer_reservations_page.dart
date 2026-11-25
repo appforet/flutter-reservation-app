@@ -14,11 +14,12 @@ import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
+import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
+import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
 import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
-import 'package:reservation_app/features/reservation/presentation/customer_reservations_providers.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_canceller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_status_label.dart';
@@ -88,7 +89,7 @@ class _CustomerReservationsPageState
         actions: const [AccountMenuButton()],
       ),
       body: AsyncSection(
-        value: ref.watch(customerReservationsProvider),
+        value: ref.watch(signedInCustomerReservationsProvider),
         onRetry: () => ref.invalidate(customerReservationsProvider),
         data: (reservations) {
           final now = ref.read(clockProvider).now();

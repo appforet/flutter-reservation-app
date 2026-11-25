@@ -1,37 +1,15 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/environment/firebase_emulator_settings.dart';
 import 'package:reservation_app/core/firebase/firebase_initializer.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
-import 'package:reservation_app/features/reservation/data/firestore_availability_repository.dart';
-import 'package:reservation_app/features/reservation/data/firestore_reservation_repository.dart';
-import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
 
 /// アプリの ProviderContainer を作る。
 ///
-/// リポジトリのインターフェース（domain）に、Firebase の実装（data）をつなぐ。
-/// 実装は初めて使われるときに作られるので、[startFirebase] より後になる。
-/// 認証・メンバー・メニュー・店舗設定のリポジトリは、プロバイダーが自分で
-/// Firebase の実装を作るので、ここでは差し替えない（技術的な決定 24・25）。
-/// `main.dart` と統合テスト（`integration_test/`）の両方がこれを使い、
-/// 同じつなぎ方でアプリを動かす。
-ProviderContainer createAppContainer() => ProviderContainer(
-  overrides: [
-    availabilityRepositoryProvider.overrideWith(
-      (ref) => FirestoreAvailabilityRepository(
-        firestore: FirebaseFirestore.instance,
-        logger: ref.watch(appLoggerProvider),
-      ),
-    ),
-    reservationRepositoryProvider.overrideWith(
-      (ref) => FirestoreReservationRepository(
-        firestore: FirebaseFirestore.instance,
-        logger: ref.watch(appLoggerProvider),
-      ),
-    ),
-  ],
-);
+/// リポジトリのプロバイダーは、自分で Firebase の実装を作るので、ここでは
+/// 差し替えない（技術的な決定 24・25）。実装は初めて使われるときに作られるので、
+/// [startFirebase] より後になる。`main.dart` と統合テスト（`integration_test/`）の
+/// 両方がこれを使い、同じ起動の手順でアプリを動かす。
+ProviderContainer createAppContainer() => ProviderContainer();
 
 /// [container] の設定（`--dart-define-from-file` の `USE_EMULATOR`）に従って、
 /// Firebase を初期化する。エミュレータを使う設定なら、エミュレータに接続する。

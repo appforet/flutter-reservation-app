@@ -100,3 +100,13 @@ AppSession appSession(Ref ref) {
       return const SessionLoading();
   }
 }
+
+/// ログイン中のアカウントの ID。ログイン中でなければ `null`。
+///
+/// お名前や役割の読み直しでログイン状態が変わっても、ID が同じなら値は変わらないので、
+/// これを見る provider（予約の購読）は作り直さない。
+@riverpod
+String? signedInUid(Ref ref) => switch (ref.watch(appSessionProvider)) {
+  SignedIn(:final user) => user.uid,
+  _ => null,
+};
