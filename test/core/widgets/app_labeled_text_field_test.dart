@@ -37,7 +37,7 @@ void main() {
       AppColors.accentSoft,
     );
     final markText = tester.widget<Text>(find.text('必須'));
-    expect(markText.style?.color, AppColors.accent);
+    expect(markText.style?.color, AppColors.accentText);
     expect(markText.style?.fontSize, 11);
 
     await tester.enterText(find.byKey(_fieldKey), '0312345678');

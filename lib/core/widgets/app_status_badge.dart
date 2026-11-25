@@ -16,6 +16,9 @@ enum AppBadgeTone {
 
 /// 状態のバッジ（要件 7）。予約の状態などを小さな札で出す。
 ///
+/// 札は 1 行で、幅が足りないときは末尾を「…」で省く。狭い `Row` に置くときは、
+/// `Flexible` で包んで幅の上限を渡す（包まないと、文字を大きくしたときにはみ出す）。
+///
 /// デザイン案: docs/design/MyPage.dc.html などの
 /// `font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px`
 class AppStatusBadge extends StatelessWidget {
@@ -31,7 +34,7 @@ class AppStatusBadge extends StatelessWidget {
       AppBadgeTone.neutral => (AppColors.bg, AppColors.sub, AppColors.line),
       AppBadgeTone.attention => (
         AppColors.accentSoft,
-        AppColors.accent,
+        AppColors.accentText,
         null,
       ),
     };
@@ -46,7 +49,8 @@ class AppStatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        softWrap: false,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: AppSizes.badgeFontSize,
           fontWeight: FontWeight.w700,

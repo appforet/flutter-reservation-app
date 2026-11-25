@@ -11,6 +11,9 @@ google/fonts の決まったコミットから元のフォントと OFL のラ�
   - ASCII の印字できる文字（U+0020〜U+007E）
   - JIS X 0208 の全文字（非漢字（かな・記号・英数・ギリシャ文字・キリル文字・罫線）、
     第 1 水準・第 2 水準の漢字）
+  - Windows・macOS で使える JIS X 0208 の外の文字（CP932 の NEC 特殊文字・NEC 選定
+    IBM 拡張文字・IBM 拡張文字。① № ㈱ や、名前に使う 髙 﨑 など 448 文字）。
+    お客さんの名前やメニュー名など、利用者が入れる文字を出せるようにするため
   - 上に入らない、よく使う記号（¥ ～ − など。EXTRA_CHARACTERS）
   - アプリが出す文字: lib/ の ARB と Dart のファイル、初期データ（tool/firebase/src/）に
     書かれている文字。上の範囲から漏れた文字があっても、ここで拾う
@@ -101,6 +104,19 @@ def jis_x_0208_characters() -> set[str]:
     return characters
 
 
+def cp932_extension_characters() -> set[str]:
+    """CP932 の 13 区（NEC 特殊文字）、89〜92 区（NEC 選定 IBM 拡張）、
+    115〜119 区（IBM 拡張）の文字を集める。"""
+    characters = set()
+    for lead in [0x87, 0xED, 0xEE, 0xFA, 0xFB, 0xFC]:
+        for trail in [*range(0x40, 0x7F), *range(0x80, 0xFD)]:
+            try:
+                characters.add(bytes([lead, trail]).decode("cp932"))
+            except UnicodeDecodeError:
+                pass
+    return characters
+
+
 def app_characters() -> set[str]:
     """アプリが画面に出しうる文字（ARB・Dart・初期データに書かれた文字）。"""
     files = [
@@ -118,6 +134,7 @@ def app_characters() -> set[str]:
 def build_character_set() -> set[str]:
     characters = {chr(code) for code in range(0x20, 0x7F)}
     characters |= jis_x_0208_characters()
+    characters |= cp932_extension_characters()
     characters |= set(EXTRA_CHARACTERS)
     characters |= app_characters()
     return characters

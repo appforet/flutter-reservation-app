@@ -49,7 +49,7 @@ flutter:
     - assets/fonts/NotoSansJP-OFL.txt
 
   # 同梱のフォント（要件 4、技術的な決定 2）。実行時に取りに行かない。
-  # 使う文字（ASCII・JIS X 0208 の全文字・アプリの文言）に絞ったサブセットで、作り方は tool/fonts/subset_fonts.py。
+  # 使う文字（ASCII・JIS X 0208 の全文字・CP932 の拡張文字・アプリの文言）に絞ったサブセットで、作り方は tool/fonts/subset_fonts.py。
   fonts:
     # 見出し
     - family: ZenMaruGothic

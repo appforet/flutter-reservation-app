@@ -293,7 +293,7 @@ class _MarkCell extends StatelessWidget {
       SlotMark.notAccepting => (
         l10n.slotMarkNotAccepting,
         const TextStyle(fontSize: 13, color: AppColors.sub),
-        AppColors.bg,
+        AppColors.line,
         l10n.slotNotAcceptingLabel(label, timeText),
       ),
     };

@@ -19,7 +19,7 @@ void main() {
       AppBadgeTone.attention,
       '初回',
       AppColors.accentSoft,
-      AppColors.accent,
+      AppColors.accentText,
       null,
     ),
   ]) {
@@ -57,4 +57,26 @@ void main() {
       expect(text.style?.fontWeight, FontWeight.w700);
     });
   }
+
+  testWidgets('文字の大きさ 2.0 で狭い Row に Flexible で置くと、はみ出さずに末尾を省く', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      const Row(
+        children: [
+          Expanded(child: Text('11月24日（火）12:00〜13:00')),
+          Flexible(
+            child: AppStatusBadge(label: 'キャンセル', tone: AppBadgeTone.neutral),
+          ),
+        ],
+      ),
+      textScale: 2,
+      width: 240,
+    );
+
+    expect(tester.takeException(), isNull);
+    final badge = tester.getRect(find.byType(AppStatusBadge));
+    expect(badge.right, lessThanOrEqualTo(240));
+  });
 }

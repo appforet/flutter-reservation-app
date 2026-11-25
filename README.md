@@ -83,7 +83,7 @@
 
 - 色は、デザイン案の配色「森グリーン」の 12 色を、デザイン案の名前（`bg`・`primary`・`pd` など）のまま `lib/core/theme/app_colors.dart` に置いています。画面には直接の色の値（`Color(0x…)`）を書きません。部品の寸法と文字の大きさも、デザイン案の inline style の値を `lib/core/theme/app_sizes.dart` の定数にしています。
 - デザイン案で繰り返し使う部品（上部のバー・主ボタン・枠線のボタン・ラベル付きの入力欄・カード・状態のバッジ・セクションの見出し・予約の流れのステップ表示）は `lib/core/widgets/` にあります（今の画面は、作り直すときに順に置き換えます）。高さは最小の値として使い、文字の大きさを上げると部品が伸びます。
-- フォントは、見出しが Zen Maru Gothic（500・700）、本文が Noto Sans JP（400・500・700）です。`assets/fonts/` に同梱し、実行時に取りに行きません。ファイルは、ASCII・JIS X 0208 の全文字（かな・記号・第 1・第 2 水準の漢字）・アプリの文言に使う文字に絞ったサブセットです。作り直すときは `python3 tool/fonts/subset_fonts.py` を実行します（fontTools が必要です）。ライセンス（SIL OFL）は `assets/fonts/` に同梱し、アプリのライセンスの一覧（`LicenseRegistry`）に登録しています。
+- フォントは、見出しが Zen Maru Gothic（500・700）、本文が Noto Sans JP（400・500・700）です。`assets/fonts/` に同梱し、実行時に取りに行きません。ファイルは、ASCII・JIS X 0208 の全文字（かな・記号・第 1・第 2 水準の漢字）・CP932 の拡張文字（① ㈱ や、名前に使う 髙 﨑 など）・アプリの文言に使う文字に絞ったサブセットです。ARB に足した文字がフォントにないときは、`test/core/theme/app_fonts_test.dart` が失敗します。作り直すときは `python3 tool/fonts/subset_fonts.py` を実行します（fontTools が必要です）。ライセンス（SIL OFL）は `assets/fonts/` に同梱し、アプリのライセンスの一覧（`LicenseRegistry`）に登録しています。
 
 ### `firebase_options.dart` をリポジトリに含めている理由
 

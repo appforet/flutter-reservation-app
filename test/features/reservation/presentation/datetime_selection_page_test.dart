@@ -265,6 +265,25 @@ void main() {
       );
     });
 
+    testWidgets('- のますは、× のます（白）と見分けのつく灰色の地にする（#33 要件 35）', (
+      tester,
+    ) async {
+      await _openDatetime(
+        tester,
+        availability: FakeAvailabilityRepository()..book(_friday.at(_ten), 60),
+      );
+
+      Color? backgroundOf(Finder cell) {
+        final container = tester.widget<Container>(
+          find.descendant(of: cell, matching: find.byType(Container)).first,
+        );
+        return (container.decoration! as BoxDecoration).color;
+      }
+
+      expect(backgroundOf(_cell(_friday, _ten)), AppColors.surface);
+      expect(backgroundOf(_cell(_monday, _ten)), AppColors.line);
+    });
+
     testWidgets('× と - は押せない', (tester) async {
       final app = await _openDatetime(
         tester,

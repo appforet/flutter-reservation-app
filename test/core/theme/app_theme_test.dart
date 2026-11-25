@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
@@ -25,6 +27,34 @@ void main() {
     test('日時選択の表の土曜・日曜の見出しの色が、デザイン案（BookDate）の値と同じ', () {
       expect(AppColors.saturday, const Color(0xFF2F5D9A));
       expect(AppColors.sunday, const Color(0xFFB03A2E));
+    });
+
+    test('accentSoft の上の文字の色（デザイン案にない色）', () {
+      expect(AppColors.accentText, const Color(0xFFA8422B));
+    });
+
+    group('文字と地の組み合わせは、コントラスト比が 4.5 以上（WCAG AA）', () {
+      double contrast(Color a, Color b) {
+        final la = a.computeLuminance();
+        final lb = b.computeLuminance();
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      for (final (name, text, background) in [
+        ('本文', AppColors.ink, AppColors.bg),
+        ('補足', AppColors.sub, AppColors.bg),
+        ('補足（白の地）', AppColors.sub, AppColors.surface),
+        ('主ボタン', AppColors.onp, AppColors.primary),
+        ('リンク・料金', AppColors.pd, AppColors.surface),
+        ('「予約確定」の札', AppColors.pd, AppColors.soft),
+        ('必須の印・「初回」の札', AppColors.accentText, AppColors.accentSoft),
+        ('受け付けていないますの「-」', AppColors.sub, AppColors.line),
+        ('エラーの文字（白の地）', AppColors.accent, AppColors.surface),
+      ]) {
+        test(name, () {
+          expect(contrast(text, background), greaterThanOrEqualTo(4.5));
+        });
+      }
     });
 
     test('テーマの色は森グリーンの定数から作る', () {

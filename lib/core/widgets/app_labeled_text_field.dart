@@ -165,7 +165,7 @@ class _RequiredMark extends StatelessWidget {
         style: const TextStyle(
           fontSize: AppSizes.requiredMarkFontSize,
           fontWeight: FontWeight.w700,
-          color: AppColors.accent,
+          color: AppColors.accentText,
         ),
       ),
     );

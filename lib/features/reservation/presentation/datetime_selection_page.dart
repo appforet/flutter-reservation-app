@@ -377,7 +377,7 @@ class _Legend extends StatelessWidget {
             item(
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.bg,
+                  color: AppColors.line,
                   borderRadius: BorderRadius.circular(3),
                 ),
                 child: Padding(
