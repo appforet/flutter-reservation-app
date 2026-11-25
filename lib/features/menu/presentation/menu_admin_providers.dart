@@ -50,3 +50,29 @@ class MenuSaver extends _$MenuSaver {
     return result is AsyncData;
   }
 }
+
+/// メニューの削除の状態（#99）。削除の処理中は [AsyncLoading]、失敗は
+/// [WriteException] の [AsyncError]。
+@riverpod
+class MenuDeleter extends _$MenuDeleter {
+  @override
+  FutureOr<void> build() {}
+
+  /// [menuId] のメニューを削除し、成功したら `true` を返す。
+  ///
+  /// 失敗したとき（状態は [AsyncError]）と、処理中の二度目（何もしない）は `false`。
+  Future<bool> delete({required String menuId}) async {
+    if (state.isLoading) return false;
+    state = const AsyncLoading();
+    // 書き込みの間に画面が閉じて、provider が破棄されることがあるので、先に取り出しておく。
+    final repository = ref.read(menuRepositoryProvider);
+    final storeId = ref.read(storeIdProvider);
+    final result = await runWriteForState(
+      logger: ref.read(appLoggerProvider),
+      failureMessage: 'メニュー $menuId を削除できませんでした',
+      write: () => repository.deleteMenu(storeId: storeId, menuId: menuId),
+    );
+    if (ref.mounted) state = result;
+    return result is AsyncData;
+  }
+}

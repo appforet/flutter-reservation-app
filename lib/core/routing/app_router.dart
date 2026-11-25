@@ -175,30 +175,30 @@ GoRouter appRouter(Ref ref) {
             builder: (context, state) =>
                 ClosedDaysPage(key: AppPageKeys.of(AppRoutes.staffClosedDays)),
           ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.staffMenus,
+        builder: (context, state) =>
+            StaffMenusPage(key: AppPageKeys.of(AppRoutes.staffMenus)),
+        routes: [
+          // `new` を `:menuId` より先に書く（`new` をメニューの ID として読まない）。
           GoRoute(
-            path: _childPath(AppRoutes.staffMenus, AppRoutes.staffSettings),
-            builder: (context, state) =>
-                StaffMenusPage(key: AppPageKeys.of(AppRoutes.staffMenus)),
-            routes: [
-              // `new` を `:menuId` より先に書く（`new` をメニューの ID として読まない）。
-              GoRoute(
-                path: _childPath(AppRoutes.staffMenuNew, AppRoutes.staffMenus),
-                builder: (context, state) => MenuEditPage(
-                  key: AppPageKeys.of(AppRoutes.staffMenuNew),
-                  menuId: null,
-                ),
-              ),
-              GoRoute(
-                path: ':menuId',
-                builder: (context, state) {
-                  final menuId = state.pathParameters['menuId']!;
-                  return MenuEditPage(
-                    key: AppPageKeys.of(AppRoutes.staffMenuEdit(menuId)),
-                    menuId: menuId,
-                  );
-                },
-              ),
-            ],
+            path: _childPath(AppRoutes.staffMenuNew, AppRoutes.staffMenus),
+            builder: (context, state) => MenuEditPage(
+              key: AppPageKeys.of(AppRoutes.staffMenuNew),
+              menuId: null,
+            ),
+          ),
+          GoRoute(
+            path: ':menuId',
+            builder: (context, state) {
+              final menuId = state.pathParameters['menuId']!;
+              return MenuEditPage(
+                key: AppPageKeys.of(AppRoutes.staffMenuEdit(menuId)),
+                menuId: menuId,
+              );
+            },
           ),
         ],
       ),
@@ -213,12 +213,18 @@ GoRouter appRouter(Ref ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.login,
     refreshListenable: session,
-    redirect: (context, state) => redirectFor(
-      access: access[state.fullPath],
-      session: session.value,
-      fullPath: state.fullPath,
-      reserveProgress: _reserveProgressOf(ref.read(reservationFlowProvider)),
-    ),
+    // 古い URL は、役割での振り分けの前に新しい URL に置き換える（技術的な決定 5）。
+    // 置き換えたあとの URL で、もう一度ここを通って振り分ける。
+    redirect: (context, state) =>
+        legacyLocationOf(state.uri.path) ??
+        redirectFor(
+          access: access[state.fullPath],
+          session: session.value,
+          fullPath: state.fullPath,
+          reserveProgress: _reserveProgressOf(
+            ref.read(reservationFlowProvider),
+          ),
+        ),
     // 一覧にない URL は redirect で移すので、ここは役割の読み込み中にしか使わない
     // （読み込み中は、アプリの外枠が進行表示を出している）。
     errorBuilder: (context, state) => const Scaffold(),
@@ -249,8 +255,12 @@ String _childPath(String location, String parent) =>
     location.substring(parent.length + 1);
 
 /// 下部タブの 1 つ分の定義。
+///
+/// `alsoSelectedUnder` は、`location` のほかに、そのタブを選んだ状態で出す URL
+/// （その URL か、その下の URL のとき）。
 typedef _TabDefinition = ({
   String location,
+  List<String> alsoSelectedUnder,
   Key key,
   IconData icon,
   String Function(AppLocalizations l10n) label,
@@ -260,18 +270,21 @@ typedef _TabDefinition = ({
 final List<_TabDefinition> _customerTabs = [
   (
     location: AppRoutes.home,
+    alsoSelectedUnder: [],
     key: AppTabKeys.customerHome,
     icon: Icons.home_outlined,
     label: (l10n) => l10n.homeTitle,
   ),
   (
     location: AppRoutes.reserve,
+    alsoSelectedUnder: [],
     key: AppTabKeys.customerReserve,
     icon: Icons.edit_calendar_outlined,
     label: (l10n) => l10n.reserveTitle,
   ),
   (
     location: AppRoutes.reservations,
+    alsoSelectedUnder: [],
     key: AppTabKeys.customerReservations,
     icon: Icons.list,
     label: (l10n) => l10n.reservationsTitle,
@@ -282,12 +295,15 @@ final List<_TabDefinition> _customerTabs = [
 final List<_TabDefinition> _staffTabs = [
   (
     location: AppRoutes.staffReservations,
+    alsoSelectedUnder: [],
     key: AppTabKeys.staffReservations,
     icon: Icons.list,
     label: (l10n) => l10n.reservationsTitle,
   ),
   (
     location: AppRoutes.staffSettings,
+    // 「メニュー」のタブ（#101）ができるまでは、メニュー管理は設定から進む。
+    alsoSelectedUnder: [AppRoutes.staffMenus],
     key: AppTabKeys.staffSettings,
     icon: Icons.tune,
     label: (l10n) => l10n.settingsTitle,
@@ -329,9 +345,10 @@ class _TabShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // タブの URL か、その下の URL のときに、そのタブを選ぶ。
+    bool isUnder(String parent) =>
+        location == parent || location.startsWith('$parent/');
     final selected = tabs.indexWhere(
-      (tab) =>
-          location == tab.location || location.startsWith('${tab.location}/'),
+      (tab) => [tab.location, ...tab.alsoSelectedUnder].any(isUnder),
     );
     return AppTabScaffold(
       destinations: [

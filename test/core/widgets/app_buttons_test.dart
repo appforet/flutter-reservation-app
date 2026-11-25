@@ -49,6 +49,27 @@ void main() {
       );
     });
 
+    testWidgets('処理中は、文字の代わりに進行表示を出し、押せない', (tester) async {
+      var taps = 0;
+      await pumpComponent(
+        tester,
+        AppPrimaryButton(
+          label: 'ログイン',
+          loading: true,
+          onPressed: () => taps++,
+        ),
+      );
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('ログイン'), findsNothing);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
+        isFalse,
+      );
+      expect(tester.getSize(find.byType(FilledButton)).height, 54);
+      expect(taps, 0);
+    });
+
     testWidgets('アイコンを文字の前に出せる', (tester) async {
       await pumpComponent(
         tester,
@@ -98,6 +119,24 @@ void main() {
 
       await tester.tap(find.text('電話する'));
       expect(taps, 1);
+    });
+
+    testWidgets('処理中は、文字の代わりに進行表示を出し、押せない', (tester) async {
+      await pumpComponent(
+        tester,
+        AppOutlinedButton(
+          label: 'お客さんとして試す',
+          loading: true,
+          onPressed: () {},
+        ),
+      );
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('お客さんとして試す'), findsNothing);
+      expect(
+        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).enabled,
+        isFalse,
+      );
     });
 
     testWidgets('控えめな種類は、line の枠線（1）と本文の色の 15px', (tester) async {

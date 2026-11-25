@@ -200,7 +200,8 @@ service cloud.firestore {
 
       // メニュー。お客さんはメニュー選択で読む。非公開のメニューを画面に出さないのはアプリの側で行う
       // （非公開のメニューの中身は、知られても困るものではない）。
-      // 書けるのは、その店舗のスタッフだけ（技術的な決定 6）。削除はできない（要件 55）。
+      // 書けるのは、その店舗のスタッフだけ（技術的な決定 6）。削除もスタッフだけができる（#99）。
+      // 予約はメニュー名・所要時間・料金を写して持つので、メニューを消しても予約の表示は変わらない。
       match /menus/{menuId} {
         allow read: if isSignedIn();
         // 追加した日時（createdAt）は並び順に使うので、作るときはサーバーの時刻にし、
@@ -214,6 +215,7 @@ service cloud.firestore {
           && isMenuData()
           && request.resource.data.createdAt == resource.data.createdAt
           && (!('imageKey' in resource.data) || 'imageKey' in request.resource.data);
+        allow delete: if isStaff(storeId);
 
         // 項目と値（要件 54）。アプリの入力チェック（menu_input.dart）と同じ条件にする。
         function isMenuData() {

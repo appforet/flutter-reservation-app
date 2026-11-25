@@ -115,6 +115,32 @@ void main() {
       expect(AppSizes.stepCircleSize, 28);
       expect(AppSizes.stepLabelFontSize, 12);
     });
+    test('メニュー管理・メニュー登録と、上部バーの「管理者」の印の値（AdminMenu・AdminMenuEdit）', () {
+      expect(AppSizes.topBarBadgeFontSize, 11);
+      expect(AppSizes.topBarBadgeRadius, 6);
+      expect(
+        AppSizes.topBarBadgePadding,
+        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      );
+      expect(AppSizes.topBarTitleBadgeGap, 8);
+      expect(AppSizes.pagePadding, const EdgeInsets.fromLTRB(16, 8, 16, 32));
+      expect(AppSizes.formGap, 18);
+      expect(AppSizes.menuListGap, 14);
+      expect(AppSizes.menuRowGap, 10);
+      expect(AppSizes.menuThumbnailSize, 56);
+      expect(AppSizes.menuThumbnailRadius, 10);
+      expect(AppSizes.menuRowNameFontSize, 15);
+      expect(AppSizes.menuRowDetailFontSize, 12);
+      expect(AppSizes.menuEditSectionGap, 20);
+      expect(AppSizes.segmentedPadding, 4);
+      expect(AppSizes.segmentedRadius, 12);
+      expect(AppSizes.segmentRadius, 10);
+      expect(AppSizes.segmentFontSize, 14);
+      expect(AppSizes.textButtonGap, 6);
+      expect(AppSizes.textButtonHeight, 48);
+      expect(AppSizes.textButtonFontSize, 15);
+      expect(AppSizes.inputSuffixFontSize, 15);
+    });
   });
 
   group('フォント', () {

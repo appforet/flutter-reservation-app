@@ -145,15 +145,22 @@ void main() {
       '/staff/settings',
       '/staff/settings/hours',
       '/staff/settings/closed-days',
-      '/staff/settings/menus',
-      '/staff/settings/menus/new',
-      '/staff/settings/menus/m1',
+      '/staff/menus',
+      '/staff/menus/new',
+      '/staff/menus/m1',
     ];
+    // 古い URL と、置き換える新しい URL（技術的な決定 5）。
+    const legacyPaths = {
+      '/staff/settings/menus': '/staff/menus',
+      '/staff/settings/menus/new': '/staff/menus/new',
+      '/staff/settings/menus/m1': '/staff/menus/m1',
+    };
     const unknownPaths = [
       '/',
       '/nowhere',
       '/home/extra',
       '/staff',
+      '/staff/menus/m1/extra',
       '/staff/settings/menus/m1/extra',
     ];
 
@@ -171,6 +178,16 @@ void main() {
       for (final path in [...customerPaths, ...staffPaths, ...unknownPaths]) {
         testWidgets('$path を開くとログイン画面に移る', (tester) async {
           final app = await AppHarness.pump(tester, useEmulator: true);
+
+          await app.open(path);
+
+          expect(app.location, '/login');
+        });
+      }
+
+      for (final path in legacyPaths.keys) {
+        testWidgets('古い $path を開くと、置き換えたあと、ログイン画面に移る', (tester) async {
+          final app = await AppHarness.pump(tester);
 
           await app.open(path);
 
@@ -230,6 +247,7 @@ void main() {
         '/login',
         '/signup',
         ...staffPaths,
+        ...legacyPaths.keys,
         ...unknownPaths,
       ]) {
         testWidgets('$path を開くと /home に移る', (tester) async {
@@ -259,6 +277,20 @@ void main() {
 
           expect(app.location, path);
           expect(find.byKey(AppPageKeys.of(path)), findsOneWidget);
+        });
+      }
+
+      for (final MapEntry(key: path, value: location) in legacyPaths.entries) {
+        testWidgets('古い $path を開くと $location に移る', (tester) async {
+          final app = await AppHarness.pump(
+            tester,
+            auth: FakeAuthRepository(signedInUser: _staff),
+          );
+
+          await app.open(path);
+
+          expect(app.location, location);
+          expect(find.byKey(AppPageKeys.of(location)), findsOneWidget);
         });
       }
 
@@ -375,17 +407,27 @@ void main() {
       expect(app.location, '/staff/reservations');
     });
 
-    testWidgets('設定の下の画面でも下部タブを出し、「設定」を選んだ状態にする', (tester) async {
-      final app = await AppHarness.pump(
+    for (final path in [
+      '/staff/settings/hours',
+      '/staff/menus',
+      '/staff/menus/new',
+    ]) {
+      testWidgets('設定の下の画面と、メニュー管理（$path）でも下部タブを出し、「設定」を選んだ状態にする', (
         tester,
-        auth: FakeAuthRepository(signedInUser: _staff),
-      );
+      ) async {
+        final app = await AppHarness.pump(
+          tester,
+          auth: FakeAuthRepository(signedInUser: _staff),
+        );
 
-      await app.open('/staff/settings/menus/new');
+        await app.open(path);
 
-      final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
-      expect(bar.selectedIndex, 1);
-    });
+        final bar = tester.widget<AppGlassTabBar>(
+          find.byType(AppGlassTabBar),
+        );
+        expect(bar.selectedIndex, 1);
+      });
+    }
   });
 
   testWidgets('仮置きのホームの上部バーに、見出し「ホーム」と右上のメニューがある', (tester) async {

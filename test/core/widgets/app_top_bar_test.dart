@@ -48,6 +48,41 @@ void main() {
     expect(tester.getCenter(find.text('マイページ')).dx, bar.center.dx);
   });
 
+  testWidgets('題名の横に印（「管理者」）を、ink の地に白の 11px 太字で出せる。読み上げは題名に続けて読む', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpComponent(
+      tester,
+      const SizedBox(),
+      appBar: const AppTopBar(title: 'メニュー管理', titleBadge: '管理者'),
+    );
+
+    final badge = find.byKey(AppTopBarKeys.titleBadge);
+    final text = tester.widget<Text>(
+      find.descendant(of: badge, matching: find.text('管理者')),
+    );
+    expect(text.style?.fontSize, 11);
+    expect(text.style?.fontWeight, FontWeight.w700);
+    expect(text.style?.color, AppColors.surface);
+    final box = tester.widget<Container>(badge).decoration! as BoxDecoration;
+    expect(box.color, AppColors.ink);
+    expect(
+      tester.getRect(badge).left - tester.getRect(find.text('メニュー管理')).right,
+      AppSizes.topBarTitleBadgeGap,
+    );
+    // 題名と印のまとまりは、バーの真ん中に置く。
+    final bar = tester.getRect(find.byType(AppTopBar));
+    final group = tester
+        .getRect(find.text('メニュー管理'))
+        .expandToInclude(
+          tester.getRect(badge),
+        );
+    expect(group.center.dx, closeTo(bar.center.dx, 0.5));
+    expect(find.bySemanticsLabel('メニュー管理 管理者'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('右に部品を置ける', (tester) async {
     await pumpComponent(
       tester,

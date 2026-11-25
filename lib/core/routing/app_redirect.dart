@@ -16,7 +16,7 @@ enum RouteAccess {
 }
 
 /// 経路の木から、URL の形（`GoRouterState.fullPath`、例:
-/// `/staff/settings/menus/:menuId`）ごとの開ける人を求める。
+/// `/staff/menus/:menuId`）ごとの開ける人を求める。
 ///
 /// 開ける人は経路の定義の置き場所で決まるので、経路を足すと自動で表に入る。
 /// 同じ形の URL が 2 か所にあるときは、定義の誤りなので [StateError] を投げる。
@@ -70,6 +70,32 @@ bool _canOpen(String? fullPath, ReserveProgress progress) => switch (fullPath) {
   AppRoutes.reserveComplete => progress == ReserveProgress.completed,
   _ => true,
 };
+
+/// 古い URL と、置き換える新しい URL（技術的な決定 5 の表）。
+const Map<String, String> _legacyLocations = {
+  '/staff/settings/menus': AppRoutes.staffMenus,
+  '/staff/settings/menus/new': AppRoutes.staffMenuNew,
+};
+
+/// 古いメニューの編集の URL（`/staff/settings/menus/:menuId`）の、`:menuId` の前まで。
+const _legacyMenuEditPrefix = '/staff/settings/menus/';
+
+/// 古い URL（[path]、問い合わせを除いた URL の道筋）を開いたときの、置き換える
+/// 新しい URL。古い URL でなければ `null`（技術的な決定 5）。
+///
+/// 役割での振り分け（[redirectFor]）の前に置き換える。ログインしていない人や、
+/// 開けない役割の人は、置き換えたあとの URL で、今の振り分けのとおりに移る。
+String? legacyLocationOf(String path) {
+  final location = _legacyLocations[path];
+  if (location != null) return location;
+  if (path.startsWith(_legacyMenuEditPrefix)) {
+    final menuId = path.substring(_legacyMenuEditPrefix.length);
+    if (menuId.isNotEmpty && !menuId.contains('/')) {
+      return AppRoutes.staffMenuEdit(menuId);
+    }
+  }
+  return null;
+}
 
 /// 役割ごとの最初の画面（#33 要件 7）。
 String initialLocationFor(UserRole role) => switch (role) {

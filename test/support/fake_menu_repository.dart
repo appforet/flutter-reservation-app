@@ -51,7 +51,7 @@ class FakeMenuRepository implements MenuRepository {
   /// （非公開にした・消したなど。値が `null` ならないものとする）。
   final fetchOverrides = <String, Menu?>{};
 
-  /// 呼ばれた書き込みの記録（`addMenu:<id>`・`updateMenu:<id>`）。
+  /// 呼ばれた書き込みの記録（`addMenu:<id>`・`updateMenu:<id>`・`deleteMenu:<id>`）。
   final writes = <String>[];
 
   /// 次の書き込みで投げるエラー（ふつうは `WriteException`）。投げたときは、値を変えない。
@@ -107,6 +107,20 @@ class FakeMenuRepository implements MenuRepository {
   }) async {
     await _write('updateMenu:$menuId', () {
       if (!_replace(menuId, menu)) throw const WriteNetworkException();
+    });
+  }
+
+  @override
+  Future<void> deleteMenu({
+    required String storeId,
+    required String menuId,
+  }) async {
+    await _write('deleteMenu:$menuId', () {
+      // 本物と同じく、すでになくても成功にする。
+      all.emit([
+        for (final menu in all.value)
+          if (menu.id != menuId) menu,
+      ]);
     });
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -64,15 +65,31 @@ Future<void> _fillRequired(
   await app.enterText(MenuEditKeys.price, price);
 }
 
-bool _saveEnabled(WidgetTester tester) =>
-    tester.widget<ButtonStyleButton>(find.byKey(MenuEditKeys.save)).onPressed !=
+bool _buttonEnabled(WidgetTester tester, Key key) =>
+    tester
+        .widget<ButtonStyleButton>(
+          find.descendant(
+            of: find.byKey(key),
+            matching: find.bySubtype<ButtonStyleButton>(),
+            matchRoot: true,
+          ),
+        )
+        .onPressed !=
     null;
 
+bool _saveEnabled(WidgetTester tester) =>
+    _buttonEnabled(tester, MenuEditKeys.save);
+
+/// [key] の入力欄（`TextFormField`）の中の `TextField`。
+TextField _field(WidgetTester tester, Key key) => tester.widget<TextField>(
+  find.descendant(of: find.byKey(key), matching: find.byType(TextField)),
+);
+
 bool _fieldEnabled(WidgetTester tester, Key key) =>
-    tester.widget<TextField>(find.byKey(key)).enabled ?? true;
+    _field(tester, key).enabled ?? true;
 
 String _fieldText(WidgetTester tester, Key key) =>
-    tester.widget<TextField>(find.byKey(key)).controller!.text;
+    _field(tester, key).controller!.text;
 
 Finder _textIn(Key key, String text) => find.descendant(
   of: find.byKey(key),
@@ -87,55 +104,96 @@ bool _imageSelected(WidgetTester tester, MenuImage image) => tester
     .isSelected
     .toBoolOrNull()!;
 
-Set<int> _selectedDurations(WidgetTester tester) => tester
-    .widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>))
-    .selected;
+/// 選ばれている（読み上げで「選択中」）所要時間。
+Set<int> _selectedDurations(WidgetTester tester) => {
+  for (final minutes in [30, 60, 90, 120])
+    if (tester
+            .widget<Semantics>(
+              find
+                  .descendant(
+                    of: find.byKey(MenuEditKeys.duration(minutes)),
+                    matching: find.byType(Semantics),
+                  )
+                  .first,
+            )
+            .properties
+            .selected ??
+        false)
+      minutes,
+};
+
+/// 上部のバーの題名。
+Finder _title(String text) =>
+    find.descendant(of: find.byType(AppTopBar), matching: find.text(text));
 
 void main() {
   group('メニューの追加', () {
-    testWidgets('キーボードが出ている間も、「保存する」はキーボードの上に出る', (tester) async {
-      await _openNew(tester);
+    testWidgets('キーボードが出ている間も、スクロールして「保存する」をキーボードの上に出して押せる', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository();
+      await _openEdit(tester, 'zenshin-60', menus: menus);
 
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 600);
       addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(MenuEditKeys.save),
+        100,
+        // 本文のリストの Scrollable（入力欄の中の Scrollable より外側にある）。
+        scrollable: find
+            .descendant(
+              of: find.byType(MenuEditPage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
 
       final save = tester.getRect(find.byKey(MenuEditKeys.save));
-      expect(
-        save.bottom,
-        lessThanOrEqualTo(tester.view.physicalSize.height - 300),
-      );
+      expect(save.bottom, lessThanOrEqualTo(1000 - 600));
+      await tester.tap(find.byKey(MenuEditKeys.save));
+      await tester.pumpAndSettle();
+      expect(menus.writes, ['updateMenu:zenshin-60']);
     });
 
-    testWidgets('見出し「メニューの追加」と、空の入力欄・画像の一覧・所要時間・料金・公開中のスイッチが出る', (
+    testWidgets('見出し「メニュー登録」と「管理者」、空の入力欄・画像の一覧・所要時間・料金・「保存する」が出る', (
       tester,
     ) async {
       await _openNew(tester);
 
-      expect(find.widgetWithText(AppBar, 'メニューの追加'), findsOneWidget);
+      expect(_title('メニュー登録'), findsOneWidget);
+      expect(_title('管理者'), findsOneWidget);
       expect(_fieldText(tester, MenuEditKeys.name), isEmpty);
-      expect(find.text('名前'), findsOneWidget);
+      expect(find.text('メニュー名'), findsOneWidget);
       expect(find.text('0/30'), findsOneWidget);
-      expect(find.text('画像'), findsOneWidget);
+      expect(find.text('メニュー画像'), findsOneWidget);
       expect(find.text('所要時間'), findsOneWidget);
-      expect(find.text('料金'), findsOneWidget);
-      expect(find.text('円（税込）'), findsOneWidget);
-      expect(_textIn(MenuEditKeys.published, '公開中'), findsOneWidget);
-      expect(
-        _textIn(
-          MenuEditKeys.published,
-          'オフにすると、お客さんのメニュー選択に表示されません',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.widget<SwitchListTile>(find.byKey(MenuEditKeys.published)).value,
-        isTrue,
-      );
+      expect(find.text('料金（税込）'), findsOneWidget);
+      expect(find.text('円'), findsOneWidget);
+      // メニュー名と料金は必須。
+      expect(find.text('必須'), findsNWidgets(2));
       expect(_selectedDurations(tester), isEmpty);
       expect(_textIn(MenuEditKeys.save, '保存する'), findsOneWidget);
       // 入力するまでは保存できない。
       expect(_saveEnabled(tester), isFalse);
+      // まだ保存していないので、削除はない。
+      expect(find.byKey(MenuEditKeys.delete), findsNothing);
+    });
+
+    testWidgets('画像のアップロード・説明文・初回限定・公開の切り替えは出さない', (tester) async {
+      await _openNew(tester);
+
+      for (final text in [
+        'メニュー画像を追加',
+        '説明文',
+        '初回限定メニューにする',
+        'アプリに公開する',
+        '公開中',
+      ]) {
+        expect(find.text(text), findsNothing, reason: text);
+      }
+      expect(find.byType(Switch), findsNothing);
     });
 
     testWidgets('画像の一覧は 5 種類だけで、「指定しない」と既定の画像はない。最初はどれも選んでいない', (
@@ -163,16 +221,14 @@ void main() {
     testWidgets('所要時間は「30分」「60分」「90分」「120分」からしか選べない', (tester) async {
       await _openNew(tester);
 
-      final segments = tester
-          .widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>))
-          .segments;
-      expect(
-        [for (final segment in segments) segment.value],
-        [30, 60, 90, 120],
-      );
-      for (final label in ['30分', '60分', '90分', '120分']) {
-        expect(find.text(label), findsOneWidget, reason: label);
+      for (final minutes in [30, 60, 90, 120]) {
+        expect(
+          _textIn(MenuEditKeys.duration(minutes), '$minutes分'),
+          findsOneWidget,
+          reason: '$minutes',
+        );
       }
+      expect(find.text('45分'), findsNothing);
 
       await tester.tap(find.byKey(MenuEditKeys.duration(90)));
       await tester.pumpAndSettle();
@@ -210,11 +266,8 @@ void main() {
       await app.enterText(MenuEditKeys.name, 'あ' * 31);
       expect(find.text('31/30'), findsOneWidget);
       expect(
-        tester
-            .widget<TextField>(find.byKey(MenuEditKeys.name))
-            .decoration!
-            .error,
-        isNotNull,
+        _field(tester, MenuEditKeys.name).decoration!.errorText,
+        '31/30',
       );
       expect(_saveEnabled(tester), isFalse);
 
@@ -225,10 +278,7 @@ void main() {
         await app.enterText(MenuEditKeys.price, price);
         expect(_saveEnabled(tester), isFalse, reason: price);
         expect(
-          tester
-              .widget<TextField>(find.byKey(MenuEditKeys.price))
-              .decoration!
-              .error,
+          _field(tester, MenuEditKeys.price).decoration!.errorText,
           isNotNull,
           reason: price,
         );
@@ -308,20 +358,19 @@ void main() {
   });
 
   group('メニューの編集', () {
-    testWidgets('見出し「メニューの編集」と、保存済みの内容が入った入力欄が出る', (tester) async {
+    testWidgets('見出し「メニュー登録」と、保存済みの内容が入った入力欄と「このメニューを削除」が出る', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       await _openEdit(tester, 'zenshin-60');
 
-      expect(find.widgetWithText(AppBar, 'メニューの編集'), findsOneWidget);
+      expect(_title('メニュー登録'), findsOneWidget);
+      expect(_textIn(MenuEditKeys.delete, 'このメニューを削除'), findsOneWidget);
       expect(_fieldText(tester, MenuEditKeys.name), '全身整体');
       expect(find.text('4/30'), findsOneWidget);
       expect(_selectedDurations(tester), {60});
       expect(_fieldText(tester, MenuEditKeys.price), '6000');
       expect(_imageSelected(tester, MenuImage.fullBody), isTrue);
-      expect(
-        tester.widget<SwitchListTile>(find.byKey(MenuEditKeys.published)).value,
-        isTrue,
-      );
       expect(_saveEnabled(tester), isTrue);
       semantics.dispose();
     });
@@ -353,13 +402,20 @@ void main() {
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
-    testWidgets('公開中のスイッチをオフにして保存すると、非公開になる', (tester) async {
-      final menus = FakeMenuRepository();
+    testWidgets('非公開のメニューを保存しても、非公開のまま（公開の切り替えは出さない）', (tester) async {
+      final menus = FakeMenuRepository(
+        menus: [
+          ...seedMenus.take(2),
+          seedMenus.last.copyWith(isPublished: false),
+        ],
+      );
       final app = await _openEdit(tester, 'kata-kubi-30', menus: menus);
 
-      await app.tap(MenuEditKeys.published);
+      await app.enterText(MenuEditKeys.price, '4000');
       await app.tap(MenuEditKeys.save);
 
+      expect(menus.writes, ['updateMenu:kata-kubi-30']);
+      expect(menus.all.value.last.priceYen, 4000);
       expect(menus.all.value.last.isPublished, isFalse);
     });
 
@@ -630,6 +686,123 @@ void main() {
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
+    });
+  });
+
+  group('メニューの削除', () {
+    testWidgets('「このメニューを削除」で確認を出し、「戻る」なら何もしない', (tester) async {
+      final menus = FakeMenuRepository();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.delete);
+      expect(find.text('このメニューを削除しますか？'), findsOneWidget);
+      expect(
+        find.text('お客さんのメニュー選択に出なくなります。これまでの予約は、そのまま残ります。'),
+        findsOneWidget,
+      );
+      await app.tap(DeleteMenuDialog.backKey);
+
+      expect(find.byType(DeleteMenuDialog), findsNothing);
+      expect(menus.writes, isEmpty);
+      expect(menus.all.value, seedMenus);
+      expect(app.location, AppRoutes.staffMenuEdit('zenshin-60'));
+    });
+
+    testWidgets('「削除する」で削除し、メニュー管理に戻って「削除しました」を出す', (tester) async {
+      final menus = FakeMenuRepository();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.delete);
+      await app.tap(DeleteMenuDialog.confirmKey);
+
+      expect(menus.writes, ['deleteMenu:zenshin-60']);
+      expect(
+        [for (final menu in menus.all.value) menu.id],
+        [
+          'zenshin-90',
+          'kata-kubi-30',
+        ],
+      );
+      expect(app.location, AppRoutes.staffMenus);
+      expect(_textIn(WriteFeedbackKeys.succeeded, '削除しました'), findsOneWidget);
+      expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
+    });
+
+    testWidgets('削除の処理中は、入力もボタンも押せない。終わる前にメニューが消えても「読み込めませんでした」にしない', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()..writeGate = Completer<void>();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.delete);
+      await tester.tap(find.byKey(DeleteMenuDialog.confirmKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(_saveEnabled(tester), isFalse);
+      expect(_buttonEnabled(tester, MenuEditKeys.delete), isFalse);
+      expect(_fieldEnabled(tester, MenuEditKeys.name), isFalse);
+      // 削除の結果より先に、メニューの消えた一覧が届いた。
+      menus.all.emit(seedMenus.skip(1).toList());
+      await tester.pump();
+      expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
+      expect(find.byKey(MenuEditKeys.name), findsOneWidget);
+
+      menus.writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(menus.writes, ['deleteMenu:zenshin-60']);
+      expect(app.location, AppRoutes.staffMenus);
+    });
+
+    testWidgets('削除に失敗したら、「削除できませんでした。…」を出し、画面に残る', (tester) async {
+      final menus = FakeMenuRepository()
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.delete);
+      await app.tap(DeleteMenuDialog.confirmKey);
+
+      expect(
+        _textIn(
+          WriteFeedbackKeys.failed,
+          '削除できませんでした。通信状況を確認して、もう一度お試しください',
+        ),
+        findsOneWidget,
+      );
+      expect(menus.all.value, seedMenus);
+      expect(app.location, AppRoutes.staffMenuEdit('zenshin-60'));
+      expect(_buttonEnabled(tester, MenuEditKeys.delete), isTrue);
+      expect(_saveEnabled(tester), isTrue);
+    });
+
+    testWidgets('認証の失効で削除できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+      final menus = FakeMenuRepository()
+        ..nextWriteError = const WriteSessionExpiredException();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.delete);
+      await app.tap(DeleteMenuDialog.confirmKey);
+
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('追加の画面では、保存したあとに「このメニューを削除」が出て、追加したメニューを削除できる', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository();
+      final app = await _openNew(tester, menus: menus);
+      await _fillRequired(app);
+      await app.tap(MenuEditKeys.save);
+      expect(menus.all.value, hasLength(seedMenus.length + 1));
+
+      await app.tap(MenuEditKeys.delete);
+      await app.tap(DeleteMenuDialog.confirmKey);
+
+      expect(menus.writes, ['addMenu:new-1', 'deleteMenu:new-1']);
+      expect(menus.all.value, seedMenus);
+      expect(app.location, AppRoutes.staffMenus);
     });
   });
 }

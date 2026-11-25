@@ -23,6 +23,15 @@ abstract final class AppSizes {
   /// ボタンの文字の太さ。
   static const FontWeight buttonFontWeight = FontWeight.w700;
 
+  /// ボタンの処理中の進行表示の大きさ。
+  static const double buttonProgressSize = 20;
+
+  /// ボタンの処理中の進行表示の線の太さ。
+  static const double buttonProgressStrokeWidth = 2;
+
+  /// 縦に並べたボタンの間隔（`gap:10px`）。
+  static const double buttonGap = 10;
+
   // 枠線のボタン（`height:52px;border:1.5px solid primary` と `border:1px solid line`）
 
   /// 枠線のボタンの最小の高さ。
@@ -60,6 +69,9 @@ abstract final class AppSizes {
 
   /// ラベル・入力欄・補足の文の間隔。
   static const double fieldGap = 6;
+
+  /// 入力欄の右の単位（料金の「円」）の文字の大きさ（sub の色。`font-size:15px`）。
+  static const double inputSuffixFontSize = 15;
 
   /// 入力欄の下の補足の文の文字の大きさ。
   static const double helperFontSize = 12;
@@ -116,6 +128,21 @@ abstract final class AppSizes {
   /// 上部のバーの余白。
   static const double topBarPadding = 8;
 
+  /// 上部のバーの題名の横の印（「管理者」）の文字の大きさ（700）。
+  static const double topBarBadgeFontSize = 11;
+
+  /// 上部のバーの題名の横の印の角丸。
+  static const double topBarBadgeRadius = 6;
+
+  /// 上部のバーの題名の横の印の余白（`padding:2px 7px`）。
+  static const EdgeInsets topBarBadgePadding = EdgeInsets.symmetric(
+    horizontal: 7,
+    vertical: 2,
+  );
+
+  /// 上部のバーの題名と、横の印の間隔。
+  static const double topBarTitleBadgeGap = 8;
+
   /// 上部のバーの戻るの角丸。
   static const double topBarButtonRadius = 12;
 
@@ -150,4 +177,94 @@ abstract final class AppSizes {
 
   /// ステップ表示の余白。
   static const EdgeInsets stepsPadding = EdgeInsets.fromLTRB(24, 4, 24, 16);
+
+  // 画面の本文（`padding:8px 16px 32px`）
+
+  /// 画面の本文の余白。
+  static const EdgeInsets pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
+
+  /// 入力欄を縦に並べた間隔（`form` の `gap:18px`）。
+  static const double formGap = 18;
+
+  // メニュー管理（docs/design/AdminMenu.dc.html）
+
+  /// 「新しいメニューを登録」と一覧のカードの間隔（`gap:14px`）。
+  static const double menuListGap = 14;
+
+  /// メニューの行の余白（`padding:12px`。並び替えのつまみは置かない）。
+  static const EdgeInsets menuRowPadding = EdgeInsets.all(12);
+
+  /// メニューの行の、画像・文字・右端の間隔（`gap:10px`）。
+  static const double menuRowGap = 10;
+
+  /// メニューの行の区切りの線の、左の空き（画像の左端にそろえる）。
+  static const double menuRowDividerIndent = 12;
+
+  /// メニューの行の画像の大きさ（56×56）。
+  static const double menuThumbnailSize = 56;
+
+  /// メニューの行の画像の角丸。
+  static const double menuThumbnailRadius = 10;
+
+  /// メニューの行の名前の文字の大きさ（700）。
+  static const double menuRowNameFontSize = 15;
+
+  /// メニューの行の所要時間と料金の文字の大きさ（sub の色）。
+  static const double menuRowDetailFontSize = 12;
+
+  /// メニューの行の、名前と所要時間・料金の間隔（`gap:4px`）。
+  static const double menuRowTextGap = 4;
+
+  /// メニューの行の、名前と印（「非公開」）の間隔（`gap:6px`）。
+  static const double menuRowBadgeGap = 6;
+
+  // メニュー登録（docs/design/AdminMenuEdit.dc.html）
+
+  /// メニュー登録の、画像・入力欄・ボタンのまとまりの間隔（`gap:20px`）。
+  static const double menuEditSectionGap = 20;
+
+  /// 切り替えボタン（所要時間）の外枠の余白と、ボタンどうしの間隔（`padding:4px;gap:4px`）。
+  static const double segmentedPadding = 4;
+
+  /// 切り替えボタンの外枠の角丸。
+  static const double segmentedRadius = 12;
+
+  /// 切り替えボタンの 1 つの角丸。
+  static const double segmentRadius = 10;
+
+  /// 切り替えボタンの文字の大きさ（700）。
+  static const double segmentFontSize = 14;
+
+  /// 主ボタンと、その下の文字だけのボタン（「このメニューを削除」）の間隔（`gap:6px`）。
+  static const double textButtonGap = 6;
+
+  /// 文字だけのボタンの最小の高さ。
+  static const double textButtonHeight = 48;
+
+  /// 文字だけのボタンの文字の大きさ（700）。
+  static const double textButtonFontSize = 15;
+
+  /// 画像の一覧の、画像どうしの間隔。
+  static const double imageOptionGap = 8;
+
+  /// 画像の一覧の、画像の角丸。
+  static const double imageOptionRadius = 12;
+
+  /// 画像の一覧の、選んでいる画像の枠線の太さ（選んでいないものは 1）。
+  static const double imageOptionSelectedBorderWidth = 3;
+
+  /// 画像の一覧の、選んでいる画像の右上のチェックの印の大きさ。
+  static const double imageOptionCheckSize = 22;
+
+  /// チェックの印の中のアイコンの大きさ。
+  static const double imageOptionCheckIconSize = 12;
+
+  /// チェックの印のふちの太さ。
+  static const double imageOptionCheckBorderWidth = 2;
+
+  /// 画像の一覧の、画像の下の名前の文字の大きさ。
+  static const double imageOptionLabelFontSize = 11;
+
+  /// 画像の一覧の、画像と名前の間隔。
+  static const double imageOptionLabelGap = 4;
 }

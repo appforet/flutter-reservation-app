@@ -1,6 +1,6 @@
-// スタッフのメニュー管理（#12）の一連の操作: スタッフが設定からメニューを追加し、
-// 別のメニューを非公開にする → お客さんのメニュー選択に、追加したメニューが最後に並び、
-// 非公開にしたメニューは出ない（要件 55・56）。
+// スタッフのメニュー管理（#12・#99）の一連の操作: スタッフが設定からメニュー管理に進み、
+// メニューを追加し、別のメニューを削除する → お客さんのメニュー選択に、追加したメニューが
+// 最後に並び、削除したメニューと非公開のメニューは出ない（要件 55・56）。
 //
 // 偽物のリポジトリでアプリ全体を `flutter test` で動かす。操作の対象は、文言の変更で
 // 壊れない Key で探す。
@@ -8,8 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
@@ -17,14 +19,28 @@ import 'package:reservation_app/features/reservation/presentation/menu_selection
 import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
 
 import '../support/app_harness.dart';
+import '../support/fake_menu_repository.dart';
+
+/// 非公開のメニュー（公開の切り替えは後続の Spec で足すので、初めから非公開で置く）。
+const _hidden = Menu(
+  id: 'head-30',
+  name: '季節限定 ヘッドケア',
+  durationMinutes: 30,
+  priceYen: 3000,
+  isPublished: false,
+);
 
 void main() {
-  testWidgets('スタッフが追加したメニューは最後に並び、非公開にしたメニューはお客さんのメニュー選択に出ない', (
+  testWidgets('スタッフが追加したメニューは最後に並び、削除したメニューと非公開のメニューはお客さんのメニュー選択に出ない', (
     tester,
   ) async {
-    final app = await AppHarness.pump(tester, size: const Size(390, 1000));
+    final app = await AppHarness.pump(
+      tester,
+      size: const Size(390, 1000),
+      menus: FakeMenuRepository(menus: [...seedMenus, _hidden]),
+    );
 
-    // スタッフとしてログインし、設定 → メニューと進む。
+    // スタッフとしてログインし、設定 → メニュー管理と進む。
     await app.tap(LoginPage.tryAsStaffKey);
     await app.tap(AppTabKeys.staffSettings);
     await app.tap(SettingsKeys.menus);
@@ -40,10 +56,10 @@ void main() {
     await app.tap(MenuEditKeys.save);
     final addedId = app.menus.all.value.last.id;
 
-    // 一覧に戻ると、追加したメニューが最後に並ぶ。
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
+    // 一覧に戻ると、追加したメニューが最後に並ぶ。非公開のメニューには印が付く。
+    await app.tap(AppTopBarKeys.back);
     expect(app.location, AppRoutes.staffMenus);
+    expect(find.byKey(StaffMenusKeys.unpublished(_hidden.id)), findsOneWidget);
     expect(
       tester.getTopLeft(find.byKey(StaffMenusKeys.row(addedId))).dy,
       greaterThan(
@@ -51,21 +67,15 @@ void main() {
       ),
     );
 
-    // 「全身整体（90 分）」を非公開にする。
-    // 追加のときの「保存しました」が消えてから操作する（出ている間は「保存する」に重なる）。
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
+    // 「全身整体（90 分）」を削除する。メニュー管理に戻り、一覧から消える。
     await app.tap(StaffMenusKeys.row('zenshin-90'));
-    await app.tap(MenuEditKeys.published);
-    await app.tap(MenuEditKeys.save);
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(StaffMenusKeys.unpublished('zenshin-90')),
-      findsOneWidget,
-    );
+    await app.tap(MenuEditKeys.delete);
+    await app.tap(DeleteMenuDialog.confirmKey);
+    expect(app.location, AppRoutes.staffMenus);
+    expect(find.byKey(StaffMenusKeys.row('zenshin-90')), findsNothing);
 
-    // ログアウトして、お客さんとしてメニュー選択を開く。
+    // 設定に戻ってログアウトし、お客さんとしてメニュー選択を開く。
+    await app.tap(AppTabKeys.staffSettings);
     await app.tap(AccountMenuButton.buttonKey);
     await app.tap(AccountMenuButton.logoutItemKey);
     await app.tap(LoginPage.tryAsCustomerKey);
@@ -73,6 +83,7 @@ void main() {
     expect(app.location, AppRoutes.reserve);
 
     expect(find.byKey(MenuSelectionKeys.card('zenshin-90')), findsNothing);
+    expect(find.byKey(MenuSelectionKeys.card(_hidden.id)), findsNothing);
     expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
     final added = find.byKey(MenuSelectionKeys.card(addedId));
     await tester.ensureVisible(added);

@@ -48,7 +48,6 @@ void main() {
   for (final (key, location) in [
     (SettingsKeys.hours, AppRoutes.staffHours),
     (SettingsKeys.closedDays, AppRoutes.staffClosedDays),
-    (SettingsKeys.menus, AppRoutes.staffMenus),
   ]) {
     testWidgets('行を押すと $location に進み、戻ると設定に戻る', (tester) async {
       final app = await _openSettings(tester);
@@ -62,4 +61,19 @@ void main() {
       expect(app.location, AppRoutes.staffSettings);
     });
   }
+
+  testWidgets('「メニュー」を押すとメニュー管理（/staff/menus）に進み、下部タブの「設定」で設定に戻る', (
+    tester,
+  ) async {
+    final app = await _openSettings(tester);
+
+    await app.tap(SettingsKeys.menus);
+    expect(app.location, AppRoutes.staffMenus);
+    expect(find.byKey(AppPageKeys.of(AppRoutes.staffMenus)), findsOneWidget);
+    // メニュー管理は「メニュー」のタブ（#101）の最初の画面になるので、戻るは置かない。
+    expect(find.byType(BackButton), findsNothing);
+
+    await app.tap(AppTabKeys.staffSettings);
+    expect(app.location, AppRoutes.staffSettings);
+  });
 }

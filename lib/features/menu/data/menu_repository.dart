@@ -16,7 +16,7 @@ part 'menu_repository.g.dart';
 /// 公開中のメニューは、その結果を [publishedMenusOf] で絞って作る（[publishedMenus]）。
 /// 書き込みは `runTransaction` で行い（技術的な決定 9）、失敗は
 /// `WriteException`（`lib/core/errors/write_exception.dart`）に変えて投げる（技術的な決定 52）。
-/// オフラインでは失敗し、あとで送り直されない。メニューの削除はない（要件 55）。
+/// オフラインでは失敗し、あとで送り直されない。
 class MenuRepository {
   MenuRepository({
     required FirebaseFirestore firestore,
@@ -79,6 +79,20 @@ class MenuRepository {
     required String menuId,
     required MenuInput menu,
   }) => _save(storeId, menuId, menu, createIfMissing: false);
+
+  /// [menuId] のメニューを削除する（#99）。
+  ///
+  /// 予約はメニューの名前・所要時間・料金を写して持つので、消しても予約の表示は
+  /// 変わらない。すでにないとき（他の方が消したときなど）も成功にする。
+  Future<void> deleteMenu({required String storeId, required String menuId}) {
+    final ref = _menus(storeId).doc(menuId);
+    return runFirestoreWrite(
+      () => _firestore.runTransaction<void>(
+        (transaction) async => transaction.delete(ref),
+        timeout: firestoreWriteTimeout,
+      ),
+    );
+  }
 
   /// 保存済みのメニューを読んでから、1 回のトランザクションで書く。
   ///

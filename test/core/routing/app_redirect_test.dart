@@ -176,4 +176,29 @@ void main() {
       );
     });
   });
+
+  group('legacyLocationOf（古い URL の置き換え、技術的な決定 5）', () {
+    test('古いメニューの URL を、/staff/menus の下の URL に置き換える', () {
+      expect(legacyLocationOf('/staff/settings/menus'), '/staff/menus');
+      expect(legacyLocationOf('/staff/settings/menus/new'), '/staff/menus/new');
+      expect(
+        legacyLocationOf('/staff/settings/menus/zenshin-60'),
+        '/staff/menus/zenshin-60',
+      );
+    });
+
+    test('古い URL でなければ null（置き換えない）', () {
+      for (final path in [
+        '/staff/menus',
+        '/staff/menus/new',
+        '/staff/menus/zenshin-60',
+        '/staff/settings',
+        '/staff/settings/menus/m1/extra',
+        '/staff/settings/menusx',
+        '/home',
+      ]) {
+        expect(legacyLocationOf(path), isNull, reason: path);
+      }
+    });
+  });
 }

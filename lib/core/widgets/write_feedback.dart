@@ -22,12 +22,13 @@ void showWriteSucceeded(BuildContext context, String message) {
 }
 
 /// 書き込みの失敗の共通の表示（要件 59）。画面を移動せず、画面下部にエラーの色で
-/// 「保存できませんでした。…」を出す。入力した内容は、呼び出し元の画面がそのまま持つ。
-void showWriteFailed(BuildContext context) {
+/// 「保存できませんでした。…」（[message] を渡せばその文）を出す。入力した内容は、
+/// 呼び出し元の画面がそのまま持つ。
+void showWriteFailed(BuildContext context, {String? message}) {
   final l10n = AppLocalizations.of(context);
   showAppSnackBarOn(
     ScaffoldMessenger.of(context),
-    l10n.saveFailed,
+    message ?? l10n.saveFailed,
     errorColor: Theme.of(context).colorScheme.error,
     messageKey: WriteFeedbackKeys.failed,
   );
@@ -37,7 +38,7 @@ void showWriteFailed(BuildContext context) {
 ///
 /// - 認証の失効: [signOut] でログアウトして、ログイン画面に戻す（要件 63。移動は
 ///   行き先の振り分けに任せる）
-/// - それ以外: [showWriteFailed]
+/// - それ以外: [showWriteFailed]（文は [failedMessage]。`null` なら「保存できませんでした。…」）
 ///
 /// `lib/core/` は機能を参照しない（技術的な決定 24）ので、ログアウトの処理
 /// （`auth` のサービスの `signOutAfterSessionExpired`）は呼び出し元の画面から受け取る。
@@ -49,9 +50,10 @@ Future<void> handleWriteFailure(
   WidgetRef ref,
   Object error, {
   required Future<void> Function() signOut,
+  String? failedMessage,
 }) async {
   if (error is! WriteSessionExpiredException) {
-    showWriteFailed(context);
+    showWriteFailed(context, message: failedMessage);
     return;
   }
   final logger = ref.read(appLoggerProvider);
@@ -64,6 +66,6 @@ Future<void> handleWriteFailure(
       stackTrace: stackTrace,
     );
     // ログイン画面に戻せなかったので、少なくとも保存できなかったことは知らせる。
-    if (context.mounted) showWriteFailed(context);
+    if (context.mounted) showWriteFailed(context, message: failedMessage);
   }
 }

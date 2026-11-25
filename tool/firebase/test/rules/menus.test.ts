@@ -184,8 +184,13 @@ describe('誰がメニューを書けるか', () => {
     await assertFails(updateAsStaff(MENU_PATH, menuUpdate({ priceYen: 8000 })));
   });
 
-  test('スタッフでも、メニューを削除できない（要件 55）', async () => {
-    await assertFails(deleteDoc(doc(staffDb(), MENU_PATH)));
+  test('スタッフは、メニューを削除できる（#99）', async () => {
+    await assertSucceeds(deleteDoc(doc(staffDb(), MENU_PATH)));
+  });
+
+  test('お客さんとログインしていない人は、メニューを削除できない', async () => {
+    await assertFails(deleteDoc(doc(customerDb(), MENU_PATH)));
+    await assertFails(deleteDoc(doc(signedOutDb(), MENU_PATH)));
   });
 
   test('ID の形が正しくないメニューは作れない', async () => {
