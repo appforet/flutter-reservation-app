@@ -44,3 +44,26 @@ flutter:
     - assets/images/menu/
     # ホームの見出しの写真（施術室のイラスト）。出どころは assets/images/README.md
     - assets/images/home/
+    # 同梱のフォントのライセンス（SIL OFL）。LicenseRegistry に登録して、アプリの中から見られるようにする（AppFonts）。
+    - assets/fonts/ZenMaruGothic-OFL.txt
+    - assets/fonts/NotoSansJP-OFL.txt
+
+  # 同梱のフォント（要件 4、技術的な決定 2）。実行時に取りに行かない。
+  # 使う文字（ASCII・JIS X 0208 の全文字・アプリの文言）に絞ったサブセットで、作り方は tool/fonts/subset_fonts.py。
+  fonts:
+    # 見出し
+    - family: ZenMaruGothic
+      fonts:
+        - asset: assets/fonts/ZenMaruGothic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/ZenMaruGothic-Bold.ttf
+          weight: 700
+    # 本文
+    - family: NotoSansJP
+      fonts:
+        - asset: assets/fonts/NotoSansJP-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansJP-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansJP-Bold.ttf
+          weight: 700

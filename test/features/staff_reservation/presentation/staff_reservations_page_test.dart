@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -261,7 +261,7 @@ void main() {
       );
       expect(
         (badge.decoration as BoxDecoration).color,
-        AppTheme.todayBadge,
+        AppColors.accentSoft,
       );
     });
 

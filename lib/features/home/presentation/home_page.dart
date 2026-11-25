@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -331,7 +331,7 @@ class _HoursTable extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppTheme.slotTableHeader,
+        color: AppColors.bg,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Padding(
@@ -347,8 +347,8 @@ class _HoursTable extends StatelessWidget {
                 key: HomeKeys.hoursRow(weekday),
                 day: l10n.weekdayNameOf(weekday),
                 dayColor: switch (weekday) {
-                  DateTime.saturday => AppTheme.saturdayText,
-                  DateTime.sunday => AppTheme.sundayText,
+                  DateTime.saturday => AppColors.saturday,
+                  DateTime.sunday => AppColors.sunday,
                   _ => colors.onSurface,
                 },
                 openHours: hours.onWeekday(weekday),
@@ -385,7 +385,7 @@ class _HoursRow extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         border: showDivider
-            ? const Border(bottom: BorderSide(color: AppTheme.slotTableBorder))
+            ? const Border(bottom: BorderSide(color: AppColors.line))
             : null,
       ),
       child: Padding(
@@ -437,7 +437,7 @@ class _ClosedDayRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: AppTheme.closedDayNotice,
+      color: AppColors.accentSoft,
       borderRadius: BorderRadius.circular(12),
     ),
     child: Padding(
@@ -448,14 +448,14 @@ class _ClosedDayRow extends StatelessWidget {
           const Icon(
             Icons.event_busy_outlined,
             size: 18,
-            color: AppTheme.onClosedDayNotice,
+            color: AppColors.accent,
           ),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
                 fontSize: 14,
-                color: AppTheme.onClosedDayNotice,
+                color: AppColors.accent,
               ),
             ),
           ),
@@ -482,7 +482,7 @@ class _AccessSection extends ConsumerWidget {
         _SectionHeading(l10n.homeAccessHeading),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: AppTheme.slotTableHeader,
+            color: AppColors.bg,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Padding(
@@ -560,7 +560,7 @@ class _AccessRow extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         border: showDivider
-            ? const Border(bottom: BorderSide(color: AppTheme.slotTableBorder))
+            ? const Border(bottom: BorderSide(color: AppColors.line))
             : null,
       ),
       child: Padding(

@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -370,14 +370,14 @@ class _Legend extends StatelessWidget {
             item(
               Text(
                 l10n.slotMarkUnavailable,
-                style: const TextStyle(color: AppTheme.slotUnavailableText),
+                style: const TextStyle(color: AppColors.sub),
               ),
               l10n.legendUnavailable,
             ),
             item(
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppTheme.slotNotAcceptingBackground,
+                  color: AppColors.bg,
                   borderRadius: BorderRadius.circular(3),
                 ),
                 child: Padding(
@@ -385,7 +385,7 @@ class _Legend extends StatelessWidget {
                   child: Text(
                     l10n.slotMarkNotAccepting,
                     style: const TextStyle(
-                      color: AppTheme.slotNotAcceptingText,
+                      color: AppColors.sub,
                     ),
                   ),
                 ),

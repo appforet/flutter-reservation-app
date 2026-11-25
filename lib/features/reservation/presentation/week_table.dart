@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
@@ -78,8 +78,8 @@ class WeekTable extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: AppTheme.slotTableBorder),
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.line),
         borderRadius: BorderRadius.circular(14),
       ),
       child: ClipRRect(
@@ -148,8 +148,8 @@ class _HeaderRow extends StatelessWidget {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: AppTheme.slotTableHeader,
-        border: Border(bottom: BorderSide(color: AppTheme.slotTableBorder)),
+        color: AppColors.bg,
+        border: Border(bottom: BorderSide(color: AppColors.line)),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -169,7 +169,7 @@ class _HeaderRow extends StatelessWidget {
                   child: Container(
                     decoration: const BoxDecoration(
                       border: Border(
-                        left: BorderSide(color: AppTheme.slotTableGrid),
+                        left: BorderSide(color: AppColors.line),
                       ),
                     ),
                     padding: const EdgeInsets.symmetric(
@@ -179,8 +179,8 @@ class _HeaderRow extends StatelessWidget {
                       style: TextStyle(
                         // 土曜は青、日曜は赤（#33 要件 31）。
                         color: switch (date.weekday) {
-                          DateTime.saturday => AppTheme.saturdayText,
-                          DateTime.sunday => AppTheme.sundayText,
+                          DateTime.saturday => AppColors.saturday,
+                          DateTime.sunday => AppColors.sunday,
                           _ => onSurface,
                         },
                         height: WeekTable._headerLineHeight,
@@ -231,8 +231,8 @@ class _TimeCell extends StatelessWidget {
       width: width,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
-        color: AppTheme.slotTableHeader,
-        border: Border(bottom: BorderSide(color: AppTheme.slotTableGrid)),
+        color: AppColors.bg,
+        border: Border(bottom: BorderSide(color: AppColors.line)),
       ),
       // 各ます目の読み上げに時刻を含めるので、時刻の列は読み上げない。
       child: ExcludeSemantics(
@@ -281,19 +281,19 @@ class _MarkCell extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: primary,
         ),
-        Colors.white,
+        AppColors.surface,
         l10n.slotAvailableLabel(label, timeText),
       ),
       SlotMark.unavailable => (
         l10n.slotMarkUnavailable,
-        const TextStyle(fontSize: 13, color: AppTheme.slotUnavailableText),
-        Colors.white,
+        const TextStyle(fontSize: 13, color: AppColors.sub),
+        AppColors.surface,
         l10n.slotUnavailableLabel(label, timeText),
       ),
       SlotMark.notAccepting => (
         l10n.slotMarkNotAccepting,
-        const TextStyle(fontSize: 13, color: AppTheme.slotNotAcceptingText),
-        AppTheme.slotNotAcceptingBackground,
+        const TextStyle(fontSize: 13, color: AppColors.sub),
+        AppColors.bg,
         l10n.slotNotAcceptingLabel(label, timeText),
       ),
     };
@@ -302,8 +302,8 @@ class _MarkCell extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         border: const Border(
-          left: BorderSide(color: AppTheme.slotTableGrid),
-          bottom: BorderSide(color: AppTheme.slotTableGrid),
+          left: BorderSide(color: AppColors.line),
+          bottom: BorderSide(color: AppColors.line),
         ),
       ),
       child: _Fit(child: Text(text, style: style)),

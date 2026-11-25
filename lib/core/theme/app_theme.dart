@@ -1,76 +1,166 @@
 import 'package:flutter/material.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 
-/// アプリの見た目。色の値はここ 1 か所にまとめる（技術的な決定 30）。
+/// アプリの見た目。配色「森グリーン」（[AppColors]）と同梱のフォント（[AppFonts]）、
+/// デザイン案の寸法（[AppSizes]）から、Material 3 のテーマを作る（技術的な決定 1・2）。
 ///
-/// Material 3 の標準の部品を使い、色は水色の基調色から `ColorScheme.fromSeed` で作って、
-/// 仕様書の「画面の構成」の色の表で決めた色だけを上書きする。
+/// Material の標準の部品（`FilledButton`・`TextField` など）も、このテーマで
+/// デザイン案の部品に近い見た目になる。デザイン案の部品そのものは `lib/core/widgets/` にある。
 abstract final class AppTheme {
-  /// 基調色（水色）。
-  static const Color seedColor = Color(0xFF5BB4E5);
+  static ThemeData light() {
+    const colorScheme = ColorScheme(
+      brightness: Brightness.light,
+      primary: AppColors.primary,
+      onPrimary: AppColors.onp,
+      primaryContainer: AppColors.soft,
+      onPrimaryContainer: AppColors.pd,
+      secondary: AppColors.pd,
+      onSecondary: AppColors.onp,
+      secondaryContainer: AppColors.soft,
+      onSecondaryContainer: AppColors.pd,
+      tertiary: AppColors.accent,
+      onTertiary: AppColors.onp,
+      tertiaryContainer: AppColors.accentSoft,
+      onTertiaryContainer: AppColors.accent,
+      error: AppColors.accent,
+      onError: AppColors.onp,
+      errorContainer: AppColors.accentSoft,
+      onErrorContainer: AppColors.accent,
+      surface: AppColors.surface,
+      onSurface: AppColors.ink,
+      onSurfaceVariant: AppColors.sub,
+      surfaceContainerLowest: AppColors.surface,
+      surfaceContainerLow: AppColors.surface,
+      surfaceContainer: AppColors.bg,
+      surfaceContainerHigh: AppColors.soft,
+      surfaceContainerHighest: AppColors.soft,
+      outline: AppColors.line,
+      outlineVariant: AppColors.line,
+      inverseSurface: AppColors.ink,
+      onInverseSurface: AppColors.surface,
+      inversePrimary: AppColors.soft,
+      shadow: AppColors.ink,
+      scrim: AppColors.ink,
+      surfaceTint: AppColors.surface,
+    );
 
-  /// ピンクの差し色。スタッフの予約一覧の「今日」の印だけに使う。
-  static const Color todayBadge = Color(0xFFFFDDE6);
+    final base = ThemeData(
+      colorScheme: colorScheme,
+      fontFamily: AppFonts.body,
+    );
+    const heading = TextStyle(
+      fontFamily: AppFonts.heading,
+      fontFamilyFallback: AppFonts.headingFallback,
+      fontWeight: FontWeight.w700,
+    );
+    final textTheme = base.textTheme
+        .copyWith(
+          displayLarge: base.textTheme.displayLarge?.merge(heading),
+          displayMedium: base.textTheme.displayMedium?.merge(heading),
+          displaySmall: base.textTheme.displaySmall?.merge(heading),
+          headlineLarge: base.textTheme.headlineLarge?.merge(heading),
+          headlineMedium: base.textTheme.headlineMedium?.merge(heading),
+          headlineSmall: base.textTheme.headlineSmall?.merge(heading),
+          titleLarge: base.textTheme.titleLarge?.merge(heading),
+        )
+        .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
 
-  /// [todayBadge] の上の文字の色。
-  static const Color onTodayBadge = Color(0xFF5C1130);
+    const buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(AppSizes.buttonRadius)),
+    );
+    const buttonText = TextStyle(
+      fontFamily: AppFonts.body,
+      fontSize: AppSizes.buttonFontSize,
+      fontWeight: AppSizes.buttonFontWeight,
+    );
+    OutlineInputBorder inputBorder(
+      Color color, [
+      double width = AppSizes.inputBorderWidth,
+    ]) => OutlineInputBorder(
+      borderRadius: const BorderRadius.all(
+        Radius.circular(AppSizes.inputRadius),
+      ),
+      borderSide: BorderSide(color: color, width: width),
+    );
 
-  /// ホームの「11月25日（水）はお休みです」の行の背景（デザイン案のホーム）。
-  static const Color closedDayNotice = Color(0xFFFFDDE6);
-
-  /// [closedDayNotice] の上の文字の色。
-  static const Color onClosedDayNotice = Color(0xFF3E0016);
-
-  /// メニューの料金の文字。
-  static const Color price = Color(0xFF1F5E8A);
-
-  /// 日時選択の表の、土曜の列の見出しの文字（#33 要件 31）。
-  static const Color saturdayText = Color(0xFF1F5FB8);
-
-  /// 日時選択の表の、日曜の列の見出しの文字（#33 要件 31）。
-  static const Color sundayText = Color(0xFFC62828);
-
-  /// 日時選択の表の、見出しの行と時刻の列の背景。
-  static const Color slotTableHeader = Color(0xFFF4F9FD);
-
-  /// 日時選択の表の外枠。
-  static const Color slotTableBorder = Color(0xFFDCE6EE);
-
-  /// 日時選択の表の、ます目の区切りの線。
-  static const Color slotTableGrid = Color(0xFFEEF2F5);
-
-  /// 「×」（予約できない）の印の文字（薄い灰色、#33 要件 35）。
-  static const Color slotUnavailableText = Color(0xFF6B7278);
-
-  /// 「-」（受け付けていない）のますの地（灰色、#33 要件 35）。
-  static const Color slotNotAcceptingBackground = Color(0xFFE6ECF0);
-
-  /// 「-」（受け付けていない）の印の文字。
-  static const Color slotNotAcceptingText = Color(0xFF5A6168);
-
-  static ThemeData light() => ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: seedColor).copyWith(
-      // 主なボタン、選んだ日付、選択中のスイッチ
-      primary: const Color(0xFF2A75AA),
-      onPrimary: const Color(0xFFFFFFFF),
-      // ログイン画面のアイコンの背景、「メニューを追加」のボタン
-      primaryContainer: const Color(0xFFD3ECFB),
-      onPrimaryContainer: const Color(0xFF001E30),
-      // ミント: 「お客さんとして試す」、「予約済み」の印など
-      secondaryContainer: const Color(0xFFCFF0DF),
-      onSecondaryContainer: const Color(0xFF0B2117),
-      // イエロー: デモ用スタッフの案内の帯
-      tertiaryContainer: const Color(0xFFFFF1C2),
-      onTertiaryContainer: const Color(0xFF2A2000),
-      // 画面の背景
-      surface: const Color(0xFFFBFDFF),
-      // カード（下部タブは AppGlassTabBarColors の色を使う）
-      surfaceContainer: const Color(0xFFEAF4FB),
-      // 入力欄のエラー、キャンセルのボタンの文字、失敗の通知
-      error: const Color(0xFFB3261E),
-    ),
-    // 入力欄は枠線の形にする（構成案のログイン・新規登録）。
-    inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(),
-    ),
-  );
+    return base.copyWith(
+      scaffoldBackgroundColor: AppColors.bg,
+      textTheme: textTheme,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.bg,
+        foregroundColor: AppColors.ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        titleTextStyle: TextStyle(
+          fontFamily: AppFonts.heading,
+          fontFamilyFallback: AppFonts.headingFallback,
+          fontSize: AppSizes.topBarTitleFontSize,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ink,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.onp,
+          minimumSize: const Size(
+            AppSizes.tapTarget,
+            AppSizes.primaryButtonHeight,
+          ),
+          shape: buttonShape,
+          textStyle: buttonText,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.pd,
+          minimumSize: const Size(
+            AppSizes.tapTarget,
+            AppSizes.outlinedButtonHeight,
+          ),
+          side: const BorderSide(
+            color: AppColors.primary,
+            width: AppSizes.outlinedButtonBorderWidth,
+          ),
+          shape: buttonShape,
+          textStyle: buttonText,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.pd,
+          minimumSize: const Size(AppSizes.tapTarget, AppSizes.tapTarget),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surface,
+        constraints: const BoxConstraints(minHeight: AppSizes.inputHeight),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSizes.inputHorizontalPadding,
+          vertical: 14,
+        ),
+        hintStyle: const TextStyle(color: AppColors.sub),
+        border: inputBorder(AppColors.line),
+        enabledBorder: inputBorder(AppColors.line),
+        focusedBorder: inputBorder(AppColors.primary, 1.5),
+        errorBorder: inputBorder(AppColors.accent),
+        focusedErrorBorder: inputBorder(AppColors.accent, 1.5),
+      ),
+      cardTheme: const CardThemeData(
+        color: AppColors.surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppSizes.cardRadius)),
+          side: BorderSide(color: AppColors.line),
+        ),
+      ),
+      dividerTheme: const DividerThemeData(color: AppColors.line, space: 1),
+    );
+  }
 }

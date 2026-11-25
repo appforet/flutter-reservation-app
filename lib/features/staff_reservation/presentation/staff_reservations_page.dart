@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/refresh_timer.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -272,7 +272,7 @@ class _DateSwitcher extends StatelessWidget {
                     DecoratedBox(
                       key: StaffReservationsKeys.todayBadge,
                       decoration: BoxDecoration(
-                        color: AppTheme.todayBadge,
+                        color: AppColors.accentSoft,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Padding(
@@ -284,7 +284,7 @@ class _DateSwitcher extends StatelessWidget {
                           l10n.todayBadge,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppTheme.onTodayBadge,
+                            color: AppColors.accent,
                           ),
                         ),
                       ),

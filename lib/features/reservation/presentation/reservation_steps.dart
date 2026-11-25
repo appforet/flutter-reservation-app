@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:reservation_app/core/widgets/app_reservation_steps.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
-/// 予約の流れの手順。
-enum ReservationStep { menu, datetime, confirm }
+export 'package:reservation_app/core/widgets/app_reservation_steps.dart'
+    show ReservationStep;
 
 /// 予約の流れの 1〜3 の画面の上に出す、手順の表示「メニュー」「日時」「確認」
 /// （画面に共通の決まり 2）。今の手順は主な色、済んだ手順はミントの印で見分ける。
+///
+/// デザイン案の見た目の部品は `AppReservationSteps`（`lib/core/widgets/`）。
+/// 予約の流れの画面を作り直すとき（#95）に、そちらに置き換えてこのファイルを消す。
 class ReservationSteps extends StatelessWidget {
   const ReservationSteps({required this.current, super.key});
 

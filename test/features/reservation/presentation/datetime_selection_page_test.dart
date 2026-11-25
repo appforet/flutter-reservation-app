@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
@@ -161,9 +161,9 @@ void main() {
         find.descendant(of: _header(_saturday), matching: find.text('土')),
         findsOneWidget,
       );
-      expect(_headerTextColor(tester, _saturday), AppTheme.saturdayText);
-      expect(_headerTextColor(tester, _sunday), AppTheme.sundayText);
-      expect(_headerTextColor(tester, _friday), isNot(AppTheme.saturdayText));
+      expect(_headerTextColor(tester, _saturday), AppColors.saturday);
+      expect(_headerTextColor(tester, _sunday), AppColors.sunday);
+      expect(_headerTextColor(tester, _friday), isNot(AppColors.saturday));
     });
 
     testWidgets('「前の週へ」「次の週へ」で 7 日ずつ動き、期間の外にしか動けない方向は押せない', (
