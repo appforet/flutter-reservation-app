@@ -123,7 +123,7 @@ flowchart LR
         CI["CI のジョブ<br/>check: デザイン案の生成結果の確かめ・静的解析・テスト・Web 版のビルド<br/>firebase: スクリプトの型の検査・ルールとスクリプトのテスト<br/>integration: 統合テスト"]
         Main["main"]
         Badge["coverage-badge<br/>カバー率のバッジを書く"]
-        subgraph Actions["GitHub Actions の定期実行（毎日 0:17・1:47 日本時間）"]
+        subgraph Actions["GitHub Actions の定期実行（毎日 0:17 日本時間）"]
             ResetScript["リセットのスクリプト<br/>（初期データの投入・リセットと同じもの）"]
         end
         NoAutoDeploy["※ CI から自動ではデプロイしない"]
@@ -500,7 +500,7 @@ sequenceDiagram
 
 ### 毎日のリセット
 
-この図で分かること: 毎日、夜中に GitHub Actions が鍵ファイルなしで本番に接続し、デモ用スタッフアカウントを先に作り直してから、ほかのアカウントと店舗のデータを初期状態に戻すこと（要件 70・71、技術的な決定 19・21・22）。
+この図で分かること: 毎日、夜中から朝のあいだに GitHub Actions が鍵ファイルなしで本番に接続し、デモ用スタッフアカウントを先に作り直してから、ほかのアカウントと店舗のデータを初期状態に戻すこと（要件 70・71、技術的な決定 19・21・22）。
 
 ```mermaid
 sequenceDiagram
@@ -511,7 +511,7 @@ sequenceDiagram
     participant Auth as Firebase Auth
     participant FS as Firestore
 
-    Note over GA: 毎日 0:17 と 1:47（日本時間）に起動する。<br/>GitHub の混み具合で、数時間遅れることや、飛ばされることがある
+    Note over GA: 毎日 0:17（日本時間）に起動する。<br/>GitHub の混み具合で、数時間遅れることや、飛ばされることがある
     GA->>GA: 実行するブランチが main で、連携の設定（リポジトリの変数）があるかを確かめる
     GA->>GA: 認証情報の設定ファイルを作る（鍵ではなく、GitHub の ID トークンを替えるための設定）
     GA->>S: 本番を初期状態に戻す（確認の入力を省く）
