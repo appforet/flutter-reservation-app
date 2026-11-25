@@ -62,9 +62,19 @@
 
 設計の方針:
 
-- **機能ごとのフォルダと 3 つの層**: `lib/features/` の下に機能（`auth`・`reservation`・`staff_reservation`・`store_settings`・`menu`・`home`）を置き、それぞれを `domain`（型・純粋なロジック・リポジトリのインターフェース）・`data`（Firestore と Firebase Auth での実装）・`presentation`（画面と Riverpod のプロバイダー）に分けています。機能をまたいで参照してよいのは、他の機能の `domain` だけ、という決まりでした（仕様書 [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の Interview Ledger の L19・L21。L26 で置き換え）。ただし今のコードには、ほかの機能の `presentation` を使っているところがあり、作り直しで直します。
-  仕様書では、Interview Ledger の L26 で、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) に合わせた 4 つの層（`data`・`domain`・`application`・`presentation`）に変え、依存の向きに沿っていれば、ほかの機能の `data`・`application` と、`presentation` の画面の部品（widget）も参照してよいことにしました（技術的な決定 24〜27。ほかの機能のコントローラーと画面の状態は使いません）。作り直し（#71〜#76）が終わったら、この節を書き直します。
-- **テストで差し替えられる境界**: 画面と状態管理は Firebase を直接呼ばず、リポジトリ越しに使います（今はインターフェース越し。仕様書の L26 で、インターフェースを置かない具体的なクラスに変えました）。現在時刻・乱数・環境の設定も Riverpod で提供し、テストで固定の値に差し替えます（テスト方針 1）。
+- **機能ごとのフォルダと 4 つの層**: `lib/features/` の下に機能（`auth`・`reservation`・`staff_reservation`・`store_settings`・`menu`・`home`）を置き、その中を次の 4 つの層に分けています（使わない層のフォルダは作りません）。層の分け方と依存の向きは、Flutter と Firebase の講座のコード [flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) の controller-service-repository の形に合わせました（仕様書 [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の技術的な決定 24〜27）。
+  - `presentation`: 画面と、画面の状態を持つコントローラー（`AsyncNotifier`）
+  - `application`: 複数のリポジトリを組み合わせるサービス（予約の確定・キャンセルなど）と、組み合わせて読むプロバイダー（空き枠の判定など）
+  - `data`: Firestore・Firebase Auth を読み書きするリポジトリの具体的なクラスと、そのプロバイダー
+  - `domain`: データの型と純粋なロジック。Flutter・Firebase・Riverpod に依存しません
+
+  参照は `presentation` → `application` → `data` → `domain` の向きだけで、この向きならほかの機能のものも使います（例: ホームの画面が `menu` の公開中のメニューを読む）。ほかの機能の `presentation` から使うのは画面の部品（widget）だけで、選んだメニューのように画面をまたぐ値は URL（`/reserve?menuId=<ID>`）で渡します。機能をまたぐもの（ルーティング・時計・ログ・共通の部品など）は `lib/core/` に置き、`lib/core/` はルーティングのほかは機能を参照しません。この決まりは、`lib/` の import を読むテスト（[test/architecture/](test/architecture/)）で確かめています。
+
+  手本と違えているのは、次の 3 つです（技術的な決定 25）。
+  - Firestore との変換を、モデル（`domain`）ではなくリポジトリのクラス（`data`）に置いています。日時を Firestore の `Timestamp` で持ち、セキュリティルールもその型で判定するので、変換をモデルに置くと `domain` が Firestore を知ってしまうためです。
+  - 機能をまたぐものを、`lib/src/` の直下に並べず、`lib/core/` の下にまとめています。名前と場所が違うだけで、考え方は同じです。
+  - データの型を、手書きや `equatable` ではなく `freezed` で作っています。等しさと `copyWith` を自動で正しく作るためです。
+- **テストで差し替えられる境界**: 画面・コントローラー・サービスは Firebase を直接呼ばず、リポジトリのクラス越しに使います。リポジトリのインターフェースは作らず、テストでは、そのクラスを `implements` した手書きの偽物に、Riverpod の上書きで差し替えます。テストの準備（`test/support/app_harness.dart`）で、すべてのリポジトリをまとめて偽物に差し替えるので、差し替え忘れで本物の Firebase に触れることはありません。現在時刻・乱数・環境の設定・ログ出力・URL を開く処理も Riverpod で提供し、テストで固定の値や記録用のものに差し替えます（テスト方針 1）。
 - **サーバーなしで守る**: Cloud Functions は使いません。書き込みはすべて `runTransaction` で行い、データの正しさはセキュリティルール（`firestore.rules`）で保証します（技術的な決定 2・6・9）。
 - **拡張に備えたデータの形**: データは `stores/{storeId}` の下に置き、予約が占有する時間は担当者ごとに記録します。MVP では店舗も担当者も 1 件ですが、データの形とルールを変えずに増やせます（[今後の拡張](#今後の拡張)）。
 - **文言は 1 か所に**: 画面の文言は日本語だけの ARB ファイル（`lib/l10n/app_ja.arb`）にまとめています（技術的な決定 58）。
@@ -114,6 +124,7 @@
 
 - 偽物のリポジトリは手書きのクラスで作ります。Stream で値を流し直せるので、リアルタイムの更新と確定の時点での競合を再現できます。
 - 呼ばれ方（どのメソッドを、どの引数で、何回呼んだか、呼ばなかったか）そのものを確かめたい単体テストでは、`mocktail` を使ってよいことにしています。`pubspec.yaml` には、最初に使う作業項目で足します（仕様書の [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 2・技術的な決定 32）。
+- 層の依存の向きの決まり（[設計の方針](#4-技術の構成と設計の方針)）は、`lib/` の import を読むテスト（`test/architecture/`、`make test` に含む）で確かめます。`domain` が Flutter・Firebase・Riverpod を import している、上の層を import している、`lib/core/` のルーティング以外が機能を import している、のどれかがあれば失敗します。決まりを確かめられないファイルが出ないように、機能のフォルダの中で 4 つの層のどれにも入っていないファイルがあっても失敗します。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（テスト方針 12）。
 - 見た目の画像比較テストと、本物の Firebase プロジェクトに接続するテストは書いていません。
 - CI（`.github/workflows/ci.yml`）は、プルリクエストと `main` へのプッシュのたびに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルド（`check`）、ルールとスクリプトのテスト（`firebase`）、統合テスト（`integration`）を行います。iOS / Android のビルドは含めません。
 - `main` へのプッシュでは、`coverage-badge` のジョブがカバー率を計算し、バッジ用のブランチ（`badges`）の `coverage.json` に書きます。外部のサービスやシークレットは使いません。バッジは shields.io がこのファイルを読んで表示するので、リポジトリが公開されてから表示されます。

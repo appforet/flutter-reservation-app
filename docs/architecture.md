@@ -19,9 +19,7 @@
 
 構成図は、アプリが動いているときの構成と、作って本番に届けるまでの構成の 2 枚に分けています。
 
-> 仕様書（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）では、Interview Ledger の L26 で、機能のフォルダの層を 4 つ（`presentation`・`application`・`data`・`domain`）に変えました（技術的な決定 24〜27）。いまは作り直しの途中で、ログイン（`auth`）・メニュー（`menu`）・店舗の設定（`store_settings`）・予約（`reservation`）が 4 つの層になっています（`home` と `staff_reservation` は、自分の `data` を持たず、ほかの機能のものを読む）。
->
-> 下の図の「画面・状態管理・サービス・リポジトリ」は、処理の役割の分け方です。フォルダの層と 1 対 1 ではありません（画面と状態管理は、どちらも `presentation` にあります）。
+> 下の図の「画面・状態管理・サービス・リポジトリ」は、処理の役割の分け方です。フォルダの層（`presentation`・`application`・`data`・`domain`。技術的な決定 24〜27）と 1 対 1 ではありません（画面と状態管理は、どちらも `presentation` にあります）。層との対応は、図の下の表にまとめています。
 
 ### 動いているときの構成
 
@@ -74,11 +72,11 @@ flowchart LR
 
 - Firestore とのやり取りは、実線が書くとき、点線が読むときの流れです。読むときも、読める範囲はセキュリティルールが判定します（[データモデル](#3-データモデル)の「誰が読める」）。
 - 画面・状態管理・サービスは Firebase を直接呼ばず、リポジトリ越しに使います。テストでは、リポジトリを偽物に差し替えます（テスト方針 1、Interview Ledger の L26）。
-- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証とメンバーのリポジトリを組み合わせて読むログイン状態と役割（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、営業時間・休業日と担当者・占有の記録を組み合わせて読む空き枠の判定（[slot_availability_providers.dart](../lib/features/reservation/application/slot_availability_providers.dart)）、ログイン中のアカウントの ID で読むお客さんの予約一覧（[signed_in_customer_reservations_provider.dart](../lib/features/reservation/application/signed_in_customer_reservations_provider.dart)）、確定の直前の確かめと書き込み・お客さんとスタッフで共通のキャンセルの手順を持つ予約のサービス（[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。4 つの層になった機能では、状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。予約のキャンセルも、リポジトリ 1 回の書き込みですが、お客さんとスタッフで期限の確かめと期限の近くの拒否の扱いを共通にするため、予約のサービスにまとめています。
+- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証とメンバーのリポジトリを組み合わせて読むログイン状態と役割（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、営業時間・休業日と担当者・占有の記録を組み合わせて読む空き枠の判定（[slot_availability_providers.dart](../lib/features/reservation/application/slot_availability_providers.dart)）、ログイン中のアカウントの ID で読むお客さんの予約一覧（[signed_in_customer_reservations_provider.dart](../lib/features/reservation/application/signed_in_customer_reservations_provider.dart)）、確定の直前の確かめと書き込み・お客さんとスタッフで共通のキャンセルの手順を持つ予約のサービス（[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。予約のキャンセルも、リポジトリ 1 回の書き込みですが、お客さんとスタッフで期限の確かめと期限の近くの拒否の扱いを共通にするため、予約のサービスにまとめています。
 - 書き込みは、オフラインのときに保留されて後から送られないよう、すべてトランザクションで行います（技術的な決定 9）。
 - スマホ版はストアに出さず、開発者がシミュレータで動かすだけです（技術的な決定 35）。
 
-アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分けています。4 つの層になった機能（`auth`・`menu`・`store_settings`・`reservation`）は、その中を次の 4 つに分けています（技術的な決定 25、Interview Ledger の L26）。上の層から下の層だけを参照します（ほかの機能のものも、この向きなら参照します）。
+アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、その中を次の 4 つの層に分けています（技術的な決定 25）。層の分け方と依存の向きは、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) の controller-service-repository の形に合わせています。使わない層のフォルダは作りません（`menu` は `application` を持たず、`home` は `domain` と `presentation` だけ、`staff_reservation` は `presentation` だけ）。
 
 | 層 | 置くもの | 図の役割 |
 | --- | --- | --- |
@@ -86,6 +84,10 @@ flowchart LR
 | `application` | 複数のリポジトリを組み合わせるサービス（`Ref` を受け取るクラス）と、組み合わせて読むプロバイダー（例: ログイン状態と役割、空き枠の判定） | サービス |
 | `data` | リポジトリ（Firestore・Firebase Auth を読み書きする具体的なクラス）と、そのプロバイダー、そのリポジトリ 1 つから読むだけのプロバイダー（例: 公開中のメニュー、営業時間、休業日、担当者、スタッフの日付ごとの予約）。インターフェースは作らず、テストの偽物はこのクラスを `implements` する | リポジトリ |
 | `domain` | データの型と、純粋なロジック | － |
+
+- 参照は `presentation` → `application` → `data` → `domain` の向きだけです。すぐ下の層を飛ばしてよく（例: 画面が `data` の読み込みのプロバイダーを使う）、この向きなら、ほかの機能のものも参照します。ほかの機能の `presentation` から使うのは画面の部品（widget）だけで、コントローラーと画面の状態は使いません。
+- `domain` は Flutter・Firebase・Riverpod を参照しません。
+- この向きと、下の `lib/core/` の決まりは、`lib/` の import を読むテスト（[test/architecture/dependency_rules_test.dart](../test/architecture/dependency_rules_test.dart)）で確かめています（テスト方針 12）。機能のフォルダの中で、4 つの層のどれにも入っていないファイルがあっても失敗します（層の外に置くと、向きを確かめられないため）。
 
 | 機能 | 担当する画面 | 主なファイルの場所 |
 | --- | --- | --- |
@@ -96,7 +98,7 @@ flowchart LR
 | 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）・営業時間（`/staff/settings/hours`）・休業日（`/staff/settings/closed-days`） | [lib/features/store_settings/](../lib/features/store_settings/) |
 | メニュー（`menu`） | スタッフのメニュー一覧・追加・編集（`/staff/settings/menus` の下） | [lib/features/menu/](../lib/features/menu/) |
 
-- 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。
+- 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。あわせてルーティングは、行き先の判定（予約の流れの進み具合）と、ログアウト・別の人のログイン・「予約する」タブでの予約の流れのやり直しのために、`reservation` の予約の流れの状態（`reservationFlowProvider`）と確定のコントローラー（`reservationConfirmControllerProvider`）も参照します（技術的な決定 24 の例外。[app_router.dart](../lib/core/routing/app_router.dart)）。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
 - ホームは、お客さんの最初の画面として #33 で足した機能です（技術的な決定 24）。
 
 使っている主なパッケージ:
@@ -550,7 +552,7 @@ sequenceDiagram
 | --- | --- |
 | Firestore のコレクション・項目・型、`firestore.rules` の読み書きの条件 | データモデル |
 | 予約の確定・キャンセルの書き込みの順番、ログインと振り分けの流れ、リセットのスクリプトや定期実行 | 該当するシーケンス図 |
-| 層の分け方（画面・状態管理・サービス・リポジトリ）、機能のフォルダ（`lib/features/` の下）とその画面、CI のジョブ、公開の手順、開発者用スクリプトの種類 | 全体の構成（図の下の機能の表を含む） |
+| 層の分け方（画面・状態管理・サービス・リポジトリ、フォルダの層の `presentation`・`application`・`data`・`domain`）、`application` のサービスと組み合わせて読むプロバイダーの追加・削除、機能のフォルダ（`lib/features/` の下）とその画面、CI のジョブ、公開の手順、開発者用スクリプトの種類 | 全体の構成（図の下の機能の表を含む） |
 | デザイン案の画面の追加・削除・名前の変更、画面のつながり | 画面遷移図（生成し直す） |
 
 - レビュー（`/code-review`）のときに、この表に当たる変更があれば、図の中身がコードと合っているかも見ます。
