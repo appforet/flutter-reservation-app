@@ -18,6 +18,7 @@ enum MenuImagePlaceholderSize {
 ///
 /// メニューは画像を持たない（同梱の画像は #99 でやめ、画像のアップロードは後続の作業で
 /// 足す）ので、メニューの画像を出す場所には、どこでもこの部品を置く。
+/// ホームの見出しの写真も、同梱をやめてこの枠（「お店の画像」）にした（#99）。
 /// 飾りなので、読み上げでは読まない（メニュー名は各画面が文字で出す）。
 ///
 /// デザイン案: docs/design/AdminMenu.dc.html・BookMenu.dc.html・Home.dc.html の
@@ -30,6 +31,7 @@ class MenuImagePlaceholder extends StatelessWidget {
       Radius.circular(AppSizes.menuThumbnailRadius),
     ),
     this.size = MenuImagePlaceholderSize.small,
+    this.label,
     super.key,
   });
 
@@ -42,10 +44,13 @@ class MenuImagePlaceholder extends StatelessWidget {
   final BorderRadius borderRadius;
   final MenuImagePlaceholderSize size;
 
+  /// 枠の文字。`null` なら [size] の文字（「画像」「メニュー画像」）。
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final (label, iconSize, fontSize) = switch (size) {
+    final (sizeLabel, iconSize, fontSize) = switch (size) {
       MenuImagePlaceholderSize.small => (
         l10n.menuImagePlaceholder,
         AppSizes.placeholderIconSize,
@@ -75,7 +80,7 @@ class MenuImagePlaceholder extends StatelessWidget {
             children: [
               Icon(Icons.image_outlined, size: iconSize, color: AppColors.pd),
               Text(
-                label,
+                label ?? sizeLabel,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: fontSize,

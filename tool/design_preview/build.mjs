@@ -401,7 +401,7 @@ const SCREEN_FLOW = {
         next: [{ action: { button: 'お客さんとして試す' }, to: {
           screen: 'Home.dc.html',
           next: [
-            { action: { act: '右下の「予約する」を押す' }, to: {
+            { action: { act: '下のタブの「予約する」を押す' }, to: {
               screen: 'BookMenu.dc.html',
               next: [{ action: { act: 'メニューを選ぶ' }, to: {
                 screen: 'BookDate.dc.html',

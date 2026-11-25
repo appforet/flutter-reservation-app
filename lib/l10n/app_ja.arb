@@ -348,9 +348,9 @@
   "@storeIntroduction": {
     "description": "ホームの店舗の紹介文（2〜3 行、#33 要件 10・14）。"
   },
-  "storePhotoLabel": "施術室の写真",
-  "@storePhotoLabel": {
-    "description": "ホームの見出しの写真の読み上げ用の名前。"
+  "storeImagePlaceholder": "お店の画像",
+  "@storeImagePlaceholder": {
+    "description": "ホームの見出しの、写真の代わりの枠の文字（#99。飾りなので読み上げない）。"
   },
   "storePostalCode": "〒000-0000",
   "@storePostalCode": {

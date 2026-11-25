@@ -39,9 +39,6 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
-    # ホームの見出しの写真（施術室のイラスト）。出どころは assets/images/README.md
-    # フォルダの中はすべて同梱されるので、画像の説明（README）は assets/images/ の直下に置く。
-    - assets/images/home/
     # 同梱のフォントのライセンス（SIL OFL）。LicenseRegistry に登録して、アプリの中から見られるようにする（AppFonts）。
     - assets/fonts/ZenMaruGothic-OFL.txt
     - assets/fonts/NotoSansJP-OFL.txt

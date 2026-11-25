@@ -241,7 +241,7 @@ make check-firebase  # 型の検査と上のテストをまとめて実行する
 
 `integration_test/reservation_test.dart` は、Web（Chrome）でアプリを起動し、Firebase のエミュレータ（Auth と Firestore）に、偽物ではない本物のリポジトリの実装で接続して確かめるテストです。次の 2 点を確かめます。
 
-- 匿名ログインしたお客さんが、ホーム → 浮いた「予約する」→ メニュー選択 → 表の ○ → 内容の確認 → 確定 → 予約一覧と進むと、その予約が予約一覧に表示される。
+- 匿名ログインしたお客さんが、ホーム → 下のタブの「予約する」→ メニュー選択 → 表の ○ → 内容の確認 → 確定 → 予約一覧と進むと、その予約が予約一覧に表示される。
 - サンプル予約と同じ時間に、本物のリポジトリの実装から直接予約を作ろうとすると、枠の競合のエラーになる。
 
 Web では `flutter test integration_test` を使えないので、ChromeDriver を起動したうえで `flutter drive` で実行します。iOS / Android では実行しません。本物の Firebase プロジェクトには接続しません（`--dart-define-from-file=config/dev.json` を付けずに実行すると、接続する前に失敗します）。

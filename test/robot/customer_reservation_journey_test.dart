@@ -51,8 +51,8 @@ void main() {
     await app.tap(LoginPage.tryAsCustomerKey);
     expect(app.location, AppRoutes.home);
 
-    // 浮いた「予約する」から、メニュー選択 → 日時選択の週の表へ。
-    await app.tap(HomeKeys.reserveButton);
+    // 下のタブの「予約する」から、メニュー選択 → 日時選択の週の表へ。
+    await app.tap(AppTabKeys.customerReserve);
     expect(app.location, AppRoutes.reserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));
     expect(app.location, AppRoutes.reserveDatetime);
