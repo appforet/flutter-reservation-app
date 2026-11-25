@@ -363,7 +363,7 @@ const SCREEN_FLOW = {
     'BookDate.dc.html': '日時選択',
     'BookConfirm.dc.html': '内容の確認',
     'BookDone.dc.html': '完了',
-    'MyPage.dc.html': '予約一覧',
+    'MyPage.dc.html': 'マイページ（予約一覧）',
     'AdminReservations.dc.html': 'スタッフの予約一覧',
     'AdminSchedule.dc.html': '営業時間・休業日',
     'AdminMenu.dc.html': 'メニュー一覧',
@@ -372,7 +372,7 @@ const SCREEN_FLOW = {
   excluded: {
     'Main.dc.html': '起動中に一瞬だけ出る画面で、ボタンで移る先ではないため',
     'Welcome.dc.html': '今のアプリにはない画面のため',
-    'SignUp.dc.html': '今のアプリにはない画面のため',
+    'SignUp.dc.html': '開発環境だけの画面のため',
     'PasswordReset.dc.html': '今のアプリにはない画面のため',
     'ShopInfo.dc.html': '今のアプリにはない画面のため',
     'Notifications.dc.html': '今のアプリにはない画面のため',
