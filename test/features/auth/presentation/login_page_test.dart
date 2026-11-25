@@ -20,7 +20,7 @@ void main() {
     await AppHarness.pump(tester);
 
     final order = [
-      find.text('[店舗名]'),
+      find.text('ななかまど整体'),
       find.byKey(LoginPage.emailFieldKey),
       find.byKey(LoginPage.passwordFieldKey),
       find.byKey(LoginPage.loginButtonKey),

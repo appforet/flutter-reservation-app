@@ -139,7 +139,7 @@ void main() {
       );
       expect(find.bySemanticsLabel('施術室の写真'), findsOneWidget);
       for (final text in [
-        '[店舗名]',
+        'ななかまど整体',
         'からだの不調に、ていねいに向き合う整体院です',
         _introduction,
       ]) {
@@ -280,7 +280,7 @@ void main() {
         _inSection(HomeKeys.menuSection, find.byKey(AsyncSectionKeys.loading)),
         findsOneWidget,
       );
-      expect(_textIn(HomeKeys.intro, '[店舗名]'), findsOneWidget);
+      expect(_textIn(HomeKeys.intro, 'ななかまど整体'), findsOneWidget);
       expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsOneWidget);
       expect(find.byKey(HomeKeys.phoneLink), findsOneWidget);
 
@@ -308,7 +308,7 @@ void main() {
       expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsNothing);
       expect(find.byKey(HomeKeys.closedDays), findsNothing);
       expect(find.bySemanticsLabel('施術室の写真'), findsOneWidget);
-      expect(_textIn(HomeKeys.intro, '[店舗名]'), findsOneWidget);
+      expect(_textIn(HomeKeys.intro, 'ななかまど整体'), findsOneWidget);
       expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
       expect(find.byKey(HomeKeys.phoneLink), findsOneWidget);
 
@@ -347,7 +347,7 @@ void main() {
       expect(_textIn(HomeKeys.menuSection, '読み込めませんでした'), findsOneWidget);
       expect(_textIn(HomeKeys.hoursSection, '読み込めませんでした'), findsNothing);
       expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsOneWidget);
-      expect(_textIn(HomeKeys.intro, '[店舗名]'), findsOneWidget);
+      expect(_textIn(HomeKeys.intro, 'ななかまど整体'), findsOneWidget);
 
       menus.all.error = null;
       final listened = menus.all.listenCount;

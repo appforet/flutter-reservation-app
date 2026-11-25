@@ -8,9 +8,9 @@
   "@placeholderMessage": {
     "description": "仮の画面に表示する文言。各画面は後の作業項目で作る。"
   },
-  "storeName": "[店舗名]",
+  "storeName": "ななかまど整体",
   "@storeName": {
-    "description": "店舗名。ログイン画面とホームに出す。ログイン前は店舗のドキュメントを読めないので ARB で持つ（店舗名が決まったら初期データと 2 か所を直す）。"
+    "description": "店舗名。ログイン画面とホームに出す。ログイン前は店舗のドキュメントを読めないので ARB で持つ（店舗名を変えるときは、初期データ（tool/firebase/src/seed_data.ts の STORE）も同じ名前に直す）。"
   },
   "emailLabel": "メールアドレス",
   "@emailLabel": {
