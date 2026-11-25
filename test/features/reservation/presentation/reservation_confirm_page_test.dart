@@ -286,6 +286,11 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
+      // 完了した予約のメニューは、選んだままにしない。
+      expect(
+        tester.widget<Text>(find.byKey(MenuSelectionKeys.selected)).data,
+        '未選択',
+      );
       await app.tap(MenuSelectionKeys.card('zenshin-60'));
       await app.tap(MenuSelectionKeys.next);
 

@@ -221,7 +221,7 @@
   },
   "slotAvailableLabel": "{date}{time}、予約できます",
   "@slotAvailableLabel": {
-    "description": "○ のますの読み上げ用の名前（#33 要件 42）。例: 11月20日（金）10:00、予約できます",
+    "description": "◎ のますの読み上げ用の名前（#33 要件 42）。例: 11月20日（金）10:00、予約できます",
     "placeholders": {
       "date": {
         "type": "String"
@@ -269,7 +269,7 @@
   },
   "legendAvailable": "予約できます",
   "@legendAvailable": {
-    "description": "凡例の ○ の説明（#33 要件 37）。"
+    "description": "凡例の ◎ の説明（#33 要件 37）。"
   },
   "legendUnavailable": "予約済み",
   "@legendUnavailable": {
@@ -293,11 +293,11 @@
   },
   "noAvailabilityThisWeek": "この週は空きがありません",
   "@noAvailabilityThisWeek": {
-    "description": "表の 7 日に ○ が 1 つもないとき、表を出したまま表の上に出す（#33 要件 39）。"
+    "description": "表の 7 日に ◎ が 1 つもないとき、表を出したまま表の上に出す（#33 要件 39）。"
   },
   "noBookableDates": "現在予約できる日がありません",
   "@noBookableDates": {
-    "description": "予約できる期間の全部で ○ が 1 つもないとき、表の上に出す（#33 要件 39）。"
+    "description": "予約できる期間の全部で ◎ が 1 つもないとき、表の上に出す（#33 要件 39）。"
   },
   "storeCatchphrase": "からだの不調に、ていねいに向き合う整体院です",
   "@storeCatchphrase": {

@@ -167,9 +167,12 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
 
 /// 選んでいるメニュー（予約の流れで選んだ ID の、今の公開中のメニュー）。
 ///
-/// 選んだあとにメニューが非公開になったときは、選んでいないことにする。
+/// 選んだあとにメニューが非公開になったときは、選んでいないことにする。予約が
+/// 完了した流れ（完了画面から戻ったとき）のメニューも、選んでいないことにする。
 Menu? _selectedOf(WidgetRef ref, List<Menu> menus) {
-  final id = ref.watch(reservationFlowProvider.select((d) => d.menu?.id));
+  final id = ref.watch(
+    reservationFlowProvider.select((d) => d.completed ? null : d.menu?.id),
+  );
   if (id == null) return null;
   return menus.where((menu) => menu.id == id).firstOrNull;
 }

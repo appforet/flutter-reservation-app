@@ -181,6 +181,7 @@ class _Body extends ConsumerWidget {
     final availability = ref.watch(
       slotAvailabilityProvider(menu.durationMinutes),
     );
+    final selected = _bookableSelection(ref, menu);
     // 縦が足りるときは、表が残りの高さいっぱいに広がり、表の中だけをスクロールする。
     // 足りないとき（横向きのスマホなど、#60）は、表を見出しと 3 行ぶんの高さに
     // 保ったまま、本文全体（帯・週の切り替え・表・凡例・当日の案内）をスクロールする。
@@ -225,7 +226,7 @@ class _Body extends ConsumerWidget {
                               data: (availability) => _Table(
                                 week: week,
                                 availability: availability,
-                                selected: _bookableSelection(ref, menu),
+                                selected: selected,
                                 onSelect: onSelect,
                               ),
                             ),
