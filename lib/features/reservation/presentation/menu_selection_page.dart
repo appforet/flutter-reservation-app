@@ -56,7 +56,24 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
+  @override
+  void didUpdateWidget(MenuSelectionPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 経路の Key は問い合わせの部分を含まないので、`?menuId=` が変わっても
+    // この画面は作り直されない。新しい URL の menuId に合わせる（「予約する」タブで
+    // `?menuId=` の付かない `/reserve` に移ったときは、前の menuId で進まない）。
+    if (widget.menuId == oldWidget.menuId) return;
+    _pendingMenuId = widget.menuId;
+    if (_pendingMenuId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingMenu());
+    }
+  }
+
   /// 作られた次の描画のあとに、予約の流れを始める。
+  ///
+  /// やり直しは描画のあとなので、`/reserve` に移るときの redirect と最初の描画は、
+  /// やり直す前の予約の流れの状態を見る。`/reserve` の振り分けや表示に予約の流れの
+  /// 状態を使うときは、このずれに気をつける。
   void _start() {
     if (!mounted) return;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
@@ -71,7 +88,8 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
 
   /// [_pendingMenuId] のメニューを選んで、日時選択に置き換えて進む。
   void _openPendingMenu() {
-    if (!mounted) return;
+    // 「予約する」タブなどで別のページに替わり、閉じる途中の画面は何もしない。
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final menuId = _pendingMenuId;
     final menus = ref.read(publishedMenusProvider);
     if (!_started || menuId == null || !menus.hasValue) return;
@@ -81,6 +99,8 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
       return;
     }
     _pendingMenuId = null;
+    // 前に選んでいたメニュー・日時は残さず、このメニューで始める。
+    ref.invalidate(reservationFlowProvider);
     ref.read(reservationFlowProvider.notifier).selectMenu(menu.first);
     // `go` で開くと、画面の積み重ねは「メニュー選択 → 日時選択」になり、「戻る」で
     // `?menuId=` の付かないメニュー選択に戻る（#33 要件 11）。Web の履歴には、

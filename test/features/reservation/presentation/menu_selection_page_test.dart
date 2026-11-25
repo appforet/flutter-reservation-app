@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
@@ -347,6 +348,79 @@ void main() {
 
       expect(app.location, '/reserve');
       expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+
+      // 「再試行」で読み込めたら、日時選択に進む。
+      menus.all.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+      expect(app.location, '/reserve/datetime');
+      expect(
+        app.container.read(reservationFlowProvider).menu?.id,
+        'kata-kubi-30',
+      );
+    });
+
+    testWidgets('読み込み中に「予約する」タブを押したら、読み込めても前の menuId では進まない', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()..all.hold = true;
+      final app = await _openMenuSelection(
+        tester,
+        menus: menus,
+        settle: false,
+        path: '/reserve?menuId=kata-kubi-30',
+      );
+
+      await tester.tap(find.byKey(AppTabKeys.customerReserve));
+      await tester.pump();
+      menus.all.release();
+      await tester.pumpAndSettle();
+
+      expect(app.router.state.uri.toString(), '/reserve');
+      expect(
+        find.byKey(MenuSelectionKeys.card('kata-kubi-30')),
+        findsOneWidget,
+      );
+      expect(app.container.read(reservationFlowProvider).menu, isNull);
+    });
+
+    testWidgets('メニュー選択で止まったあとに別の ?menuId= を開くと、そのメニューで進む', (
+      tester,
+    ) async {
+      final app = await _openMenuSelection(
+        tester,
+        path: '/reserve?menuId=no-such-menu',
+      );
+      expect(app.location, '/reserve');
+
+      await app.open('/reserve?menuId=kata-kubi-30');
+
+      expect(app.location, '/reserve/datetime');
+      expect(
+        app.container.read(reservationFlowProvider).menu?.id,
+        'kata-kubi-30',
+      );
+    });
+
+    testWidgets('?menuId= のときは、メニュー選択を切り替えの動きなしで出す（切り替わりを 1 回にする）', (
+      tester,
+    ) async {
+      bool hasPage<T>() => find
+          .byWidgetPredicate(
+            (widget) => widget is Navigator && widget.pages.any((p) => p is T),
+          )
+          .evaluate()
+          .isNotEmpty;
+      final menus = FakeMenuRepository(menus: const []);
+      final app = await _openMenuSelection(
+        tester,
+        menus: menus,
+        path: '/reserve?menuId=kata-kubi-30',
+      );
+      expect(hasPage<NoTransitionPage<void>>(), isTrue);
+
+      app.router.go('/reserve');
+      await tester.pumpAndSettle();
+      expect(hasPage<NoTransitionPage<void>>(), isFalse);
     });
 
     testWidgets('日時選択の「戻る」で ?menuId= の付かないメニュー選択に戻り、また進まない', (tester) async {
