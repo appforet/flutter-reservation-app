@@ -1,0 +1,174 @@
+// 依存の向きの決まり（技術的な決定 24・25）を、lib/ の import を読んで確かめる
+// （テスト方針 12）。
+//
+// ほかの機能の presentation から、画面の部品（widget）以外（コントローラー・画面の状態）を
+// 使っていないかは、ファイルからは見分けにくいので、ここでは確かめず、レビューで見る。
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'dependency_rules.dart';
+
+void main() {
+  group('今のコード（lib/）', () {
+    test('依存の向きの決まりに違反する import がない', () {
+      final sources = readLibSources(Directory('lib'));
+
+      // 読み込みに失敗して 0 件のまま通ることがないように、数も確かめる。
+      expect(sources.keys, contains('lib/main.dart'));
+      expect(
+        sources.keys.where((path) => path.startsWith('lib/features/')),
+        isNotEmpty,
+      );
+      expect(findDependencyViolations(sources), isEmpty);
+    });
+
+    test('生成されたファイルは読まない', () {
+      final sources = readLibSources(Directory('lib'));
+
+      expect(
+        sources.keys.where(
+          (path) => path.endsWith('.g.dart') || path.endsWith('.freezed.dart'),
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  group('domain が Flutter・Firebase・Riverpod を import している', () {
+    for (final uri in [
+      'package:flutter/foundation.dart',
+      'dart:ui',
+      'package:cloud_firestore/cloud_firestore.dart',
+      'package:firebase_auth/firebase_auth.dart',
+      'package:firebase_core/firebase_core.dart',
+      'package:flutter_riverpod/flutter_riverpod.dart',
+      'package:riverpod_annotation/riverpod_annotation.dart',
+    ]) {
+      test('$uri は違反になる', () {
+        final violations = findDependencyViolations({
+          'lib/features/menu/domain/menu.dart': "import '$uri';",
+        });
+
+        expect(violations, [
+          contains('lib/features/menu/domain/menu.dart'),
+        ]);
+      });
+    }
+
+    test('freezed の注釈・dart:math・core・domain どうしは違反にならない', () {
+      final violations = findDependencyViolations({
+        'lib/features/reservation/domain/reservation.dart': '''
+import 'dart:math' as math;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/menu/domain/menu.dart';
+''',
+      });
+
+      expect(violations, isEmpty);
+    });
+
+    test('domain 以外の層は Flutter・Firebase・Riverpod を import してよい', () {
+      final violations = findDependencyViolations({
+        'lib/features/menu/data/menu_repository.dart': '''
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+''',
+      });
+
+      expect(violations, isEmpty);
+    });
+  });
+
+  group('ある層が、上の層を import している', () {
+    const layers = ['presentation', 'application', 'data', 'domain'];
+
+    for (var from = 0; from < layers.length; from++) {
+      for (var to = 0; to < layers.length; to++) {
+        final fromLayer = layers[from];
+        final toLayer = layers[to];
+        // to が from より上（presentation に近い）なら違反。
+        final violates = to < from;
+
+        for (final toFeature in ['reservation', 'menu']) {
+          final sameFeature = toFeature == 'reservation';
+          test(
+            '$fromLayer → ${sameFeature ? '同じ機能' : 'ほかの機能'}の $toLayer は'
+            '${violates ? '違反になる' : '違反にならない'}',
+            () {
+              final violations = findDependencyViolations({
+                'lib/features/reservation/$fromLayer/a.dart':
+                    "import 'package:reservation_app/features/$toFeature/"
+                    "$toLayer/b.dart';",
+              });
+
+              expect(violations, hasLength(violates ? 1 : 0));
+            },
+          );
+        }
+      }
+    }
+
+    test('相対パスの import も読む', () {
+      final violations = findDependencyViolations({
+        'lib/features/reservation/data/a.dart':
+            "import '../application/b.dart';",
+      });
+
+      expect(violations, hasLength(1));
+    });
+
+    test('export も読む', () {
+      final violations = findDependencyViolations({
+        'lib/features/reservation/domain/a.dart':
+            "export 'package:reservation_app/features/menu/data/b.dart';",
+      });
+
+      expect(violations, hasLength(1));
+    });
+  });
+
+  group('lib/core/ の routing 以外が、機能を import している', () {
+    test('core の routing 以外から機能への import は違反になる', () {
+      final violations = findDependencyViolations({
+        'lib/core/widgets/a.dart':
+            "import 'package:reservation_app/features/auth/domain/user_role.dart';",
+      });
+
+      expect(violations, [contains('lib/core/widgets/a.dart')]);
+    });
+
+    test('core の routing から機能への import は違反にならない', () {
+      final violations = findDependencyViolations({
+        'lib/core/routing/app_router.dart': '''
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
+import 'package:reservation_app/features/home/presentation/home_page.dart';
+''',
+      });
+
+      expect(violations, isEmpty);
+    });
+
+    test('起動のファイル（lib/ の直下）は、すべての機能を参照してよい', () {
+      final violations = findDependencyViolations({
+        'lib/app_container.dart':
+            "import 'package:reservation_app/features/auth/data/auth_repository.dart';",
+        'lib/main.dart':
+            "import 'package:reservation_app/features/home/presentation/home_page.dart';",
+      });
+
+      expect(violations, isEmpty);
+    });
+  });
+
+  test('機能の中で、4 つの層のどれにも入っていないファイルは違反になる', () {
+    // 層の外に置くと、上の 2 つの決まりで確かめられなくなるため。
+    final violations = findDependencyViolations({
+      'lib/features/reservation/helpers/a.dart': '',
+    });
+
+    expect(violations, [contains('lib/features/reservation/helpers/a.dart')]);
+  });
+}
