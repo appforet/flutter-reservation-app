@@ -117,6 +117,7 @@ flowchart LR
         Code["コード"]
         Emulator["エミュレータ<br/>Auth・Firestore"]
         DevScripts["開発者用スクリプト<br/>初期データの投入・リセット<br/>スタッフの役割の付与・解除"]
+        FontScript["開発者用スクリプト<br/>同梱のフォントのサブセットを作る"]
         Deploy["手動の firebase deploy<br/>Web 版／ルールとインデックス"]
     end
 
@@ -132,6 +133,7 @@ flowchart LR
     end
 
     GoogleCloud["Google Cloud<br/>Workload Identity 連携"]
+    GoogleFonts["google/fonts<br/>（GitHub のリポジトリ）"]
 
     subgraph Production["Firebase（本番）"]
         Hosting["Hosting"]
@@ -142,6 +144,8 @@ flowchart LR
 
     Code -- "動かして確かめる" --> Emulator
     DevScripts -- "ふだんはエミュレータに" --> Emulator
+    GoogleFonts -- "決まったコミットのフォントを取る" --> FontScript
+    FontScript -- "使う文字に絞って assets/fonts/ に書く" --> Code
     Code -- "プッシュ" --> PR
     PR --> CI
     CI -- "通ったらスカッシュマージ" --> Main
@@ -160,10 +164,11 @@ flowchart LR
 - 本番への反映（Web 版と、ルール・インデックス）は、開発者が手元で手動で行います（技術的な決定 36）。手順は README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う) にあります。
 - 公開中のデモを置き換えずに、Hosting のプレビュー用 URL（7 日間有効）に公開する `make preview` もあります。図では省いています。
 - CI の `firebase`・`integration` のジョブは、ジョブの中でエミュレータを起動して確かめます。本物の Firebase には接続しません。
+- フォントのサブセットを作るスクリプト（`python3 tool/fonts/subset_fonts.py`）は、フォントを変えるときや、文言に新しい文字を足したときだけ手元で実行し、できたファイル（`assets/fonts/`）をコミットします。アプリは実行時にフォントを取りに行きません（#87 技術的な決定 2）。ARB の文字がフォントにないときは、テスト（`test/core/theme/app_fonts_test.dart`）が失敗します。
 - 開発者用スクリプトは、ふだんはエミュレータに向けて実行します。本番を指定したときは、鍵ファイルではなく、開発者の Google アカウントの認証情報で接続します（技術的な決定 14・20）。
 - 毎日のリセットは、Workload Identity 連携で、GitHub の ID トークンを短時間だけ有効な認証情報に替えて接続します（技術的な決定 22）。順番は、下の[毎日のリセット](#毎日のリセット)のシーケンス図にあります。
 
-関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）
+関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）・[tool/fonts/](../tool/fonts/)（同梱のフォントのサブセットを作るスクリプト）
 
 ## 3. データモデル
 

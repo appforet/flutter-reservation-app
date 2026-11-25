@@ -6,9 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
+import 'package:reservation_app/core/widgets/app_card.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
@@ -329,33 +330,27 @@ class _HoursTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppTheme.slotTableHeader,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Column(
-          children: [
-            for (
-              var weekday = DateTime.monday;
-              weekday <= DateTime.sunday;
-              weekday++
-            )
-              _HoursRow(
-                key: HomeKeys.hoursRow(weekday),
-                day: l10n.weekdayNameOf(weekday),
-                dayColor: switch (weekday) {
-                  DateTime.saturday => AppTheme.saturdayText,
-                  DateTime.sunday => AppTheme.sundayText,
-                  _ => colors.onSurface,
-                },
-                openHours: hours.onWeekday(weekday),
-                showDivider: weekday != DateTime.sunday,
-              ),
-          ],
-        ),
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Column(
+        children: [
+          for (
+            var weekday = DateTime.monday;
+            weekday <= DateTime.sunday;
+            weekday++
+          )
+            _HoursRow(
+              key: HomeKeys.hoursRow(weekday),
+              day: l10n.weekdayNameOf(weekday),
+              dayColor: switch (weekday) {
+                DateTime.saturday => AppColors.saturday,
+                DateTime.sunday => AppColors.sunday,
+                _ => colors.onSurface,
+              },
+              openHours: hours.onWeekday(weekday),
+              showDivider: weekday != DateTime.sunday,
+            ),
+        ],
       ),
     );
   }
@@ -385,7 +380,7 @@ class _HoursRow extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         border: showDivider
-            ? const Border(bottom: BorderSide(color: AppTheme.slotTableBorder))
+            ? const Border(bottom: BorderSide(color: AppColors.line))
             : null,
       ),
       child: Padding(
@@ -437,7 +432,7 @@ class _ClosedDayRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: AppTheme.closedDayNotice,
+      color: AppColors.accentSoft,
       borderRadius: BorderRadius.circular(12),
     ),
     child: Padding(
@@ -448,14 +443,14 @@ class _ClosedDayRow extends StatelessWidget {
           const Icon(
             Icons.event_busy_outlined,
             size: 18,
-            color: AppTheme.onClosedDayNotice,
+            color: AppColors.accentText,
           ),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
                 fontSize: 14,
-                color: AppTheme.onClosedDayNotice,
+                color: AppColors.accentText,
               ),
             ),
           ),
@@ -480,58 +475,52 @@ class _AccessSection extends ConsumerWidget {
       spacing: 12,
       children: [
         _SectionHeading(l10n.homeAccessHeading),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppTheme.slotTableHeader,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _AccessRow(
-                  icon: Icons.place_outlined,
-                  label: l10n.addressLabel,
-                  child: Text('${l10n.storePostalCode}\n${l10n.storeAddress}'),
-                ),
-                _AccessRow(
-                  icon: Icons.train_outlined,
-                  label: l10n.directionsLabel,
-                  child: Text(l10n.storeDirections),
-                ),
-                _AccessRow(
-                  icon: Icons.phone_outlined,
-                  label: l10n.phoneNumberLabel,
-                  showDivider: false,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Semantics(
-                      link: true,
-                      child: InkWell(
-                        key: HomeKeys.phoneLink,
-                        onTap: () => unawaited(callPhone(ref, phoneNumber)),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Text(
-                            phoneNumber,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: colors.primary,
-                              decoration: TextDecoration.underline,
-                              decorationColor: colors.primary,
-                            ),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _AccessRow(
+                icon: Icons.place_outlined,
+                label: l10n.addressLabel,
+                child: Text('${l10n.storePostalCode}\n${l10n.storeAddress}'),
+              ),
+              _AccessRow(
+                icon: Icons.train_outlined,
+                label: l10n.directionsLabel,
+                child: Text(l10n.storeDirections),
+              ),
+              _AccessRow(
+                icon: Icons.phone_outlined,
+                label: l10n.phoneNumberLabel,
+                showDivider: false,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    link: true,
+                    child: InkWell(
+                      key: HomeKeys.phoneLink,
+                      onTap: () => unawaited(callPhone(ref, phoneNumber)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(
+                          phoneNumber,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                            color: colors.primary,
+                            decoration: TextDecoration.underline,
+                            decorationColor: colors.primary,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],
@@ -560,7 +549,7 @@ class _AccessRow extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         border: showDivider
-            ? const Border(bottom: BorderSide(color: AppTheme.slotTableBorder))
+            ? const Border(bottom: BorderSide(color: AppColors.line))
             : null,
       ),
       child: Padding(

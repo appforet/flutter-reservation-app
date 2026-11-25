@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -28,7 +28,7 @@ class MenuCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     const radius = BorderRadius.all(Radius.circular(20));
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: BorderSide(color: colors.outlineVariant),
@@ -83,7 +83,7 @@ class MenuCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.price,
+                        color: AppColors.pd,
                       ),
                     ),
                   ],

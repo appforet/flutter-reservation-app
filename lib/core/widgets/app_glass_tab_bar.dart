@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/widgets/glass_tab_drag.dart';
 
 /// 下部タブの 1 つ分。
@@ -22,20 +23,20 @@ class AppTabDestination {
 /// アイコンとのコントラスト比が 4.5 以上になるようにしてある（#33 要件 49）。
 abstract final class AppGlassTabBarColors {
   /// 板の色（半透明）。後ろの画面はこの下にぼけて透ける。
-  static const Color bar = Color(0xC7FBFDFF);
+  static final Color bar = AppColors.surface.withAlpha(0xC7);
 
   /// 板の縁の光。
-  static const Color barBorder = Color(0xD9FFFFFF);
+  static final Color barBorder = AppColors.surface.withAlpha(0xD9);
 
   /// レンズの印の上側と下側の色。
-  static const Color lensTop = Color(0xF5FFFFFF);
-  static const Color lensBottom = Color(0xE0DEEEFA);
+  static final Color lensTop = AppColors.surface.withAlpha(0xF5);
+  static final Color lensBottom = AppColors.soft.withAlpha(0xE0);
 
   /// 選んでいるタブの文字・アイコン。
-  static const Color selected = Color(0xFF1F5E8A);
+  static const Color selected = AppColors.pd;
 
   /// 選んでいないタブの文字・アイコン。
-  static const Color unselected = Color(0xFF3A4147);
+  static const Color unselected = AppColors.ink;
 }
 
 /// 画面の下に浮いた、ガラス風の下部タブ（#36）。お客さんとスタッフのシェルで使う。
@@ -148,14 +149,14 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
     final localizations = MaterialLocalizations.of(context);
     return Container(
       height: AppGlassTabBar.height,
-      decoration: const ShapeDecoration(
-        shape: StadiumBorder(),
+      decoration: ShapeDecoration(
+        shape: const StadiumBorder(),
         shadows: [
           BoxShadow(
-            color: Color(0x52192D46),
+            color: AppColors.ink.withAlpha(0x52),
             blurRadius: 32,
             spreadRadius: -10,
-            offset: Offset(0, 12),
+            offset: const Offset(0, 12),
           ),
         ],
       ),
@@ -180,7 +181,7 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
                     ),
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      child: const DecoratedBox(
+                      child: DecoratedBox(
                         decoration: ShapeDecoration(
                           color: AppGlassTabBarColors.bar,
                           shape: StadiumBorder(
@@ -263,9 +264,11 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
         scale: _dragging ? 1.18 : 1,
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
-        child: const DecoratedBox(
+        child: DecoratedBox(
           decoration: ShapeDecoration(
-            shape: StadiumBorder(side: BorderSide(color: Color(0xF2FFFFFF))),
+            shape: StadiumBorder(
+              side: BorderSide(color: AppColors.surface.withAlpha(0xF2)),
+            ),
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -276,9 +279,9 @@ class _AppGlassTabBarState extends State<AppGlassTabBar> {
             ),
             shadows: [
               BoxShadow(
-                color: Color(0x382A75AA),
+                color: AppColors.primary.withAlpha(0x38),
                 blurRadius: 10,
-                offset: Offset(0, 2),
+                offset: const Offset(0, 2),
               ),
             ],
           ),

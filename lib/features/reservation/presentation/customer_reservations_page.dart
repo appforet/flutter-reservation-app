@@ -8,6 +8,8 @@ import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
+import 'package:reservation_app/core/widgets/app_card.dart';
+import 'package:reservation_app/core/widgets/app_status_badge.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
@@ -182,25 +184,19 @@ class _Empty extends StatelessWidget {
         16 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        DecoratedBox(
+        AppCard(
           key: CustomerReservationsKeys.empty,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              spacing: 12,
-              children: [
-                Text(l10n.noReservations, style: const TextStyle(fontSize: 15)),
-                FilledButton(
-                  key: CustomerReservationsKeys.reserveButton,
-                  onPressed: onReserve,
-                  child: Text(l10n.reserveTitle),
-                ),
-              ],
-            ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            spacing: 12,
+            children: [
+              Text(l10n.noReservations, style: const TextStyle(fontSize: 15)),
+              FilledButton(
+                key: CustomerReservationsKeys.reserveButton,
+                onPressed: onReserve,
+                child: Text(l10n.reserveTitle),
+              ),
+            ],
           ),
         ),
         // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
@@ -326,58 +322,52 @@ class _UpcomingCard extends StatelessWidget {
     final id = reservation.id;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surfaceContainer,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              _WhenAndStatus(reservation: reservation, emphasized: true),
-              _MenuAndPrice(reservation: reservation),
-              if (canCancel)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton(
-                    key: CustomerReservationsKeys.cancel(id),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.error,
-                      side: BorderSide(color: colors.outline),
-                    ),
-                    // 処理中は押せない状態にして、進行表示を出す（要件 60）。
-                    onPressed: busy ? null : onCancel,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 8,
-                      children: [
-                        if (cancelling)
-                          SizedBox.square(
-                            key: CustomerReservationsKeys.cancelling(id),
-                            dimension: 16,
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
-                          ),
-                        Text(l10n.cancelReservationButton),
-                      ],
-                    ),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            _WhenAndStatus(reservation: reservation, emphasized: true),
+            _MenuAndPrice(reservation: reservation),
+            if (canCancel)
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton(
+                  key: CustomerReservationsKeys.cancel(id),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.error,
+                    side: BorderSide(color: colors.outline),
                   ),
-                )
-              else
-                Text(
-                  l10n.sameDayCancelNotice,
-                  key: CustomerReservationsKeys.sameDayNotice(id),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colors.onSurfaceVariant,
+                  // 処理中は押せない状態にして、進行表示を出す（要件 60）。
+                  onPressed: busy ? null : onCancel,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      if (cancelling)
+                        SizedBox.square(
+                          key: CustomerReservationsKeys.cancelling(id),
+                          dimension: 16,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      Text(l10n.cancelReservationButton),
+                    ],
                   ),
                 ),
-            ],
-          ),
+              )
+            else
+              Text(
+                l10n.sameDayCancelNotice,
+                key: CustomerReservationsKeys.sameDayNotice(id),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -431,7 +421,6 @@ class _WhenAndStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     final booked = reservation.status == ReservationStatus.booked;
     return Row(
       spacing: 8,
@@ -451,27 +440,12 @@ class _WhenAndStatus extends StatelessWidget {
             ),
           ),
         ),
-        DecoratedBox(
+        AppStatusBadge(
           key: CustomerReservationsKeys.status(reservation.id),
-          decoration: BoxDecoration(
-            color: booked && emphasized
-                ? colors.secondaryContainer
-                : colors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            child: Text(
-              statusLabelOf(l10n, reservation),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: booked && emphasized
-                    ? colors.onSecondaryContainer
-                    : colors.onSurfaceVariant,
-              ),
-            ),
-          ),
+          label: statusLabelOf(l10n, reservation),
+          tone: booked && emphasized
+              ? AppBadgeTone.positive
+              : AppBadgeTone.neutral,
         ),
       ],
     );

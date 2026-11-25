@@ -88,6 +88,10 @@
   "@back": {
     "description": "確認のダイアログの、操作をやめる選択肢。"
   },
+  "requiredMark": "必須",
+  "@requiredMark": {
+    "description": "ラベル付きの入力欄（AppLabeledTextField）の、ラベルの横の必須の印。"
+  },
   "loadFailed": "読み込めませんでした",
   "@loadFailed": {
     "description": "読み込みに失敗したときに、その部分に出す（要件 58）。"

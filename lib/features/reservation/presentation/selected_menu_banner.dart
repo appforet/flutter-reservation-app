@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -63,7 +63,7 @@ class SelectedMenuBanner extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.price,
+                          color: AppColors.pd,
                         ),
                       ),
                     ],

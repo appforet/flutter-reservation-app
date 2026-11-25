@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -102,7 +102,7 @@ class ReservationSummaryCard extends StatelessWidget {
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                       fontFeatures: [FontFeature.tabularFigures()],
-                      color: AppTheme.price,
+                      color: AppColors.pd,
                     ),
                   ),
                 ],
