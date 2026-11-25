@@ -4,7 +4,7 @@ import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
+import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/domain/settings_impact.dart';

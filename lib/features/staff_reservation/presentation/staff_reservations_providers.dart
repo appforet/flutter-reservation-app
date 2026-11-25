@@ -1,9 +1,5 @@
-import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/reservation/domain/reservation.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'staff_reservations_providers.g.dart';
@@ -24,10 +20,3 @@ class StaffSelectedDate extends _$StaffSelectedDate {
   /// [days] 日ずらす（「‹」は -1、「›」は 1）。
   void move(int days) => state = state.addDays(days);
 }
-
-/// 開始時刻が [date] の日の予約（キャンセル済みも含む）。開始時刻の早い順
-/// （要件 44・45）。
-@Riverpod(retry: noRetry)
-Stream<List<Reservation>> staffReservationsOn(Ref ref, JstDate date) => ref
-    .watch(reservationRepositoryProvider)
-    .watchReservationsOn(storeId: ref.watch(storeIdProvider), date: date);

@@ -428,7 +428,7 @@ MVP は 1 店舗・担当者 1 人ですが、データの形とコードの構�
 | 拡張 | 変えるところ |
 | --- | --- |
 | 店舗を増やす | データはすでに `stores/{storeId}` の下にあり、ルールも `storeId` ごとに判定しています。アプリの店舗 ID は `lib/core/store/store_id.dart` の `storeIdProvider` 1 か所で固定値を返しているので、ここを選んだ店舗（URL やログインしたメンバーの店舗）から返すように替え、店舗を選ぶ画面を足します。スクリプトの店舗 ID は `tool/firebase/src/constants.ts` の `STORE_ID` です。 |
-| 担当者を選べるようにする | 占有の記録はすでに担当者ごと（`staffMembers/{staffMemberId}/slots`）で、ルールも担当者ごとに判定しています。担当者を選ぶ画面と管理する画面を足し、`lib/features/reservation/presentation/availability_providers.dart` の `assignedStaffMember`（MVP の 1 人を返す）を、選んだ担当者に替えます。空き枠の計算（`lib/features/reservation/domain/slot_availability.dart`）は担当者 1 人分の占有の記録を入力に取るので、「指名なし」は担当者ごとの結果を合わせて作ります。 |
+| 担当者を選べるようにする | 占有の記録はすでに担当者ごと（`staffMembers/{staffMemberId}/slots`）で、ルールも担当者ごとに判定しています。担当者を選ぶ画面と管理する画面を足し、`lib/features/reservation/data/availability_repository.dart` の `assignedStaffMember`（MVP の 1 人を返す）を、選んだ担当者に替えます。空き枠の判定（組み合わせは `lib/features/reservation/application/slot_availability_providers.dart`、計算は `lib/features/reservation/domain/slot_availability.dart`）は担当者 1 人分の占有の記録を入力に取るので、「指名なし」は担当者ごとの結果を合わせて作ります。 |
 | 特定の日の営業時間を変える | 休業日は日付ごとの例外（`dateOverrides/{yyyy-MM-dd}`）として持っています。同じドキュメントに `openTime`・`closeTime` を足し、`firestore.rules` の `dateOverrides` の項目の制限、`lib/features/store_settings/` の型と保存、空き枠の計算の入力を広げます。 |
 | アプリ内でスタッフを追加する | スタッフの役割はメンバーのドキュメント（`stores/{storeId}/members/{uid}`）で持っているので、今は開発者用のスクリプトだけが書いている `firestore.rules` の `members` に、スタッフが書ける条件を足し、追加の画面を作ります。ルールは書き込みのたびにこのドキュメントを読むので、外した役割は次の操作から効きます。 |
 | 文言を多言語にする | 画面の文言は `lib/l10n/app_ja.arb` にまとめ、`flutter gen-l10n` のクラスから使っています。`app_en.arb` などを足し、`lib/app.dart` で固定している `locale` を外します。 |

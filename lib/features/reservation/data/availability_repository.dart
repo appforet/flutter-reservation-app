@@ -1,12 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
-import 'package:reservation_app/features/reservation/domain/availability_repository.dart';
+import 'package:reservation_app/core/store/store_id.dart';
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/occupied_slot.dart';
 import 'package:reservation_app/features/reservation/domain/staff_member.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-/// [AvailabilityRepository] を Firestore で実装したもの。
-class FirestoreAvailabilityRepository implements AvailabilityRepository {
-  FirestoreAvailabilityRepository({
+part 'availability_repository.g.dart';
+
+/// 空き枠の計算に使う、担当者と占有の記録の読み込み（Firestore）。
+class AvailabilityRepository {
+  AvailabilityRepository({
     required FirebaseFirestore firestore,
     required AppLogger logger,
   }) : _firestore = firestore,
@@ -15,7 +21,8 @@ class FirestoreAvailabilityRepository implements AvailabilityRepository {
   final FirebaseFirestore _firestore;
   final AppLogger _logger;
 
-  @override
+  /// 予約を受け付ける担当者（MVP の 1 人）を購読する。`isActive` の担当者が
+  /// いなければ `null`。お客さんは担当者を選ばない（要件 15）。
   Stream<StaffMember?> watchAssignedStaffMember({required String storeId}) =>
       _firestore
           .collection('stores/$storeId/staffMembers')
@@ -27,7 +34,7 @@ class FirestoreAvailabilityRepository implements AvailabilityRepository {
             ]),
           );
 
-  @override
+  /// [staffMemberId] の担当者の、開始時刻が [from] 以上 [to] 未満の占有の記録を購読する。
   Stream<List<OccupiedSlot>> watchOccupiedSlots({
     required String storeId,
     required String staffMemberId,
@@ -43,6 +50,41 @@ class FirestoreAvailabilityRepository implements AvailabilityRepository {
           for (final doc in snapshot.docs) (id: doc.id, data: doc.data()),
         ], onInvalid: _logger.error),
       );
+}
+
+/// 担当者と占有の記録のリポジトリ。テストでは偽物に差し替える。
+///
+/// Firebase の初期化とエミュレータへの接続は、先に `startFirebase`
+/// （`lib/app_container.dart`）が行う。
+@Riverpod(keepAlive: true)
+AvailabilityRepository availabilityRepository(Ref ref) =>
+    AvailabilityRepository(
+      firestore: FirebaseFirestore.instance,
+      logger: ref.watch(appLoggerProvider),
+    );
+
+/// 予約を受け付ける担当者（MVP の 1 人）。
+@Riverpod(retry: noRetry)
+Stream<StaffMember?> assignedStaffMember(Ref ref) => ref
+    .watch(availabilityRepositoryProvider)
+    .watchAssignedStaffMember(storeId: ref.watch(storeIdProvider));
+
+/// 担当者の、[period] の占有の記録。
+@Riverpod(retry: noRetry)
+Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingPeriod period) async* {
+  final repository = ref.watch(availabilityRepositoryProvider);
+  final storeId = ref.watch(storeIdProvider);
+  final staff = await ref.watch(assignedStaffMemberProvider.future);
+  if (staff == null) {
+    yield const [];
+    return;
+  }
+  yield* repository.watchOccupiedSlots(
+    storeId: storeId,
+    staffMemberId: staff.id,
+    from: period.first.at(const JstTime(0, 0)),
+    to: period.last.addDays(1).at(const JstTime(0, 0)),
+  );
 }
 
 /// `isActive` の担当者のドキュメントから、予約を受け付ける担当者を選ぶ。

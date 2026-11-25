@@ -14,15 +14,17 @@ import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
+import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/week_grid.dart';
-import 'package:reservation_app/features/reservation/presentation/availability_providers.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_steps.dart';
 import 'package:reservation_app/features/reservation/presentation/selected_menu_banner.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 日時選択の Key（文言の変更で壊れないもの）。
@@ -187,7 +189,7 @@ class _Body extends ConsumerWidget {
                                 _passOverscrollToBody(context, notification),
                             child: AsyncSection(
                               value: availability,
-                              onRetry: () => retrySlotAvailability(ref),
+                              onRetry: () => _retrySlotAvailability(ref),
                               data: (availability) => _Table(
                                 week: week,
                                 availability: availability,
@@ -437,4 +439,14 @@ class _SameDayNotice extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// 空き枠の判定に使うものを、すべて読み直す（「再試行」）。
+void _retrySlotAvailability(WidgetRef ref) {
+  final period = ref.read(bookingPeriodProvider);
+  ref
+    ..invalidate(businessHoursProvider)
+    ..invalidate(closedDatesProvider(period))
+    ..invalidate(assignedStaffMemberProvider)
+    ..invalidate(occupiedSlotsProvider(period));
 }
