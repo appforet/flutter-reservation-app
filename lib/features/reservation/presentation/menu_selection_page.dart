@@ -22,12 +22,100 @@ abstract final class MenuSelectionKeys {
 }
 
 /// 予約の流れの 1: メニュー選択（`/reserve`、要件 25-1、#33 要件 25）。
-class MenuSelectionPage extends ConsumerWidget {
-  const MenuSelectionPage({super.key});
+///
+/// ほかの画面から `/reserve` に入ってきたとき（この画面がいちばん上で作られたとき）は、
+/// 予約の流れを最初からやり直す（要件 29）。日時選択などの下に作られたとき
+/// （Web の戻る・進むで `/reserve/datetime` などを開き直したとき）は、選んだ内容を残す。
+///
+/// [menuId] を受け取ったとき（`/reserve?menuId=<ID>`、ホームのメニューのカードから）は、
+/// 公開中のメニューを読み込んでから、その ID のメニューを選んで日時選択に置き換えて進む。
+/// 見つからない・非公開のときは、メニュー選択のまま止まる（要件 66、技術的な決定 25）。
+class MenuSelectionPage extends ConsumerStatefulWidget {
+  const MenuSelectionPage({this.menuId, super.key});
+
+  /// 選んで日時選択に進むメニューの ID。`null` なら、メニュー選択を出す。
+  final String? menuId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MenuSelectionPage> createState() => _MenuSelectionPageState();
+}
+
+class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
+  /// まだ選んでいない、[MenuSelectionPage.menuId] のメニュー。公開中のメニューが
+  /// 読み込めたら、見つかっても見つからなくても 1 回で外す（日時選択から戻ったときや、
+  /// メニューが更新されたときに、また進まない）。
+  String? _pendingMenuId;
+
+  /// 予約の流れを最初からやり直したか。やり直す前は、メニューを選ばない。
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingMenuId = widget.menuId;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void didUpdateWidget(MenuSelectionPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 経路の Key は問い合わせの部分を含まないので、`?menuId=` が変わっても
+    // この画面は作り直されない。新しい URL の menuId に合わせる（「予約する」タブで
+    // `?menuId=` の付かない `/reserve` に移ったときは、前の menuId で進まない）。
+    if (widget.menuId == oldWidget.menuId) return;
+    _pendingMenuId = widget.menuId;
+    if (_pendingMenuId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingMenu());
+    }
+  }
+
+  /// 作られた次の描画のあとに、予約の流れを始める。
+  ///
+  /// やり直しは描画のあとなので、`/reserve` に移るときの redirect と最初の描画は、
+  /// やり直す前の予約の流れの状態を見る。`/reserve` の振り分けや表示に予約の流れの
+  /// 状態を使うときは、このずれに気をつける。
+  void _start() {
+    if (!mounted) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+      // 日時選択などの下に作られた。選んだ内容を残し、メニューにも進まない。
+      setState(() => _pendingMenuId = null);
+      return;
+    }
+    ref.invalidate(reservationFlowProvider);
+    _started = true;
+    _openPendingMenu();
+  }
+
+  /// [_pendingMenuId] のメニューを選んで、日時選択に置き換えて進む。
+  void _openPendingMenu() {
+    // 「予約する」タブなどで別のページに替わり、閉じる途中の画面は何もしない。
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final menuId = _pendingMenuId;
+    final menus = ref.read(publishedMenusProvider);
+    if (!_started || menuId == null || !menus.hasValue) return;
+    final menu = menus.requireValue.where((menu) => menu.id == menuId);
+    if (menu.isEmpty) {
+      setState(() => _pendingMenuId = null);
+      return;
+    }
+    _pendingMenuId = null;
+    // 前に選んでいたメニュー・日時は残さず、このメニューで始める。
+    ref.invalidate(reservationFlowProvider);
+    ref.read(reservationFlowProvider.notifier).selectMenu(menu.first);
+    // `go` で開くと、画面の積み重ねは「メニュー選択 → 日時選択」になり、「戻る」で
+    // `?menuId=` の付かないメニュー選択に戻る（#33 要件 11）。Web の履歴には、
+    // 新しい項目を足さずに置き換えるよう `Router.neglect` で包む。
+    Router.neglect(context, () => context.go(AppRoutes.reserveDatetime));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final menus = ref.watch(publishedMenusProvider);
+    ref.listen(publishedMenusProvider, (previous, next) {
+      if (_pendingMenuId == null || !next.hasValue) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingMenu());
+    });
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.reserveTitle),
@@ -39,7 +127,11 @@ class MenuSelectionPage extends ConsumerWidget {
           const ReservationSteps(current: ReservationStep.menu),
           Expanded(
             child: AsyncSection(
-              value: ref.watch(publishedMenusProvider),
+              // 選ぶメニューが決まるまでは、一覧を出さずに読み込み中のままにする
+              // （日時選択に進むときに、一覧を一瞬出さない）。失敗は失敗の表示にする。
+              value: _pendingMenuId != null && !menus.hasError
+                  ? const AsyncLoading<List<Menu>>()
+                  : menus,
               onRetry: () => ref.invalidate(publishedMenusProvider),
               data: (menus) => _MenuList(menus: menus),
             ),

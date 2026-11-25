@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
@@ -8,7 +9,9 @@ import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -20,6 +23,7 @@ Future<AppHarness> _openMenuSelection(
   WidgetTester tester, {
   FakeMenuRepository? menus,
   bool settle = true,
+  String path = '/reserve',
 }) async {
   // 最初に開くホームもメニューを読むので、読み込み中のままのときは
   // pumpAndSettle を使えない（進行表示が回り続ける）。
@@ -29,7 +33,7 @@ Future<AppHarness> _openMenuSelection(
     menus: menus,
     settle: settle,
   );
-  app.router.go('/reserve');
+  app.router.go(path);
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -240,5 +244,250 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.location, '/reserve/datetime');
+  });
+
+  group('?menuId= で開いたとき（要件 66、ホームのメニューのカードから）', () {
+    const unpublished = Menu(
+      id: 'hidden-60',
+      name: '非公開の整体',
+      durationMinutes: 60,
+      priceYen: 6000,
+      isPublished: false,
+    );
+
+    testWidgets('公開中のメニューの ID なら、そのメニューを選んで日時選択に置き換えて進む', (tester) async {
+      final app = await _openMenuSelection(
+        tester,
+        path: '/reserve?menuId=kata-kubi-30',
+      );
+
+      expect(app.router.state.uri.toString(), '/reserve/datetime');
+      expect(find.byType(DatetimeSelectionPage), findsOneWidget);
+      expect(find.text('肩・首集中ケア'), findsOneWidget, reason: '選んだメニューの帯');
+      expect(
+        app.container.read(reservationFlowProvider).menu?.id,
+        'kata-kubi-30',
+      );
+    });
+
+    testWidgets('前に選んでいたメニューと日時は残さず、このメニューで始める', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+      // 同じメニューを選び直したときは日時を残す（要件 28）が、ここでは残さない。
+      app.container.read(reservationFlowProvider.notifier)
+        ..selectMenu(seedMenus.last)
+        ..selectStartAt(DateTime.utc(2026, 11, 13, 1));
+
+      await app.open('/reserve?menuId=kata-kubi-30');
+
+      final draft = app.container.read(reservationFlowProvider);
+      expect(app.location, '/reserve/datetime');
+      expect(draft.menu?.id, 'kata-kubi-30');
+      expect(draft.startAt, isNull);
+    });
+
+    for (final (label, menuId) in [
+      ('存在しない', 'no-such-menu'),
+      ('非公開のメニューの', unpublished.id),
+    ]) {
+      testWidgets('$label ID なら、メニュー選択のまま止まる', (tester) async {
+        final app = await _openMenuSelection(
+          tester,
+          menus: FakeMenuRepository(menus: [...seedMenus, unpublished]),
+          path: '/reserve?menuId=$menuId',
+        );
+
+        expect(app.location, '/reserve');
+        expect(find.byType(MenuSelectionPage), findsOneWidget);
+        expect(find.byType(DatetimeSelectionPage), findsNothing);
+        expect(
+          find.byKey(MenuSelectionKeys.card('zenshin-60')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(MenuSelectionKeys.card(unpublished.id)),
+          findsNothing,
+        );
+        expect(app.container.read(reservationFlowProvider).menu, isNull);
+      });
+    }
+
+    testWidgets('読み込み中は、メニュー選択の進行表示のままにし、読み込めたら日時選択に進む', (tester) async {
+      final menus = FakeMenuRepository()..all.hold = true;
+      final app = await _openMenuSelection(
+        tester,
+        menus: menus,
+        settle: false,
+        path: '/reserve?menuId=kata-kubi-30',
+      );
+
+      expect(app.location, '/reserve');
+      expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
+
+      menus.all.release();
+      await tester.pump();
+      expect(
+        find.byKey(MenuSelectionKeys.card('kata-kubi-30')),
+        findsNothing,
+        reason: '進む前に一覧を出さない',
+      );
+      await tester.pumpAndSettle();
+      expect(app.location, '/reserve/datetime');
+      expect(find.text('肩・首集中ケア'), findsOneWidget);
+    });
+
+    testWidgets('読み込みに失敗したら、メニュー選択の失敗の表示にする', (tester) async {
+      final menus = FakeMenuRepository()..all.error = Exception('offline');
+      final app = await _openMenuSelection(
+        tester,
+        menus: menus,
+        path: '/reserve?menuId=kata-kubi-30',
+      );
+
+      expect(app.location, '/reserve');
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+
+      // 「再試行」で読み込めたら、日時選択に進む。
+      menus.all.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+      expect(app.location, '/reserve/datetime');
+      expect(
+        app.container.read(reservationFlowProvider).menu?.id,
+        'kata-kubi-30',
+      );
+    });
+
+    testWidgets('読み込み中に「予約する」タブを押したら、読み込めても前の menuId では進まない', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()..all.hold = true;
+      final app = await _openMenuSelection(
+        tester,
+        menus: menus,
+        settle: false,
+        path: '/reserve?menuId=kata-kubi-30',
+      );
+
+      await tester.tap(find.byKey(AppTabKeys.customerReserve));
+      await tester.pump();
+      menus.all.release();
+      await tester.pumpAndSettle();
+
+      expect(app.router.state.uri.toString(), '/reserve');
+      expect(
+        find.byKey(MenuSelectionKeys.card('kata-kubi-30')),
+        findsOneWidget,
+      );
+      expect(app.container.read(reservationFlowProvider).menu, isNull);
+    });
+
+    testWidgets('メニュー選択で止まったあとに別の ?menuId= を開くと、そのメニューで進む', (
+      tester,
+    ) async {
+      final app = await _openMenuSelection(
+        tester,
+        path: '/reserve?menuId=no-such-menu',
+      );
+      expect(app.location, '/reserve');
+
+      await app.open('/reserve?menuId=kata-kubi-30');
+
+      expect(app.location, '/reserve/datetime');
+      expect(
+        app.container.read(reservationFlowProvider).menu?.id,
+        'kata-kubi-30',
+      );
+    });
+
+    testWidgets('?menuId= のときは、メニュー選択を切り替えの動きなしで出す（切り替わりを 1 回にする）', (
+      tester,
+    ) async {
+      bool hasPage<T>() => find
+          .byWidgetPredicate(
+            (widget) => widget is Navigator && widget.pages.any((p) => p is T),
+          )
+          .evaluate()
+          .isNotEmpty;
+      final menus = FakeMenuRepository(menus: const []);
+      final app = await _openMenuSelection(
+        tester,
+        menus: menus,
+        path: '/reserve?menuId=kata-kubi-30',
+      );
+      expect(hasPage<NoTransitionPage<void>>(), isTrue);
+
+      app.router.go('/reserve');
+      await tester.pumpAndSettle();
+      expect(hasPage<NoTransitionPage<void>>(), isFalse);
+    });
+
+    testWidgets('日時選択の「戻る」で ?menuId= の付かないメニュー選択に戻り、また進まない', (tester) async {
+      final app = await _openMenuSelection(
+        tester,
+        path: '/reserve?menuId=kata-kubi-30',
+      );
+      // 日時選択の下にあるので、見えていない。
+      final menuSelection = tester.state(
+        find.byType(MenuSelectionPage, skipOffstage: false),
+      );
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(app.router.state.uri.toString(), '/reserve');
+      expect(find.byType(DatetimeSelectionPage), findsNothing);
+      expect(
+        tester.state(find.byType(MenuSelectionPage)),
+        same(menuSelection),
+        reason: 'メニュー選択は作り直さない',
+      );
+      expect(
+        app.container.read(reservationFlowProvider).menu?.id,
+        'kata-kubi-30',
+        reason: '1 つ前の画面に戻っても、選んだ内容を保持する（要件 28）',
+      );
+
+      // メニューが更新されても、また進まない。
+      app.menus.all.emit([...seedMenus]);
+      await tester.pumpAndSettle();
+      expect(app.location, '/reserve');
+    });
+  });
+
+  testWidgets('ほかのタブから /reserve に入ると、前に選んでいたメニューを外す（要件 29）', (tester) async {
+    final app = await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _customer),
+    );
+    app.container
+        .read(reservationFlowProvider.notifier)
+        .selectMenu(seedMenus.first);
+
+    await app.open('/reserve');
+
+    expect(app.container.read(reservationFlowProvider).menu, isNull);
+  });
+
+  testWidgets('ほかのタブから /reserve/datetime を開き直したとき（Web の戻る・進む）は、選んだ内容を残す', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _customer),
+    );
+    app.container
+        .read(reservationFlowProvider.notifier)
+        .selectMenu(seedMenus.last);
+
+    await app.open('/reserve/datetime');
+
+    expect(app.location, '/reserve/datetime');
+    expect(find.text('肩・首集中ケア'), findsOneWidget);
+    expect(
+      app.container.read(reservationFlowProvider).menu?.id,
+      'kata-kubi-30',
+    );
   });
 }

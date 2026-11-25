@@ -86,8 +86,28 @@ GoRouter appRouter(Ref ref) {
         ),
         GoRoute(
           path: AppRoutes.reserve,
-          builder: (context, state) =>
-              MenuSelectionPage(key: AppPageKeys.of(AppRoutes.reserve)),
+          pageBuilder: (context, state) {
+            // ホームのメニューのカードから選んだメニュー（要件 66、技術的な決定 25）。
+            final menuId =
+                state.uri.queryParameters[AppRoutes.reserveMenuIdParameter];
+            final child = MenuSelectionPage(
+              key: AppPageKeys.of(AppRoutes.reserve),
+              menuId: menuId,
+            );
+            // メニューを受け取ったときは、メニュー選択を動かさずに出し、その上に
+            // 日時選択だけを動かして出す（画面の切り替わりを 1 回にする。#75）。
+            return menuId == null
+                ? MaterialPage<void>(
+                    key: state.pageKey,
+                    restorationId: state.pageKey.value,
+                    child: child,
+                  )
+                : NoTransitionPage<void>(
+                    key: state.pageKey,
+                    restorationId: state.pageKey.value,
+                    child: child,
+                  );
+          },
           routes: [
             GoRoute(
               path: _childPath(AppRoutes.reserveDatetime, AppRoutes.reserve),

@@ -284,6 +284,20 @@ void main() {
     });
   });
 
+  testWidgets('スタッフが /reserve?menuId=... を開くと /staff/reservations に移る', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _staff),
+    );
+    await app.open('/staff/settings');
+
+    await app.open('/reserve?menuId=zenshin-60');
+
+    expect(app.location, '/staff/reservations');
+  });
+
   group('認証の失効', () {
     testWidgets('ログインの状態がなくなったら、ログイン画面に戻る', (tester) async {
       final app = await AppHarness.pump(

@@ -18,7 +18,6 @@ import 'package:reservation_app/features/home/presentation/home_providers.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_card.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -72,23 +71,16 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage>
     with SingleNavigation, DayChangeTimer {
-  /// 「予約する」タブのメニュー選択に進む（#33 要件 4）。下部タブの「予約する」と
-  /// 同じく、予約の流れはメニュー選択からやり直す（要件 29）。
-  void _startReservation() => navigateOnce(() {
-    ref.invalidate(reservationFlowProvider);
-    context.go(AppRoutes.reserve);
-  });
+  /// 「予約する」タブのメニュー選択に進む（#33 要件 4）。予約の流れは、メニュー選択が
+  /// 最初からやり直す（要件 29）。
+  void _startReservation() => navigateOnce(() => context.go(AppRoutes.reserve));
 
   /// [menu] を選んだ状態で、「予約する」タブの日時選択を開く（#33 要件 11）。
   ///
-  /// 日時選択はメニュー選択の下の経路なので、`go` で開くと画面の積み重ねが
-  /// 「メニュー選択 → 日時選択」になり、「戻る」でメニュー選択に戻る
-  /// （#33 技術的な決定 13）。
-  void _openMenu(Menu menu) => navigateOnce(() {
-    ref.invalidate(reservationFlowProvider);
-    ref.read(reservationFlowProvider.notifier).selectMenu(menu);
-    context.go(AppRoutes.reserveDatetime);
-  });
+  /// ホームは予約の流れの状態をさわらず、メニューの ID を URL で渡す。予約の機能が
+  /// そのメニューを選び、日時選択に進む（要件 66、技術的な決定 25）。
+  void _openMenu(Menu menu) =>
+      navigateOnce(() => context.go(AppRoutes.reserveWithMenu(menu.id)));
 
   @override
   Widget build(BuildContext context) {
