@@ -1,5 +1,6 @@
 // ロボットテスト 1（テスト方針 5）: お客さんがログイン → ホーム → 浮いた「予約する」→
 // メニュー選択 → 週の表の ○ → 内容の確認 → 予約 → 一覧で確認 → キャンセル。
+// もう 1 つは、ホーム → メニューのカード → 日時選択 → 戻る（要件 66、#33 要件 11）。
 //
 // 偽物のリポジトリと固定の時計で、アプリ全体を `flutter test` で動かす。操作の対象は
 // 文言の変更で壊れない Key で探す。予約を作ると偽物の占有の記録が埋まり、キャンセルすると
@@ -110,5 +111,30 @@ void main() {
     await app.tap(AppTabKeys.customerReserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));
     expect(_markAt(tester, _date, _time), '○');
+  });
+
+  testWidgets('お客さんがホームのメニューのカードから日時選択に進み、「戻る」でメニュー選択に戻る', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(tester);
+    await app.tap(LoginPage.tryAsCustomerKey);
+    expect(app.location, AppRoutes.home);
+
+    // カードを押すと、メニュー選択を出さずに、そのメニューの週の表が開く。
+    await app.tap(HomeKeys.menuCard('kata-kubi-30'));
+    expect(app.location, AppRoutes.reserveDatetime);
+    expect(find.text('肩・首集中ケア'), findsOneWidget);
+    expect(_markAt(tester, _date, _time), '○');
+
+    // 「戻る」でメニュー選択に戻り、日時選択にまた進まない。
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.toString(), AppRoutes.reserve);
+    expect(find.byKey(MenuSelectionKeys.card('kata-kubi-30')), findsOneWidget);
+
+    // メニュー選択から、別のメニューで先へ進める。
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+    expect(app.location, AppRoutes.reserveDatetime);
+    expect(find.text('全身整体'), findsOneWidget);
   });
 }

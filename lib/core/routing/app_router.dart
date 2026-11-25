@@ -86,8 +86,11 @@ GoRouter appRouter(Ref ref) {
         ),
         GoRoute(
           path: AppRoutes.reserve,
-          builder: (context, state) =>
-              MenuSelectionPage(key: AppPageKeys.of(AppRoutes.reserve)),
+          builder: (context, state) => MenuSelectionPage(
+            key: AppPageKeys.of(AppRoutes.reserve),
+            // ホームのメニューのカードから選んだメニュー（要件 66、技術的な決定 25）。
+            menuId: state.uri.queryParameters[AppRoutes.reserveMenuIdParameter],
+          ),
           routes: [
             GoRoute(
               path: _childPath(AppRoutes.reserveDatetime, AppRoutes.reserve),
