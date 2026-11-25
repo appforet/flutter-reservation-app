@@ -5,6 +5,10 @@ import 'dart:io';
 const _layers = ['presentation', 'application', 'data', 'domain'];
 
 /// `domain` が import してはいけないもの（Flutter・Firebase・Riverpod）。
+///
+/// 見るのは、`domain` のファイルが直接書いた import の URI の先頭だけである（テスト方針 12 の
+/// 「import している」）。Flutter に依存するほかのパッケージ（`go_router` など）や、
+/// Flutter・Riverpod を使う `lib/core/` のファイルを経由した依存は、ここでは見ない。
 const _forbiddenInDomain = [
   'package:flutter/',
   'dart:ui',
@@ -46,7 +50,7 @@ List<String> findDependencyViolations(Map<String, String> sources) {
     }
     for (final uri in _directiveUris(source)) {
       final reason = _violation(from, uri, _resolve(path, uri));
-      if (reason != null) violations.add('$path: $uri を import している（$reason）');
+      if (reason != null) violations.add('$path: $uri を参照している（$reason）');
     }
   }
   return violations;
@@ -109,7 +113,8 @@ class _Location {
 
   final List<String> _segments;
 
-  bool get isFeature => _segments.length > 3 && _segments[1] == 'features';
+  /// `lib/features/` の下のファイル（機能のフォルダに入っていない、直下のファイルも含む）。
+  bool get isFeature => _segments.length > 2 && _segments[1] == 'features';
 
   bool get isCore => _segments.length > 2 && _segments[1] == 'core';
 
@@ -117,7 +122,7 @@ class _Location {
 
   /// 機能の中の層。機能の外のファイルや、層に入っていないファイルなら null。
   String? get layer {
-    if (!isFeature) return null;
+    if (!isFeature || _segments.length < 5) return null;
     final layer = _segments[3];
     return _layers.contains(layer) ? layer : null;
   }

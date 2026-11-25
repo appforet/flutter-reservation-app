@@ -126,7 +126,19 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
             "export 'package:reservation_app/features/menu/data/b.dart';",
       });
 
-      expect(violations, hasLength(1));
+      // export でも合うように、「参照している」と説明する。
+      expect(violations, [contains('menu/data/b.dart を参照している')]);
+    });
+
+    test('条件付きの import の、if のあとの URI も読む', () {
+      final violations = findDependencyViolations({
+        'lib/features/reservation/domain/a.dart': '''
+import 'package:reservation_app/features/reservation/domain/b.dart'
+    if (dart.library.io) 'package:reservation_app/features/menu/data/c.dart';
+''',
+      });
+
+      expect(violations, [contains('features/menu/data/c.dart')]);
     });
   });
 
@@ -170,5 +182,13 @@ import 'package:reservation_app/features/home/presentation/home_page.dart';
     });
 
     expect(violations, [contains('lib/features/reservation/helpers/a.dart')]);
+  });
+
+  test('lib/features/ の直下の、機能のフォルダに入っていないファイルは違反になる', () {
+    final violations = findDependencyViolations({
+      'lib/features/a.dart': '',
+    });
+
+    expect(violations, [contains('lib/features/a.dart')]);
   });
 }
