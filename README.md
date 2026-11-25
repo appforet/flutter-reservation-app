@@ -12,7 +12,7 @@
 **公開デモ（Web 版）: https://flutter-reservation-app-cfe3b.web.app/**
 
 - 登録は要りません。ログイン画面の「お客さんとして試す」で、自分専用の匿名アカウント（例: ゲスト-A1B2）が作られます。「スタッフとして試す」は、共用のデモ用スタッフアカウントで入ります。
-- 毎日、夜から翌朝のあいだ（日本時間）に、アカウント・予約・設定が初期状態に戻ります（[毎日のリセット](#毎日のリセットを有効にする)）。訪問者の個人情報は保存しません。
+- 毎日、夜中から朝のあいだ（日本時間）に、アカウント・予約・設定が初期状態に戻ります（[毎日のリセット](#毎日のリセットを有効にする)）。訪問者の個人情報は保存しません。
 - お客さま向けの説明資料: [仕様の説明資料](https://flutter-reservation-app-cfe3b.web.app/client/reservation-overview.html)・[画面遷移図](https://flutter-reservation-app-cfe3b.web.app/client/screen-flow.html)（[クライアント向けの資料](#クライアント向けの資料)）
 
 ## 2. スクリーンショット
@@ -341,11 +341,11 @@ make staff-role TARGET=production ARGS="grant --email someone@example.com"
 
 ### 毎日のリセットを有効にする
 
-`.github/workflows/reset-demo.yml` が、毎日 23:10（日本時間）に `make seed TARGET=production ARGS=--yes` を実行して、公開デモを初期状態に戻します（リセットの中身は下の「[初期データの投入・リセット](#初期データの投入リセット)」）。
+`.github/workflows/reset-demo.yml` が、毎日 0:17（日本時間）に `make seed TARGET=production ARGS=--yes` を実行して、公開デモを初期状態に戻します（リセットの中身は下の「[初期データの投入・リセット](#初期データの投入リセット)」）。
 GitHub の画面の Actions → 「公開デモのリセット」→ **Run workflow**（`main` を選ぶ）から、手動でも実行できます。
 
 - GitHub の定期実行は、混み具合で数時間遅れることや、実行されないことがあります。2026 年 11 月は、6〜8 時間ほど遅れて動き、動かなかった日もありました（[#69](https://github.com/appforet/flutter-reservation-app/issues/69)）。時刻や分を変えても遅れは減らず、同じ時期に、ほかのリポジトリでも同じような遅れが報告されています。
-  0 時台はとくに混むので、前日の 23:10 に動かし、8 時間ほど遅れても翌朝 7 時ごろまでに初期状態に戻るようにしています（[#83](https://github.com/appforet/flutter-reservation-app/issues/83)）。遅れなかった日は 23 時台に戻ります。サンプル予約は、リセットした日の翌日以降の営業日に入れるので、23 時台に戻っても日付はずれません。
+  0:17 に 1 回だけ動かし、遅れて朝にリセットが済むことは許容しています（[#83](https://github.com/appforet/flutter-reservation-app/issues/83)）。前日の 23 時台に動かす案は、遅れたかどうかで、サンプル予約の 1 日目が訪問者から見て当日にも翌日にもなるので採っていません。
 - 時刻は、`timezone: Asia/Tokyo` を付けて日本時間で書いています。毎時 0 分は定期実行が集中しやすいので避けています。
 - GitHub Actions から Firebase への認証には、**Workload Identity 連携**を使います。GitHub が実行ごとに発行する ID トークンを、Google Cloud のサービスアカウントの短時間だけ有効な認証情報に替えるので、**鍵ファイルを作らず、シークレットにも何も置きません。**
 - リポジトリの変数（下の手順の 4）を両方登録するまでは、定期実行はジョブを飛ばします（失敗の通知は出ません）。手動の実行は、変数がないときや、`main` 以外のブランチを選んだときに失敗します。
