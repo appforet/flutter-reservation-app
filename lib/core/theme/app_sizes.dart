@@ -203,4 +203,7 @@ abstract final class AppSizes {
 
   /// 入力欄の右のアイコン（パスワードの表示の切り替え）の大きさ。
   static const double inputIconSize = 22;
+
+  /// 入力欄の右のアイコンの線の太さ（24×24 の枠のときの値。`stroke-width:1.8`）。
+  static const double inputIconStrokeWidth = 1.8;
 }

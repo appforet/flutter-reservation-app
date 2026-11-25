@@ -131,6 +131,7 @@ void main() {
       expect(AppSizes.inlineLinkFontSize, 14);
       expect(AppSizes.inlineLinkGap, 4);
       expect(AppSizes.inputIconSize, 22);
+      expect(AppSizes.inputIconStrokeWidth, 1.8);
     });
   });
 

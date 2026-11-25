@@ -6,6 +6,7 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/demo_staff_notice.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/password_field.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 
 import '../../../support/app_harness.dart';
@@ -68,11 +69,25 @@ void main() {
         )
         .obscureText;
 
+    bool slashed() =>
+        (tester
+                    .widget<CustomPaint>(find.byKey(PasswordFieldKeys.eyeIcon))
+                    .painter!
+                as EyeIconPainter)
+            .slashed;
+
     expect(obscured(), isTrue);
     expect(find.byTooltip('パスワードを表示'), findsOneWidget);
+    // デザイン案と同じ目のアイコン（22px）。見せている間は斜めの線を足す。
+    expect(
+      tester.getSize(find.byKey(PasswordFieldKeys.eyeIcon)),
+      const Size(22, 22),
+    );
+    expect(slashed(), isFalse);
     await app.tap(LoginPage.passwordVisibilityKey);
     expect(obscured(), isFalse);
     expect(find.byTooltip('パスワードを隠す'), findsOneWidget);
+    expect(slashed(), isTrue);
     await app.tap(LoginPage.passwordVisibilityKey);
     expect(obscured(), isTrue);
   });
