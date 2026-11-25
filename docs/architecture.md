@@ -98,7 +98,7 @@ flowchart LR
 | 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）・営業時間（`/staff/settings/hours`）・休業日（`/staff/settings/closed-days`） | [lib/features/store_settings/](../lib/features/store_settings/) |
 | メニュー（`menu`） | スタッフのメニュー一覧・追加・編集（`/staff/settings/menus` の下） | [lib/features/menu/](../lib/features/menu/) |
 
-- 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
+- 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。あわせてルーティングは、行き先の判定（予約の流れの進み具合）と、ログアウト・別の人のログイン・「予約する」タブでの予約の流れのやり直しのために、`reservation` の予約の流れの状態（`reservationFlowProvider`）と確定のコントローラー（`reservationConfirmControllerProvider`）も参照します（技術的な決定 24 の例外。[app_router.dart](../lib/core/routing/app_router.dart)）。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
 - ホームは、お客さんの最初の画面として #33 で足した機能です（技術的な決定 24）。
 
 使っている主なパッケージ:
