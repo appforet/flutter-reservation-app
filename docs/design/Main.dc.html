@@ -2,54 +2,55 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>ログイン</title>
+<title>スプラッシュ</title>
 <script src="./support.js"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-a{color:#2A75AA}a:hover{color:#1F5E8A}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FBFDFF; color: #191C1F; font-family: 'Noto Sans JP', system-ui, sans-serif; display: flex; flex-direction: column; padding: 72px 24px 32px; gap: 32px">
-  <div style="display: flex; flex-direction: column; align-items: center; gap: 16px">
-    <div style="width: 72px; height: 72px; border-radius: 20px; background: #D3ECFB; color: #1F5E8A; display: flex; align-items: center; justify-content: center">
-      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"></path></svg>
-    </div>
-    <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: 0.02em">[店舗名]</h1>
-  </div>
+<div style="width:390px;height:844px;display:flex;flex-direction:column;background:{{c.bg}};color:{{c.ink}};font-family:'Noto Sans JP','Hiragino Sans',sans-serif;overflow:hidden;position:relative">
 
-  <form style="display: flex; flex-direction: column; gap: 20px">
-    <label style="position: relative; display: block">
-      <span style="position: absolute; top: -9px; left: 12px; padding: 0 4px; background: #FBFDFF; font-size: 12px; color: #42494F">メールアドレス</span>
-      <input type="email" style="box-sizing: border-box; width: 100%; height: 56px; border: 1px solid #72787E; border-radius: 4px; background: transparent; padding: 0 16px; font-size: 16px; font-family: inherit">
-    </label>
-    <label style="position: relative; display: block">
-      <span style="position: absolute; top: -9px; left: 12px; padding: 0 4px; background: #FBFDFF; font-size: 12px; color: #42494F">パスワード</span>
-      <input type="password" style="box-sizing: border-box; width: 100%; height: 56px; border: 1px solid #72787E; border-radius: 4px; background: transparent; padding: 0 16px; font-size: 16px; font-family: inherit">
-    </label>
-    <button type="button" style="height: 48px; border: none; border-radius: 24px; background: #2A75AA; color: #FFFFFF; font-size: 15px; font-weight: 500; font-family: inherit">ログイン</button>
-  </form>
+<a href="Welcome.dc.html" aria-label="アプリをはじめる" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:{{c.primary}};color:{{c.onp}};text-decoration:none">
+<div style="width:132px;height:132px;border-radius:36px;background:{{c.surface}};display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(0,0,0,0.18)">
+<svg width="92" height="92" viewBox="0 0 64 64" role="img" aria-label="ななかまど整体 ロゴ" style="flex-shrink:0">
+<path d="M31 58 C31 46 32 30 32 13" fill="none" stroke="{{c.primary}}" stroke-width="2.6" stroke-linecap="round"/>
+<ellipse cx="32" cy="11" rx="4" ry="8.5" fill="{{c.primary}}"/>
+<ellipse cx="24.5" cy="21" rx="3.8" ry="8.5" fill="{{c.primary}}" transform="rotate(-52 24.5 21)"/>
+<ellipse cx="39.5" cy="21" rx="3.8" ry="8.5" fill="{{c.primary}}" transform="rotate(52 39.5 21)"/>
+<ellipse cx="23.5" cy="32" rx="3.8" ry="8.5" fill="{{c.primary}}" transform="rotate(-58 23.5 32)"/>
+<ellipse cx="40.5" cy="32" rx="3.8" ry="8.5" fill="{{c.primary}}" transform="rotate(58 40.5 32)"/>
+<circle cx="43" cy="48" r="5" fill="{{c.accent}}"/>
+<circle cx="50.5" cy="43.5" r="4.4" fill="{{c.accent}}"/>
+<circle cx="50" cy="52.5" r="4" fill="{{c.accent}}"/>
+</svg>
+</div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+<span style="font-size:30px;font-weight:700;letter-spacing:0.12em;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif">ななかまど整体</span>
+<span style="font-size:14px;letter-spacing:0.2em;opacity:0.9">NANAKAMADO SEITAI</span>
+</div>
+<div style="display:flex;gap:8px;margin-top:40px" aria-hidden="true">
+<span style="width:8px;height:8px;border-radius:4px;background:{{c.onp}}"></span>
+<span style="width:8px;height:8px;border-radius:4px;background:{{c.onp}};opacity:0.6"></span>
+<span style="width:8px;height:8px;border-radius:4px;background:{{c.onp}};opacity:0.3"></span>
+</div>
+</a>
 
-  <div style="display: flex; flex-direction: column; gap: 16px">
-    <div style="display: flex; align-items: center; gap: 12px">
-      <div style="flex: 1; height: 1px; background: #C3CDD5"></div>
-      <span style="font-size: 13px; color: #42494F">デモ</span>
-      <div style="flex: 1; height: 1px; background: #C3CDD5"></div>
-    </div>
-    <p style="margin: 0; font-size: 14px; line-height: 1.7; color: #42494F">このデモでは新規登録を受け付けていません。下のボタンからお試しください</p>
-    <button type="button" style="height: 48px; border: none; border-radius: 24px; background: #CFF0DF; color: #0B2117; font-size: 15px; font-weight: 500; font-family: inherit">お客さんとして試す</button>
-    <button type="button" style="height: 48px; border: 1px solid #72787E; border-radius: 24px; background: transparent; color: #2A75AA; font-size: 15px; font-weight: 500; font-family: inherit">スタッフとして試す</button>
-  </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["森グリーン", "清潔ブルー", "ななかまど", "ナチュラル"], "default": "森グリーン", "section": "カラーパターン"}, "$preview": {"width": 390, "height": 844}}'>
 class Component extends DCLogic {
   renderVals() {
-    return {};
+    const T = {"森グリーン": {"bg": "#F5F7F2", "surface": "#FFFFFF", "ink": "#1F2A24", "sub": "#56635B", "primary": "#3D7A5A", "pd": "#2C5C43", "soft": "#E4EFE7", "line": "#DCE3DD", "accent": "#B4472E", "accentSoft": "#F6E4DE", "berry": "#EE8E72", "onp": "#FFFFFF", "desc": "森林浴のような落ち着き。自然・回復をイメージした基本パターン"}, "清潔ブルー": {"bg": "#F4F8FB", "surface": "#FFFFFF", "ink": "#1B2733", "sub": "#536170", "primary": "#2E6A9A", "pd": "#214E73", "soft": "#E3EEF7", "line": "#D9E3EC", "accent": "#9A4A16", "accentSoft": "#F8E9DD", "berry": "#F2A766", "onp": "#FFFFFF", "desc": "清潔感と信頼感。医療・治療院らしい誠実な印象"}, "ななかまど": {"bg": "#FBF6F2", "surface": "#FFFFFF", "ink": "#2B1F1C", "sub": "#685853", "primary": "#A3412C", "pd": "#7E2F1F", "soft": "#F5E3DC", "line": "#EADCD5", "accent": "#3F6E52", "accentSoft": "#E2EEE6", "berry": "#F6C9B9", "onp": "#FFFFFF", "desc": "店名の由来、ななかまどの赤い実。あたたかく親しみやすい"}, "ナチュラル": {"bg": "#F8F5EE", "surface": "#FFFFFF", "ink": "#26302E", "sub": "#5C6662", "primary": "#2C7570", "pd": "#1F5753", "soft": "#DFEFEC", "line": "#E5DFD3", "accent": "#8E5F1C", "accentSoft": "#F4EAD8", "berry": "#E9B566", "onp": "#FFFFFF", "desc": "木と生成りのやさしさ。リラクゼーション寄りの柔らかい印象"}};
+    const c = T[this.props.theme] || T['森グリーン'];
+    const st = this.state || {};
+    const v = { c: c };
+
+    return v;
   }
 }
 </script>

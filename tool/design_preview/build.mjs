@@ -234,30 +234,6 @@ ${body}
   };
 }
 
-/**
- * 中身が同じで、高さ（と画面の名前）だけが違う画面の組。縦に長い画面の「最初に見える部分」と
- * 「下までの全体」を別の画面として並べるときに使う。Design の形式にはほかのファイルを読み込む
- * 仕組みがないので、ファイルは写しにして、食い違ったら生成も --check もエラーにする。
- */
-const SAME_CONTENT = [['Home.dc.html', 'HomeAll.dc.html']];
-
-function checkSameContent() {
-  // 画面の名前（<title>）・外枠の高さ・プレビューの高さだけを取り除いて比べる
-  const normalize = (file) =>
-    fs
-      .readFileSync(path.join(SRC_DIR, file), 'utf8')
-      .replace(/<title>[\s\S]*?<\/title>/, '<title></title>')
-      .replace(/(<div style="width: \d+px; height: )\d+(px;)/, '$1$2')
-      .replace(/("\$preview":\{"width":\d+,"height":)\d+/, '$1');
-  for (const [a, b] of SAME_CONTENT) {
-    if (normalize(a) !== normalize(b)) {
-      throw new Error(
-        `${a} と ${b} は、画面の名前と高さ以外を同じにする決まりです。片方だけを直していないか確かめてください`,
-      );
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 一覧ページ
 // ---------------------------------------------------------------------------
@@ -368,8 +344,8 @@ ${sections}
 /**
  * 画面のつながりの定義。図と、図の下の番号付きの手順の文章は、どちらもこの定義から作る。
  *
- * - screens:  載せる画面（canvas.json のファイル名 → 図に出す名前）。canvas.json の title には
- *             番号と URL が入っているので、そのままは使わない（このページには URL を載せない）。
+ * - screens:  載せる画面（canvas.json のファイル名 → 図に出す名前）。図に出す名前は、今のアプリの画面の
+ *             呼び方にそろえるため、canvas.json の title（デザイン案の画面の名前）とは別に書く。
  * - excluded: 載せない画面と、その理由。canvas.json の画面は、screens か excluded のどちらかに必ず入れる
  *             （どちらにもない画面があると、生成も --check もエラーにする）。
  * - diagrams: 図ごとの見出し・補足・つながり。flow は出発点の画面から始まる木で、
@@ -381,24 +357,33 @@ ${sections}
  */
 const SCREEN_FLOW = {
   screens: {
-    'Main.dc.html': 'ログイン',
+    'Login.dc.html': 'ログイン',
     'Home.dc.html': 'ホーム',
-    'ReserveMenu.dc.html': 'メニュー選択',
-    'ReserveDatetime.dc.html': '日時選択',
-    'ReserveConfirm.dc.html': '内容の確認',
-    'ReserveComplete.dc.html': '完了',
-    'Reservations.dc.html': '予約一覧',
-    'StaffReservations.dc.html': 'スタッフの予約一覧',
-    'StaffSettings.dc.html': '設定',
-    'StaffHours.dc.html': '営業時間',
-    'StaffClosedDays.dc.html': '休業日',
-    'StaffMenus.dc.html': 'メニュー一覧',
-    'StaffMenuEdit.dc.html': 'メニューの編集',
+    'BookMenu.dc.html': 'メニュー選択',
+    'BookDate.dc.html': '日時選択',
+    'BookConfirm.dc.html': '内容の確認',
+    'BookDone.dc.html': '完了',
+    'MyPage.dc.html': '予約一覧',
+    'AdminReservations.dc.html': 'スタッフの予約一覧',
+    'AdminSchedule.dc.html': '営業時間・休業日',
+    'AdminMenu.dc.html': 'メニュー一覧',
+    'AdminMenuEdit.dc.html': 'メニューの編集',
   },
   excluded: {
-    'Signup.dc.html': '開発環境だけの画面のため',
-    'HomeAll.dc.html': 'ホームを下までスクロールした全体のため（図には、最初に見える部分の Home.dc.html を載せる）',
-    'States.dc.html': '画面ではなく、状態・ダイアログ・通知の一覧のため',
+    'Main.dc.html': '起動中に一瞬だけ出る画面で、ボタンで移る先ではないため',
+    'Welcome.dc.html': '今のアプリにはない画面のため',
+    'SignUp.dc.html': '今のアプリにはない画面のため',
+    'PasswordReset.dc.html': '今のアプリにはない画面のため',
+    'ShopInfo.dc.html': '今のアプリにはない画面のため',
+    'Notifications.dc.html': '今のアプリにはない画面のため',
+    'ReservationDetail.dc.html': '今のアプリにはない画面のため',
+    'ProfileEdit.dc.html': '今のアプリにはない画面のため',
+    'Settings.dc.html': '今のアプリにはない画面のため',
+    'AdminDashboard.dc.html': '今のアプリにはない画面のため',
+    'AdminShopEdit.dc.html': '今のアプリにはない画面のため',
+    'AdminNotice.dc.html': '今のアプリにはない画面のため',
+    'ColorPatterns.dc.html': '画面ではなく、配色の候補の一覧のため',
+    'AppIcon.dc.html': '画面ではなく、アプリのアイコンとロゴの案のため',
   },
   diagrams: [
     {
@@ -412,24 +397,24 @@ const SCREEN_FLOW = {
         '予約一覧で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
       ],
       flow: {
-        screen: 'Main.dc.html',
+        screen: 'Login.dc.html',
         next: [{ action: { button: 'お客さんとして試す' }, to: {
           screen: 'Home.dc.html',
           next: [
             { action: { act: '右下の「予約する」を押す' }, to: {
-              screen: 'ReserveMenu.dc.html',
+              screen: 'BookMenu.dc.html',
               next: [{ action: { act: 'メニューを選ぶ' }, to: {
-                screen: 'ReserveDatetime.dc.html',
+                screen: 'BookDate.dc.html',
                 next: [{ action: { act: '空いている時間（○）を選ぶ' }, to: {
-                  screen: 'ReserveConfirm.dc.html',
+                  screen: 'BookConfirm.dc.html',
                   next: [{ action: { button: '予約を確定する' }, to: {
-                    screen: 'ReserveComplete.dc.html',
-                    next: [{ action: { button: '予約一覧を見る' }, to: { screen: 'Reservations.dc.html' } }],
+                    screen: 'BookDone.dc.html',
+                    next: [{ action: { button: '予約一覧を見る' }, to: { screen: 'MyPage.dc.html' } }],
                   } }],
                 } }],
               } }],
             } },
-            { action: { act: 'メニューのカードを押す' }, to: { screen: 'ReserveDatetime.dc.html' } },
+            { action: { act: 'メニューのカードを押す' }, to: { screen: 'BookDate.dc.html' } },
           ],
         } }],
       },
@@ -442,20 +427,16 @@ const SCREEN_FLOW = {
         'スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。',
       ],
       flow: {
-        screen: 'Main.dc.html',
+        screen: 'Login.dc.html',
         next: [{ action: { button: 'スタッフとして試す' }, to: {
-          screen: 'StaffReservations.dc.html',
-          next: [{ action: { tab: '設定' }, to: {
-            screen: 'StaffSettings.dc.html',
-            next: [
-              { action: { button: '営業時間' }, to: { screen: 'StaffHours.dc.html' } },
-              { action: { button: '休業日' }, to: { screen: 'StaffClosedDays.dc.html' } },
-              { action: { button: 'メニュー' }, to: {
-                screen: 'StaffMenus.dc.html',
-                next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'StaffMenuEdit.dc.html' } }],
-              } },
-            ],
-          } }],
+          screen: 'AdminReservations.dc.html',
+          next: [
+            { action: { act: '「設定」から「営業時間」か「休業日」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
+            { action: { act: '「設定」から「メニュー」を押す' }, to: {
+              screen: 'AdminMenu.dc.html',
+              next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
+            } },
+          ],
         } }],
       },
     },
@@ -473,6 +454,9 @@ const FLOW_SIZE = {
   caption: 28, // 画面の名前の行の高さ
   pad: 8, // 図のまわりの余白（キーボードで移動したときの枠が切れないようにする）
 };
+
+/** 画面遷移図で、縮小して見せる画面の範囲（px）。これより下は切れる。 */
+const FLOW_VIEWPORT = { width: 390, height: 844 };
 
 const arrowText = (action) =>
   action.button ? `「${action.button}」` : action.tab ? `下のタブ「${action.tab}」` : action.act;
@@ -576,14 +560,15 @@ function flowSteps(node) {
 
 function buildScreenFlow(screens) {
   const s = FLOW_SIZE;
-  const shotHeight = (file) => {
-    const screen = screens.get(file);
-    return Math.round((s.screen * screen.height) / screen.width);
-  };
-  // 縮小した画面の高さは、どの画面も同じ（390 × 844）前提で 1 つにそろえる
-  const heights = new Set(Object.keys(SCREEN_FLOW.screens).map(shotHeight));
-  if (heights.size !== 1) throw new Error('画面遷移図に載せる画面の縦横の比がそろっていません');
-  const [height] = heights;
+  // 縦に長い画面もあるので、どの画面も最初に見える部分（FLOW_VIEWPORT）だけを切り出して並べる。
+  // 幅がそろっていないと縮小の倍率が変わるので、幅は FLOW_VIEWPORT と同じであることを確かめる。
+  const widths = Object.keys(SCREEN_FLOW.screens).filter(
+    (file) => screens.get(file).width !== FLOW_VIEWPORT.width,
+  );
+  if (widths.length) {
+    throw new Error(`画面遷移図に載せる画面の幅が ${FLOW_VIEWPORT.width}px ではありません: ${widths.join(', ')}`);
+  }
+  const height = Math.round((s.screen * FLOW_VIEWPORT.height) / FLOW_VIEWPORT.width);
 
   const diagrams = SCREEN_FLOW.diagrams.map((d) => {
     const width = flowWidth(d.flow) + s.pad * 2;
@@ -752,7 +737,6 @@ function build() {
     .filter((f) => f.endsWith('.dc.html') && !canvas.order.includes(f));
   if (unused.length) throw new Error(`canvas.json の order にない画面があります: ${unused.join(', ')}`);
   files.set('index.html', buildIndex(canvas, screens));
-  checkSameContent();
   validateScreenFlow(canvas);
   return { files, flow: buildScreenFlow(screens) };
 }
