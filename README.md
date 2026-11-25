@@ -478,7 +478,8 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
 
 - `docs/design/` は、Claude の Artifact の Design 形式の元データです。
   - `canvas.json`: 画面の並び順・グループ・メモ
-  - `*.dc.html`: 1 ファイル 1 画面
+  - `*.dc.html`: 1 ファイル 1 画面（25 枚。起動・アカウント、ホーム・お店・マイページ、予約の流れ、管理者の画面、配色の候補とアプリのアイコンの案）
+  - 各画面の「カラーパターン」の調整項目（4 つの配色）は Artifact のまま残しています。アプリは「森グリーン」だけを使い、生成するプレビューも既定の森グリーンで描きます。
 - `*.dc.html` は Design 専用の書き方（`{{ }}`・`<sc-for>`・`<sc-if>`）を含むため、そのままではブラウザで正しく表示できません。
   次のスクリプトで、誰でも見られる静的な HTML を `web/client/design/` に、画面遷移図を `web/client/screen-flow.html` に生成します（Node.js 18 以上、依存パッケージなし）。
 
@@ -488,13 +489,14 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
   ```
 
   一覧ページと画面遷移図のレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。`web/client/design/` と `web/client/screen-flow.html` は直接編集しないでください。
+  画面遷移図では、縦に長い画面も最初に見える 390×844 の部分だけを縮小して並べます。
 - 画面遷移図に載せる画面・つながり・矢印の言葉は、`tool/design_preview/build.mjs` の `SCREEN_FLOW` に書きます（`canvas.json` は Artifact から書き戻すと上書きされるため、そこには書きません）。
   デザイン案に画面を足したり名前を変えたりしたときは、`SCREEN_FLOW` の載せる画面か載せない画面のどちらかに入れます。どちらにもない画面があると、生成と `--check` が失敗します。
 - 仕様の説明資料の画面の例は、`web/client/design/screens/` の画面をそのまま埋め込んでいます。デザインを直して生成し直すと、説明資料の画面も変わります。
 
 #### デザインを更新する手順
 
-1. `docs/design/` の元データを Design の Artifact に読み込みます。
+1. `docs/design/` の元データを Design の Artifact に読み込みます（今の元データは、利用者の Artifact「ななかまど整体 予約アプリ」から取り込んだものです）。
    Artifact が手元にない場合は、Claude に「`docs/design/` から Design の Artifact を作って」と頼むと、同じ内容の Artifact を作り直せます。
 2. Artifact で画面を直します。
 3. 直した `canvas.json` と `*.dc.html` を `docs/design/` に書き戻します。

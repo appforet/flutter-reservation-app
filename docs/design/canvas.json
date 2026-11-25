@@ -1,209 +1,277 @@
 {
-  "v": 3,
-  "attachments": {},
-  "boards": {
-    "Home.dc.html": {
-      "h": 844,
-      "title": "ホーム /home",
-      "w": 390,
-      "x": 940,
-      "y": 300
-    },
-    "HomeAll.dc.html": {
-      "h": 1720,
-      "title": "ホーム（下までスクロールした全体） /home",
-      "w": 390,
-      "x": 3760,
-      "y": 300
-    },
-    "Main.dc.html": {
-      "h": 844,
-      "title": "ログイン /login",
-      "w": 390,
-      "x": 0,
-      "y": 300
-    },
-    "Reservations.dc.html": {
-      "h": 844,
-      "title": "予約一覧 /reservations",
-      "w": 390,
-      "x": 3290,
-      "y": 300
-    },
-    "ReserveComplete.dc.html": {
-      "h": 844,
-      "title": "4 完了 /reserve/complete",
-      "w": 390,
-      "x": 2820,
-      "y": 300
-    },
-    "ReserveConfirm.dc.html": {
-      "h": 844,
-      "title": "3 内容の確認 /reserve/confirm",
-      "w": 390,
-      "x": 2350,
-      "y": 300
-    },
-    "ReserveDatetime.dc.html": {
-      "h": 844,
-      "title": "2 日時選択 /reserve/datetime",
-      "w": 390,
-      "x": 1880,
-      "y": 300
-    },
-    "ReserveMenu.dc.html": {
-      "h": 844,
-      "title": "1 メニュー選択 /reserve",
-      "w": 390,
-      "x": 1410,
-      "y": 300
-    },
-    "Signup.dc.html": {
-      "h": 844,
-      "title": "新規登録 /signup（開発環境のみ）",
-      "w": 390,
-      "x": 470,
-      "y": 300
-    },
-    "StaffClosedDays.dc.html": {
-      "h": 844,
-      "title": "休業日 /staff/settings/closed-days",
-      "w": 390,
-      "x": 1410,
-      "y": 1544
-    },
-    "StaffHours.dc.html": {
-      "h": 844,
-      "title": "営業時間 /staff/settings/hours",
-      "w": 390,
-      "x": 940,
-      "y": 1544
-    },
-    "StaffMenuEdit.dc.html": {
-      "h": 844,
-      "title": "メニューの編集 /staff/settings/menus/:menuId",
-      "w": 390,
-      "x": 2350,
-      "y": 1544
-    },
-    "StaffMenus.dc.html": {
-      "h": 844,
-      "title": "メニュー一覧 /staff/settings/menus",
-      "w": 390,
-      "x": 1880,
-      "y": 1544
-    },
-    "StaffReservations.dc.html": {
-      "h": 844,
-      "title": "スタッフの予約一覧 /staff/reservations",
-      "w": 390,
-      "x": 0,
-      "y": 1544
-    },
-    "StaffSettings.dc.html": {
-      "h": 844,
-      "title": "設定 /staff/settings",
-      "w": 390,
-      "x": 470,
-      "y": 1544
-    },
-    "States.dc.html": {
-      "h": 1000,
-      "title": "状態・ダイアログ・通知",
-      "w": 1440,
-      "x": 0,
-      "y": 2788
-    }
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-20T09:00:00Z"
+ },
+ "title": "ななかまど整体 予約アプリ",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "スプラッシュ",
+   "is_interactive": true
   },
-  "createdOnFiles": {
-    "at": "2026-11-12T12:00:00Z",
-    "v": 1
+  "Welcome.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "ようこそ",
+   "is_interactive": true
   },
-  "designSystems": [],
-  "launch": {
-    "view": "canvas"
+  "Login.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "ログイン",
+   "is_interactive": true
   },
-  "noteOrder": [
-    "rowCustomer",
-    "rowStaff",
-    "rowStates",
-    "noteLogin",
-    "noteTheme",
-    "noteHome",
-    "noteStaff"
-  ],
-  "notes": {
-    "noteLogin": {
-      "fill": "orange",
-      "text": "ログイン画面は公開デモ用のビルドの表示。\n開発環境（エミュレータ接続時）は、案内文の代わりに「新規登録」へのリンクを出す（要件 12）。",
-      "w": 360,
-      "x": -440,
-      "y": 300
-    },
-    "noteStaff": {
-      "fill": "orange",
-      "text": "スタッフの画面は、デモ用スタッフアカウントでログインしている状態。上部の案内（要件 11）は常に表示する。",
-      "w": 360,
-      "x": -440,
-      "y": 1544
-    },
-    "noteTheme": {
-      "fill": "blue",
-      "text": "見た目の方針\n・Material 3 の標準の部品\n・水色ベースのパステルに、ミント・イエロー・ピンクを少し足して、子どもも大人も安心できる明るさにする\n　水色 #2A75AA / #D3ECFB: 主な操作（基調色）\n　ミント #CFF0DF: 予約済み・完了・選択中\n　イエロー #FFF1C2: スタッフ向けの案内\n　ピンク #FFDDE6: スタッフの予約一覧の「今日」の差し色\n・スマホ幅基準。Web の広い画面では中央寄せ・最大 480px\n・下部タブは予約の流れ・設定の各画面でも表示したまま\n・下部タブは、画面の下に浮いた角の丸いガラス風のタブバー（#33 要件 45〜49）。後ろの画面が透け、選んでいるタブにレンズのような印を付ける。デザイン案は Web と同じ軽い表現（すりガラスのぼかし・半透明・縁の光）で描いている\n・画面の中身は、タブバーの高さぶんの余白をとって、最後の行まで見られるようにする",
-      "w": 360,
-      "x": -440,
-      "y": 640
-    },
-    "rowCustomer": {
-      "kind": "title1",
-      "maxW": 4150,
-      "text": "お客さんの画面",
-      "w": 240,
-      "x": 0,
-      "y": 40
-    },
-    "rowStaff": {
-      "kind": "title1",
-      "maxW": 2740,
-      "text": "スタッフの画面",
-      "w": 240,
-      "x": 0,
-      "y": 1284
-    },
-    "rowStates": {
-      "kind": "title1",
-      "maxW": 1440,
-      "text": "状態・ダイアログ・通知",
-      "w": 240,
-      "x": 0,
-      "y": 2528
-    },
-    "noteHome": {
-      "fill": "blue",
-      "text": "ホームとメニューの画像（#33）\n・ホームは「ホーム /home」が最初に見える部分、「ホーム（下までスクロールした全体）」が下までの全体。中身は同じで、高さだけが違う（片方を直したら、もう片方も直す）\n・並び: 見出しの写真・店舗名・ひとことの紹介 → 紹介文 → メニュー → 営業時間（曜日の表と休業日の行）→ アクセス。右下に浮いた「予約する」ボタン（ホームだけ）\n・紹介文・住所・道のり・電話番号は架空の値。電話番号は実在しない番号\n・見出しの写真とメニューの画像は、仮の絵で描いている。本物の画像は、アプリに同梱する画像（#34）に置き換わる\n・メニューの画像は 5 種類（全身・肩と首・腰・足・ストレッチ）と既定の 1 枚。予約一覧には出さない",
-      "w": 360,
-      "x": -440,
-      "y": 1060
-    }
+  "SignUp.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1080,
+   "title": "アカウント登録",
+   "is_interactive": true
   },
-  "order": [
-    "Main.dc.html",
-    "Signup.dc.html",
-    "Home.dc.html",
-    "ReserveMenu.dc.html",
-    "ReserveDatetime.dc.html",
-    "ReserveConfirm.dc.html",
-    "ReserveComplete.dc.html",
-    "Reservations.dc.html",
-    "HomeAll.dc.html",
-    "StaffReservations.dc.html",
-    "StaffSettings.dc.html",
-    "StaffHours.dc.html",
-    "StaffClosedDays.dc.html",
-    "StaffMenus.dc.html",
-    "StaffMenuEdit.dc.html",
-    "States.dc.html"
-  ],
-  "pages": [],
-  "title": "予約アプリ 画面構成案"
+  "PasswordReset.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "パスワード再設定",
+   "is_interactive": true
+  },
+  "Home.dc.html": {
+   "x": 0,
+   "y": 1460,
+   "w": 390,
+   "h": 1320,
+   "title": "ホーム",
+   "is_interactive": true
+  },
+  "ShopInfo.dc.html": {
+   "x": 470,
+   "y": 1460,
+   "w": 390,
+   "h": 1560,
+   "title": "お店情報",
+   "is_interactive": true
+  },
+  "Notifications.dc.html": {
+   "x": 940,
+   "y": 1460,
+   "w": 390,
+   "h": 900,
+   "title": "お知らせ",
+   "is_interactive": true
+  },
+  "MyPage.dc.html": {
+   "x": 1410,
+   "y": 1460,
+   "w": 390,
+   "h": 1180,
+   "title": "マイページ",
+   "is_interactive": true
+  },
+  "ReservationDetail.dc.html": {
+   "x": 1880,
+   "y": 1460,
+   "w": 390,
+   "h": 1040,
+   "title": "予約詳細",
+   "is_interactive": true
+  },
+  "ProfileEdit.dc.html": {
+   "x": 2350,
+   "y": 1460,
+   "w": 390,
+   "h": 980,
+   "title": "プロフィール編集",
+   "is_interactive": true
+  },
+  "Settings.dc.html": {
+   "x": 2820,
+   "y": 1460,
+   "w": 390,
+   "h": 1300,
+   "title": "設定",
+   "is_interactive": true
+  },
+  "BookMenu.dc.html": {
+   "x": 0,
+   "y": 3400,
+   "w": 390,
+   "h": 1120,
+   "title": "予約① メニュー選択",
+   "is_interactive": true
+  },
+  "BookDate.dc.html": {
+   "x": 470,
+   "y": 3400,
+   "w": 390,
+   "h": 1460,
+   "title": "予約② 日時選択",
+   "is_interactive": true
+  },
+  "BookConfirm.dc.html": {
+   "x": 940,
+   "y": 3400,
+   "w": 390,
+   "h": 1180,
+   "title": "予約③ 確認",
+   "is_interactive": true
+  },
+  "BookDone.dc.html": {
+   "x": 1410,
+   "y": 3400,
+   "w": 390,
+   "h": 844,
+   "title": "予約完了",
+   "is_interactive": true
+  },
+  "AdminDashboard.dc.html": {
+   "x": 0,
+   "y": 5240,
+   "w": 390,
+   "h": 1240,
+   "title": "管理者：ホーム",
+   "is_interactive": true
+  },
+  "AdminReservations.dc.html": {
+   "x": 470,
+   "y": 5240,
+   "w": 390,
+   "h": 1120,
+   "title": "管理者：予約一覧",
+   "is_interactive": true
+  },
+  "AdminMenu.dc.html": {
+   "x": 940,
+   "y": 5240,
+   "w": 390,
+   "h": 1000,
+   "title": "管理者：メニュー管理",
+   "is_interactive": true
+  },
+  "AdminMenuEdit.dc.html": {
+   "x": 1410,
+   "y": 5240,
+   "w": 390,
+   "h": 1240,
+   "title": "管理者：メニュー登録",
+   "is_interactive": true
+  },
+  "AdminSchedule.dc.html": {
+   "x": 1880,
+   "y": 5240,
+   "w": 390,
+   "h": 1500,
+   "title": "管理者：営業時間・予約枠",
+   "is_interactive": true
+  },
+  "AdminShopEdit.dc.html": {
+   "x": 2350,
+   "y": 5240,
+   "w": 390,
+   "h": 1840,
+   "title": "管理者：お店情報の編集",
+   "is_interactive": true
+  },
+  "AdminNotice.dc.html": {
+   "x": 2820,
+   "y": 5240,
+   "w": 390,
+   "h": 1180,
+   "title": "管理者：お知らせ配信",
+   "is_interactive": true
+  },
+  "ColorPatterns.dc.html": {
+   "x": 0,
+   "y": 7460,
+   "w": 1856,
+   "h": 1500,
+   "title": "カラーパターン"
+  },
+  "AppIcon.dc.html": {
+   "x": 1936,
+   "y": 7460,
+   "w": 1320,
+   "h": 1040,
+   "title": "アプリアイコン・ロゴ"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Welcome.dc.html",
+  "Login.dc.html",
+  "SignUp.dc.html",
+  "PasswordReset.dc.html",
+  "Home.dc.html",
+  "ShopInfo.dc.html",
+  "Notifications.dc.html",
+  "MyPage.dc.html",
+  "ReservationDetail.dc.html",
+  "ProfileEdit.dc.html",
+  "Settings.dc.html",
+  "BookMenu.dc.html",
+  "BookDate.dc.html",
+  "BookConfirm.dc.html",
+  "BookDone.dc.html",
+  "AdminDashboard.dc.html",
+  "AdminReservations.dc.html",
+  "AdminMenu.dc.html",
+  "AdminMenuEdit.dc.html",
+  "AdminSchedule.dc.html",
+  "AdminShopEdit.dc.html",
+  "AdminNotice.dc.html",
+  "ColorPatterns.dc.html",
+  "AppIcon.dc.html"
+ ],
+ "notes": {
+  "rowA": {
+   "x": 0,
+   "y": -260,
+   "text": "起動・アカウント",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "rowB": {
+   "x": 0,
+   "y": 1200,
+   "text": "ホーム・お店・マイページ",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "rowC": {
+   "x": 0,
+   "y": 3140,
+   "text": "予約フロー",
+   "kind": "title1",
+   "maxW": 1800
+  },
+  "rowD": {
+   "x": 0,
+   "y": 4980,
+   "text": "管理者画面",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "rowE": {
+   "x": 0,
+   "y": 7200,
+   "text": "カラーパターン・アイコン",
+   "kind": "title1",
+   "maxW": 3256
+  }
+ },
+ "designSystems": []
 }

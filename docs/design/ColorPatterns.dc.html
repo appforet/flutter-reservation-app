@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>カラーパターン</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1856px;height:1500px;box-sizing:border-box;padding:64px;background:#FBFBF9;color:#1F2A24;font-family:'Noto Sans JP','Hiragino Sans',sans-serif;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:10px">
+<h1 style="margin:0;font-size:40px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif">カラーパターン</h1>
+<p style="margin:0;font-size:16px;color:#56635B;line-height:1.7">ななかまど整体アプリの配色案 4種。各画面の「Tweaks」→ カラーパターンで切り替えられます。</p>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:56px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="4">
+<div style="display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;flex-direction:column;gap:6px;min-height:84px">
+<span style="display:flex;align-items:center;gap:10px"><span style="{{t.dot}}"></span><span style="font-size:24px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif">{{t.name}}</span></span>
+<span style="font-size:14px;color:#56635B;line-height:1.7">{{t.desc}}</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:8px">
+<sc-for list="{{t.sws}}" as="s" hint-placeholder-count="6">
+<div style="{{s.s}}"><span style="font-size:11px;font-weight:700">{{s.label}}</span><span style="font-size:11px;font-family:ui-monospace,Menlo,monospace">{{s.hex}}</span></div>
+</sc-for>
+</div>
+<div style="width:390px;height:844px;border-radius:36px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.12);border:1px solid rgba(0,0,0,0.08)">
+<dc-import name="Home" theme="{{t.name}}" hint-size="390px,1320px"></dc-import>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1856, "height": 1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {"森グリーン": {"bg": "#F5F7F2", "surface": "#FFFFFF", "ink": "#1F2A24", "sub": "#56635B", "primary": "#3D7A5A", "pd": "#2C5C43", "soft": "#E4EFE7", "line": "#DCE3DD", "accent": "#B4472E", "accentSoft": "#F6E4DE", "berry": "#EE8E72", "onp": "#FFFFFF", "desc": "森林浴のような落ち着き。自然・回復をイメージした基本パターン"}, "清潔ブルー": {"bg": "#F4F8FB", "surface": "#FFFFFF", "ink": "#1B2733", "sub": "#536170", "primary": "#2E6A9A", "pd": "#214E73", "soft": "#E3EEF7", "line": "#D9E3EC", "accent": "#9A4A16", "accentSoft": "#F8E9DD", "berry": "#F2A766", "onp": "#FFFFFF", "desc": "清潔感と信頼感。医療・治療院らしい誠実な印象"}, "ななかまど": {"bg": "#FBF6F2", "surface": "#FFFFFF", "ink": "#2B1F1C", "sub": "#685853", "primary": "#A3412C", "pd": "#7E2F1F", "soft": "#F5E3DC", "line": "#EADCD5", "accent": "#3F6E52", "accentSoft": "#E2EEE6", "berry": "#F6C9B9", "onp": "#FFFFFF", "desc": "店名の由来、ななかまどの赤い実。あたたかく親しみやすい"}, "ナチュラル": {"bg": "#F8F5EE", "surface": "#FFFFFF", "ink": "#26302E", "sub": "#5C6662", "primary": "#2C7570", "pd": "#1F5753", "soft": "#DFEFEC", "line": "#E5DFD3", "accent": "#8E5F1C", "accentSoft": "#F4EAD8", "berry": "#E9B566", "onp": "#FFFFFF", "desc": "木と生成りのやさしさ。リラクゼーション寄りの柔らかい印象"}};
+    const c = T[this.props.theme] || T['森グリーン'];
+    const st = this.state || {};
+    const v = { c: c };
+
+    const light = (h) => { const n = parseInt(h.slice(1), 16); const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150; };
+    const sw = (k, label, hex) => ({ label: label, hex: hex, s: 'height:76px;border-radius:12px;padding:10px 12px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;border:1px solid rgba(0,0,0,0.06);background:' + hex + ';color:' + (light(hex) ? '#1F2A24' : '#FFFFFF') });
+    v.themes = Object.keys(T).map((k) => {
+      const t = T[k];
+      return { name: k, desc: t.desc, dot: 'width:14px;height:14px;border-radius:7px;background:' + t.primary,
+        sws: [sw(k, 'メイン', t.primary), sw(k, 'メイン濃', t.pd), sw(k, 'アクセント', t.accent), sw(k, 'うす色', t.soft), sw(k, 'アクセントうす', t.accentSoft), sw(k, '背景', t.bg)] };
+    });
+
+    return v;
+  }
+}
+</script>
+</body>
+</html>

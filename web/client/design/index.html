@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>予約アプリ 画面構成案</title>
+<title>ななかまど整体 予約アプリ</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
 <style>
   :root { --bg: #F4F7FA; --surface: #FFFFFF; --text: #191C1F; --muted: #5A6168; --line: #D5DCE2; --accent: #2A75AA; }
@@ -33,126 +33,157 @@
 </head>
 <body>
 <header>
-  <h1>予約アプリ 画面構成案</h1>
+  <h1>ななかまど整体 予約アプリ</h1>
   <p>画面のデザイン案です。数値や名前はすべて説明用のサンプルで、実際の動きはアプリで確かめます。</p>
 </header>
 <main>
   <section>
-    <h2>お客さんの画面</h2>
-    <div class="notes">
-      <aside class="note note-orange">ログイン画面は公開デモ用のビルドの表示。
-開発環境（エミュレータ接続時）は、案内文の代わりに「新規登録」へのリンクを出す（要件 12）。</aside>
-      <aside class="note note-blue">見た目の方針
-・Material 3 の標準の部品
-・水色ベースのパステルに、ミント・イエロー・ピンクを少し足して、子どもも大人も安心できる明るさにする
-　水色 #2A75AA / #D3ECFB: 主な操作（基調色）
-　ミント #CFF0DF: 予約済み・完了・選択中
-　イエロー #FFF1C2: スタッフ向けの案内
-　ピンク #FFDDE6: スタッフの予約一覧の「今日」の差し色
-・スマホ幅基準。Web の広い画面では中央寄せ・最大 480px
-・下部タブは予約の流れ・設定の各画面でも表示したまま
-・下部タブは、画面の下に浮いた角の丸いガラス風のタブバー（#33 要件 45〜49）。後ろの画面が透け、選んでいるタブにレンズのような印を付ける。デザイン案は Web と同じ軽い表現（すりガラスのぼかし・半透明・縁の光）で描いている
-・画面の中身は、タブバーの高さぶんの余白をとって、最後の行まで見られるようにする</aside>
-      <aside class="note note-blue">ホームとメニューの画像（#33）
-・ホームは「ホーム /home」が最初に見える部分、「ホーム（下までスクロールした全体）」が下までの全体。中身は同じで、高さだけが違う（片方を直したら、もう片方も直す）
-・並び: 見出しの写真・店舗名・ひとことの紹介 → 紹介文 → メニュー → 営業時間（曜日の表と休業日の行）→ アクセス。右下に浮いた「予約する」ボタン（ホームだけ）
-・紹介文・住所・道のり・電話番号は架空の値。電話番号は実在しない番号
-・見出しの写真とメニューの画像は、仮の絵で描いている。本物の画像は、アプリに同梱する画像（#34）に置き換わる
-・メニューの画像は 5 種類（全身・肩と首・腰・足・ストレッチ）と既定の 1 枚。予約一覧には出さない</aside>
-    </div>
+    <h2>起動・アカウント</h2>
     <div class="grid">
       <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>ログイン /login</figcaption>
-        <div class="frame"><iframe src="screens/Main.html" title="ログイン /login" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <figcaption>スプラッシュ</figcaption>
+        <div class="frame"><iframe src="screens/Main.html" title="スプラッシュ" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
         <a class="open" href="screens/Main.html">この画面だけ開く</a>
       </figure>
       <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>新規登録 /signup（開発環境のみ）</figcaption>
-        <div class="frame"><iframe src="screens/Signup.html" title="新規登録 /signup（開発環境のみ）" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/Signup.html">この画面だけ開く</a>
+        <figcaption>ようこそ</figcaption>
+        <div class="frame"><iframe src="screens/Welcome.html" title="ようこそ" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/Welcome.html">この画面だけ開く</a>
       </figure>
       <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>ホーム /home</figcaption>
-        <div class="frame"><iframe src="screens/Home.html" title="ホーム /home" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <figcaption>ログイン</figcaption>
+        <div class="frame"><iframe src="screens/Login.html" title="ログイン" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/Login.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1080">
+        <figcaption>アカウント登録</figcaption>
+        <div class="frame"><iframe src="screens/SignUp.html" title="アカウント登録" width="390" height="1080" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/SignUp.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>パスワード再設定</figcaption>
+        <div class="frame"><iframe src="screens/PasswordReset.html" title="パスワード再設定" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/PasswordReset.html">この画面だけ開く</a>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>ホーム・お店・マイページ</h2>
+    <div class="grid">
+      <figure class="card" style="--w: 390; --h: 1320">
+        <figcaption>ホーム</figcaption>
+        <div class="frame"><iframe src="screens/Home.html" title="ホーム" width="390" height="1320" loading="lazy" tabindex="-1"></iframe></div>
         <a class="open" href="screens/Home.html">この画面だけ開く</a>
       </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>1 メニュー選択 /reserve</figcaption>
-        <div class="frame"><iframe src="screens/ReserveMenu.html" title="1 メニュー選択 /reserve" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/ReserveMenu.html">この画面だけ開く</a>
+      <figure class="card" style="--w: 390; --h: 1560">
+        <figcaption>お店情報</figcaption>
+        <div class="frame"><iframe src="screens/ShopInfo.html" title="お店情報" width="390" height="1560" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/ShopInfo.html">この画面だけ開く</a>
       </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>2 日時選択 /reserve/datetime</figcaption>
-        <div class="frame"><iframe src="screens/ReserveDatetime.html" title="2 日時選択 /reserve/datetime" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/ReserveDatetime.html">この画面だけ開く</a>
+      <figure class="card" style="--w: 390; --h: 900">
+        <figcaption>お知らせ</figcaption>
+        <div class="frame"><iframe src="screens/Notifications.html" title="お知らせ" width="390" height="900" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/Notifications.html">この画面だけ開く</a>
       </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>3 内容の確認 /reserve/confirm</figcaption>
-        <div class="frame"><iframe src="screens/ReserveConfirm.html" title="3 内容の確認 /reserve/confirm" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/ReserveConfirm.html">この画面だけ開く</a>
+      <figure class="card" style="--w: 390; --h: 1180">
+        <figcaption>マイページ</figcaption>
+        <div class="frame"><iframe src="screens/MyPage.html" title="マイページ" width="390" height="1180" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/MyPage.html">この画面だけ開く</a>
       </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>4 完了 /reserve/complete</figcaption>
-        <div class="frame"><iframe src="screens/ReserveComplete.html" title="4 完了 /reserve/complete" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/ReserveComplete.html">この画面だけ開く</a>
+      <figure class="card" style="--w: 390; --h: 1040">
+        <figcaption>予約詳細</figcaption>
+        <div class="frame"><iframe src="screens/ReservationDetail.html" title="予約詳細" width="390" height="1040" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/ReservationDetail.html">この画面だけ開く</a>
       </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>予約一覧 /reservations</figcaption>
-        <div class="frame"><iframe src="screens/Reservations.html" title="予約一覧 /reservations" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/Reservations.html">この画面だけ開く</a>
+      <figure class="card" style="--w: 390; --h: 980">
+        <figcaption>プロフィール編集</figcaption>
+        <div class="frame"><iframe src="screens/ProfileEdit.html" title="プロフィール編集" width="390" height="980" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/ProfileEdit.html">この画面だけ開く</a>
       </figure>
-      <figure class="card" style="--w: 390; --h: 1720">
-        <figcaption>ホーム（下までスクロールした全体） /home</figcaption>
-        <div class="frame"><iframe src="screens/HomeAll.html" title="ホーム（下までスクロールした全体） /home" width="390" height="1720" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/HomeAll.html">この画面だけ開く</a>
-      </figure>
-    </div>
-  </section>
-  <section>
-    <h2>スタッフの画面</h2>
-    <div class="notes">
-      <aside class="note note-orange">スタッフの画面は、デモ用スタッフアカウントでログインしている状態。上部の案内（要件 11）は常に表示する。</aside>
-    </div>
-    <div class="grid">
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>スタッフの予約一覧 /staff/reservations</figcaption>
-        <div class="frame"><iframe src="screens/StaffReservations.html" title="スタッフの予約一覧 /staff/reservations" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/StaffReservations.html">この画面だけ開く</a>
-      </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>設定 /staff/settings</figcaption>
-        <div class="frame"><iframe src="screens/StaffSettings.html" title="設定 /staff/settings" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/StaffSettings.html">この画面だけ開く</a>
-      </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>営業時間 /staff/settings/hours</figcaption>
-        <div class="frame"><iframe src="screens/StaffHours.html" title="営業時間 /staff/settings/hours" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/StaffHours.html">この画面だけ開く</a>
-      </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>休業日 /staff/settings/closed-days</figcaption>
-        <div class="frame"><iframe src="screens/StaffClosedDays.html" title="休業日 /staff/settings/closed-days" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/StaffClosedDays.html">この画面だけ開く</a>
-      </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>メニュー一覧 /staff/settings/menus</figcaption>
-        <div class="frame"><iframe src="screens/StaffMenus.html" title="メニュー一覧 /staff/settings/menus" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/StaffMenus.html">この画面だけ開く</a>
-      </figure>
-      <figure class="card" style="--w: 390; --h: 844">
-        <figcaption>メニューの編集 /staff/settings/menus/:menuId</figcaption>
-        <div class="frame"><iframe src="screens/StaffMenuEdit.html" title="メニューの編集 /staff/settings/menus/:menuId" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/StaffMenuEdit.html">この画面だけ開く</a>
+      <figure class="card" style="--w: 390; --h: 1300">
+        <figcaption>設定</figcaption>
+        <div class="frame"><iframe src="screens/Settings.html" title="設定" width="390" height="1300" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/Settings.html">この画面だけ開く</a>
       </figure>
     </div>
   </section>
   <section>
-    <h2>状態・ダイアログ・通知</h2>
+    <h2>予約フロー</h2>
     <div class="grid">
-      <figure class="card" style="--w: 1440; --h: 1000">
-        <figcaption>状態・ダイアログ・通知</figcaption>
-        <div class="frame"><iframe src="screens/States.html" title="状態・ダイアログ・通知" width="1440" height="1000" loading="lazy" tabindex="-1"></iframe></div>
-        <a class="open" href="screens/States.html">この画面だけ開く</a>
+      <figure class="card" style="--w: 390; --h: 1120">
+        <figcaption>予約① メニュー選択</figcaption>
+        <div class="frame"><iframe src="screens/BookMenu.html" title="予約① メニュー選択" width="390" height="1120" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/BookMenu.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1460">
+        <figcaption>予約② 日時選択</figcaption>
+        <div class="frame"><iframe src="screens/BookDate.html" title="予約② 日時選択" width="390" height="1460" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/BookDate.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1180">
+        <figcaption>予約③ 確認</figcaption>
+        <div class="frame"><iframe src="screens/BookConfirm.html" title="予約③ 確認" width="390" height="1180" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/BookConfirm.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 844">
+        <figcaption>予約完了</figcaption>
+        <div class="frame"><iframe src="screens/BookDone.html" title="予約完了" width="390" height="844" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/BookDone.html">この画面だけ開く</a>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>管理者画面</h2>
+    <div class="grid">
+      <figure class="card" style="--w: 390; --h: 1240">
+        <figcaption>管理者：ホーム</figcaption>
+        <div class="frame"><iframe src="screens/AdminDashboard.html" title="管理者：ホーム" width="390" height="1240" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/AdminDashboard.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1120">
+        <figcaption>管理者：予約一覧</figcaption>
+        <div class="frame"><iframe src="screens/AdminReservations.html" title="管理者：予約一覧" width="390" height="1120" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/AdminReservations.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1000">
+        <figcaption>管理者：メニュー管理</figcaption>
+        <div class="frame"><iframe src="screens/AdminMenu.html" title="管理者：メニュー管理" width="390" height="1000" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/AdminMenu.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1240">
+        <figcaption>管理者：メニュー登録</figcaption>
+        <div class="frame"><iframe src="screens/AdminMenuEdit.html" title="管理者：メニュー登録" width="390" height="1240" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/AdminMenuEdit.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1500">
+        <figcaption>管理者：営業時間・予約枠</figcaption>
+        <div class="frame"><iframe src="screens/AdminSchedule.html" title="管理者：営業時間・予約枠" width="390" height="1500" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/AdminSchedule.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1840">
+        <figcaption>管理者：お店情報の編集</figcaption>
+        <div class="frame"><iframe src="screens/AdminShopEdit.html" title="管理者：お店情報の編集" width="390" height="1840" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/AdminShopEdit.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 390; --h: 1180">
+        <figcaption>管理者：お知らせ配信</figcaption>
+        <div class="frame"><iframe src="screens/AdminNotice.html" title="管理者：お知らせ配信" width="390" height="1180" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/AdminNotice.html">この画面だけ開く</a>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>カラーパターン・アイコン</h2>
+    <div class="grid">
+      <figure class="card" style="--w: 1856; --h: 1500">
+        <figcaption>カラーパターン</figcaption>
+        <div class="frame"><iframe src="screens/ColorPatterns.html" title="カラーパターン" width="1856" height="1500" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/ColorPatterns.html">この画面だけ開く</a>
+      </figure>
+      <figure class="card" style="--w: 1320; --h: 1040">
+        <figcaption>アプリアイコン・ロゴ</figcaption>
+        <div class="frame"><iframe src="screens/AppIcon.html" title="アプリアイコン・ロゴ" width="1320" height="1040" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="open" href="screens/AppIcon.html">この画面だけ開く</a>
       </figure>
     </div>
   </section>

@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ から作成。直接編集しないこと。 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>管理者：メニュー登録</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</head>
+<body>
+<div style="width:390px;height:1240px;display:flex;flex-direction:column;background:#F5F7F2;color:#1F2A24;font-family:'Noto Sans JP','Hiragino Sans',sans-serif;overflow:hidden;position:relative">
+
+<div style="display:flex;align-items:center;justify-content:space-between;padding:52px 8px 8px;background:#F5F7F2;flex-shrink:0">
+<a href="AdminMenu.html" aria-label="戻る" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:#1F2A24;text-decoration:none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M15 18l-6-6 6-6"/></svg></a>
+<h1 style="margin:0;font-size:17px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;color:#1F2A24"><span style="display:flex;align-items:center;gap:8px">メニュー登録<span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:#1F2A24;color:#FFFFFF;font-family:'Noto Sans JP',sans-serif">管理者</span></span></h1>
+<div style="width:44px;height:44px"></div>
+</div>
+<div style="flex:1;overflow-y:auto;padding:8px 16px 32px;display:flex;flex-direction:column;gap:20px;min-height:0">
+<button type="button" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:180px;border-radius:16px;border:2px dashed #DCE3DD;background:#FFFFFF;color:#2C5C43;cursor:pointer;font-family:inherit">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span style="font-size:14px;font-weight:700">メニュー画像を追加</span><span style="font-size:12px;color:#56635B">推奨サイズ 1200×800px</span>
+</button>
+<form style="display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;align-items:center;gap:8px"><label for="me-name" style="font-size:14px;font-weight:700;color:#1F2A24">メニュー名</label><span style="font-size:11px;font-weight:700;color:#B4472E;background:#F6E4DE;padding:2px 6px;border-radius:6px">必須</span></div>
+<div style="position:relative">
+<input id="me-name" type="text" value="全身整体コース" placeholder="" style="height:52px;width:100%;box-sizing:border-box;padding:0 14px;border:1px solid #DCE3DD;border-radius:12px;background:#FFFFFF;color:#1F2A24;font-size:16px;font-family:inherit">
+
+</div>
+
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<label for="me-desc" style="font-size:14px;font-weight:700;color:#1F2A24">説明文</label>
+<textarea id="me-desc" placeholder="メニューの内容やおすすめの方" style="height:100px;width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #DCE3DD;border-radius:12px;background:#FFFFFF;color:#1F2A24;font-size:15px;font-family:inherit;line-height:1.6;resize:none">肩・背中・腰・骨盤まで、全身のバランスをととのえます</textarea>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<span style="font-size:14px;font-weight:700">所要時間</span>
+<div style="display:flex;gap:4px;padding:4px;border-radius:12px;background:#FFFFFF;border:1px solid #DCE3DD"><button type="button" aria-pressed="false" style="flex:1;min-height:44px;border-radius:10px;border:0;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:#1F2A24">30分</button><button type="button" aria-pressed="false" style="flex:1;min-height:44px;border-radius:10px;border:0;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:#1F2A24">45分</button><button type="button" aria-pressed="true" style="flex:1;min-height:44px;border-radius:10px;border:0;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;background:#3D7A5A;color:#FFFFFF">60分</button><button type="button" aria-pressed="false" style="flex:1;min-height:44px;border-radius:10px;border:0;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:#1F2A24">90分</button><button type="button" aria-pressed="false" style="flex:1;min-height:44px;border-radius:10px;border:0;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:#1F2A24">120分</button></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;align-items:center;gap:8px"><label for="me-price" style="font-size:14px;font-weight:700;color:#1F2A24">料金（税込）</label><span style="font-size:11px;font-weight:700;color:#B4472E;background:#F6E4DE;padding:2px 6px;border-radius:6px">必須</span></div>
+<div style="position:relative">
+<input id="me-price" type="text" placeholder="[料金]" style="height:52px;width:100%;box-sizing:border-box;padding:0 52px 0 14px;border:1px solid #DCE3DD;border-radius:12px;background:#FFFFFF;color:#1F2A24;font-size:16px;font-family:inherit">
+<div style="position:absolute;right:4px;top:4px"><span style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#56635B;font-size:15px">円</span></div>
+</div>
+
+</div>
+</form>
+<div style="background:#FFFFFF;border:1px solid #DCE3DD;border-radius:16px;overflow:hidden">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 16px">
+<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;color:#1F2A24">初回限定メニューにする</span><span style="font-size:12px;color:#56635B">はじめての方にだけ表示されます</span></div>
+<button type="button" aria-pressed="false" aria-label="初回限定メニューにする" style="position:relative;width:52px;height:32px;border-radius:16px;border:0;padding:0;background:#DCE3DD;flex-shrink:0;cursor:pointer">
+<span style="position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:13px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,0.2)"></span>
+</button>
+</div>
+<div style="height:1px;background:#DCE3DD;margin-left:16px"></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 16px">
+<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;color:#1F2A24">アプリに公開する</span></div>
+<button type="button" aria-pressed="true" aria-label="アプリに公開する" style="position:relative;width:52px;height:32px;border-radius:16px;border:0;padding:0;background:#3D7A5A;flex-shrink:0;cursor:pointer">
+<span style="position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:13px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,0.2)"></span>
+</button>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<a href="AdminMenu.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:14px;background:#3D7A5A;color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;box-sizing:border-box;width:100%;border:0;font-family:inherit"><span>保存する</span></a>
+<button type="button" style="min-height:48px;border:0;background:transparent;color:#B4472E;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer">このメニューを削除</button>
+</div>
+</div>
+
+</div>
+</body>
+</html>
