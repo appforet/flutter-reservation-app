@@ -1,5 +1,6 @@
 // メニューの書き込みのルール（#12。要件 54〜56、技術的な決定 6・8、テスト方針 6、
 // #33 技術的な決定 11・テスト方針 5）。
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
@@ -15,6 +16,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getDoc,
   runTransaction,
   serverTimestamp,
   setDoc,
@@ -23,14 +25,13 @@ import {
 } from 'firebase/firestore';
 
 import { STORE_ID } from '../../src/constants.ts';
-import { MENU_IMAGE_KEYS } from '../../src/seed_data.ts';
 import { TEST_PROJECT_ID } from '../../test_support/emulator_project.ts';
 
 const STAFF_UID = 'staff-uid';
 const CUSTOMER_UID = 'customer-uid';
 const STORE_PATH = `stores/${STORE_ID}`;
 const MENUS_PATH = `${STORE_PATH}/menus`;
-/** すでにある、imageKey を持つメニュー。 */
+/** すでにある、imageKey を持つメニュー（同梱の画像をやめる前（#99）に作られたもの）。 */
 const MENU_PATH = `${MENUS_PATH}/zenshin-60`;
 /** すでにある、imageKey を持たないメニュー。 */
 const PLAIN_MENU_PATH = `${MENUS_PATH}/plain`;
@@ -136,7 +137,7 @@ function updateAsStaff(path: string, data: Record<string, unknown>) {
 /**
  * スタッフとして、アプリと同じ形（lib/features/menu/data/menu_repository.dart の _save）でメニューを保存する。
  * トランザクションの中で読み、なければ createdAt をサーバーの時刻にして作り、あれば createdAt を
- * 読んだ値のまま、ドキュメントを丸ごと書き換える（画像を選んでいなければ、文字列の imageKey を残す）。
+ * 読んだ値のまま、ドキュメントを丸ごと書き換える（imageKey は書かないので、保存すると消える。#99）。
  */
 function saveAsStaff(path: string, fields: Record<string, unknown>) {
   const db = staffDb();
@@ -147,13 +148,7 @@ function saveAsStaff(path: string, fields: Record<string, unknown>) {
       transaction.set(ref, { ...fields, createdAt: serverTimestamp() });
       return;
     }
-    const keepImageKey =
-      !('imageKey' in fields) && typeof current['imageKey'] === 'string';
-    transaction.set(ref, {
-      ...fields,
-      createdAt: current['createdAt'],
-      ...(keepImageKey ? { imageKey: current['imageKey'] } : {}),
-    });
+    transaction.set(ref, { ...fields, createdAt: current['createdAt'] });
   });
 }
 
@@ -207,7 +202,7 @@ describe('アプリと同じ形の保存（読んでから、なければ作る�
   test('追加と編集ができる', async () => {
     await assertSucceeds(saveAsStaff(`${MENUS_PATH}/newMenuId0000000001`, menuUpdate()));
     await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate()));
-    await assertSucceeds(saveAsStaff(PLAIN_MENU_PATH, menuUpdate({ imageKey: 'legs' })));
+    await assertSucceeds(saveAsStaff(PLAIN_MENU_PATH, menuUpdate()));
   });
 
   test('同じ ID で追加をやり直すと、届いていたメニューの書き換えになる（2 つできない）', async () => {
@@ -216,8 +211,13 @@ describe('アプリと同じ形の保存（読んでから、なければ作る�
     await assertSucceeds(saveAsStaff(path, menuUpdate({ priceYen: 5500 })));
   });
 
-  test('画像を選ばずに保存すると、保存済みの imageKey が残る', async () => {
+  test('imageKey を持つメニューも保存でき、保存すると imageKey は消える（#99）', async () => {
     await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate()));
+    let saved: Record<string, unknown> | undefined;
+    await asAdmin(async (db) => {
+      saved = (await getDoc(doc(db, MENU_PATH))).data();
+    });
+    assert.ok(saved !== undefined && !('imageKey' in saved));
   });
 
   test('ルールが許さない項目が付いたメニューも、保存すれば直せる', async () => {
@@ -225,11 +225,10 @@ describe('アプリと同じ形の保存（読んでから、なければ作る�
     await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate()));
   });
 
-  test('imageKey が文字列でないメニューは、画像を選べば直せる。選ばずには保存できない', async () => {
+  test('imageKey が文字列でないメニューも、保存すれば直せる', async () => {
     for (const broken of [3, null]) {
       await asAdmin((db) => updateDoc(doc(db, MENU_PATH), { imageKey: broken }));
-      await assertFails(saveAsStaff(MENU_PATH, menuUpdate()));
-      await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate({ imageKey: 'legs' })));
+      await assertSucceeds(saveAsStaff(MENU_PATH, menuUpdate()));
     }
   });
 });
@@ -296,45 +295,28 @@ describe('追加した日時（createdAt。要件 56 の並び順）', () => {
   });
 });
 
-describe('メニューの画像（imageKey。#33 要件 19・21、技術的な決定 11）', () => {
-  test('5 つの値を書ける', async () => {
-    for (const imageKey of MENU_IMAGE_KEYS) {
+describe('前の版のアプリが書く imageKey（同梱の画像は #99 でやめた）', () => {
+  /** 前の版のアプリが書いていた値。 */
+  const OLD_IMAGE_KEYS = ['full_body', 'shoulder_neck', 'lower_back', 'legs', 'stretch'];
+
+  test('前の版のアプリが imageKey を付けて書いても、拒まない（ルールを先に反映しても困らない）', async () => {
+    for (const imageKey of OLD_IMAGE_KEYS) {
       await assertSucceeds(addAsStaff(newMenu({ imageKey })));
       await assertSucceeds(updateAsStaff(MENU_PATH, menuUpdate({ imageKey })));
     }
   });
 
-  test('imageKey なしで作れる', async () => {
-    await assertSucceeds(addAsStaff(newMenu()));
-  });
-
-  test('5 つ以外の値は書けない', async () => {
-    for (const imageKey of ['neck', '', 'FULL_BODY', 'default', 3, null, true]) {
-      await assertFails(addAsStaff(newMenu({ imageKey })));
-      await assertFails(updateAsStaff(MENU_PATH, menuUpdate({ imageKey })));
-    }
-  });
-
-  test('imageKey を持つメニューの更新で、imageKey を消せない', async () => {
-    await assertFails(updateAsStaff(MENU_PATH, menuUpdate({ imageKey: deleteField() })));
-    // set で丸ごと書き換えて imageKey を落とすこともできない。
-    await assertFails(
+  test('imageKey を持つメニューから、imageKey を消せる', async () => {
+    await assertSucceeds(updateAsStaff(MENU_PATH, menuUpdate({ imageKey: deleteField() })));
+    await assertSucceeds(
       setDoc(doc(staffDb(), MENU_PATH), { ...menuUpdate(), createdAt: CREATED_AT }),
     );
   });
 
-  test('imageKey を持つメニューは、imageKey を書かない更新では元の値が残り、更新できる', async () => {
-    await assertSucceeds(updateAsStaff(MENU_PATH, menuUpdate()));
-  });
-
-  test('imageKey を持たないメニューは、imageKey なしのまま更新でき、あとから付けられる', async () => {
-    await assertSucceeds(updateAsStaff(PLAIN_MENU_PATH, menuUpdate()));
-    await assertSucceeds(
-      updateAsStaff(PLAIN_MENU_PATH, menuUpdate({ imageKey: 'legs' })),
-    );
-    // 一度付けたら、消せない。
-    await assertFails(
-      updateAsStaff(PLAIN_MENU_PATH, menuUpdate({ imageKey: deleteField() })),
-    );
+  test('前の版で使っていない値は書けない', async () => {
+    for (const imageKey of ['neck', '', 'FULL_BODY', 'default', 3, null, true]) {
+      await assertFails(addAsStaff(newMenu({ imageKey })));
+      await assertFails(updateAsStaff(MENU_PATH, menuUpdate({ imageKey })));
+    }
   });
 });

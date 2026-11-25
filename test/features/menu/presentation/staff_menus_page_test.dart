@@ -6,8 +6,7 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
 
 import '../../../support/app_harness.dart';
@@ -47,16 +46,6 @@ Future<AppHarness> _openMenus(
 
 Finder _textIn(Key key, String text) =>
     find.descendant(of: find.byKey(key), matching: find.text(text));
-
-/// [menuId] の行に出ている画像の種類。
-MenuImage _imageOf(WidgetTester tester, String menuId) => tester
-    .widget<MenuImageView>(
-      find.descendant(
-        of: find.byKey(StaffMenusKeys.row(menuId)),
-        matching: find.byType(MenuImageView),
-      ),
-    )
-    .image;
 
 /// 行の Key の、上から順の並び。
 List<String> _rowOrder(WidgetTester tester, List<String> ids) {
@@ -133,22 +122,24 @@ void main() {
     );
   });
 
-  testWidgets('各行にメニューの画像が出る。imageKey なし・知らない値は既定の画像', (tester) async {
+  testWidgets('各行に、画像の代わりに 56×56 の「画像」の枠が出る（#99）', (tester) async {
     await _openMenus(
       tester,
-      menus: FakeMenuRepository(
-        menus: [
-          ...seedMenus,
-          _hidden,
-          _hidden.copyWith(id: 'unknown', imageKey: 'neck'),
-        ],
-      ),
+      menus: FakeMenuRepository(menus: [...seedMenus, _hidden]),
     );
 
-    expect(_imageOf(tester, 'zenshin-60'), MenuImage.fullBody);
-    expect(_imageOf(tester, 'kata-kubi-30'), MenuImage.shoulderNeck);
-    expect(_imageOf(tester, _hidden.id), MenuImage.fallback);
-    expect(_imageOf(tester, 'unknown'), MenuImage.fallback);
+    for (final id in [...seedMenus.map((menu) => menu.id), _hidden.id]) {
+      final placeholder = find.descendant(
+        of: find.byKey(StaffMenusKeys.row(id)),
+        matching: find.byType(MenuImagePlaceholder),
+      );
+      expect(tester.getSize(placeholder), const Size.square(56), reason: id);
+      expect(
+        find.descendant(of: placeholder, matching: find.text('画像')),
+        findsOneWidget,
+      );
+    }
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('読み込み中は進行表示を出す', (tester) async {
@@ -180,7 +171,7 @@ void main() {
 
     expect(find.byKey(StaffMenusKeys.list), findsOneWidget);
     expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
-    expect(find.byType(MenuImageView), findsNothing);
+    expect(find.byType(MenuImagePlaceholder), findsNothing);
     expect(find.byKey(StaffMenusKeys.add), findsOneWidget);
   });
 

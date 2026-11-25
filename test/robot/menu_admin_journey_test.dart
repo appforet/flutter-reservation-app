@@ -12,7 +12,6 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
@@ -50,7 +49,6 @@ void main() {
     await app.tap(StaffMenusKeys.add);
     expect(app.location, AppRoutes.staffMenuNew);
     await app.enterText(MenuEditKeys.name, '足つぼ');
-    await app.tap(MenuEditKeys.image(MenuImage.legs));
     await app.tap(MenuEditKeys.duration(30));
     await app.enterText(MenuEditKeys.price, '3000');
     await app.tap(MenuEditKeys.save);

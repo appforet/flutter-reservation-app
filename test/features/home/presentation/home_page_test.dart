@@ -7,8 +7,7 @@ import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
@@ -164,16 +163,18 @@ void main() {
           findsOneWidget,
         );
       }
-      MenuImage imageOf(String menuId) => tester
-          .widget<MenuImageView>(
-            find.descendant(
-              of: find.byKey(HomeKeys.menuCard(menuId)),
-              matching: find.byType(MenuImageView),
-            ),
-          )
-          .image;
-      expect(imageOf('zenshin-60'), MenuImage.fullBody);
-      expect(imageOf('kata-kubi-30'), MenuImage.shoulderNeck);
+      // 画像は持たないので、デザイン案と同じ「メニュー画像」の枠を出す（#99）。
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.byType(MenuImagePlaceholder),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('メニュー画像')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('営業時間を月〜日の表で出し、営業しない曜日は「定休日」', (tester) async {
@@ -461,7 +462,6 @@ void main() {
           durationMinutes: 60,
           priceYen: 6000,
           isPublished: true,
-          imageKey: 'lower_back',
         ),
       ]);
       await tester.pumpAndSettle();

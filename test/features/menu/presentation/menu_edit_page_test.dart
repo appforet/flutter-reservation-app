@@ -10,9 +10,7 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -31,7 +29,7 @@ Future<AppHarness> _open(
     tester,
     auth: FakeAuthRepository(signedInUser: _staff),
     menus: menus,
-    // 入力欄・画像の一覧・保存のボタンが 1 画面に収まる高さにする。
+    // 入力欄・画像の枠・保存のボタンが 1 画面に収まる高さにする。
     size: const Size(390, 1000),
   );
   app.router.go(location);
@@ -97,13 +95,6 @@ Finder _textIn(Key key, String text) => find.descendant(
   matchRoot: true,
 );
 
-/// [image] が選ばれている（読み上げで「選択中」）か。
-bool _imageSelected(WidgetTester tester, MenuImage image) => tester
-    .getSemantics(find.byKey(MenuEditKeys.image(image)))
-    .flagsCollection
-    .isSelected
-    .toBoolOrNull()!;
-
 /// 選ばれている（読み上げで「選択中」）所要時間。
 Set<int> _selectedDurations(WidgetTester tester) => {
   for (final minutes in [30, 60, 90, 120])
@@ -157,7 +148,7 @@ void main() {
       expect(menus.writes, ['updateMenu:zenshin-60']);
     });
 
-    testWidgets('見出し「メニュー登録」と「管理者」、空の入力欄・画像の一覧・所要時間・料金・「保存する」が出る', (
+    testWidgets('見出し「メニュー登録」と「管理者」、画像の枠・空の入力欄・所要時間・料金・「保存する」が出る', (
       tester,
     ) async {
       await _openNew(tester);
@@ -167,7 +158,11 @@ void main() {
       expect(_fieldText(tester, MenuEditKeys.name), isEmpty);
       expect(find.text('メニュー名'), findsOneWidget);
       expect(find.text('0/30'), findsOneWidget);
-      expect(find.text('メニュー画像'), findsOneWidget);
+      expect(_textIn(MenuEditKeys.imageUpload, 'メニュー画像を追加'), findsOneWidget);
+      expect(
+        _textIn(MenuEditKeys.imageUpload, '推奨サイズ 1200×800px'),
+        findsOneWidget,
+      );
       expect(find.text('所要時間'), findsOneWidget);
       expect(find.text('料金（税込）'), findsOneWidget);
       expect(find.text('円'), findsOneWidget);
@@ -181,11 +176,24 @@ void main() {
       expect(find.byKey(MenuEditKeys.delete), findsNothing);
     });
 
-    testWidgets('画像のアップロード・説明文・初回限定・公開の切り替えは出さない', (tester) async {
+    testWidgets('「メニュー画像を追加」を押すと「準備中です」と出し、何も保存しない', (tester) async {
+      final menus = FakeMenuRepository();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.imageUpload);
+
+      expect(find.text('準備中です'), findsOneWidget);
+      expect(menus.writes, isEmpty);
+      expect(menus.all.value, seedMenus);
+      expect(app.location, AppRoutes.staffMenuEdit('zenshin-60'));
+      // 同梱の画像の一覧はない。
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('説明文・初回限定・公開の切り替えは出さない', (tester) async {
       await _openNew(tester);
 
       for (final text in [
-        'メニュー画像を追加',
         '説明文',
         '初回限定メニューにする',
         'アプリに公開する',
@@ -194,28 +202,6 @@ void main() {
         expect(find.text(text), findsNothing, reason: text);
       }
       expect(find.byType(Switch), findsNothing);
-    });
-
-    testWidgets('画像の一覧は 5 種類だけで、「指定しない」と既定の画像はない。最初はどれも選んでいない', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await _openNew(tester);
-
-      final shown = tester
-          .widgetList<MenuImageView>(find.byType(MenuImageView))
-          .map((view) => view.image)
-          .toList();
-      expect(shown, MenuImage.selectable);
-      expect(shown, isNot(contains(MenuImage.fallback)));
-      for (final label in ['全身', '肩と首', '腰', '足', 'ストレッチ']) {
-        expect(find.text(label), findsOneWidget, reason: label);
-      }
-      expect(find.text('指定しない'), findsNothing);
-      for (final image in MenuImage.selectable) {
-        expect(_imageSelected(tester, image), isFalse, reason: '$image');
-      }
-      semantics.dispose();
     });
 
     testWidgets('所要時間は「30分」「60分」「90分」「120分」からしか選べない', (tester) async {
@@ -285,7 +271,7 @@ void main() {
       }
     });
 
-    testWidgets('画像を選ばずに保存すると、imageKey を持たないメニューが一覧の最後に加わる', (
+    testWidgets('保存すると、メニューが一覧の最後に加わる', (
       tester,
     ) async {
       final menus = FakeMenuRepository();
@@ -308,26 +294,6 @@ void main() {
           isPublished: true,
         ),
       );
-      expect(added.imageKey, isNull);
-    });
-
-    testWidgets('画像を選んで保存すると、その imageKey で保存する。別の画像に選び直せる', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      final menus = FakeMenuRepository();
-      final app = await _openNew(tester, menus: menus);
-      await _fillRequired(app);
-
-      await app.tap(MenuEditKeys.image(MenuImage.legs));
-      expect(_imageSelected(tester, MenuImage.legs), isTrue);
-      await app.tap(MenuEditKeys.image(MenuImage.stretch));
-      expect(_imageSelected(tester, MenuImage.stretch), isTrue);
-      expect(_imageSelected(tester, MenuImage.legs), isFalse);
-      await app.tap(MenuEditKeys.save);
-
-      expect(menus.all.value.last.imageKey, 'stretch');
-      semantics.dispose();
     });
 
     testWidgets('保存すると、元の画面のまま画面下部に「保存しました」が出て、入力は残る。続けて保存しても同じメニューを書き換える', (
@@ -370,19 +336,17 @@ void main() {
       expect(find.text('4/30'), findsOneWidget);
       expect(_selectedDurations(tester), {60});
       expect(_fieldText(tester, MenuEditKeys.price), '6000');
-      expect(_imageSelected(tester, MenuImage.fullBody), isTrue);
       expect(_saveEnabled(tester), isTrue);
       semantics.dispose();
     });
 
-    testWidgets('名前・所要時間・料金・画像を変えて保存できる。追加した順は変わらない', (tester) async {
+    testWidgets('名前・所要時間・料金を変えて保存できる。追加した順は変わらない', (tester) async {
       final menus = FakeMenuRepository();
       final app = await _openEdit(tester, 'zenshin-60', menus: menus);
 
       await app.enterText(MenuEditKeys.name, '全身整体（しっかり）');
       await app.tap(MenuEditKeys.duration(90));
       await app.enterText(MenuEditKeys.price, '9000');
-      await app.tap(MenuEditKeys.image(MenuImage.stretch));
       await app.tap(MenuEditKeys.save);
 
       expect(menus.writes, ['updateMenu:zenshin-60']);
@@ -394,8 +358,6 @@ void main() {
           durationMinutes: 90,
           priceYen: 9000,
           isPublished: true,
-          imageKey: 'stretch',
-          hasStoredImageKey: true,
         ),
       );
       expect(app.location, AppRoutes.staffMenuEdit('zenshin-60'));
@@ -417,51 +379,6 @@ void main() {
       expect(menus.writes, ['updateMenu:kata-kubi-30']);
       expect(menus.all.value.last.priceYen, 4000);
       expect(menus.all.value.last.isPublished, isFalse);
-    });
-
-    testWidgets('画像を持たないメニューは、画像を選ばずに保存できる', (tester) async {
-      final semantics = tester.ensureSemantics();
-      final menus = FakeMenuRepository(
-        menus: [seedMenus.first.copyWith(imageKey: null)],
-      );
-      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
-
-      for (final image in MenuImage.selectable) {
-        expect(_imageSelected(tester, image), isFalse);
-      }
-      await app.tap(MenuEditKeys.save);
-
-      expect(menus.writes, ['updateMenu:zenshin-60']);
-      expect(menus.all.value.single.imageKey, isNull);
-      semantics.dispose();
-    });
-
-    testWidgets('アプリが知らない imageKey のメニューは、5 種類から選び直すまで保存できない', (
-      tester,
-    ) async {
-      final menus = FakeMenuRepository(
-        menus: [seedMenus.first.copyWith(imageKey: 'neck')],
-      );
-      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
-
-      expect(_saveEnabled(tester), isFalse);
-      await app.tap(MenuEditKeys.image(MenuImage.legs));
-      expect(_saveEnabled(tester), isTrue);
-    });
-
-    testWidgets('imageKey の項目が文字列でない・null のメニューは、5 種類から選び直すまで保存できない', (
-      tester,
-    ) async {
-      final menus = FakeMenuRepository(
-        menus: [
-          seedMenus.first.copyWith(imageKey: null, hasStoredImageKey: true),
-        ],
-      );
-      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
-
-      expect(_saveEnabled(tester), isFalse);
-      await app.tap(MenuEditKeys.image(MenuImage.legs));
-      expect(_saveEnabled(tester), isTrue);
     });
 
     testWidgets('所要時間が選択肢にない値で保存されていたら、選び直すまで保存できない', (tester) async {
@@ -558,22 +475,6 @@ void main() {
 
       expect(_fieldText(tester, MenuEditKeys.price), '7000');
     });
-
-    testWidgets('画像のなかったメニューに画像を付けて保存しても、他の方の変更が届いたら出す', (
-      tester,
-    ) async {
-      final menus = FakeMenuRepository(
-        menus: [seedMenus.first.copyWith(imageKey: null)],
-      );
-      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
-
-      await app.tap(MenuEditKeys.image(MenuImage.legs));
-      await app.tap(MenuEditKeys.save);
-      menus.all.emit([menus.all.value.single.copyWith(priceYen: 7000)]);
-      await tester.pumpAndSettle();
-
-      expect(_fieldText(tester, MenuEditKeys.price), '7000');
-    });
   });
 
   group('保存の処理中と失敗', () {
@@ -610,7 +511,6 @@ void main() {
         ..nextWriteError = const WriteNetworkException();
       final app = await _openNew(tester, menus: menus);
       await _fillRequired(app, minutes: 90);
-      await app.tap(MenuEditKeys.image(MenuImage.lowerBack));
 
       await app.tap(MenuEditKeys.save);
 
@@ -630,7 +530,6 @@ void main() {
       expect(_fieldText(tester, MenuEditKeys.name), '腰の集中ケア');
       expect(_fieldText(tester, MenuEditKeys.price), '5000');
       expect(_selectedDurations(tester), {90});
-      expect(_imageSelected(tester, MenuImage.lowerBack), isTrue);
       expect(_saveEnabled(tester), isTrue);
 
       // 失敗の表示が消えるのを待たずに、保存し直せる（#53。1 回目の失敗で

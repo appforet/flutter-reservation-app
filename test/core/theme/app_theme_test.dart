@@ -140,6 +140,18 @@ void main() {
       expect(AppSizes.textButtonHeight, 48);
       expect(AppSizes.textButtonFontSize, 15);
       expect(AppSizes.inputSuffixFontSize, 15);
+      expect(AppSizes.imageUploadHeight, 180);
+      expect(AppSizes.imageUploadRadius, 16);
+      expect(AppSizes.imageUploadBorderWidth, 2);
+      expect(AppSizes.imageUploadGap, 8);
+      expect(AppSizes.imageUploadIconSize, 30);
+      expect(AppSizes.imageUploadLabelFontSize, 14);
+      expect(AppSizes.imageUploadNoteFontSize, 12);
+      expect(AppSizes.placeholderIconSize, 20);
+      expect(AppSizes.placeholderLabelFontSize, 10);
+      expect(AppSizes.placeholderLargeIconSize, 26);
+      expect(AppSizes.placeholderLargeLabelFontSize, 12);
+      expect(AppSizes.placeholderGap, 6);
     });
   });
 

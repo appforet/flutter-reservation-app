@@ -129,20 +129,19 @@ class MenuRepository {
 
 /// [MenuInput] を、Firestore のメニューのドキュメントの項目にする（`createdAt` を除く）。
 ///
-/// 画像を選んでいなければ `imageKey` を書かない（#33 要件 21）。
+/// 画像の項目（`imageKey`。同梱の画像は #99 でやめた）は書かない。
 Map<String, Object?> menuToFirestore(MenuInput menu) => {
   'name': menu.name,
   'durationMinutes': menu.durationMinutes,
   'priceYen': menu.priceYen,
   'isPublished': menu.isPublished,
-  'imageKey': ?menu.image?.imageKey,
 };
 
 /// 保存済みのメニュー [current] を、[menu] の内容で丸ごと書き換えるときのドキュメント。
 ///
 /// - `createdAt` は [current] の値をそのまま書く（ルールは変えることを許さない）。
-/// - 画像を選んでいなければ、[current] の `imageKey`（文字列のとき）を残す。
-/// - ルールが許さない項目（開発者が直接書いたものなど）は書かないので、消える。
+/// - ルールが許さない項目（開発者が直接書いたものなど）と、前の版の `imageKey` は
+///   書かないので、消える。
 ///
 /// `createdAt` が日時でないときは、ルールを満たす書き方がないので
 /// [WriteNetworkException] を投げる（認証の失効として扱われてログアウトしないよう、
@@ -157,13 +156,7 @@ Map<String, Object?> menuToFirestoreReplacing(
       StateError('メニューの createdAt が日時でないので、保存できません: $createdAt'),
     );
   }
-  final storedImageKey = current['imageKey'];
-  return {
-    ...menuToFirestore(menu),
-    'createdAt': createdAt,
-    if (menu.image == null && storedImageKey is String)
-      'imageKey': storedImageKey,
-  };
+  return {...menuToFirestore(menu), 'createdAt': createdAt};
 }
 
 /// `createdAt` の順に読んだメニューのドキュメントを、非公開のものも含めて順に残す。
@@ -199,12 +192,6 @@ Menu? menuFromFirestore(String id, Map<String, Object?> data) {
       durationMinutes: durationMinutes.toInt(),
       priceYen: priceYen.toInt(),
       isPublished: isPublished,
-      // 文字列でない値は、知らない値として既定の画像にする（#33 要件 20）。
-      imageKey: switch (data['imageKey']) {
-        final String key => key,
-        _ => null,
-      },
-      hasStoredImageKey: data.containsKey('imageKey'),
     );
   }
   return null;

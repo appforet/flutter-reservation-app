@@ -12,7 +12,7 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニュー管理の Key（文言の変更で壊れないもの）。
@@ -32,8 +32,8 @@ abstract final class StaffMenusKeys {
 ///
 /// デザイン案: docs/design/AdminMenu.dc.html
 ///
-/// 上に「新しいメニューを登録」、その下のカードに、追加した順に画像・名前・所要時間と
-/// 料金を並べる。非公開のメニューには「非公開」と付ける（公開の切り替え・並び替え・
+/// 上に「新しいメニューを登録」、その下のカードに、追加した順に画像の枠・名前・
+/// 所要時間と料金を並べる。非公開のメニューには「非公開」と付ける（公開の切り替え・並び替え・
 /// 「初回」の印は、後続のメニューの Spec で足す）。行を押すとメニュー登録（編集）に、
 /// 「新しいメニューを登録」でメニュー登録（追加）に進む。
 class StaffMenusPage extends ConsumerWidget {
@@ -122,14 +122,9 @@ class _MenuRow extends StatelessWidget {
         child: Row(
           spacing: AppSizes.menuRowGap,
           children: [
-            SizedBox.square(
-              dimension: AppSizes.menuThumbnailSize,
-              child: MenuImageView(
-                image: menu.image,
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(AppSizes.menuThumbnailRadius),
-                ),
-              ),
+            const MenuImagePlaceholder(
+              width: AppSizes.menuThumbnailSize,
+              height: AppSizes.menuThumbnailSize,
             ),
             Expanded(
               child: Column(

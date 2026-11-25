@@ -595,10 +595,6 @@
       }
     }
   },
-  "menuImageLabel": "メニュー画像",
-  "@menuImageLabel": {
-    "description": "メニュー登録の、同梱の 5 種類の画像から選ぶ欄の見出し。"
-  },
   "menuDurationLabel": "所要時間",
   "@menuDurationLabel": {
     "description": "メニューの追加・編集の、所要時間の切り替えの見出し。"
@@ -610,26 +606,6 @@
   "menuPriceSuffix": "円",
   "@menuPriceSuffix": {
     "description": "メニュー登録の、料金の入力欄の右に出す単位。"
-  },
-  "menuImageFullBody": "全身",
-  "@menuImageFullBody": {
-    "description": "メニューの画像の名前（full_body）。画像の一覧の下に出す。"
-  },
-  "menuImageShoulderNeck": "肩と首",
-  "@menuImageShoulderNeck": {
-    "description": "メニューの画像の名前（shoulder_neck）。"
-  },
-  "menuImageLowerBack": "腰",
-  "@menuImageLowerBack": {
-    "description": "メニューの画像の名前（lower_back）。"
-  },
-  "menuImageLegs": "足",
-  "@menuImageLegs": {
-    "description": "メニューの画像の名前（legs）。"
-  },
-  "menuImageStretch": "ストレッチ",
-  "@menuImageStretch": {
-    "description": "メニューの画像の名前（stretch）。"
   },
   "upcomingReservationsHeading": "これからの予約",
   "@upcomingReservationsHeading": {
@@ -753,5 +729,21 @@
   "deleteFailed": "削除できませんでした。通信状況を確認して、もう一度お試しください",
   "@deleteFailed": {
     "description": "削除の書き込みに失敗したときの、画面下部の通知。"
+  },
+  "menuImagePlaceholder": "画像",
+  "@menuImagePlaceholder": {
+    "description": "メニューの画像の小さい枠（プレースホルダ）の文字（デザイン案 AdminMenu・BookMenu）。"
+  },
+  "menuImagePlaceholderLarge": "メニュー画像",
+  "@menuImagePlaceholderLarge": {
+    "description": "メニューの画像の大きい枠（プレースホルダ）の文字（デザイン案 Home）。"
+  },
+  "menuImageAdd": "メニュー画像を追加",
+  "@menuImageAdd": {
+    "description": "メニュー登録の、画像を追加する枠の文字。押すと「準備中です」と出す（アップロードは後続の作業）。"
+  },
+  "menuImageRecommendedSize": "推奨サイズ 1200×800px",
+  "@menuImageRecommendedSize": {
+    "description": "メニュー登録の、画像を追加する枠の補足（デザイン案 AdminMenuEdit）。"
   }
 }

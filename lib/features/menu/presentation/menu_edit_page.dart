@@ -18,10 +18,8 @@ import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
 import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニュー登録の画面の Key（文言の変更で壊れないもの）。
@@ -31,13 +29,10 @@ abstract final class MenuEditKeys {
   static const save = Key('menuEdit.save');
   static const saving = Key('menuEdit.saving');
   static const delete = Key('menuEdit.delete');
+  static const imageUpload = Key('menuEdit.imageUpload');
 
   /// 所要時間の [minutes] 分の切り替えボタン。
   static Key duration(int minutes) => ValueKey('menuEdit.duration:$minutes');
-
-  /// 画像の一覧の [image] の項目。
-  static Key image(MenuImage image) =>
-      ValueKey('menuEdit.image:${image.imageKey}');
 }
 
 /// メニュー登録。追加（`/staff/menus/new`）と編集（`/staff/menus/:menuId`）。
@@ -45,10 +40,12 @@ abstract final class MenuEditKeys {
 ///
 /// デザイン案: docs/design/AdminMenuEdit.dc.html
 ///
-/// 画像（同梱の 5 種類から選ぶ）・メニュー名（文字数つき）・所要時間・料金と、
-/// 「保存する」を置く。保存済みのメニューには「このメニューを削除」も置く
-/// （画像のアップロード・説明文・初回限定・公開は、後続のメニューの Spec で足す。
-/// 公開中かは、保存済みの値をそのまま保存し、追加では公開中にする）。
+/// 「メニュー画像を追加」の枠・メニュー名（文字数つき）・所要時間・料金と、
+/// 「保存する」を置く。保存済みのメニューには「このメニューを削除」も置く。
+/// 画像の枠は、押すと「準備中です」と出すだけで、何も保存しない（公開デモに
+/// 画像を上げさせないため。アップロードは後続の作業で足す）。説明文・初回限定・
+/// 公開は、後続のメニューの Spec で足す。公開中かは、保存済みの値をそのまま保存し、
+/// 追加では公開中にする。
 ///
 /// 保存に成功しても画面は移らず、画面下部に「保存しました」と出す（要件 62）。
 /// 削除は確認のあとに行い、成功したらメニュー管理に戻って「削除しました」と出す。
@@ -284,12 +281,7 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
         EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       ),
       children: [
-        _ImageSelect(
-          selected: draft.image,
-          onSelected: enabled
-              ? (image) => _update((d) => d.copyWith(image: image))
-              : null,
-        ),
+        const _ImageUploadBox(),
         const SizedBox(height: AppSizes.menuEditSectionGap),
         _NameField(
           controller: _nameController,
@@ -481,126 +473,107 @@ class _PriceField extends StatelessWidget {
   }
 }
 
-/// 画像の一覧（#33 要件 21）。同梱の 5 種類だけを並べ、「指定しない」は置かない。
-class _ImageSelect extends StatelessWidget {
-  const _ImageSelect({required this.selected, required this.onSelected});
-
-  final MenuImage? selected;
-  final ValueChanged<MenuImage>? onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return _Fieldset(
-      label: l10n.menuImageLabel,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSizes.imageOptionGap,
-        children: [
-          for (final image in MenuImage.selectable)
-            Expanded(
-              child: _ImageOption(
-                key: MenuEditKeys.image(image),
-                image: image,
-                selected: image == selected,
-                onTap: onSelected == null ? null : () => onSelected!(image),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 画像の一覧の 1 つ。選んでいるものは枠を太くし、右上にチェックの印を付ける。
-class _ImageOption extends StatelessWidget {
-  const _ImageOption({
-    required this.image,
-    required this.selected,
-    required this.onTap,
-    super.key,
-  });
-
-  final MenuImage image;
-  final bool selected;
-  final VoidCallback? onTap;
+/// 「メニュー画像を追加」の枠。押すと「準備中です」と出し、何も保存しない。
+///
+/// デザイン案: docs/design/AdminMenuEdit.dc.html の
+/// `height:180px;border-radius:16px;border:2px dashed line;`
+/// `background:surface;color:pd`
+class _ImageUploadBox extends StatelessWidget {
+  const _ImageUploadBox();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     const radius = BorderRadius.all(
-      Radius.circular(AppSizes.imageOptionRadius),
+      Radius.circular(AppSizes.imageUploadRadius),
     );
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      selected: selected,
-      button: true,
-      child: InkWell(
-        onTap: onTap,
+    return CustomPaint(
+      foregroundPainter: const _DashedBorderPainter(radius: radius),
+      child: Material(
+        color: AppColors.surface,
         borderRadius: radius,
-        child: Column(
-          spacing: AppSizes.imageOptionLabelGap,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: selected ? AppColors.primary : AppColors.line,
-                      width: selected
-                          ? AppSizes.imageOptionSelectedBorderWidth
-                          : 1,
-                    ),
-                  ),
-                  child: MenuImageView(image: image),
-                ),
-                if (selected)
-                  Positioned(
-                    top: -AppSizes.imageOptionCheckSize / 4,
-                    right: -AppSizes.imageOptionCheckSize / 4,
-                    child: Container(
-                      width: AppSizes.imageOptionCheckSize,
-                      height: AppSizes.imageOptionCheckSize,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.surface,
-                          width: AppSizes.imageOptionCheckBorderWidth,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.check,
-                        size: AppSizes.imageOptionCheckIconSize,
-                        color: AppColors.onp,
-                      ),
-                    ),
-                  ),
-              ],
+        child: InkWell(
+          key: MenuEditKeys.imageUpload,
+          borderRadius: radius,
+          onTap: () =>
+              showAppSnackBar(context, l10n.placeholderMessage, error: false),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSizes.imageUploadHeight,
             ),
-            // 幅の狭い端末では 1 マスに収まらない名前（「ストレッチ」など）があるので、
-            // はみ出して隣に重ならないよう、収まる大きさまで縮める。
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                l10n.menuImageName(image),
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(
-                  fontSize: AppSizes.imageOptionLabelFontSize,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? AppColors.pd : AppColors.sub,
-                ),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSizes.imageUploadGap,
+                children: [
+                  const Icon(
+                    Icons.photo_camera_outlined,
+                    size: AppSizes.imageUploadIconSize,
+                    color: AppColors.pd,
+                  ),
+                  Text(
+                    l10n.menuImageAdd,
+                    style: const TextStyle(
+                      fontSize: AppSizes.imageUploadLabelFontSize,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.pd,
+                    ),
+                  ),
+                  Text(
+                    l10n.menuImageRecommendedSize,
+                    style: const TextStyle(
+                      fontSize: AppSizes.imageUploadNoteFontSize,
+                      color: AppColors.sub,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// 角丸の四角の破線（`border:2px dashed line`）を描く。
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.radius});
+
+  final BorderRadius radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const width = AppSizes.imageUploadBorderWidth;
+    final outline = Path()
+      ..addRRect(
+        radius.toRRect(Offset.zero & size).deflate(width / 2),
+      );
+    final dashes = Path();
+    for (final metric in outline.computeMetrics()) {
+      for (
+        var distance = 0.0;
+        distance < metric.length;
+        distance += AppSizes.imageUploadDash * 2
+      ) {
+        dashes.addPath(
+          metric.extractPath(distance, distance + AppSizes.imageUploadDash),
+          Offset.zero,
+        );
+      }
+    }
+    canvas.drawPath(
+      dashes,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..color = AppColors.line,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
+      oldDelegate.radius != radius;
 }
 
 /// 所要時間の切り替えボタン。30 分・60 分・90 分・120 分からしか選べない（要件 54）。
@@ -718,17 +691,4 @@ class _Fieldset extends StatelessWidget {
       child,
     ],
   );
-}
-
-/// メニューの画像の名前（画像の一覧の下に出す）。
-extension MenuImageName on AppLocalizations {
-  String menuImageName(MenuImage image) => switch (image) {
-    MenuImage.fullBody => menuImageFullBody,
-    MenuImage.shoulderNeck => menuImageShoulderNeck,
-    MenuImage.lowerBack => menuImageLowerBack,
-    MenuImage.legs => menuImageLegs,
-    MenuImage.stretch => menuImageStretch,
-    // 既定の画像は一覧に出さない（スタッフは選べない）。
-    MenuImage.fallback => '',
-  };
 }

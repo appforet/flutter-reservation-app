@@ -39,10 +39,8 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
-    # メニューの画像（同梱の 5 種類と既定の 1 枚）。対応は lib/features/menu/domain/menu_image.dart
-    # フォルダの中はすべて同梱されるので、画像の説明（README）は assets/images/ の直下に置く。
-    - assets/images/menu/
     # ホームの見出しの写真（施術室のイラスト）。出どころは assets/images/README.md
+    # フォルダの中はすべて同梱されるので、画像の説明（README）は assets/images/ の直下に置く。
     - assets/images/home/
     # 同梱のフォントのライセンス（SIL OFL）。LicenseRegistry に登録して、アプリの中から見られるようにする（AppFonts）。
     - assets/fonts/ZenMaruGothic-OFL.txt

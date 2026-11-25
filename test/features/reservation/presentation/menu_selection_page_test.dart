@@ -7,8 +7,7 @@ import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
@@ -44,15 +43,6 @@ Future<AppHarness> _openMenuSelection(
   return app;
 }
 
-MenuImage _imageIn(WidgetTester tester, String menuId) => tester
-    .widget<MenuImageView>(
-      find.descendant(
-        of: find.byKey(MenuSelectionKeys.card(menuId)),
-        matching: find.byType(MenuImageView),
-      ),
-    )
-    .image;
-
 void main() {
   testWidgets('見出しと手順の表示があり、公開中のメニューが追加した順にカードで並ぶ', (tester) async {
     await _openMenuSelection(tester);
@@ -75,36 +65,16 @@ void main() {
         findsOneWidget,
       );
     }
-    expect(_imageIn(tester, 'zenshin-60'), MenuImage.fullBody);
-    expect(_imageIn(tester, 'kata-kubi-30'), MenuImage.shoulderNeck);
-  });
-
-  testWidgets('imageKey がない・知らない値のメニューは、既定の画像になる', (tester) async {
-    await _openMenuSelection(
-      tester,
-      menus: FakeMenuRepository(
-        menus: const [
-          Menu(
-            id: 'none',
-            name: '画像なし',
-            durationMinutes: 30,
-            priceYen: 1000,
-            isPublished: true,
-          ),
-          Menu(
-            id: 'unknown',
-            name: '知らない画像',
-            durationMinutes: 30,
-            priceYen: 1000,
-            isPublished: true,
-            imageKey: 'neck_v2',
-          ),
-        ],
-      ),
-    );
-
-    expect(_imageIn(tester, 'none'), MenuImage.fallback);
-    expect(_imageIn(tester, 'unknown'), MenuImage.fallback);
+    // 画像は持たないので、どのカードにも「画像」の枠を出す（#99）。
+    for (final menu in seedMenus) {
+      expect(
+        find.descendant(
+          of: find.byKey(MenuSelectionKeys.card(menu.id)),
+          matching: find.byType(MenuImagePlaceholder),
+        ),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('公開中のメニューが 1 つもないときは「現在予約できるメニューはありません」', (tester) async {
@@ -182,7 +152,6 @@ void main() {
           durationMinutes: 60,
           priceYen: 6000,
           isPublished: true,
-          imageKey: 'full_body',
         ),
     ];
     await _openMenuSelection(tester, menus: FakeMenuRepository(menus: many));

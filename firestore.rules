@@ -210,11 +210,9 @@ service cloud.firestore {
           && isId(menuId)
           && isMenuData()
           && request.resource.data.createdAt == request.time;
-        // すでに imageKey を持つメニューは、imageKey を消せない（既定の画像に戻せない。#33 要件 21）。
         allow update: if isStaff(storeId)
           && isMenuData()
-          && request.resource.data.createdAt == resource.data.createdAt
-          && (!('imageKey' in resource.data) || 'imageKey' in request.resource.data);
+          && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if isStaff(storeId);
 
         // 項目と値（要件 54）。アプリの入力チェック（menu_input.dart）と同じ条件にする。
@@ -233,10 +231,10 @@ service cloud.firestore {
             && (!('imageKey' in data) || isMenuImageKey(data.imageKey));
         }
 
-        // メニューの画像の種類（#33 要件 19）。アプリの MenuImage
-        // （lib/features/menu/domain/menu_image.dart）と、開発者用のスクリプトの MENU_IMAGE_KEYS
-        // （tool/firebase/src/seed_data.ts）と同じ綴り。3 か所が同じことはテストで確かめている
-        // （tool/firebase/test/unit/constants.test.ts）。
+        // 同梱の画像の種類（#33 要件 19）。同梱の画像は #99 でやめ、アプリは imageKey を読まず、
+        // 書きもしない（保存はドキュメントを丸ごと書き換えるので、保存すると imageKey は消える）。
+        // 前の版のアプリ（imageKey を書き、消せない）が残っていても書き込みを拒まないよう、
+        // 前と同じ値だけは受け付けておく。
         function isMenuImageKey(value) {
           return value is string
             && value in ['full_body', 'shoulder_neck', 'lower_back', 'legs', 'stretch'];

@@ -244,27 +244,47 @@ abstract final class AppSizes {
   /// 文字だけのボタンの文字の大きさ（700）。
   static const double textButtonFontSize = 15;
 
-  /// 画像の一覧の、画像どうしの間隔。
-  static const double imageOptionGap = 8;
+  /// メニュー登録の、画像を追加する枠の高さ（`height:180px`）。
+  static const double imageUploadHeight = 180;
 
-  /// 画像の一覧の、画像の角丸。
-  static const double imageOptionRadius = 12;
+  /// 画像を追加する枠の角丸。
+  static const double imageUploadRadius = 16;
 
-  /// 画像の一覧の、選んでいる画像の枠線の太さ（選んでいないものは 1）。
-  static const double imageOptionSelectedBorderWidth = 3;
+  /// 画像を追加する枠の破線の太さ（`border:2px dashed line`）。
+  static const double imageUploadBorderWidth = 2;
 
-  /// 画像の一覧の、選んでいる画像の右上のチェックの印の大きさ。
-  static const double imageOptionCheckSize = 22;
+  /// 画像を追加する枠の破線の、線の長さと間の長さ。
+  static const double imageUploadDash = 6;
 
-  /// チェックの印の中のアイコンの大きさ。
-  static const double imageOptionCheckIconSize = 12;
+  /// 画像を追加する枠の中の、アイコン・文字の間隔（`gap:8px`）。
+  static const double imageUploadGap = 8;
 
-  /// チェックの印のふちの太さ。
-  static const double imageOptionCheckBorderWidth = 2;
+  /// 画像を追加する枠のカメラのアイコンの大きさ。
+  static const double imageUploadIconSize = 30;
 
-  /// 画像の一覧の、画像の下の名前の文字の大きさ。
-  static const double imageOptionLabelFontSize = 11;
+  /// 画像を追加する枠の「メニュー画像を追加」の文字の大きさ（700）。
+  static const double imageUploadLabelFontSize = 14;
 
-  /// 画像の一覧の、画像と名前の間隔。
-  static const double imageOptionLabelGap = 4;
+  /// 画像を追加する枠の「推奨サイズ …」の文字の大きさ（sub の色）。
+  static const double imageUploadNoteFontSize = 12;
+
+  // メニューの画像の枠（プレースホルダ。`background:soft;gap:6px`）
+
+  /// 小さい枠のアイコンの大きさ。
+  static const double placeholderIconSize = 20;
+
+  /// 小さい枠の文字（「画像」）の大きさ（500）。
+  static const double placeholderLabelFontSize = 10;
+
+  /// 大きい枠のアイコンの大きさ。
+  static const double placeholderLargeIconSize = 26;
+
+  /// 大きい枠の文字（「メニュー画像」）の大きさ（500）。
+  static const double placeholderLargeLabelFontSize = 12;
+
+  /// 枠の中の、アイコンと文字の間隔。
+  static const double placeholderGap = 6;
+
+  /// 枠の中の余白（狭い枠で、文字が縁に付かないように）。
+  static const double placeholderPadding = 4;
 }

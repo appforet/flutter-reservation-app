@@ -354,7 +354,6 @@ describe('お客さんが予約の流れで読むデータ（メニュー・営�
         priceYen: 6000,
         isPublished: true,
         createdAt: Timestamp.fromDate(new Date('2026-01-01T00:00:00+09:00')),
-        imageKey: 'full_body',
       });
       await setDoc(doc(db, HOURS_PATH), {
         monday: { isOpen: false, openTime: '10:00', closeTime: '19:00' },
