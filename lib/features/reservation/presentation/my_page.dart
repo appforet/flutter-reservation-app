@@ -12,6 +12,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_card.dart';
+import 'package:reservation_app/core/widgets/app_line_icon.dart';
 import 'package:reservation_app/core/widgets/app_section_header.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -34,6 +35,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// （技術的な決定 4）。
 abstract final class MyPageKeys {
   static const name = Key('mypage.name');
+  static const avatarIcon = Key('mypage.avatarIcon');
   static const list = Key('customerReservations.list');
   static const upcomingHeading = Key('customerReservations.upcomingHeading');
   static const pastHeading = Key('customerReservations.pastHeading');
@@ -145,10 +147,13 @@ class _ProfileCard extends ConsumerWidget {
             ),
             child: SizedBox.square(
               dimension: MyPageSizes.avatarSize,
-              child: Icon(
-                Icons.person_outline_rounded,
-                size: MyPageSizes.avatarIconSize,
-                color: AppColors.pd,
+              child: Center(
+                child: AppLineIcon(
+                  AppLineIconShape.person,
+                  key: MyPageKeys.avatarIcon,
+                  size: MyPageSizes.avatarIconSize,
+                  color: AppColors.pd,
+                ),
               ),
             ),
           ),

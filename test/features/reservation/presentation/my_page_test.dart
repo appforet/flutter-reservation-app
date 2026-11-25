@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
+import 'package:reservation_app/core/widgets/app_line_icon.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -150,6 +151,11 @@ void main() {
         findsOneWidget,
       );
       expect(_textIn(MyPageKeys.name, 'ゲスト-A1B2 様'), findsOneWidget);
+      // アバターは、デザイン案の線のアイコン（人）。
+      expect(
+        tester.widget<AppLineIcon>(find.byKey(MyPageKeys.avatarIcon)).shape,
+        AppLineIconShape.person,
+      );
       expect(find.byType(AccountMenuButton), findsNothing);
     });
 
