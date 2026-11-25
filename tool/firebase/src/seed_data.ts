@@ -82,8 +82,8 @@ export interface SampleReservation {
   readonly slotStarts: readonly Date[];
 }
 
-/** 店舗名は仕様書で未定のため、画面の構成案と同じ仮の値にしている。 */
-export const STORE: Store = { name: '[店舗名]' };
+/** 店舗名。アプリの ARB の storeName と同じ名前にする（#87 要件 19）。 */
+export const STORE: Store = { name: 'ななかまど整体' };
 
 const OPEN_DAY: DayHours = {
   isOpen: true,
