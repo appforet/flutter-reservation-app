@@ -3,7 +3,7 @@ import 'package:reservation_app/features/reservation/data/reservation_repository
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'customer_reservations_provider.g.dart';
+part 'signed_in_customer_reservations_provider.g.dart';
 
 /// ログイン中のお客さんの予約（キャンセル済み・過去のものも含む。要件 32・37）。
 ///

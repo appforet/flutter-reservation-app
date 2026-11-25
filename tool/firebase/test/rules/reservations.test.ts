@@ -504,7 +504,7 @@ describe('占有の記録の作成', () => {
 
 /**
  * スタッフの予約一覧の読み方。開始時刻が START の日（日本時間）の予約を、開始時刻の順に読む
- * （firestore_reservation_repository.dart の watchReservationsOn と同じ条件）。
+ * （reservation_repository.dart の watchReservationsOn と同じ条件）。
  */
 function staffDayQuery(db: TestFirestore) {
   return query(
@@ -717,7 +717,7 @@ async function seedReservation(
 }
 
 /**
- * アプリ（FirestoreReservationRepository.cancelReservation）と同じキャンセル。
+ * アプリ（ReservationRepository.cancelReservation）と同じキャンセル。
  * 1 回のトランザクションで予約と占有の記録を読み、予約をキャンセル済みにして、
  * この予約を指す占有の記録を消す。
  */
