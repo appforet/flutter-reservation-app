@@ -68,8 +68,8 @@ void main() {
     ],
   );
 
-  // コントローラーと同じく、購読せずに読んで、すぐ呼ぶ（プロバイダーが破棄された
-  // あとに Ref を使っていれば、失敗する）。
+  // コントローラーと同じく、購読せずに読んで、すぐ呼ぶ。サービスのプロバイダーは
+  // keepAlive なので、書き込みの間に破棄されることはない。
   ReservationService service() =>
       newContainer().read(reservationServiceProvider);
 

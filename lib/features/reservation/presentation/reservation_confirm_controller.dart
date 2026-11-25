@@ -45,13 +45,12 @@ class ReservationConfirmController extends _$ReservationConfirmController {
       return;
     }
     final service = ref.read(reservationServiceProvider);
-    // 予約の ID は、確定を始める前に決めておく。タイムアウトのあとに押し直したときは、
-    // 同じ ID で送り直す。
-    final reservationId = _pendingId ??= service.newReservationId();
     state = const AsyncLoading();
     final result = await AsyncValue.guard(
       () => service.confirmReservation(
-        reservationId: reservationId,
+        // 予約の ID は、確定を始める前に決めておく。タイムアウトのあとに押し直した
+        // ときは、同じ ID で送り直す。
+        reservationId: _pendingId ??= service.newReservationId(),
         menu: menu,
         startAt: startAt,
       ),

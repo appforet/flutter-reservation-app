@@ -28,8 +28,8 @@ part 'reservation_service.g.dart';
 /// キャンセルは、お客さんとスタッフで共通の、期限の確かめと書き込みを行う。
 /// 画面の状態（処理中・結果・送り直す予約の ID）は、各画面のコントローラーが持つ。
 ///
-/// 書き込みの間に画面が閉じて、プロバイダーが破棄されることがあるので、
-/// 各メソッドは、使うものを最初の `await` より前に [ref] から読んでおく。
+/// 状態を持たないが、プロバイダーは破棄しない（keepAlive、`AuthService` と同じ）。
+/// 書き込みの間に画面が閉じても、[ref] が使えなくならないようにするため。
 class ReservationService {
   ReservationService(this.ref);
 
@@ -39,10 +39,17 @@ class ReservationService {
   ///
   /// 失敗（15 秒のタイムアウトなど）のあとにもう一度確定するときは、同じ ID で
   /// [confirmReservation] を呼ぶ。前の確定があとから成立していても、予約は
-  /// 2 件にならない。
-  String newReservationId() => ref
-      .read(reservationRepositoryProvider)
-      .newReservationId(storeId: ref.read(storeIdProvider));
+  /// 2 件にならない。失敗は、[confirmReservation] と同じく、書き込みの失敗
+  /// （[WriteNetworkException]）にして投げる。
+  String newReservationId() {
+    try {
+      return ref
+          .read(reservationRepositoryProvider)
+          .newReservationId(storeId: ref.read(storeIdProvider));
+    } on Object catch (error, stackTrace) {
+      Error.throwWithStackTrace(WriteNetworkException(error), stackTrace);
+    }
+  }
 
   /// [menu] を [startAt] から、ID [reservationId] で予約する（要件 30・31）。
   ///
@@ -190,5 +197,5 @@ class ReservationService {
 }
 
 /// 予約の確定とキャンセルのサービス。
-@riverpod
+@Riverpod(keepAlive: true)
 ReservationService reservationService(Ref ref) => ReservationService(ref);
