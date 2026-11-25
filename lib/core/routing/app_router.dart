@@ -12,12 +12,13 @@ import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
-import 'package:reservation_app/features/reservation/presentation/customer_reservations_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/my_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
@@ -32,7 +33,7 @@ part 'app_router.g.dart';
 abstract final class AppTabKeys {
   static const customerHome = Key('tab.customer.home');
   static const customerReserve = Key('tab.customer.reserve');
-  static const customerReservations = Key('tab.customer.reservations');
+  static const customerMypage = Key('tab.customer.mypage');
   static const staffReservations = Key('tab.staff.reservations');
   static const staffSettings = Key('tab.staff.settings');
 }
@@ -135,10 +136,24 @@ GoRouter appRouter(Ref ref) {
           ],
         ),
         GoRoute(
-          path: AppRoutes.reservations,
-          builder: (context, state) => CustomerReservationsPage(
-            key: AppPageKeys.of(AppRoutes.reservations),
-          ),
+          path: AppRoutes.mypage,
+          builder: (context, state) =>
+              MyPage(key: AppPageKeys.of(AppRoutes.mypage)),
+          routes: [
+            GoRoute(
+              path: AppRoutes.reservationDetailPath,
+              builder: (context, state) {
+                final reservationId =
+                    state.pathParameters[AppRoutes.reservationIdParameter]!;
+                return ReservationDetailPage(
+                  key: AppPageKeys.of(
+                    AppRoutes.reservationDetail(reservationId),
+                  ),
+                  reservationId: reservationId,
+                );
+              },
+            ),
+          ],
         ),
       ],
       // 「予約する」タブを押したら、メニュー選択からやり直す（要件 29）。
@@ -213,12 +228,18 @@ GoRouter appRouter(Ref ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.login,
     refreshListenable: session,
-    redirect: (context, state) => redirectFor(
-      access: access[state.fullPath],
-      session: session.value,
-      fullPath: state.fullPath,
-      reserveProgress: _reserveProgressOf(ref.read(reservationFlowProvider)),
-    ),
+    // 古い URL は、役割での振り分けの前に新しい URL に置き換える（技術的な決定 5）。
+    // 置き換えた先で、もう一度この振り分けを通る。
+    redirect: (context, state) =>
+        legacyLocationOf(state.uri.path) ??
+        redirectFor(
+          access: access[state.fullPath],
+          session: session.value,
+          fullPath: state.fullPath,
+          reserveProgress: _reserveProgressOf(
+            ref.read(reservationFlowProvider),
+          ),
+        ),
     // 一覧にない URL は redirect で移すので、ここは役割の読み込み中にしか使わない
     // （読み込み中は、アプリの外枠が進行表示を出している）。
     errorBuilder: (context, state) => const Scaffold(),
@@ -256,7 +277,7 @@ typedef _TabDefinition = ({
   String Function(AppLocalizations l10n) label,
 });
 
-/// お客さんの下部タブ「ホーム」「予約する」「予約一覧」（#33 要件 1）。
+/// お客さんの下部タブ「ホーム」「予約する」「マイページ」（#33 要件 1、技術的な決定 5）。
 final List<_TabDefinition> _customerTabs = [
   (
     location: AppRoutes.home,
@@ -271,10 +292,10 @@ final List<_TabDefinition> _customerTabs = [
     label: (l10n) => l10n.reserveTitle,
   ),
   (
-    location: AppRoutes.reservations,
-    key: AppTabKeys.customerReservations,
-    icon: Icons.list,
-    label: (l10n) => l10n.reservationsTitle,
+    location: AppRoutes.mypage,
+    key: AppTabKeys.customerMypage,
+    icon: Icons.person_outline_rounded,
+    label: (l10n) => l10n.mypageTitle,
   ),
 ];
 

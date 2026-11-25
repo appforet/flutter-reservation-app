@@ -176,4 +176,16 @@ void main() {
       );
     });
   });
+
+  group('legacyLocationOf（技術的な決定 5 の古い URL の移し先）', () {
+    test('/reservations は /mypage に置き換える', () {
+      expect(legacyLocationOf('/reservations'), '/mypage');
+    });
+
+    test('古い URL でなければ置き換えない', () {
+      for (final path in ['/mypage', '/home', '/reservations/r1', '/']) {
+        expect(legacyLocationOf(path), isNull, reason: path);
+      }
+    });
+  });
 }

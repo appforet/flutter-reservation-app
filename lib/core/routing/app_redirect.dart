@@ -71,6 +71,18 @@ bool _canOpen(String? fullPath, ReserveProgress progress) => switch (fullPath) {
   _ => true,
 };
 
+/// 古い URL と、置き換える新しい URL（技術的な決定 5 の表）。
+const Map<String, String> _legacyLocations = {
+  '/reservations': AppRoutes.mypage,
+};
+
+/// 古い URL（[path]、問い合わせを除いた URL の道筋）を開いたときの、置き換える
+/// 新しい URL。古い URL でなければ `null`（技術的な決定 5）。
+///
+/// 役割での振り分け（[redirectFor]）の前に置き換える。ログインしていない人や、
+/// 開けない役割の人は、置き換えたあとの URL で、今の振り分けのとおりに移る。
+String? legacyLocationOf(String path) => _legacyLocations[path];
+
 /// 役割ごとの最初の画面（#33 要件 7）。
 String initialLocationFor(UserRole role) => switch (role) {
   UserRole.customer => AppRoutes.home,
