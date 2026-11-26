@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -311,6 +312,9 @@ void main() {
       expect(_statLabel(tester, StaffHomeKeys.weekCount), '今週の予約 -');
       // 空きの枠数は、予約とは別に読むので出す。
       expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 6枠');
+      // 失敗と再試行は、スケジュールの場所の 1 か所だけに出す。
+      expect(find.byKey(StaffHomeKeys.statsRetry), findsNothing);
+      expect(find.text('今週の予約の件数を読み込めませんでした'), findsNothing);
 
       reservations.watched.error = null;
       await app.tap(AsyncSectionKeys.retry);
@@ -334,10 +338,60 @@ void main() {
       expect(find.byKey(StaffHomeKeys.row('t-1300')), findsOneWidget);
 
       availability.occupied.error = null;
-      await app.tap(StaffHomeKeys.slotsRetry);
+      await app.tap(StaffHomeKeys.statsRetry);
 
       expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 6枠');
       expect(find.text('空きの枠数を読み込めませんでした'), findsNothing);
+    });
+
+    testWidgets('本日のほかの日の予約だけ読めないときは、本日の件数とスケジュールを出し、今週の件数は「-」と再試行', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      )..failingDates.add(const JstDate(2026, 11, 19));
+      final app = await _openStaffHome(tester, reservations: reservations);
+
+      expect(_statLabel(tester, StaffHomeKeys.todayCount), '本日の予約 5件');
+      expect(_statLabel(tester, StaffHomeKeys.weekCount), '今週の予約 -');
+      expect(find.byKey(StaffHomeKeys.row('t-1300')), findsOneWidget);
+      expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
+      expect(find.text('今週の予約の件数を読み込めませんでした'), findsOneWidget);
+
+      reservations.failingDates.clear();
+      await app.tap(StaffHomeKeys.statsRetry);
+
+      expect(_statLabel(tester, StaffHomeKeys.weekCount), '今週の予約 7件');
+      expect(find.text('今週の予約の件数を読み込めませんでした'), findsNothing);
+    });
+
+    testWidgets('予約も空きの枠数も読めないときは、失敗と再試行をスケジュールの場所の 1 か所だけに出す', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      );
+      reservations.watched.error = Exception('unavailable');
+      final availability = FakeAvailabilityRepository(slots: _sampleSlots());
+      availability.occupied.error = Exception('unavailable');
+      final app = await _openStaffHome(
+        tester,
+        reservations: reservations,
+        availability: availability,
+      );
+
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+      expect(find.text('再試行'), findsOneWidget);
+      expect(find.text('空きの枠数を読み込めませんでした'), findsNothing);
+      expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き -');
+
+      // 1 回の再試行で、予約と空きの枠数の両方を読み直す。
+      reservations.watched.error = null;
+      availability.occupied.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+
+      expect(_statLabel(tester, StaffHomeKeys.todayCount), '本日の予約 5件');
+      expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 6枠');
     });
 
     testWidgets('読み込み中は、件数を「-」にして、スケジュールの場所に進行表示を出す', (tester) async {

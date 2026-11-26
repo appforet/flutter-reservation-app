@@ -1323,6 +1323,10 @@
   "@staffHomeMenuRegister": {
     "description": "管理者のホームの管理メニューの、メニュー管理（/staff/menus）に進むボタン。デザイン案 AdminDashboard の言葉。"
   },
+  "staffHomeWeekLoadFailed": "今週の予約の件数を読み込めませんでした",
+  "@staffHomeWeekLoadFailed": {
+    "description": "管理者のホームで、本日の予約は読めたが、今週のほかの日の予約を読み込めなかったとき、件数の下に出す。"
+  },
   "staffSlotsLoadFailed": "空きの枠数を読み込めませんでした",
   "@staffSlotsLoadFailed": {
     "description": "スタッフの予約一覧と管理者のホームで、空きの予約枠の数を読み込めなかったとき、件数の下に出す。"

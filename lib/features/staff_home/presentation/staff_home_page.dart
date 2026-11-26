@@ -45,8 +45,9 @@ abstract final class StaffHomeKeys {
   static const weekCount = Key('staffHome.weekCount');
   static const openSlots = Key('staffHome.openSlots');
 
-  /// 空きの枠数を読み込めなかったときの「再試行」。
-  static const slotsRetry = Key('staffHome.slotsRetry');
+  /// 今週の予約の件数・空きの枠数を読み込めなかったときの「再試行」（本日の予約は
+  /// 読めているとき）。
+  static const statsRetry = Key('staffHome.statsRetry');
 
   /// 「本日のスケジュール」の右の「予約一覧」。
   static const reservationsLink = Key('staffHome.reservationsLink');
@@ -93,40 +94,45 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
     final l10n = AppLocalizations.of(context);
     // 件数・状態の印・空きの枠数は、同じ時刻で求める（時計は 1 回だけ読む）。
     final now = ref.read(clockProvider).now();
-    final clock = _InstantClock(now);
     final today = JstDate.fromInstant(now);
     final week = reservationWeekOf(today);
     // 今週の予約は、スタッフの予約一覧と同じ日付ごとの読み込みを 7 日ぶん使う。
+    // 本日の件数とスケジュールは本日の分だけを見て、ほかの日の読み込みを待たない。
     final days = [
       for (final date in week) ref.watch(staffReservationsOnProvider(date)),
     ];
+    final todayReservations = days[week.indexOf(today)];
     final weekReservations = combineAsync(
       days,
-      () => [
-        for (final day in days) ...day.requireValue,
-      ],
+      () => [for (final day in days) ...day.requireValue],
     );
-    final todayIndex = week.indexOf(today);
     final sources = ref.watch(todaySlotSourcesProvider(today));
     final openSlots = sources.whenData(
-      (sources) => todayOpenSlotStarts(
-        clock: clock,
+      (sources) => openSlotStartsOn(
+        date: today,
+        now: now,
         hours: sources.hours,
         closedDates: sources.closedDates,
         occupiedSlotStarts: sources.occupiedSlotStarts,
       ),
     );
-    final reservations = weekReservations.value;
     // 開いたまま時間がたったときに描き直す。次のうち、いちばん早いもの:
     // - 本日のいちばん近いこれからの予約の開始時刻（「予約確定」を「来店済み」にする）
     // - 本日のいちばん近い空きの予約枠の開始時刻（空きの枠数を減らす）
     // - 次の日本時間の 0:00（本日の日付と件数を求め直す）
     final deadlines = [
-      ?_nextStartAt(days[todayIndex].value ?? const [], now),
+      ?_nextStartAt(todayReservations.value ?? const [], now),
       ?openSlots.value?.firstOrNull,
     ]..sort();
     scheduleRefresh(now: now, deadline: deadlines.firstOrNull);
-    final slotsFailed = openSlots.hasError && !openSlots.isLoading;
+    bool failed(AsyncValue<Object?> value) =>
+        value.hasError && !value.isLoading;
+    // 本日の予約を読めないときは、スケジュールの場所の失敗と再試行だけを出す
+    // （通信できないときに、失敗と再試行を 2 か所に出さない）。本日の予約を読めて
+    // いるときだけ、今週の件数・空きの枠数の失敗を件数の下に出す。
+    final todayShown = AsyncSection.showsData(todayReservations);
+    final weekFailed = todayShown && failed(weekReservations);
+    final slotsFailed = todayShown && failed(openSlots);
     const sectionGap = SizedBox(height: StaffHomeSizes.sectionGap);
     const contentGap = SizedBox(height: StaffHomeSizes.sectionContentGap);
     return Scaffold(
@@ -145,22 +151,28 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
           _DateHeader(today: today),
           sectionGap,
           _Stats(
-            todayCount: reservations == null || weekReservations.hasError
-                ? null
-                : todayBookedReservationCount(
-                    clock: clock,
-                    reservations: reservations,
-                  ),
-            weekCount: reservations == null || weekReservations.hasError
-                ? null
-                : thisWeekBookedReservationCount(
-                    clock: clock,
-                    reservations: reservations,
-                  ),
-            openSlotCount: slotsFailed ? null : openSlots.value?.length,
+            todayCount: todayShown
+                ? todayBookedReservationCount(
+                    now: now,
+                    reservations: todayReservations.requireValue,
+                  )
+                : null,
+            weekCount: AsyncSection.showsData(weekReservations)
+                ? thisWeekBookedReservationCount(
+                    now: now,
+                    reservations: weekReservations.requireValue,
+                  )
+                : null,
+            openSlotCount: AsyncSection.showsData(openSlots)
+                ? openSlots.requireValue.length
+                : null,
           ),
-          if (slotsFailed)
-            _SlotsLoadFailed(onRetry: () => _retrySlotSources(today)),
+          if (weekFailed || slotsFailed)
+            _StatsLoadFailed(
+              weekFailed: weekFailed,
+              slotsFailed: slotsFailed,
+              onRetry: () => _retry(week: week, today: today),
+            ),
           sectionGap,
           AppSectionHeader(
             title: l10n.staffHomeSchedule,
@@ -170,13 +182,13 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
           ),
           contentGap,
           AsyncSection(
-            value: weekReservations,
+            value: todayReservations,
             onRetry: () => _retry(week: week, today: today),
-            data: (_) => _Schedule(
+            data: (reservations) => _Schedule(
               // 本日の予約済みの予約（来店済みを含む）。件数の「本日の予約」と同じものを、
               // 開始時刻の順に並べる（並べ替えはリポジトリが行う）。
               reservations: [
-                for (final reservation in days[todayIndex].requireValue)
+                for (final reservation in reservations)
                   if (reservation.status == ReservationStatus.booked)
                     reservation,
               ],
@@ -207,21 +219,18 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
     return next;
   }
 
-  /// 今週の予約と、空きの枠数に使うものを読み直す（「再試行」）。通信できないときは
-  /// 空きの枠数も読めていないので、1 回で両方を読み直す。
+  /// 今週の予約と、空きの枠数に使うものを読み直す（どちらの「再試行」も）。
+  /// 通信できないときはどれも読めていないので、1 回ですべてを読み直す。
   void _retry({required List<JstDate> week, required JstDate today}) {
     for (final date in week) {
       ref.invalidate(staffReservationsOnProvider(date));
     }
-    _retrySlotSources(today);
+    ref
+      ..invalidate(businessHoursProvider)
+      ..invalidate(todayClosedDatesSource(today))
+      ..invalidate(assignedStaffMemberProvider)
+      ..invalidate(occupiedSlotsOnProvider(today));
   }
-
-  /// 空きの枠数に使うものを読み直す（「再試行」）。
-  void _retrySlotSources(JstDate today) => ref
-    ..invalidate(businessHoursProvider)
-    ..invalidate(todayClosedDatesSource(today))
-    ..invalidate(assignedStaffMemberProvider)
-    ..invalidate(occupiedSlotsOnProvider(today));
 
   Future<void> _logout() async {
     if (_logoutInProgress) return;
@@ -233,16 +242,6 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
       if (mounted) _logoutInProgress = false;
     }
   }
-}
-
-/// いつも同じ時刻を返す時計。1 回の描画の中で、件数と空きの枠数を同じ時刻で求める。
-class _InstantClock implements Clock {
-  const _InstantClock(this.instant);
-
-  final DateTime instant;
-
-  @override
-  DateTime now() => instant;
 }
 
 /// 右上のログアウト（デザイン案の「利用者画面に戻る」の場所と形。アイコンは
@@ -436,28 +435,40 @@ class _Stat extends StatelessWidget {
   }
 }
 
-/// 空きの枠数を読み込めなかったときの「空きの枠数を読み込めませんでした」と「再試行」。
-/// 件数とスケジュールは出したままにする（スタッフの予約一覧と同じ）。
-class _SlotsLoadFailed extends StatelessWidget {
-  const _SlotsLoadFailed({required this.onRetry});
+/// 本日の予約は読めていて、今週の予約の件数・空きの枠数を読み込めなかったときの
+/// 「今週の予約の件数を読み込めませんでした」「空きの枠数を読み込めませんでした」と
+/// 「再試行」。件数とスケジュールは出したままにする（スタッフの予約一覧と同じ）。
+class _StatsLoadFailed extends StatelessWidget {
+  const _StatsLoadFailed({
+    required this.weekFailed,
+    required this.slotsFailed,
+    required this.onRetry,
+  });
 
+  final bool weekFailed;
+  final bool slotsFailed;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    const style = TextStyle(
+      fontSize: StaffHomeSizes.statLabelFontSize,
+      color: AppColors.sub,
+    );
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(
-          l10n.staffSlotsLoadFailed,
-          style: const TextStyle(
-            fontSize: StaffHomeSizes.statLabelFontSize,
-            color: AppColors.sub,
-          ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (weekFailed) Text(l10n.staffHomeWeekLoadFailed, style: style),
+            if (slotsFailed) Text(l10n.staffSlotsLoadFailed, style: style),
+          ],
         ),
         TextButton(
-          key: StaffHomeKeys.slotsRetry,
+          key: StaffHomeKeys.statsRetry,
           onPressed: onRetry,
           style: TextButton.styleFrom(
             foregroundColor: AppColors.pd,

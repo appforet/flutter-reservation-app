@@ -85,7 +85,7 @@ void main() {
       final clock = FixedClock(DateTime.parse('2026-11-20T00:30:00+09:00'));
       expect(
         todayBookedReservationCount(
-          clock: clock,
+          now: clock.now(),
           reservations: [
             _reservation('yesterday-last', '2026-11-19T23:59:00+09:00'),
             _reservation('today-first', '2026-11-20T00:00:00+09:00'),
@@ -101,7 +101,7 @@ void main() {
       final clock = FixedClock(DateTime.parse('2026-11-20T14:00:00+09:00'));
       expect(
         todayBookedReservationCount(
-          clock: clock,
+          now: clock.now(),
           reservations: [
             _reservation('visited', '2026-11-20T10:00:00+09:00'),
             _reservation('upcoming', '2026-11-20T15:00:00+09:00'),
@@ -124,7 +124,7 @@ void main() {
     test('今日を含む週の月曜 0:00 から次の月曜 0:00 より前までに開始する予約を数える', () {
       expect(
         thisWeekBookedReservationCount(
-          clock: clock,
+          now: clock.now(),
           reservations: [
             _reservation('last-sunday', '2026-11-15T23:59:00+09:00'),
             _reservation('monday-first', '2026-11-16T00:00:00+09:00'),
@@ -140,7 +140,7 @@ void main() {
     test('来店済みは数え、キャンセル済みは数えない', () {
       expect(
         thisWeekBookedReservationCount(
-          clock: clock,
+          now: clock.now(),
           reservations: [
             _reservation('visited', '2026-11-17T10:00:00+09:00'),
             _reservation('upcoming', '2026-11-21T10:00:00+09:00'),
@@ -161,14 +161,14 @@ void main() {
         _reservation('next-week', '2026-11-24T10:00:00+09:00'),
       ];
       int countAt(String now) => thisWeekBookedReservationCount(
-        clock: FixedClock(DateTime.parse(now)),
+        now: FixedClock(DateTime.parse(now)).now(),
         reservations: reservations,
       );
       expect(countAt('2026-11-22T23:59:00+09:00'), 1);
       expect(countAt('2026-11-23T00:00:00+09:00'), 1);
       expect(
         thisWeekBookedReservationCount(
-          clock: FixedClock(DateTime.parse('2026-11-23T00:00:00+09:00')),
+          now: FixedClock(DateTime.parse('2026-11-23T00:00:00+09:00')).now(),
           reservations: [reservations.first],
         ),
         0,
