@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
@@ -18,54 +20,66 @@ abstract final class WeekTableKeys {
   static Key header(JstDate date) =>
       ValueKey('slotHeader:${date.toIsoString()}');
 
-  /// 縦にスクロールする部分（ます目の行）。
+  /// ます目の行の部分（表の中ではスクロールしない）。
   static const body = Key('slotTable.body');
 }
 
 /// 日時選択の週の表（#33 要件 28〜35・41〜43）。縦が時刻（30 分刻み）、横が 7 日。
 ///
-/// 横には並べきり（横スクロールなし）、縦は行の部分だけをスクロールする。
-/// 日付の見出しの行はスクロールの外に置くので、縦にスクロールしても画面に残る。
-/// 時刻の列は各行の左端にあり、横にはスクロールしないので、常に画面に残る。
+/// ◎ は予約できる枠、× は予約できない枠、「休」はお休み（定休日・休業日）の日、
+/// 「−」は営業時間外・予約できる期間の外。◎ を押すと [onSelect] を呼ぶ。
+/// 選んでいる枠（[selected]）はメインの色の地にし、その日の見出しを薄い地にする。
+///
+/// 横には並べきり（横スクロールなし）、縦は営業時間のすべての行を並べる。表の中では
+/// スクロールせず、画面の本文全体のスクロールで見る（高さの制約のない場所に置く）。
+///
+/// デザイン案: docs/design/BookDate.dc.html の `role="table"`
 class WeekTable extends StatelessWidget {
-  const WeekTable({required this.grid, required this.onSelect, super.key});
+  const WeekTable({
+    required this.grid,
+    required this.onSelect,
+    this.selected,
+    super.key,
+  });
 
   final WeekGrid grid;
 
-  /// ○ のますを押したとき。
+  /// ◎ のますを押したとき。
   final void Function(JstDate date, JstTime time) onSelect;
 
-  /// 時刻の列の、文字の倍率が 1 のときの幅。
-  static const _timeColumnWidth = 46.0;
+  /// 選んでいる枠の開始時刻（UTC）。予約できる枠のときだけ渡す。
+  final DateTime? selected;
 
-  /// 見出しの行の、上下それぞれの余白。
-  static const _headerVerticalPadding = 4.0;
-
-  /// 見出しの日付・曜日の文字の大きさと、行の高さ（文字の大きさに対する倍率）。
-  static const _headerDayFontSize = 15.0;
-  static const _headerWeekdayFontSize = 11.0;
+  /// 見出しの行の、文字の行の高さ（文字の大きさに対する倍率）。
   static const _headerLineHeight = 1.2;
 
-  /// ○ の印の文字の大きさ。行の高さもこれに合わせる。
-  static const _availableMarkFontSize = 15.0;
-
-  /// 縦が足りないときにも保つ、表の高さ（見出しの行と 3 行ぶん）。
+  /// 表の部分に空けておく最低の高さ（見出しの行と 3 行ぶん）。
   ///
-  /// 本文全体をスクロールする画面（日時選択、#60）が、表をこれより低くしない
-  /// ために使う。外枠と見出しの下の線は、中身の上に描くだけで高さを取らない。
+  /// 読み込み中・失敗の表示のとき、表の部分が縮みすぎないように使う。
   static double minHeightOf(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    final headerHeight =
-        _headerVerticalPadding * 2 +
-        (scaler.scale(_headerDayFontSize) +
-                scaler.scale(_headerWeekdayFontSize)) *
-            _headerLineHeight;
-    return headerHeight + _rowHeightOf(scaler) * 3;
+    const padding = AppSizes.weekTablePadding;
+    return padding.vertical +
+        _headerHeightOf(scaler) +
+        AppSizes.weekTableHeaderBottomPadding +
+        _rowHeightOf(scaler) * 3;
   }
 
+  /// 見出しの行の高さ。文字を大きくしても曜日と日付が欄からはみ出さないよう広げる。
+  static double _headerHeightOf(TextScaler scaler) => math.max(
+    AppSizes.weekTableHeaderHeight,
+    (scaler.scale(AppSizes.weekTableWeekdayFontSize) +
+                scaler.scale(AppSizes.weekTableDateFontSize)) *
+            _headerLineHeight +
+        AppSizes.weekTableCellPadding * 4,
+  );
+
   /// 行の高さ。文字を大きくしても印が行からはみ出さないよう、文字に合わせて広げる。
-  static double _rowHeightOf(TextScaler scaler) =>
-      math.max(32, scaler.scale(_availableMarkFontSize) * 1.5).toDouble();
+  static double _rowHeightOf(TextScaler scaler) => math.max(
+    AppSizes.weekTableRowHeight,
+    scaler.scale(AppSizes.weekTableAvailableMarkFontSize) * 1.5 +
+        AppSizes.weekTableCellPadding * 2,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -73,30 +87,50 @@ class WeekTable extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final rowHeight = _rowHeightOf(scaler);
     final timeColumnWidth = math.max(
-      _timeColumnWidth,
-      scaler.scale(11) * 3.6,
+      AppSizes.weekTableTimeColumnWidth,
+      scaler.scale(AppSizes.weekTableTimeFontSize) * 3.6,
     );
+    final selected = this.selected;
+    final selectedDate = selected == null
+        ? null
+        : JstDate.fromInstant(selected);
+    final selectedTime = selected == null
+        ? null
+        : JstTime.fromInstant(selected);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppSizes.cardRadius),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(13),
-        child: Column(
-          children: [
-            _HeaderRow(dates: grid.dates, timeColumnWidth: timeColumnWidth),
-            Expanded(
-              child: SingleChildScrollView(
+        borderRadius: BorderRadius.circular(AppSizes.cardRadius - 1),
+        child: Padding(
+          padding: AppSizes.weekTablePadding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(
+                  bottom: AppSizes.weekTableHeaderBottomPadding,
+                ),
+                child: _HeaderRow(
+                  dates: grid.dates,
+                  selectedDate: selectedDate,
+                  timeColumnWidth: timeColumnWidth,
+                  height: _headerHeightOf(scaler),
+                ),
+              ),
+              Column(
                 key: WeekTableKeys.body,
-                // 端で跳ね返らずに、行き過ぎた分を知らせる（OverscrollNotification）。
-                // 本文全体をスクロールする画面が、それを受けて本文を動かす（#60）。
-                physics: const ClampingScrollPhysics(),
-                child: Column(
-                  children: [
-                    for (var row = 0; row < grid.times.length; row++)
-                      SizedBox(
+                children: [
+                  for (var row = 0; row < grid.times.length; row++)
+                    CustomPaint(
+                      // 毎時 0 分の行の上は実線、30 分の行の上は点線。
+                      foregroundPainter: _RowLinePainter(
+                        dashed: grid.times[row].minute != 0,
+                      ),
+                      child: SizedBox(
                         height: rowHeight,
                         child: Row(
                           children: [
@@ -112,6 +146,10 @@ class WeekTable extends StatelessWidget {
                                     grid.times[row],
                                   ),
                                   mark: grid.marks[row][col],
+                                  closedDay: grid.closedDays[col],
+                                  selected:
+                                      grid.dates[col] == selectedDate &&
+                                      grid.times[row] == selectedTime,
                                   label: l10n.monthDayWeekdayOf(
                                     grid.dates[col],
                                   ),
@@ -125,11 +163,11 @@ class WeekTable extends StatelessWidget {
                           ],
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -137,83 +175,97 @@ class WeekTable extends StatelessWidget {
 }
 
 class _HeaderRow extends StatelessWidget {
-  const _HeaderRow({required this.dates, required this.timeColumnWidth});
+  const _HeaderRow({
+    required this.dates,
+    required this.selectedDate,
+    required this.timeColumnWidth,
+    required this.height,
+  });
 
   final List<JstDate> dates;
+  final JstDate? selectedDate;
   final double timeColumnWidth;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.bg,
-        border: Border(bottom: BorderSide(color: AppColors.line)),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: timeColumnWidth,
-              child: Semantics(label: l10n.timeColumnLabel, header: true),
-            ),
-            for (final date in dates)
-              Expanded(
-                child: Semantics(
-                  key: WeekTableKeys.header(date),
-                  header: true,
-                  label: l10n.monthDayWeekdayOf(date),
-                  excludeSemantics: true,
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        left: BorderSide(color: AppColors.line),
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: WeekTable._headerVerticalPadding,
-                    ),
-                    child: DefaultTextStyle.merge(
-                      style: TextStyle(
-                        // 土曜は青、日曜は赤（#33 要件 31）。
-                        color: switch (date.weekday) {
-                          DateTime.saturday => AppColors.saturday,
-                          DateTime.sunday => AppColors.sunday,
-                          _ => onSurface,
-                        },
-                        height: WeekTable._headerLineHeight,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _Fit(
-                            child: Text(
-                              '${date.day}',
-                              style: const TextStyle(
-                                fontSize: WeekTable._headerDayFontSize,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          _Fit(
-                            child: Text(
-                              l10n.weekdayOf(date),
-                              style: const TextStyle(
-                                fontSize: WeekTable._headerWeekdayFontSize,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+    return SizedBox(
+      height: height,
+      child: Row(
+        children: [
+          SizedBox(
+            width: timeColumnWidth,
+            child: Semantics(
+              label: l10n.timeColumnLabel,
+              header: true,
+              excludeSemantics: true,
+              child: Center(
+                child: _Fit(
+                  child: Text(
+                    l10n.timeColumnHeader,
+                    style: const TextStyle(
+                      fontSize: AppSizes.weekTableDateFontSize,
+                      color: AppColors.sub,
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+          ),
+          for (final date in dates)
+            Expanded(
+              child: Semantics(
+                key: WeekTableKeys.header(date),
+                header: true,
+                selected: date == selectedDate,
+                label: l10n.monthDayWeekdayOf(date),
+                excludeSemantics: true,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: date == selectedDate ? AppColors.soft : null,
+                    borderRadius: BorderRadius.circular(
+                      AppSizes.weekTableCellRadius,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(
+                      // 土曜は青、日曜は赤（#33 要件 31）。
+                      color: switch (date.weekday) {
+                        DateTime.saturday => AppColors.saturday,
+                        DateTime.sunday => AppColors.sunday,
+                        _ => AppColors.ink,
+                      },
+                      height: WeekTable._headerLineHeight,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _Fit(
+                          child: Text(
+                            l10n.weekdayOf(date),
+                            style: const TextStyle(
+                              fontSize: AppSizes.weekTableWeekdayFontSize,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        _Fit(
+                          child: Text(
+                            l10n.monthDaySlash(date.month, date.day),
+                            style: const TextStyle(
+                              fontSize: AppSizes.weekTableDateFontSize,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -227,22 +279,19 @@ class _TimeCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: width,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppColors.bg,
-        border: Border(bottom: BorderSide(color: AppColors.line)),
-      ),
       // 各ます目の読み上げに時刻を含めるので、時刻の列は読み上げない。
       child: ExcludeSemantics(
-        child: _Fit(
-          child: Text(
-            formatTime(time),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: Center(
+          child: _Fit(
+            child: Text(
+              formatTime(time),
+              style: const TextStyle(
+                fontSize: AppSizes.weekTableTimeFontSize,
+                color: AppColors.sub,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ),
@@ -251,10 +300,12 @@ class _TimeCell extends StatelessWidget {
   }
 }
 
-/// ます目。○ のますだけを押せる対象にする（#33 要件 42）。
+/// ます目。◎ のますだけを押せる対象にする（#33 要件 42）。
 class _MarkCell extends StatelessWidget {
   const _MarkCell({
     required this.mark,
+    required this.closedDay,
+    required this.selected,
     required this.label,
     required this.time,
     required this.onTap,
@@ -262,6 +313,12 @@ class _MarkCell extends StatelessWidget {
   });
 
   final SlotMark mark;
+
+  /// お休み（定休日・休業日）の日の列か。
+  final bool closedDay;
+
+  /// 選んでいる枠か。
+  final bool selected;
 
   /// 日付の読み上げ（「11月20日（金）」）。
   final String label;
@@ -271,56 +328,105 @@ class _MarkCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final primary = Theme.of(context).colorScheme.primary;
     final timeText = formatTime(time);
+    const closedStyle = TextStyle(
+      fontSize: AppSizes.weekTableClosedMarkFontSize,
+      fontWeight: FontWeight.w700,
+      color: AppColors.sub,
+    );
     final (text, style, background, semanticsLabel) = switch (mark) {
       SlotMark.available => (
         l10n.slotMarkAvailable,
         TextStyle(
-          fontSize: WeekTable._availableMarkFontSize,
-          fontWeight: FontWeight.w700,
-          color: primary,
+          fontFamily: AppFonts.body,
+          fontSize: AppSizes.weekTableAvailableMarkFontSize,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+          color: selected ? AppColors.onp : AppColors.primary,
         ),
-        AppColors.surface,
+        null,
         l10n.slotAvailableLabel(label, timeText),
       ),
       SlotMark.unavailable => (
         l10n.slotMarkUnavailable,
-        const TextStyle(fontSize: 13, color: AppColors.sub),
-        AppColors.surface,
+        const TextStyle(
+          fontSize: AppSizes.weekTableUnavailableMarkFontSize,
+          color: AppColors.sub,
+        ),
+        null,
         l10n.slotUnavailableLabel(label, timeText),
+      ),
+      SlotMark.notAccepting when closedDay => (
+        l10n.slotMarkClosed,
+        closedStyle,
+        AppColors.bg,
+        l10n.slotClosedLabel(label, timeText),
       ),
       SlotMark.notAccepting => (
         l10n.slotMarkNotAccepting,
-        const TextStyle(fontSize: 13, color: AppColors.sub),
-        AppColors.line,
+        closedStyle,
+        AppColors.bg,
         l10n.slotNotAcceptingLabel(label, timeText),
       ),
     };
-    final content = Container(
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: background,
-        border: const Border(
-          left: BorderSide(color: AppColors.line),
-          bottom: BorderSide(color: AppColors.line),
-        ),
-      ),
-      child: _Fit(child: Text(text, style: style)),
-    );
+    final markText = _Fit(child: Text(text, style: style));
+    final available = mark == SlotMark.available;
     return Semantics(
       label: semanticsLabel,
-      button: mark == SlotMark.available,
+      button: available,
+      selected: available && selected,
       excludeSemantics: true,
-      onTap: mark == SlotMark.available ? onTap : null,
-      child: mark == SlotMark.available
-          ? Material(
-              color: Colors.transparent,
-              child: InkWell(onTap: onTap, child: content),
-            )
-          : content,
+      onTap: available ? onTap : null,
+      child: Container(
+        color: background,
+        padding: const EdgeInsets.all(AppSizes.weekTableCellPadding),
+        alignment: Alignment.center,
+        child: available
+            ? Material(
+                color: selected ? AppColors.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(
+                  AppSizes.weekTableCellRadius,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Center(child: markText),
+                ),
+              )
+            : markText,
+      ),
     );
   }
+}
+
+/// 行の上の線（実線または点線）。
+class _RowLinePainter extends CustomPainter {
+  const _RowLinePainter({required this.dashed});
+
+  final bool dashed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.line
+      ..strokeWidth = 1;
+    const y = 0.5;
+    if (!dashed) {
+      canvas.drawLine(const Offset(0, y), Offset(size.width, y), paint);
+      return;
+    }
+    const dash = AppSizes.weekTableDashLength;
+    for (var x = 0.0; x < size.width; x += dash * 2) {
+      canvas.drawLine(
+        Offset(x, y),
+        Offset(math.min(x + dash, size.width), y),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RowLinePainter oldDelegate) =>
+      oldDelegate.dashed != dashed;
 }
 
 /// 列の幅に収まらないときだけ縮める。文字を大きくしても隣と重ならないようにする。

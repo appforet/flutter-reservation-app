@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_reservation_steps.dart';
 
 import '../../support/component_host.dart';
@@ -27,6 +28,10 @@ Color? _connectorColor(WidgetTester tester, ReservationStep step) {
 
 Color? _labelColor(WidgetTester tester, String label) =>
     tester.widget<Text>(find.text(label)).style?.color;
+
+final Finder _checkIcon = find.byWidgetPredicate(
+  (widget) => widget is AppIcon && widget.glyph == AppIconGlyph.check,
+);
 
 void main() {
   testWidgets('1 メニュー: 今の手順だけメインの色で、ほかは枠線の丸', (tester) async {
@@ -55,7 +60,7 @@ void main() {
     );
 
     expect(find.text('1'), findsNothing);
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(_checkIcon, findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(_circleColor(tester, ReservationStep.datetime), AppColors.primary);
     expect(_labelColor(tester, '日時'), AppColors.pd);
@@ -73,7 +78,7 @@ void main() {
       const AppReservationSteps(current: ReservationStep.confirm),
     );
 
-    expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
+    expect(_checkIcon, findsNWidgets(2));
     expect(find.text('3'), findsOneWidget);
     expect(_labelColor(tester, '確認'), AppColors.pd);
     expect(

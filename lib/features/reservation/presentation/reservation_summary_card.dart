@@ -1,27 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約の内容のカードの Key（文言の変更で壊れないもの）。
 abstract final class ReservationSummaryKeys {
+  static const dateTime = Key('reservationSummary.dateTime');
   static const menuName = Key('reservationSummary.menuName');
-  static const duration = Key('reservationSummary.duration');
-  static const date = Key('reservationSummary.date');
-  static const timeRange = Key('reservationSummary.timeRange');
   static const price = Key('reservationSummary.price');
+  static const customerName = Key('reservationSummary.customerName');
 }
 
 /// 予約の内容（内容の確認・完了、#33 要件 26）。
 ///
-/// 上にメニューの画像と名前・所要時間、その下に日時（日付と開始〜終了）と料金を出す。
-class ReservationSummaryCard extends StatelessWidget {
+/// 日時（「11月24日（火）12:00〜13:00」）とメニュー（「全身整体コース（60分）」）を
+/// 出し、内容の確認では料金とお名前も出す（[showPrice]・[customerName]）。
+/// 予約日の年が今年と違うとき（年をまたぐ予約）は、日時に年を付ける
+/// （「2027年1月5日（火）10:00〜11:00」）。
+///
+/// デザイン案: docs/design/BookConfirm.dc.html の `section` と
+/// docs/design/BookDone.dc.html の予約の内容（`padding:4px 16px;border-radius:16px`）
+class ReservationSummaryCard extends ConsumerWidget {
   const ReservationSummaryCard({
     required this.menu,
     required this.startAt,
+    this.showPrice = false,
+    this.customerName,
     super.key,
   });
 
@@ -30,173 +40,131 @@ class ReservationSummaryCard extends StatelessWidget {
   /// 開始時刻（UTC）。
   final DateTime startAt;
 
+  /// 料金の行を出すか。
+  final bool showPrice;
+
+  /// お名前。`null` か空なら、お名前の行を出さない。
+  final String? customerName;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
+    final name = customerName;
+    final date = JstDate.fromInstant(startAt);
+    final thisYear = JstDate.fromInstant(ref.watch(clockProvider).now()).year;
+    final rows = [
+      _Row(
+        icon: AppIconGlyph.calendar,
+        label: l10n.reservationDateTimeLabel,
+        value: l10n.reservationDateTimeValue(
+          date.year == thisYear
+              ? l10n.monthDayWeekdayOf(date)
+              : l10n.yearMonthDayWeekdayOf(date),
+          l10n.timeRangeOf(startAt, menu.durationMinutes),
+        ),
+        valueKey: ReservationSummaryKeys.dateTime,
+      ),
+      _Row(
+        icon: AppIconGlyph.list,
+        label: l10n.reservationMenuLabel,
+        value: l10n.menuNameWithDuration(
+          menu.name,
+          l10n.menuDuration(menu.durationMinutes),
+        ),
+        valueKey: ReservationSummaryKeys.menuName,
+      ),
+      if (showPrice)
+        _Row(
+          icon: AppIconGlyph.yen,
+          label: l10n.reservationPriceLabel,
+          value: l10n.reservationPriceValue(menu.priceYen),
+          valueKey: ReservationSummaryKeys.price,
+        ),
+      if (name != null && name.isNotEmpty)
+        _Row(
+          icon: AppIconGlyph.person,
+          label: l10n.reservationNameLabel,
+          value: l10n.customerNameWithHonorific(name),
+          valueKey: ReservationSummaryKeys.customerName,
+        ),
+    ];
+    // 読み上げでは「予約の内容」のまとまりとして、行をまとめて読む。
     return Semantics(
       container: true,
       label: l10n.reservationContentLabel,
-      child: Card.outlined(
-        margin: EdgeInsets.zero,
-        color: colors.surfaceContainerLowest,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: colors.outlineVariant),
+      child: Container(
+        width: double.infinity,
+        padding: AppSizes.summaryCardPadding,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: Border.all(color: AppColors.line),
+          borderRadius: BorderRadius.circular(AppSizes.cardRadius),
         ),
-        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                spacing: 14,
-                children: [
-                  const MenuImagePlaceholder(
-                    width: 96,
-                    borderRadius: BorderRadius.all(Radius.circular(14)),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 6,
-                      children: [
-                        Text(
-                          menu.name,
-                          key: ReservationSummaryKeys.menuName,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        _DurationChip(
-                          label: l10n.menuDuration(menu.durationMinutes),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _Row(
-              icon: Icons.calendar_today_outlined,
-              label: l10n.reservationDateTimeLabel,
+            for (final (index, row) in rows.indexed) ...[
+              if (index > 0) const Divider(height: 1, color: AppColors.line),
+              row,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// アイコン・項目の名前・値の 1 行。
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.valueKey,
+  });
+
+  final AppIconGlyph icon;
+  final String label;
+  final String value;
+  final Key valueKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        vertical: AppSizes.summaryRowVerticalPadding,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSizes.summaryRowGap,
+        children: [
+          AppIcon(icon, size: AppSizes.smallIconSize, color: AppColors.pd),
+          Expanded(
+            child: MergeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
                 children: [
                   Text(
-                    l10n.yearMonthDayWeekdayOf(JstDate.fromInstant(startAt)),
-                    key: ReservationSummaryKeys.date,
+                    label,
                     style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontSize: AppSizes.summaryLabelFontSize,
+                      color: AppColors.sub,
                     ),
                   ),
                   Text(
-                    l10n.timeRangeOf(startAt, menu.durationMinutes),
-                    key: ReservationSummaryKeys.timeRange,
+                    value,
+                    key: valueKey,
                     style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      color: AppColors.pd,
+                      fontSize: AppSizes.summaryValueFontSize,
+                      height: AppSizes.summaryValueLineHeight,
+                      color: AppColors.ink,
                     ),
                   ),
                 ],
               ),
             ),
-            _Row(
-              icon: Icons.payments_outlined,
-              label: l10n.reservationPriceLabel,
-              child: Text(
-                l10n.menuPrice(menu.priceYen),
-                key: ReservationSummaryKeys.price,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 所要時間の印（時計のアイコンと「60分」）。
-class _DurationChip extends StatelessWidget {
-  const _DurationChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 2, 10, 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            const Icon(Icons.schedule, size: 15),
-            Text(
-              label,
-              key: ReservationSummaryKeys.duration,
-              style: const TextStyle(fontSize: 13),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 項目の名前（アイコンと「日時」「料金」）と中身の 1 行。
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.child});
-
-  final IconData icon;
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
-        children: [
-          SizedBox(
-            width: 64,
-            child: Row(
-              spacing: 6,
-              children: [
-                Icon(icon, size: 18, color: colors.onSurfaceVariant),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
           ),
-          Expanded(child: child),
         ],
       ),
     );

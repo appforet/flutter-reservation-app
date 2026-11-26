@@ -222,4 +222,32 @@ void main() {
       expect(_grid(today: today).hasAvailable, isTrue);
     });
   });
+
+  group('お休みの日（「休」）', () {
+    test('定休日と休業日の列はお休み、営業する日と期間の外の営業日はお休みではない', () {
+      final grid = _grid(
+        today: today,
+        closedDates: {const JstDate(2026, 11, 18)},
+      );
+      expect(grid.dates, [
+        for (var d = 13; d <= 19; d++) JstDate(2026, 11, d),
+      ]);
+      // 13 金・14 土・15 日・16 月（定休日）・17 火・18 水（休業日）・19 木
+      expect(grid.closedDays, [false, false, false, true, false, true, false]);
+    });
+
+    test('期間の外の日（今日など）も、定休日ならお休み、営業する曜日ならお休みではない', () {
+      // 今日は 2026-11-16（月、定休日）。12 日（木）も期間の外。
+      final period = BookingPeriod.from(const JstDate(2026, 11, 16));
+      final availability = SlotAvailability(
+        period: period,
+        hours: _standardHours,
+        closedDates: const {},
+        occupiedSlotStarts: const [],
+        durationMinutes: 60,
+      );
+      expect(availability.isClosedOn(const JstDate(2026, 11, 16)), isTrue);
+      expect(availability.isClosedOn(const JstDate(2026, 11, 12)), isFalse);
+    });
+  });
 }

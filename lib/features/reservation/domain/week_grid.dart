@@ -8,6 +8,7 @@ class WeekGrid {
     required this.dates,
     required this.times,
     required this.marks,
+    required this.closedDays,
   });
 
   /// [week] の 7 日の表を、[availability] の判定で作る。
@@ -24,6 +25,7 @@ class WeekGrid {
         for (final time in times)
           [for (final date in dates) availability.markAt(date, time)],
       ],
+      closedDays: [for (final date in dates) availability.isClosedOn(date)],
     );
   }
 
@@ -35,6 +37,10 @@ class WeekGrid {
 
   /// ます目の印。`marks[行][列]`。
   final List<List<SlotMark>> marks;
+
+  /// 列の日がお休み（定休日・休業日）か。`closedDays[列]`。お休みの列の
+  /// ます目（印はどれも [SlotMark.notAccepting]）は「休」で出す。
+  final List<bool> closedDays;
 
   /// この 7 日に ○ が 1 つでもあるか。
   bool get hasAvailable => marks.any((row) => row.contains(SlotMark.available));

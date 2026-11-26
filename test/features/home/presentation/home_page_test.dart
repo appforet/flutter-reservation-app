@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
@@ -538,11 +539,15 @@ void main() {
         app.container.read(reservationFlowProvider).menu?.id,
         'kata-kubi-30',
       );
-      expect(find.text('肩・首集中ケア'), findsOneWidget, reason: '選んだメニューの帯');
+      expect(
+        find.text('肩・首集中ケア（30分）'),
+        findsOneWidget,
+        reason: '選んだメニューの欄',
+      );
       final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
       expect(bar.selectedIndex, 1, reason: '「予約する」タブに切り替わる');
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byKey(AppTopBarKeys.back));
       await tester.pumpAndSettle();
 
       expect(app.location, '/reserve');

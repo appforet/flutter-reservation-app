@@ -5,17 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/routing/app_session.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_reservation_steps.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
+import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
+import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_steps.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -28,6 +36,8 @@ abstract final class ReservationConfirmKeys {
 /// 予約の流れの 3: 内容の確認（`/reserve/confirm`、要件 25・27・30・31、#33 要件 26）。
 ///
 /// 「予約を確定する」を押すまで、Firestore には何も書かない（要件 27）。
+///
+/// デザイン案: docs/design/BookConfirm.dc.html
 class ReservationConfirmPage extends ConsumerWidget {
   const ReservationConfirmPage({super.key});
 
@@ -43,6 +53,11 @@ class ReservationConfirmPage extends ConsumerWidget {
         ? null
         : reservationConfirmControllerProvider(menu.id, startAt);
     final busy = controller != null && ref.watch(controller).isLoading;
+    // 予約に写すお名前と同じもの（技術的な決定 49）を出す。
+    final customerName = switch (ref.watch(appSessionProvider)) {
+      SignedIn(:final user) => customerNameOf(user.displayName),
+      _ => null,
+    };
 
     if (controller != null) {
       ref.listen(controller, (previous, next) {
@@ -65,32 +80,41 @@ class ReservationConfirmPage extends ConsumerWidget {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(l10n.reserveTitle),
-          actions: const [AccountMenuButton()],
+        appBar: AppTopBar(
+          title: l10n.reserveFlowTitle,
+          // 処理中は PopScope が閉じさせない（maybePop はそれに従う）。
+          onBack: () => Navigator.maybePop(context),
         ),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ReservationSteps(current: ReservationStep.confirm),
+            const AppReservationSteps(current: ReservationStep.confirm),
             // 日時まで選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
             if (menu != null && startAt != null)
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  padding: AppSizes.bookingBodyPadding,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
+                    Semantics(
+                      header: true,
                       child: Text(
                         l10n.confirmHeading,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        style: const TextStyle(
+                          fontFamily: AppFonts.heading,
+                          fontFamilyFallback: AppFonts.headingFallback,
+                          fontSize: AppSizes.bookingHeadingFontSize,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
                         ),
                       ),
                     ),
-                    ReservationSummaryCard(menu: menu, startAt: startAt),
+                    const SizedBox(height: AppSizes.bookingConfirmGap),
+                    ReservationSummaryCard(
+                      menu: menu,
+                      startAt: startAt,
+                      showPrice: true,
+                      customerName: customerName,
+                    ),
                     // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
                     const SnackBarInsetSpacer(),
                   ],
@@ -101,16 +125,15 @@ class ReservationConfirmPage extends ConsumerWidget {
         // 画面下部の通知は、bottomNavigationBar の上に出る（ボタンに重ならない、#53）。
         bottomNavigationBar: controller == null
             ? null
-            // 浮いたタブバーのぶんの余白（外枠が渡す）の上に置く。
-            : SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: _ConfirmButton(
-                    busy: busy,
-                    onPressed: () =>
-                        unawaited(ref.read(controller.notifier).confirm()),
-                  ),
+            : BookingActionBar(
+                // 処理中は押せない状態にして進行表示を出す（要件 30・60）。
+                button: AppPrimaryButton(
+                  key: ReservationConfirmKeys.confirmButton,
+                  label: l10n.confirmButton,
+                  busy: busy,
+                  busyKey: ReservationConfirmKeys.progress,
+                  onPressed: () =>
+                      unawaited(ref.read(controller.notifier).confirm()),
                 ),
               ),
       ),
@@ -164,41 +187,5 @@ class ReservationConfirmPage extends ConsumerWidget {
       extra: startAt == null ? null : JstDate.fromInstant(startAt),
     );
     showAppSnackBarOn(messenger, message, errorColor: errorColor);
-  }
-}
-
-/// 「予約を確定する」。処理中は押せない状態にして進行表示を出す（要件 30・60）。
-class _ConfirmButton extends StatelessWidget {
-  const _ConfirmButton({required this.busy, required this.onPressed});
-
-  final bool busy;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return FilledButton(
-      key: ReservationConfirmKeys.confirmButton,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(56),
-        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-      ),
-      onPressed: busy ? null : onPressed,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 10,
-        children: [
-          if (busy)
-            const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(
-                key: ReservationConfirmKeys.progress,
-                strokeWidth: 2.5,
-              ),
-            ),
-          Text(l10n.confirmButton),
-        ],
-      ),
-    );
   }
 }

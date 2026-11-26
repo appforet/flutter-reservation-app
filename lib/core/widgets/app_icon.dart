@@ -1,0 +1,205 @@
+import 'package:flutter/material.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+
+/// デザイン案のアイコンの種類。
+///
+/// デザイン案（`docs/design/*.dc.html`）の inline SVG（`viewBox="0 0 24 24"`、
+/// 線だけで描き、線の端と角は丸い）を、そのまま [Path] に写したもの。Material の
+/// アイコンで代わりにしない。
+enum AppIconGlyph {
+  /// 左向きの山形（戻る・前の週）。`M15 18l-6-6 6-6`
+  chevronLeft,
+
+  /// 右向きの山形（次の週）。`M9 18l6-6-6-6`
+  chevronRight,
+
+  /// チェック（済んだ手順・予約完了）。`M5 12.5l4.5 4.5L19 7`
+  check,
+
+  /// 箇条書き（メニュー）。`M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01`
+  list,
+
+  /// 画像（メニューの画像の置き場）。
+  /// `<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/>`
+  /// `<path d="M21 16l-5-5-9 9"/>`
+  image,
+
+  /// カレンダー（日時）。
+  /// `<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>`
+  calendar,
+
+  /// 円の記号（料金）。`M6 4l6 8 6-8M12 12v8M8 13h8M8 17h8`
+  yen,
+
+  /// 人（お名前・マイページのお名前のカード）。
+  /// `<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`
+  person,
+
+  /// 目（パスワードの入力欄の「パスワードを表示」）。docs/design/Login.dc.html の
+  /// `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`
+  eye,
+
+  /// 斜めの線を足した目（パスワードを見せている間の「パスワードを隠す」）。
+  /// デザイン案には描かれていない状態なので、[eye] に同じ線で斜めの線を足す。
+  eyeOff,
+}
+
+/// デザイン案のアイコン（[AppIconGlyph]）を、線で描く部品。
+///
+/// 大きさと色は、渡さなければ [IconTheme] のもの（`IconButton` の中では、押せる・
+/// 押せないに合わせた色）を使う。線の太さはデザイン案の `stroke-width`
+/// （24 の枠に対する値、既定 1.8）で、大きさに合わせて太くなる。
+class AppIcon extends StatelessWidget {
+  const AppIcon(
+    this.glyph, {
+    this.size,
+    this.color,
+    this.strokeWidth = defaultStrokeWidth,
+    this.semanticLabel,
+    super.key,
+  });
+
+  /// デザイン案のアイコンの既定の線の太さ（`stroke-width="1.8"`）。
+  static const double defaultStrokeWidth = 1.8;
+
+  final AppIconGlyph glyph;
+
+  /// 大きさ。`null` なら [IconTheme] の大きさ。
+  final double? size;
+
+  /// 色。`null` なら [IconTheme] の色。
+  final Color? color;
+
+  /// 線の太さ（24 の枠に対する値）。
+  final double strokeWidth;
+
+  /// 読み上げ用の名前。`null` なら飾りとして読み上げない。
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    final size = this.size ?? theme.size ?? 24;
+    final color = this.color ?? theme.color ?? AppColors.ink;
+    final icon = SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _GlyphPainter(
+          glyph: glyph,
+          color: color,
+          strokeWidth: strokeWidth,
+        ),
+      ),
+    );
+    final label = semanticLabel;
+    return label == null
+        ? ExcludeSemantics(child: icon)
+        : Semantics(label: label, child: icon);
+  }
+}
+
+class _GlyphPainter extends CustomPainter {
+  const _GlyphPainter({
+    required this.glyph,
+    required this.color,
+    required this.strokeWidth,
+  });
+
+  final AppIconGlyph glyph;
+  final Color color;
+  final double strokeWidth;
+
+  /// デザイン案の SVG の `viewBox` の一辺。
+  static const double _viewBox = 24;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.shortestSide / _viewBox;
+    canvas.scale(scale);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(pathOf(glyph), paint);
+  }
+
+  @override
+  bool shouldRepaint(_GlyphPainter oldDelegate) =>
+      oldDelegate.glyph != glyph ||
+      oldDelegate.color != color ||
+      oldDelegate.strokeWidth != strokeWidth;
+}
+
+/// [glyph] の線（24×24 の枠の座標）。SVG のパスを 1 つずつ写す。
+@visibleForTesting
+Path pathOf(AppIconGlyph glyph) {
+  final path = Path();
+  void polyline(List<(double, double)> points) {
+    path.moveTo(points.first.$1, points.first.$2);
+    for (final (x, y) in points.skip(1)) {
+      path.lineTo(x, y);
+    }
+  }
+
+  // `h.01` の点（線の端が丸いので、短い線が点になる）。
+  void dot(double x, double y) => polyline([(x, y), (x + 0.01, y)]);
+
+  void roundedRect(double x, double y, double width, double height) =>
+      path.addRRect(
+        RRect.fromLTRBR(x, y, x + width, y + height, const Radius.circular(2)),
+      );
+
+  void circle(double cx, double cy, double r) =>
+      path.addOval(Rect.fromCircle(center: Offset(cx, cy), radius: r));
+
+  switch (glyph) {
+    case AppIconGlyph.chevronLeft:
+      polyline([(15, 18), (9, 12), (15, 6)]);
+    case AppIconGlyph.chevronRight:
+      polyline([(9, 18), (15, 12), (9, 6)]);
+    case AppIconGlyph.check:
+      polyline([(5, 12.5), (9.5, 17), (19, 7)]);
+    case AppIconGlyph.list:
+      for (final y in [6.0, 12.0, 18.0]) {
+        polyline([(9, y), (20, y)]);
+        dot(4.5, y);
+      }
+    case AppIconGlyph.image:
+      roundedRect(3, 4, 18, 16);
+      circle(9, 10, 2);
+      polyline([(21, 16), (16, 11), (7, 20)]);
+    case AppIconGlyph.calendar:
+      roundedRect(3, 5, 18, 16);
+      polyline([(3, 10), (21, 10)]);
+      polyline([(8, 3), (8, 7)]);
+      polyline([(16, 3), (16, 7)]);
+    case AppIconGlyph.yen:
+      polyline([(6, 4), (12, 12), (18, 4)]);
+      polyline([(12, 12), (12, 20)]);
+      polyline([(8, 13), (16, 13)]);
+      polyline([(8, 17), (16, 17)]);
+    case AppIconGlyph.person:
+      circle(12, 8, 4);
+      // `M4 21c0-4 3.6-7 8-7s8 3 8 7`（s の 1 つ目の制御点は、前の制御点の
+      // 折り返し (16.4, 14)）。
+      path
+        ..moveTo(4, 21)
+        ..cubicTo(4, 17, 7.6, 14, 12, 14)
+        ..cubicTo(16.4, 14, 20, 17, 20, 21);
+    case AppIconGlyph.eye || AppIconGlyph.eyeOff:
+      // `M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z`（s の 1 つ目の制御点は、
+      // 前の制御点の折り返し）
+      path
+        ..moveTo(2, 12)
+        ..cubicTo(2, 12, 5.5, 5, 12, 5)
+        ..cubicTo(18.5, 5, 22, 12, 22, 12)
+        ..cubicTo(22, 12, 18.5, 19, 12, 19)
+        ..cubicTo(5.5, 19, 2, 12, 2, 12)
+        ..close();
+      circle(12, 12, 3);
+      if (glyph == AppIconGlyph.eyeOff) polyline([(3, 3), (21, 21)]);
+  }
+  return path;
+}

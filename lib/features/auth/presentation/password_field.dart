@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_labeled_text_field.dart';
-import 'package:reservation_app/core/widgets/app_line_icon.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// パスワードの入力欄。右のボタンで、入力した文字を見せるか隠すかを切り替える。
@@ -63,8 +63,8 @@ class _PasswordFieldState extends State<PasswordField> {
         tooltip: _visible ? l10n.hidePassword : l10n.showPassword,
         // Material の目のアイコンは塗りの字形で線が太く見えるので、デザイン案と
         // 同じ線のアイコンにする。見せている間は斜めの線を足す。
-        icon: AppLineIcon(
-          _visible ? AppLineIconShape.eyeOff : AppLineIconShape.eye,
+        icon: AppIcon(
+          _visible ? AppIconGlyph.eyeOff : AppIconGlyph.eye,
           key: PasswordFieldKeys.eyeIcon,
           size: AppSizes.inputIconSize,
           color: AppColors.sub,

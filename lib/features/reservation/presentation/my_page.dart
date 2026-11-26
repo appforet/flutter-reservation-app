@@ -12,7 +12,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_card.dart';
-import 'package:reservation_app/core/widgets/app_line_icon.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_section_header.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -166,8 +166,8 @@ class _ProfileCard extends ConsumerWidget {
             child: SizedBox.square(
               dimension: MyPageSizes.avatarSize,
               child: Center(
-                child: AppLineIcon(
-                  AppLineIconShape.person,
+                child: AppIcon(
+                  AppIconGlyph.person,
                   key: MyPageKeys.avatarIcon,
                   size: MyPageSizes.avatarIconSize,
                   color: AppColors.pd,

@@ -116,6 +116,68 @@ void main() {
       expect(AppSizes.stepLabelFontSize, 12);
     });
 
+    test('予約の流れ（BookMenu・BookDate・BookConfirm・BookDone）の値', () {
+      // 本文・見出し・下の欄
+      expect(
+        AppSizes.bookingBodyPadding,
+        const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      );
+      expect(AppSizes.bookingHeadingFontSize, 20);
+      expect(AppSizes.bookingActionBarPadding.top, 14);
+      expect(AppSizes.bookingActionBarPadding.horizontal, 32);
+      expect(AppSizes.bookingActionBarGap, 10);
+      expect(AppSizes.bookingActionBarFontSize, 14);
+      expect(AppSizes.bookingActionBarValueFontSize, 16);
+      expect(AppSizes.bookingMenuGap, 16);
+      // メニュー選択のカード
+      expect(AppSizes.menuOptionGap, 10);
+      expect(AppSizes.menuOptionPadding, 14);
+      expect(AppSizes.menuOptionContentGap, 14);
+      expect(AppSizes.menuOptionSelectedBorderWidth, 2);
+      expect(AppSizes.menuOptionImageSize, 72);
+      expect(AppSizes.menuOptionImageRadius, 12);
+      expect(AppSizes.menuOptionNameFontSize, 16);
+      expect(AppSizes.menuOptionSummaryFontSize, 14);
+      expect(AppSizes.radioSize, 24);
+      expect(AppSizes.radioDotSize, 12);
+      // 日時選択
+      expect(AppSizes.bookingDateGap, 14);
+      expect(
+        AppSizes.selectedMenuPadding,
+        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      );
+      expect(AppSizes.selectedMenuRadius, 12);
+      expect(AppSizes.weekButtonRadius, 12);
+      expect(AppSizes.weekRangeFontSize, 16);
+      expect(AppSizes.legendFontSize, 12);
+      expect(AppSizes.legendGap, 16);
+      expect(AppSizes.weekTablePadding, const EdgeInsets.fromLTRB(4, 6, 4, 4));
+      expect(AppSizes.weekTableTimeColumnWidth, 44);
+      expect(AppSizes.weekTableHeaderHeight, 48);
+      expect(AppSizes.weekTableRowHeight, 44);
+      expect(AppSizes.weekTableCellRadius, 10);
+      expect(AppSizes.weekTableAvailableMarkFontSize, 18);
+      expect(AppSizes.weekTableUnavailableMarkFontSize, 16);
+      expect(AppSizes.weekTableClosedMarkFontSize, 12);
+      // 予約の内容
+      expect(
+        AppSizes.summaryCardPadding,
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      );
+      expect(AppSizes.summaryRowVerticalPadding, 12);
+      expect(AppSizes.summaryRowGap, 12);
+      expect(AppSizes.summaryLabelFontSize, 12);
+      expect(AppSizes.summaryValueFontSize, 15);
+      expect(AppSizes.bookingConfirmGap, 18);
+      // 予約完了
+      expect(AppSizes.bookingDoneGap, 18);
+      expect(AppSizes.bookingDoneOuterCircleSize, 96);
+      expect(AppSizes.bookingDoneInnerCircleSize, 68);
+      expect(AppSizes.bookingDoneCheckIconSize, 38);
+      expect(AppSizes.bookingDoneTitleFontSize, 24);
+      expect(AppSizes.bookingDoneMessageFontSize, 14);
+    });
+
     test('画面の本文・ログインと新規登録の見出し・入力欄の並びの値', () {
       expect(AppSizes.pagePadding, const EdgeInsets.fromLTRB(16, 8, 16, 32));
       expect(AppSizes.topBarHeight, 60);

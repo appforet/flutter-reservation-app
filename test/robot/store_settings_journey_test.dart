@@ -1,5 +1,5 @@
 // ロボットテスト 2（テスト方針 5）: スタッフが営業時間・予約枠の画面で休業日を追加 → お客さんの日時選択の
-// 週の表で、その日の列がすべて「-」になる。あわせて、営業時間の保存も同じように
+// 週の表で、その日の列がすべて「休」になる。あわせて、営業時間の保存も同じように
 // お客さんの週の表に届くことと、どちらもお客さんのホームに出ることを確かめる。
 //
 // 偽物のリポジトリと固定の時計で、アプリ全体を `flutter test` で動かす。操作の対象は
@@ -50,7 +50,7 @@ List<String> _columnMarks(WidgetTester tester, JstDate date) {
 }
 
 void main() {
-  testWidgets('スタッフが休業日を追加すると、お客さんの週の表で、その日の列がすべて「-」になる', (
+  testWidgets('スタッフが休業日を追加すると、お客さんの週の表で、その日の列がすべて「休」になる', (
     tester,
   ) async {
     final app = await AppHarness.pump(tester);
@@ -94,17 +94,18 @@ void main() {
     // メニューを選んで、日時選択の週の表を開く。
     await app.tap(AppTabKeys.customerReserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));
+    await app.tap(MenuSelectionKeys.next);
     expect(app.location, AppRoutes.reserveDatetime);
     expect(find.byKey(WeekTableKeys.header(_closedDay)), findsOneWidget);
 
     final closedMarks = _columnMarks(tester, _closedDay);
     expect(closedMarks, isNotEmpty);
-    expect(closedMarks.every((mark) => mark == '-'), isTrue);
-    // ほかの営業日は、休業日にしていないので ○ が残る。
-    expect(_columnMarks(tester, _otherOpenDay), contains('○'));
+    expect(closedMarks.every((mark) => mark == '休'), isTrue);
+    // ほかの営業日は、休業日にしていないので ◎ が残る。
+    expect(_columnMarks(tester, _otherOpenDay), contains('◎'));
   });
 
-  testWidgets('スタッフが水曜を定休日にして保存すると、お客さんの週の表で水曜の列がすべて「-」になる', (
+  testWidgets('スタッフが水曜を定休日にして保存すると、お客さんの週の表で水曜の列がすべて「休」になる', (
     tester,
   ) async {
     final app = await AppHarness.pump(tester);
@@ -133,10 +134,11 @@ void main() {
 
     await app.tap(AppTabKeys.customerReserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));
+    await app.tap(MenuSelectionKeys.next);
 
     final wednesdayMarks = _columnMarks(tester, _closedDay);
     expect(wednesdayMarks, isNotEmpty);
-    expect(wednesdayMarks.every((mark) => mark == '-'), isTrue);
-    expect(_columnMarks(tester, _otherOpenDay), contains('○'));
+    expect(wednesdayMarks.every((mark) => mark == '休'), isTrue);
+    expect(_columnMarks(tester, _otherOpenDay), contains('◎'));
   });
 }

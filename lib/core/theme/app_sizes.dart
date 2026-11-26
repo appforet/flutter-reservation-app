@@ -169,6 +169,9 @@ abstract final class AppSizes {
   /// ステップ表示の済んだ手順のチェックの大きさ。
   static const double stepCheckIconSize = 16;
 
+  /// ステップ表示の済んだ手順のチェックの線の太さ（`stroke-width="2.4"`）。
+  static const double stepCheckStrokeWidth = 2.4;
+
   /// ステップ表示のまだの手順の丸の枠線の太さ。
   static const double stepCircleBorderWidth = 1.5;
 
@@ -425,4 +428,227 @@ abstract final class AppSizes {
 
   /// 休業日の行の削除のアイコンの大きさ。
   static const double closedDayRemoveIconSize = 20;
+
+  // 予約の流れの画面（docs/design/BookMenu・BookDate・BookConfirm・BookDone）
+
+  /// 予約の流れの本文の余白（`padding:8px 16px 32px`）。
+  static const EdgeInsets bookingBodyPadding = EdgeInsets.fromLTRB(
+    16,
+    8,
+    16,
+    32,
+  );
+
+  /// 予約の流れの本文の見出しの文字の大きさ（h2 `font-size:20px`、Zen Maru Gothic 700）。
+  static const double bookingHeadingFontSize = 20;
+
+  /// 予約の流れの下のボタンの欄の余白（`padding:14px 16px 30px`）。下の余白は、
+  /// 端末の下の安全な領域・下のタブのぶんとして画面が足す。
+  static const EdgeInsets bookingActionBarPadding = EdgeInsets.fromLTRB(
+    16,
+    14,
+    16,
+    14,
+  );
+
+  /// 予約の流れの下のボタンの欄の、項目とボタンの間隔（`gap:10px`）。
+  static const double bookingActionBarGap = 10;
+
+  /// 下のボタンの欄の項目（「選択中」など）の文字の大きさ（`font-size:14px`）。
+  static const double bookingActionBarFontSize = 14;
+
+  /// 下のボタンの欄の、選んでいる日時の文字の大きさ（`font-size:16px`、700）。
+  static const double bookingActionBarValueFontSize = 16;
+
+  /// メニュー選択の本文の部品の間隔（`gap:16px`）。
+  static const double bookingMenuGap = 16;
+
+  // メニュー選択のカード（`padding:14px;gap:14px;border-radius:16px`、
+  // 選んでいるときは `border:2px solid primary;background:soft`）
+
+  /// メニュー選択のカードの間隔（`gap:10px`）。
+  static const double menuOptionGap = 10;
+
+  /// メニュー選択のカードの余白。
+  static const double menuOptionPadding = 14;
+
+  /// メニュー選択のカードの、画像・文字・選択の印の間隔。
+  static const double menuOptionContentGap = 14;
+
+  /// 選んでいるメニューのカードの枠線の太さ。
+  static const double menuOptionSelectedBorderWidth = 2;
+
+  /// メニュー選択のカードの画像の大きさ（`72×72`、角丸 12）。
+  static const double menuOptionImageSize = 72;
+
+  /// メニュー選択のカードの画像の角丸。
+  static const double menuOptionImageRadius = 12;
+
+  /// メニュー選択のカードのメニュー名の文字の大きさ（700）。
+  static const double menuOptionNameFontSize = 16;
+
+  /// メニュー選択のカードの所要時間・料金の文字の大きさ（700、pd）。
+  static const double menuOptionSummaryFontSize = 14;
+
+  /// メニュー選択のカードの、名前と所要時間・料金の間隔（`gap:5px`）。
+  static const double menuOptionTextGap = 5;
+
+  /// 選択の印（丸）の大きさ（`24×24`、枠線 2）。
+  static const double radioSize = 24;
+
+  /// 選択の印の枠線の太さ。
+  static const double radioBorderWidth = 2;
+
+  /// 選択の印の中の点の大きさ（`12×12`）。
+  static const double radioDotSize = 12;
+
+  // 日時選択（docs/design/BookDate.dc.html）
+
+  /// 日時選択の本文の部品の間隔（`gap:14px`）。
+  static const double bookingDateGap = 14;
+
+  /// 選んだメニューの欄の余白（`padding:10px 14px;border-radius:12px`）。
+  static const EdgeInsets selectedMenuPadding = EdgeInsets.symmetric(
+    horizontal: 14,
+    vertical: 10,
+  );
+
+  /// 選んだメニューの欄の角丸。
+  static const double selectedMenuRadius = 12;
+
+  /// 選んだメニューの欄の、アイコン・名前・「変更」の間隔（`gap:10px`）。
+  static const double selectedMenuGap = 10;
+
+  /// 選んだメニューの欄のメニュー名の文字の大きさ（700）。
+  static const double selectedMenuFontSize = 14;
+
+  /// 選んだメニューの欄の「変更」の文字の大きさ（700、pd）。
+  static const double selectedMenuLinkFontSize = 13;
+
+  /// 小さなアイコン（メニュー・日時・料金などの印）の大きさ（`20×20`）。
+  static const double smallIconSize = 20;
+
+  /// 前の週・次の週のボタンの角丸（44×44、`border:1px solid line`）。
+  static const double weekButtonRadius = 12;
+
+  /// 表の 7 日の範囲の文字の大きさ（Zen Maru Gothic 700）。
+  static const double weekRangeFontSize = 16;
+
+  /// 凡例の文字の大きさ（`font-size:12px`）。
+  static const double legendFontSize = 12;
+
+  /// 凡例の項目の間隔（`gap:16px`）。
+  static const double legendGap = 16;
+
+  /// 凡例の ◎ の大きさ。
+  static const double legendAvailableMarkFontSize = 16;
+
+  /// 凡例の × の大きさ。
+  static const double legendUnavailableMarkFontSize = 15;
+
+  /// 凡例の「休」の大きさ（700）。
+  static const double legendClosedMarkFontSize = 13;
+
+  /// 週の表の余白（`padding:6px 4px 4px`）。角丸は [cardRadius]。
+  static const EdgeInsets weekTablePadding = EdgeInsets.fromLTRB(4, 6, 4, 4);
+
+  /// 週の表の時刻の列の幅（`grid-template-columns:44px …`）。
+  static const double weekTableTimeColumnWidth = 44;
+
+  /// 週の表の見出しの行の、日付の欄の高さ（`height:48px;border-radius:10px`）。
+  static const double weekTableHeaderHeight = 48;
+
+  /// 週の表の見出しの行の下の余白（`padding-bottom:4px`）。
+  static const double weekTableHeaderBottomPadding = 4;
+
+  /// 週の表の見出しの曜日の文字の大きさ（700）。
+  static const double weekTableWeekdayFontSize = 13;
+
+  /// 週の表の見出しの日付（「11/23」）と、「時間」の文字の大きさ。
+  static const double weekTableDateFontSize = 10;
+
+  /// 週の表の時刻の文字の大きさ。
+  static const double weekTableTimeFontSize = 11;
+
+  /// 週の表の行の高さ（`height:44px`）。
+  static const double weekTableRowHeight = 44;
+
+  /// 週の表のます目の余白（`padding:2px`）。
+  static const double weekTableCellPadding = 2;
+
+  /// 週の表の、見出しの日付の欄と ◎ のボタンの角丸（`border-radius:10px`）。
+  static const double weekTableCellRadius = 10;
+
+  /// 週の表の ◎ の大きさ（`font-size:18px`）。
+  static const double weekTableAvailableMarkFontSize = 18;
+
+  /// 週の表の × の大きさ（`font-size:16px`）。
+  static const double weekTableUnavailableMarkFontSize = 16;
+
+  /// 週の表の「休」「−」の大きさ（`font-size:12px`、700）。
+  static const double weekTableClosedMarkFontSize = 12;
+
+  /// 週の表の 30 分の行の上の点線の、線と間の長さ。
+  static const double weekTableDashLength = 3;
+
+  // 予約の内容（docs/design/BookConfirm・BookDone の `padding:4px 16px` の枠）
+
+  /// 予約の内容の枠の余白。
+  static const EdgeInsets summaryCardPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 4,
+  );
+
+  /// 予約の内容の 1 行の上下の余白（`padding:12px 0`）。
+  static const double summaryRowVerticalPadding = 12;
+
+  /// 予約の内容の、アイコンと項目の間隔（`gap:12px`）。
+  static const double summaryRowGap = 12;
+
+  /// 予約の内容の項目の名前の文字の大きさ（`font-size:12px`、sub）。
+  static const double summaryLabelFontSize = 12;
+
+  /// 予約の内容の値の文字の大きさ（`font-size:15px;line-height:1.6`）。
+  static const double summaryValueFontSize = 15;
+
+  /// 予約の内容の値の行の高さ（文字の大きさに対する倍率）。
+  static const double summaryValueLineHeight = 1.6;
+
+  /// 内容の確認の本文の部品の間隔（`gap:18px`）。
+  static const double bookingConfirmGap = 18;
+
+  // 予約完了（docs/design/BookDone.dc.html）
+
+  /// 予約完了の本文の余白（`padding:110px 24px 40px`。上は、上部の安全な領域の
+  /// ぶん（デザイン案の上部のバーの `padding-top:52px`）を引いた値）。
+  static const EdgeInsets bookingDonePadding = EdgeInsets.fromLTRB(
+    24,
+    58,
+    24,
+    40,
+  );
+
+  /// 予約完了の本文の部品の間隔（`gap:18px`）。
+  static const double bookingDoneGap = 18;
+
+  /// 予約完了の印の外の丸（soft）の大きさ。
+  static const double bookingDoneOuterCircleSize = 96;
+
+  /// 予約完了の印の内の丸（primary）の大きさ。
+  static const double bookingDoneInnerCircleSize = 68;
+
+  /// 予約完了の印のチェックの大きさ。
+  static const double bookingDoneCheckIconSize = 38;
+
+  /// 予約完了の印のチェックの線の太さ（`stroke-width="2.6"`）。
+  static const double bookingDoneCheckStrokeWidth = 2.6;
+
+  /// 予約完了の見出しの文字の大きさ（h1 `font-size:24px`、Zen Maru Gothic 700）。
+  static const double bookingDoneTitleFontSize = 24;
+
+  /// 予約完了の見出しの下の文の文字の大きさ（`font-size:14px;line-height:1.8`、sub）。
+  static const double bookingDoneMessageFontSize = 14;
+
+  /// 予約完了の見出しの下の文の行の高さ。
+  static const double bookingDoneMessageLineHeight = 1.8;
 }

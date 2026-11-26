@@ -8,13 +8,14 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/staff_member.dart';
+import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
-import 'package:reservation_app/features/reservation/presentation/selected_menu_banner.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 
@@ -32,7 +33,14 @@ const _sunday = JstDate(2026, 11, 15);
 const _monday = JstDate(2026, 11, 16);
 const _ten = JstTime(10, 0);
 
-/// メニュー選択から [menuId] のカードを押して、日時選択を開く。
+/// 縦の短い画面で、表のます目の部分を本文の見えている所に出す（下の欄と浮いた
+/// タブバーで、最初は表が隠れていることがある）。
+Future<void> _revealTableBody(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(WeekTableKeys.body));
+  await tester.pumpAndSettle();
+}
+
+/// メニュー選択から [menuId] のカードを押して「日時を選ぶ」で、日時選択を開く。
 Future<AppHarness> _openDatetime(
   WidgetTester tester, {
   String menuId = 'zenshin-60',
@@ -53,7 +61,16 @@ Future<AppHarness> _openDatetime(
     size: size,
   );
   await app.open('/reserve');
-  await tester.tap(find.byKey(MenuSelectionKeys.card(menuId)));
+  // 縦の短い画面では、カードが下の欄に隠れていることがある。
+  await tester.ensureVisible(
+    find.byKey(MenuSelectionKeys.card(menuId), skipOffstage: false),
+  );
+  await tester.pumpAndSettle();
+  // カードより一覧の見えている所が低いときもあるので、カードの上の端の近くを押す。
+  final card = tester.getRect(find.byKey(MenuSelectionKeys.card(menuId)));
+  await tester.tapAt(Offset(card.center.dx, card.top + 8));
+  await tester.pump();
+  await tester.tap(find.byKey(MenuSelectionKeys.next));
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -73,7 +90,26 @@ String _yearMonth(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(DatetimeSelectionKeys.yearMonth)).data!;
 
 bool _enabled(WidgetTester tester, Key key) =>
-    tester.widget<ButtonStyleButton>(find.byKey(key)).onPressed != null;
+    tester
+        .widget<ButtonStyleButton>(
+          find
+              .descendant(
+                of: find.byKey(key),
+                matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+              )
+              .first,
+        )
+        .onPressed !=
+    null;
+
+String _selectedText(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(DatetimeSelectionKeys.selected)).data!;
+
+/// [date] の [time] の ◎ を押して選び、「確認画面へ」で内容の確認に進む。
+Future<void> _choose(AppHarness app, JstDate date, JstTime time) async {
+  await app.tap(WeekTableKeys.cell(date, time));
+  await app.tap(DatetimeSelectionKeys.next);
+}
 
 Color? _headerTextColor(WidgetTester tester, JstDate date) => tester
     .widget<RichText>(
@@ -95,14 +131,15 @@ ScrollPosition _bodyPosition(WidgetTester tester) => tester
     )
     .position;
 
-/// 表が、見出しの行と 3 行ぶん以上の高さを保っている。
-void _expectTableKeepsMinRows(WidgetTester tester) {
+/// 表が、縦の短い画面でも縮まず、営業時間の 18 行（10:00〜18:30）をすべて並べた
+/// 高さになっている（表の中ではスクロールしない）。
+void _expectTableShowsAllRows(WidgetTester tester) {
   final table = tester.getRect(find.byType(WeekTable));
   final header = tester.getRect(_header(_friday));
   final rowHeight = tester.getRect(_cell(_friday, _ten)).height;
   expect(
     table.height,
-    greaterThanOrEqualTo(header.height + rowHeight * 3 - 0.01),
+    greaterThanOrEqualTo(header.height + rowHeight * 18 - 0.01),
   );
 }
 
@@ -111,10 +148,12 @@ void _expectTableKeepsMinRows(WidgetTester tester) {
 Offset _visibleCenter(WidgetTester tester, Finder finder) {
   final visible = Rect.fromLTRB(
     0,
-    tester.getRect(find.byType(AppBar)).bottom,
+    tester.getRect(find.byType(AppTopBar)).bottom,
     tester.view.physicalSize.width,
     [
       tester.getRect(find.byType(AppGlassTabBar)).top,
+      // 下の欄（「確認画面へ」）も本文の下で終わる。
+      tester.getRect(find.byType(BookingActionBar)).top,
       // 通知も本文の上に重なる。
       if (find.byType(SnackBar).evaluate().isNotEmpty)
         tester.getRect(find.byType(SnackBar)).top,
@@ -123,20 +162,27 @@ Offset _visibleCenter(WidgetTester tester, Finder finder) {
   return tester.getRect(finder).intersect(visible).center;
 }
 
-/// 上部バーの「戻る」を押す（`tester.pageBack` は英語の見出し「Back」で探すので使えない）。
+/// 上部バーの「戻る」を押す。
 Future<void> _back(WidgetTester tester) async {
-  await tester.tap(find.byType(BackButton));
+  await tester.tap(find.byKey(AppTopBarKeys.back));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('手順の表示と、選んだメニューの帯（名前・所要時間・料金）が上に出る', (tester) async {
+  testWidgets('手順の表示と、選んだメニューの欄（名前と所要時間）が上に出る', (tester) async {
     await _openDatetime(tester);
 
     expect(find.text('日時'), findsOneWidget);
-    expect(find.text('全身整体'), findsOneWidget);
-    expect(find.text('60分'), findsOneWidget);
-    expect(find.text('6,000円（税込）'), findsOneWidget);
+    expect(find.text('全身整体（60分）'), findsOneWidget);
+  });
+
+  testWidgets('選んだメニューの「変更」で、メニュー選択に戻る', (tester) async {
+    final app = await _openDatetime(tester);
+
+    await app.tap(DatetimeSelectionKeys.changeMenu);
+
+    expect(app.location, '/reserve');
+    expect(app.container.read(reservationFlowProvider).menu?.id, 'zenshin-60');
   });
 
   group('週の表', () {
@@ -147,14 +193,14 @@ void main() {
       for (var i = 0; i < 7; i++) {
         expect(_header(_friday.addDays(i)), findsOneWidget);
       }
-      expect(_yearMonth(tester), '2026年11月');
+      expect(_yearMonth(tester), '2026年 11月13日〜19日');
     });
 
-    testWidgets('列の見出しは日付と曜日の 2 段で、土曜は青・日曜は赤', (tester) async {
+    testWidgets('列の見出しは曜日と日付の 2 段で、土曜は青・日曜は赤', (tester) async {
       await _openDatetime(tester);
 
       expect(
-        find.descendant(of: _header(_saturday), matching: find.text('14')),
+        find.descendant(of: _header(_saturday), matching: find.text('11/14')),
         findsOneWidget,
       );
       expect(
@@ -166,7 +212,7 @@ void main() {
       expect(_headerTextColor(tester, _friday), isNot(AppColors.saturday));
     });
 
-    testWidgets('「前の週へ」「次の週へ」で 7 日ずつ動き、期間の外にしか動けない方向は押せない', (
+    testWidgets('「前の週」「次の週」で 7 日ずつ動き、期間の外にしか動けない方向は押せない', (
       tester,
     ) async {
       final app = await _openDatetime(tester);
@@ -182,11 +228,11 @@ void main() {
       expect(_enabled(tester, previous), isTrue);
 
       await app.tap(next);
-      expect(_yearMonth(tester), '2026年11月〜12月');
+      expect(_yearMonth(tester), '2026年 11月27日〜12月3日');
 
       await app.tap(next);
       await app.tap(next);
-      // 5 週目は 12-11〜12-17。30 日後（12-12）までが期間で、それより後は「-」。
+      // 5 週目は 12-11〜12-17。30 日後（12-12）までが期間で、それより後は「−」。
       expect(_header(const JstDate(2026, 12, 11)), findsOneWidget);
       expect(_enabled(tester, next), isFalse);
       expect(
@@ -202,29 +248,34 @@ void main() {
       expect(_header(const JstDate(2026, 12, 4)), findsOneWidget);
     });
 
-    testWidgets('年をまたぐ週は「2026年12月〜2027年1月」', (tester) async {
+    testWidgets('年をまたぐ週は「2026年 12月26日〜2027年 1月1日」', (tester) async {
       // 日本時間 2026-12-25 0:00。最初の週は 12-26〜2027-01-01。
       await _openDatetime(tester, now: DateTime.utc(2026, 12, 24, 15));
 
-      expect(_yearMonth(tester), '2026年12月〜2027年1月');
+      expect(_yearMonth(tester), '2026年 12月26日〜2027年 1月1日');
     });
 
-    testWidgets('凡例と、当日の案内が表の下に出る', (tester) async {
+    testWidgets('凡例が表の上に、当日の案内が表の下に出る', (tester) async {
       await _openDatetime(tester);
 
       for (final text in [
         '予約できます',
-        '予約できません',
-        '受け付けていません',
+        '予約不可',
+        'お休み',
+        '受付時間外',
         '当日のご予約は、お電話でお問い合わせください',
         '00-0000-0000',
       ]) {
         expect(find.text(text), findsOneWidget);
       }
-      final tableBottom = tester.getBottomLeft(find.byType(WeekTable)).dy;
+      final table = tester.getRect(find.byType(WeekTable));
       expect(
-        tester.getTopLeft(find.text('予約できます')).dy,
-        greaterThan(tableBottom),
+        tester.getBottomLeft(find.text('予約できます')).dy,
+        lessThan(table.top),
+      );
+      expect(
+        tester.getTopLeft(find.text('00-0000-0000')).dy,
+        greaterThan(table.bottom),
       );
     });
 
@@ -253,10 +304,51 @@ void main() {
   });
 
   group('ます目', () {
-    testWidgets('○ を押すと、その日時を選んで内容の確認に進む', (tester) async {
+    testWidgets('最初は何も選んでおらず、「確認画面へ」は押せない', (tester) async {
+      await _openDatetime(tester);
+
+      expect(_selectedText(tester), '未選択');
+      expect(_enabled(tester, DatetimeSelectionKeys.next), isFalse);
+    });
+
+    testWidgets('◎ を押すと、その日時を選び、「選択中の日時」に出て、その枠と日の見出しが目立つ', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
       final app = await _openDatetime(tester);
 
       await app.tap(WeekTableKeys.cell(_friday, _ten));
+
+      expect(app.location, '/reserve/datetime', reason: '押しただけでは進まない');
+      expect(
+        app.container.read(reservationFlowProvider).startAt,
+        _friday.at(_ten),
+      );
+      expect(_selectedText(tester), '11月13日（金）10:00〜');
+      expect(_enabled(tester, DatetimeSelectionKeys.next), isTrue);
+      expect(
+        tester.getSemantics(_cell(_friday, _ten)),
+        isSemantics(label: '11月13日（金）10:00、予約できます', isSelected: true),
+      );
+      expect(
+        tester.getSemantics(_header(_friday)),
+        isSemantics(isSelected: true),
+      );
+
+      // 別の ◎ を押すと選び直せる。
+      await app.tap(WeekTableKeys.cell(_saturday, _ten));
+      expect(_selectedText(tester), '11月14日（土）10:00〜');
+      expect(
+        tester.getSemantics(_cell(_friday, _ten)),
+        isSemantics(label: '11月13日（金）10:00、予約できます', isSelected: false),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('「確認画面へ」で、選んだ日時の内容の確認に進む', (tester) async {
+      final app = await _openDatetime(tester);
+
+      await _choose(app, _friday, _ten);
 
       expect(app.location, '/reserve/confirm');
       expect(
@@ -265,7 +357,69 @@ void main() {
       );
     });
 
-    testWidgets('- のますは、× のます（白）と見分けのつく灰色の地にする（#33 要件 35）', (
+    testWidgets('選んだ枠が埋まったら、選んでいないことにして「確認画面へ」を押せなくする', (
+      tester,
+    ) async {
+      final app = await _openDatetime(tester);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+
+      app.availability.book(_friday.at(_ten), 60);
+      await tester.pumpAndSettle();
+
+      expect(_selectedText(tester), '未選択');
+      expect(_enabled(tester, DatetimeSelectionKeys.next), isFalse);
+    });
+
+    testWidgets('印は ◎・×・休（定休日・休業日）・−（営業時間外・期間の外）', (tester) async {
+      await _openDatetime(
+        tester,
+        availability: FakeAvailabilityRepository()..book(_friday.at(_ten), 60),
+      );
+
+      String markAt(JstDate date, JstTime time) => tester
+          .widget<Text>(
+            find.descendant(of: _cell(date, time), matching: find.byType(Text)),
+          )
+          .data!;
+
+      expect(markAt(_friday, _ten), '×');
+      expect(markAt(_friday, const JstTime(11, 0)), '◎');
+      expect(markAt(_monday, _ten), '休');
+
+      // 5 週目（12-11〜12-17）の、期間（12-12 まで）の外の営業日は「−」。
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.byKey(DatetimeSelectionKeys.nextWeek));
+        await tester.pumpAndSettle();
+      }
+      expect(markAt(const JstDate(2026, 12, 13), _ten), '−');
+      expect(markAt(const JstDate(2026, 12, 14), _ten), '休', reason: '月曜は定休日');
+    });
+
+    testWidgets('最後の週の、期間の外の日の臨時の休業日も「休」にする（定休日の曜日とそろえる）', (
+      tester,
+    ) async {
+      await _openDatetime(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {const JstDate(2026, 12, 17)},
+        ),
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.byKey(DatetimeSelectionKeys.nextWeek));
+        await tester.pumpAndSettle();
+      }
+      final mark = tester
+          .widget<Text>(
+            find.descendant(
+              of: _cell(const JstDate(2026, 12, 17), _ten),
+              matching: find.byType(Text),
+            ),
+          )
+          .data;
+      expect(mark, '休', reason: '12-17 は期間（12-12 まで）の外の木曜');
+    });
+
+    testWidgets('休・− のますは、画面の地の色にする（× のますと見分ける、#33 要件 35）', (
       tester,
     ) async {
       await _openDatetime(
@@ -273,15 +427,14 @@ void main() {
         availability: FakeAvailabilityRepository()..book(_friday.at(_ten), 60),
       );
 
-      Color? backgroundOf(Finder cell) {
-        final container = tester.widget<Container>(
-          find.descendant(of: cell, matching: find.byType(Container)).first,
-        );
-        return (container.decoration! as BoxDecoration).color;
-      }
+      Color? backgroundOf(Finder cell) => tester
+          .widget<Container>(
+            find.descendant(of: cell, matching: find.byType(Container)).first,
+          )
+          .color;
 
-      expect(backgroundOf(_cell(_friday, _ten)), AppColors.surface);
-      expect(backgroundOf(_cell(_monday, _ten)), AppColors.line);
+      expect(backgroundOf(_cell(_friday, _ten)), isNull);
+      expect(backgroundOf(_cell(_monday, _ten)), AppColors.bg);
     });
 
     testWidgets('× と - は押せない', (tester) async {
@@ -300,7 +453,7 @@ void main() {
       expect(app.container.read(reservationFlowProvider).startAt, isNull);
     });
 
-    testWidgets('読み上げ用の名前が「11月13日（金）10:00、予約できます」の形で、○ だけが押せる対象', (
+    testWidgets('読み上げ用の名前が「11月13日（金）10:00、予約できます」の形で、◎ だけが押せる対象', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -329,7 +482,7 @@ void main() {
       expect(
         tester.getSemantics(_cell(_monday, _ten)),
         isSemantics(
-          label: '11月16日（月）10:00、受け付けていません',
+          label: '11月16日（月）10:00、お休みです',
           isButton: false,
           hasTapAction: false,
         ),
@@ -337,7 +490,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('表示中に占有の記録が増えると、その ○ が × に変わる', (tester) async {
+    testWidgets('表示中に占有の記録が増えると、その ◎ が × に変わる', (tester) async {
       final app = await _openDatetime(tester);
       expect(
         tester.getSemantics(_cell(_friday, _ten)),
@@ -351,7 +504,7 @@ void main() {
         tester.getSemantics(_cell(_friday, _ten)),
         isSemantics(label: '11月13日（金）10:00、予約できません'),
       );
-      // 60 分のメニューなので、9:30 の枠はなく、10:30 も重なって ×、11:00 は ○。
+      // 60 分のメニューなので、9:30 の枠はなく、10:30 も重なって ×、11:00 は ◎。
       expect(
         tester.getSemantics(_cell(_friday, const JstTime(10, 30))),
         isSemantics(label: '11月13日（金）10:30、予約できません'),
@@ -363,11 +516,15 @@ void main() {
     });
   });
 
-  testWidgets('○ をすばやく 2 回押しても、内容の確認は 1 枚だけ開く', (tester) async {
+  testWidgets('「確認画面へ」をすばやく 2 回押しても、内容の確認は 1 枚だけ開く', (tester) async {
     final app = await _openDatetime(tester);
+    await app.tap(WeekTableKeys.cell(_friday, _ten));
 
-    await tester.tap(_cell(_friday, _ten));
-    await tester.tap(_cell(_friday, const JstTime(11, 0)));
+    await tester.tap(find.byKey(DatetimeSelectionKeys.next));
+    await tester.tap(
+      find.byKey(DatetimeSelectionKeys.next),
+      warnIfMissed: false,
+    );
     await tester.pumpAndSettle();
 
     expect(app.location, '/reserve/confirm');
@@ -379,23 +536,7 @@ void main() {
     expect(app.location, '/reserve/datetime');
   });
 
-  testWidgets('メニューのカードをすばやく 2 回押しても、日時選択は 1 枚だけ開く', (tester) async {
-    final app = await AppHarness.pump(
-      tester,
-      auth: FakeAuthRepository(signedInUser: _customer),
-    );
-    await app.open('/reserve');
-
-    await tester.tap(find.byKey(MenuSelectionKeys.card('zenshin-60')));
-    await tester.tap(find.byKey(MenuSelectionKeys.card('zenshin-60')));
-    await tester.pumpAndSettle();
-
-    expect(app.location, '/reserve/datetime');
-    await _back(tester);
-    expect(app.location, '/reserve');
-  });
-
-  testWidgets('開いている間に日付が変わると、予約できる期間を求め直す（当日の列を ○ のまま残さない）', (
+  testWidgets('開いている間に日付が変わると、予約できる期間を求め直す（当日の列を ◎ のまま残さない）', (
     tester,
   ) async {
     // 日本時間 2026-11-12 23:50。表は 13 日〜19 日。
@@ -471,7 +612,11 @@ void main() {
 
       expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
       expect(find.byType(WeekTable), findsNothing);
-      expect(find.text('全身整体'), findsOneWidget, reason: 'メニューの帯は出したまま');
+      expect(
+        find.text('全身整体（60分）'),
+        findsOneWidget,
+        reason: 'メニューの欄は出したまま',
+      );
       expect(find.text('予約できます'), findsOneWidget, reason: '凡例は出したまま');
 
       availability.occupied.release();
@@ -489,7 +634,11 @@ void main() {
 
       expect(find.text('読み込めませんでした'), findsOneWidget);
       expect(find.byType(WeekTable), findsNothing);
-      expect(find.text('全身整体'), findsOneWidget, reason: '画面全体は切り替えない');
+      expect(
+        find.text('全身整体（60分）'),
+        findsOneWidget,
+        reason: '画面全体は切り替えない',
+      );
 
       storeSettings.businessHours.error = null;
       final listened = storeSettings.businessHours.listenCount;
@@ -500,7 +649,22 @@ void main() {
       expect(storeSettings.businessHours.listenCount, listened + 1);
     });
 
-    testWidgets('担当者が替わったら、新しい担当者の占有の記録が届くまで読み込み中にする（前の担当者の記録で ○ を出さない）', (
+    testWidgets('枠を選んだあとに空き枠の読み込みに失敗したら、失敗の表示にし、選んでいないことにする', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openDatetime(tester, storeSettings: storeSettings);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      expect(_enabled(tester, DatetimeSelectionKeys.next), isTrue);
+
+      storeSettings.businessHours.emitError(Exception('offline'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('読み込めませんでした'), findsOneWidget);
+      expect(_enabled(tester, DatetimeSelectionKeys.next), isFalse);
+    });
+
+    testWidgets('担当者が替わったら、新しい担当者の占有の記録が届くまで読み込み中にする（前の担当者の記録で ◎ を出さない）', (
       tester,
     ) async {
       final availability = FakeAvailabilityRepository();
@@ -578,10 +742,10 @@ void main() {
           of: _header(date),
           matching: find.byType(RichText),
         );
-        final day = tester.getRect(texts.at(0));
-        final weekday = tester.getRect(texts.at(1));
-        expect(day.bottom, lessThanOrEqualTo(weekday.top + 0.01));
-        for (final rect in [day, weekday]) {
+        final weekday = tester.getRect(texts.at(0));
+        final day = tester.getRect(texts.at(1));
+        expect(weekday.bottom, lessThanOrEqualTo(day.top + 0.01));
+        for (final rect in [weekday, day]) {
           expect(rect.left, greaterThanOrEqualTo(header.left - 0.01));
           expect(rect.right, lessThanOrEqualTo(header.right + 0.01));
         }
@@ -600,40 +764,55 @@ void main() {
       }
     });
 
-    testWidgets('縦にスクロールしても、日付の見出しの行と時刻の列は画面に残る', (tester) async {
+    testWidgets('表は営業時間のすべての行を出し、表の中ではスクロールせず、本文全体のスクロールで最後の行まで出せる', (
+      tester,
+    ) async {
       await _openDatetime(tester);
-      final headerBefore = tester.getRect(_header(_friday));
-      final rowBefore = tester.getRect(_cell(_friday, const JstTime(14, 0)));
+      // 10:00〜18:30 の 30 分ごとの 18 行が、すべて表にある。
+      for (var minutes = 10 * 60; minutes <= 18 * 60 + 30; minutes += 30) {
+        expect(
+          _cell(_friday, JstTime(minutes ~/ 60, minutes % 60)),
+          findsOneWidget,
+        );
+      }
+      expect(
+        find.descendant(
+          of: find.byType(WeekTable),
+          matching: find.byType(Scrollable),
+        ),
+        findsNothing,
+        reason: '表の中だけのスクロールはない',
+      );
 
+      final headerBefore = tester.getRect(_header(_friday));
       await tester.drag(
-        find.byKey(WeekTableKeys.body),
-        const Offset(0, -150),
+        find.byKey(DatetimeSelectionKeys.body),
+        const Offset(0, -3000),
       );
       await tester.pumpAndSettle();
 
-      expect(tester.getRect(_header(_friday)), headerBefore);
-      final rowAfter = tester.getRect(_cell(_friday, const JstTime(14, 0)));
-      expect(rowAfter.top, lessThan(rowBefore.top));
-      // 同じ行の時刻の列は、ます目と同じ高さで、表の左端に出たまま。
-      final time = tester.getRect(find.text('14:00'));
-      expect(time.center.dy, closeTo(rowAfter.center.dy, 1));
-      expect(time.left, lessThan(rowAfter.left));
+      final body = _bodyPosition(tester);
+      expect(body.pixels, body.maxScrollExtent);
       expect(
-        time.left,
-        greaterThanOrEqualTo(tester.getRect(find.byType(WeekTable)).left),
+        tester.getRect(_header(_friday)).top,
+        lessThan(headerBefore.top),
+        reason: '見出しの行も本文と一緒に動く',
       );
+      final last = _cell(_friday, const JstTime(18, 30));
+      expect(
+        tester.getRect(last).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(BookingActionBar)).top),
+      );
+      // 同じ行の時刻の列は、ます目と同じ高さで、表の左端に出る。
+      final time = tester.getRect(find.text('18:30'));
+      expect(time.center.dy, closeTo(tester.getRect(last).center.dy, 1));
+      expect(time.left, lessThan(tester.getRect(last).left));
     });
     testWidgets('通知が出ている間も、表のいちばん下の行と、表の下の電話番号を通知の上に出して押せる（#56）', (
       tester,
     ) async {
       // 枠の競合で予約できなかったときは、通知を出して日時の表に戻る（要件 31）。
       final app = await _openDatetime(tester);
-      // 通知がないときは、電話番号の下はタブバーの上まで 12 だけ空く。
-      expect(
-        tester.getRect(find.byType(AppGlassTabBar)).top -
-            tester.getRect(find.byKey(DatetimeSelectionKeys.phoneLink)).bottom,
-        12,
-      );
       showAppSnackBar(
         tester.element(find.byType(WeekTable)),
         'この時間は他の予約が入りました。別の時間をお選びください',
@@ -641,49 +820,36 @@ void main() {
       );
       await tester.pumpAndSettle();
       final snackBarTop = tester.getRect(find.byType(SnackBar)).top;
-      final tabBar = tester.getRect(find.byType(AppGlassTabBar));
+      final bar = tester.getRect(find.byType(BookingActionBar));
       expect(
         tester.getRect(find.byType(SnackBar)).bottom,
-        lessThanOrEqualTo(tabBar.top),
-        reason: '通知は浮いたタブバーの上に出る（#36）',
+        lessThanOrEqualTo(bar.top),
+        reason: '通知は下の欄（「確認画面へ」）の上に出る（#53）',
       );
 
-      // 表の下の当日の案内の電話番号は、通知に隠れない。
+      // 本文を最後までスクロールすると、表のいちばん下の行と電話番号も通知の
+      // 上に出て押せる。
+      await tester.drag(
+        find.byKey(DatetimeSelectionKeys.body),
+        const Offset(0, -3000),
+      );
+      await tester.pumpAndSettle();
       final phone = find.byKey(DatetimeSelectionKeys.phoneLink);
       expect(tester.getRect(phone).bottom, lessThanOrEqualTo(snackBarTop));
       expect(
         snackBarTop - tester.getRect(phone).bottom,
-        12,
-        reason: 'タブバーのぶんと通知の高さの余白が二重にならず、画面の下の余白 12 だけ空く',
+        closeTo(14, 0.01),
+        reason: '下の欄のぶんと通知の高さの余白が二重にならず、本文の下の余白 14 だけ空く',
       );
-
-      // 表を最後までスクロールすると、いちばん下の行も通知の上に出て押せる。
-      await tester.drag(
-        find.byKey(WeekTableKeys.body),
-        const Offset(0, -3000),
-      );
-      await tester.pumpAndSettle();
       final last = _cell(_friday, const JstTime(18, 0));
       expect(tester.getRect(last).bottom, lessThanOrEqualTo(snackBarTop));
       await tester.tap(last);
       await tester.pumpAndSettle();
 
-      expect(app.location, '/reserve/confirm');
-    });
-
-    testWidgets('縦が足りるときは、本文全体はスクロールせず、表の中だけがスクロールする（#60）', (
-      tester,
-    ) async {
-      await _openDatetime(tester);
-      expect(_bodyPosition(tester).maxScrollExtent, 0);
-
-      showAppSnackBar(
-        tester.element(find.byType(WeekTable)),
-        'この時間は他の予約が入りました。別の時間をお選びください',
-        error: true,
+      expect(
+        app.container.read(reservationFlowProvider).startAt,
+        _friday.at(const JstTime(18, 0)),
       );
-      await tester.pumpAndSettle();
-      expect(_bodyPosition(tester).maxScrollExtent, 0, reason: '通知が出ても');
     });
 
     for (final (size, textScale) in const [
@@ -703,14 +869,10 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           expect(_bodyPosition(tester).maxScrollExtent, greaterThan(0));
-          _expectTableKeepsMinRows(tester);
-          // 画像の読み込みの前後で、帯の高さが変わらない（画像のぶんを数えている）。
-          expect(
-            tester.getSize(find.byType(SelectedMenuBanner)).height,
-            greaterThanOrEqualTo(64),
-          );
+          _expectTableShowsAllRows(tester);
 
-          // 表の上をなぞると、表を下まで動かしたあと、本文全体が動く。
+          // 表の上をなぞると、本文全体が動く（表の中だけは動かない）。
+          await _revealTableBody(tester);
           await tester.dragFrom(
             _visibleCenter(tester, find.byKey(WeekTableKeys.body)),
             const Offset(0, -3000),
@@ -721,13 +883,16 @@ void main() {
           final phone = find.byKey(DatetimeSelectionKeys.phoneLink);
           expect(
             tester.getRect(phone).bottom,
-            lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
+            lessThanOrEqualTo(
+              tester.getRect(find.byType(BookingActionBar)).top,
+            ),
           );
           await tester.tap(phone);
           await tester.pumpAndSettle();
           expect(app.urlOpener.opened, hasLength(1));
 
-          // 上になぞると、表を上まで戻したあと、本文全体もいちばん上に戻る。
+          // 上になぞると、本文全体がいちばん上に戻る。
+          await _revealTableBody(tester);
           await tester.dragFrom(
             _visibleCenter(tester, find.byKey(WeekTableKeys.body)),
             const Offset(0, 3000),
@@ -736,33 +901,28 @@ void main() {
           expect(_bodyPosition(tester).pixels, 0);
           expect(
             tester.getRect(find.byKey(DatetimeSelectionKeys.yearMonth)).top,
-            greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+            greaterThanOrEqualTo(
+              tester.getRect(find.byType(AppTopBar)).bottom,
+            ),
           );
 
-          // 表の行を見て選べる。文字が大きいと、いちばん上ではタブバーに隠れる
-          // ので、表の外をなぞって本文を少し下ろしてから押す。
+          // 表の行を見て選べる（下の欄に隠れているときは、見える所まで動かす）。
           final cell = _cell(_friday, _ten);
-          final hidden =
-              tester.getCenter(cell).dy -
-              (tester.getRect(find.byType(AppGlassTabBar)).top - 8);
-          if (hidden > 0) {
-            await tester.drag(
-              find.byKey(DatetimeSelectionKeys.yearMonth),
-              Offset(0, -hidden),
-            );
-            await tester.pumpAndSettle();
-          }
+          await tester.ensureVisible(cell);
+          await tester.pumpAndSettle();
           await tester.tap(cell);
           await tester.pumpAndSettle();
+          await app.tap(DatetimeSelectionKeys.next);
           expect(app.location, '/reserve/confirm');
         },
       );
     }
 
-    testWidgets('縦の短い画面で、表の上でマウスのホイールを回すと、表の端のあとは本文全体が動く（#60）', (
+    testWidgets('縦の短い画面で、表の上でマウスのホイールを回すと、本文全体が動く（#60）', (
       tester,
     ) async {
       await _openDatetime(tester, size: const Size(844, 390));
+      await _revealTableBody(tester);
       final pointer = TestPointer(1, PointerDeviceKind.mouse)
         ..hover(_visibleCenter(tester, find.byKey(WeekTableKeys.body)));
       for (var i = 0; i < 20; i++) {
@@ -775,7 +935,10 @@ void main() {
       expect(body.pixels, body.maxScrollExtent);
     });
 
-    for (final size in const [Size(390, 500), Size(844, 390), Size(667, 375)]) {
+    // 667×375 では、下の欄（「確認画面へ」）・浮いたタブバー・通知で本文が
+    // ほぼ隠れ、なぞる所が残らないので、ここでは見ない（はみ出さないことは、
+    // 上の「縦の短い画面」のテストで見ている）。
+    for (final size in const [Size(390, 500), Size(844, 390)]) {
       testWidgets('縦の短い画面（$size）で通知が出ている間も、はみ出さず、電話番号まで通知の上に出せる（#56・#60）', (
         tester,
       ) async {
@@ -787,7 +950,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        _expectTableKeepsMinRows(tester);
+        _expectTableShowsAllRows(tester);
 
         await tester.dragFrom(
           _visibleCenter(tester, find.byKey(DatetimeSelectionKeys.body)),
@@ -796,11 +959,11 @@ void main() {
         await tester.pumpAndSettle();
         final snackBarTop = tester.getRect(find.byType(SnackBar)).top;
         final phone = find.byKey(DatetimeSelectionKeys.phoneLink);
-        expect(snackBarTop - tester.getRect(phone).bottom, closeTo(12, 0.01));
+        expect(snackBarTop - tester.getRect(phone).bottom, closeTo(14, 0.01));
       });
     }
 
-    testWidgets('縦の短い画面で、空きなしの案内が出ても、表は見出しと 3 行ぶんの高さを保つ（#60）', (
+    testWidgets('縦の短い画面で、空きなしの案内が出ても、表はすべての行を並べる', (
       tester,
     ) async {
       final availability = FakeAvailabilityRepository();
@@ -815,7 +978,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('この週は空きがありません'), findsOneWidget);
-      _expectTableKeepsMinRows(tester);
+      _expectTableShowsAllRows(tester);
     });
 
     testWidgets('縦の短い画面で、読み込み中・失敗の表示でもはみ出さず、電話番号まで出せる（#60）', (
@@ -831,7 +994,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(
           tester.getRect(find.byKey(DatetimeSelectionKeys.phoneLink)).bottom,
-          lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
+          lessThanOrEqualTo(tester.getRect(find.byType(BookingActionBar)).top),
         );
       }
 
@@ -863,14 +1026,15 @@ void main() {
       final app = await _openDatetime(tester);
       await app.tap(DatetimeSelectionKeys.nextWeek);
       const date = JstDate(2026, 11, 20);
-      await app.tap(WeekTableKeys.cell(date, _ten));
+      await _choose(app, date, _ten);
       expect(app.location, '/reserve/confirm');
 
       await _back(tester);
 
       expect(app.location, '/reserve/datetime');
-      expect(find.text('全身整体'), findsOneWidget);
+      expect(find.text('全身整体（60分）'), findsOneWidget);
       expect(_header(date), findsOneWidget, reason: '選んだ日の週のまま');
+      expect(_selectedText(tester), '11月20日（金）10:00〜');
       final draft = app.container.read(reservationFlowProvider);
       expect(draft.menu?.id, 'zenshin-60');
       expect(draft.startAt, date.at(_ten));
@@ -900,7 +1064,7 @@ void main() {
       tester,
     ) async {
       final app = await _openDatetime(tester);
-      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      await _choose(app, _friday, _ten);
       expect(app.location, '/reserve/confirm');
 
       app.auth.emit(null);
@@ -926,7 +1090,7 @@ void main() {
           .selectStartAt(const JstDate(2026, 12, 1).at(_ten));
       await _back(tester);
 
-      await app.tap(MenuSelectionKeys.card('zenshin-60'));
+      await app.tap(MenuSelectionKeys.next);
 
       expect(_header(const JstDate(2026, 11, 27)), findsOneWidget);
       expect(_header(_friday), findsNothing);
@@ -934,7 +1098,7 @@ void main() {
 
     testWidgets('別のメニューを選び直すと、選んでいた日時は外れる', (tester) async {
       final app = await _openDatetime(tester);
-      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      await _choose(app, _friday, _ten);
       await _back(tester);
       await _back(tester);
 

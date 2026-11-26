@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
@@ -39,7 +39,7 @@ const _outsideBookingPeriod = '選んだ日時は予約できなくなりまし�
 const _menuChanged = 'メニューの内容が変わりました。もう一度お選びください';
 
 /// メニュー選択 → 日時選択 → 内容の確認まで進む。[date] が 2 週目以降なら、
-/// 「次の週へ」で週を進めてから選ぶ。
+/// 「次の週」で週を進めてから選ぶ。
 Future<AppHarness> _openConfirm(
   WidgetTester tester, {
   JstDate date = _friday,
@@ -57,11 +57,13 @@ Future<AppHarness> _openConfirm(
   );
   await app.open('/reserve');
   await app.tap(MenuSelectionKeys.card('zenshin-60'));
+  await app.tap(MenuSelectionKeys.next);
   final weeks = _friday.daysUntil(date) ~/ 7;
   for (var i = 0; i < weeks; i++) {
     await app.tap(DatetimeSelectionKeys.nextWeek);
   }
   await app.tap(WeekTableKeys.cell(date, time));
+  await app.tap(DatetimeSelectionKeys.next);
   expect(app.location, '/reserve/confirm');
   return app;
 }
@@ -72,7 +74,10 @@ Future<void> _confirm(AppHarness app) =>
 bool _confirmEnabled(WidgetTester tester) =>
     tester
         .widget<ButtonStyleButton>(
-          find.byKey(ReservationConfirmKeys.confirmButton),
+          find.descendant(
+            of: find.byKey(ReservationConfirmKeys.confirmButton),
+            matching: find.byType(FilledButton),
+          ),
         )
         .onPressed !=
     null;
@@ -97,34 +102,101 @@ Color _errorColor(WidgetTester tester) =>
 
 void main() {
   group('内容の確認', () {
-    testWidgets('上にメニューの画像の枠と名前・所要時間、その下に日時と料金、画面下部に「予約を確定する」が出る', (
+    testWidgets('日時・メニュー・料金・お名前が上から並び、画面下部に「予約を確定する」が出る', (
       tester,
     ) async {
       await _openConfirm(tester);
 
-      expect(find.text('予約の内容を確認してください'), findsOneWidget);
-      expect(find.byType(MenuImagePlaceholder), findsOneWidget);
-      expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体');
-      expect(_text(tester, ReservationSummaryKeys.duration), '60分');
-      expect(_text(tester, ReservationSummaryKeys.date), '2026年11月13日（金）');
-      expect(_text(tester, ReservationSummaryKeys.timeRange), '10:00〜11:00');
-      expect(_text(tester, ReservationSummaryKeys.price), '6,000円（税込）');
+      expect(find.text('内容をご確認ください'), findsOneWidget);
+      expect(
+        _text(tester, ReservationSummaryKeys.dateTime),
+        '11月13日（金）10:00〜11:00',
+      );
+      expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体（60分）');
+      expect(
+        _text(tester, ReservationSummaryKeys.price),
+        '¥6,000（税込）・店頭でお支払い',
+      );
+      expect(_text(tester, ReservationSummaryKeys.customerName), 'ゲスト-A1B2 様');
       expect(find.text('予約を確定する'), findsOneWidget);
+      // 後続の Spec で足すもの（電話番号・ご要望・ご予約前の注意と同意）は出さない。
+      for (final text in ['電話番号', 'ご要望・気になるところ（任意）', 'ご予約前にお読みください']) {
+        expect(find.text(text), findsNothing);
+      }
+      expect(find.byType(Checkbox), findsNothing);
+      expect(find.byType(TextField), findsNothing);
 
-      // 上から、画像と名前 → 日時 → 料金 → ボタンの順に並ぶ。
-      double top(Finder finder) => tester.getTopLeft(finder).dy;
-      expect(
-        top(find.byKey(ReservationSummaryKeys.menuName)),
-        lessThan(top(find.byKey(ReservationSummaryKeys.date))),
+      // 上から、日時 → メニュー → 料金 → お名前 → ボタンの順に並ぶ。
+      double top(Key key) => tester.getTopLeft(find.byKey(key)).dy;
+      final order = [
+        ReservationSummaryKeys.dateTime,
+        ReservationSummaryKeys.menuName,
+        ReservationSummaryKeys.price,
+        ReservationSummaryKeys.customerName,
+        ReservationConfirmKeys.confirmButton,
+      ].map(top).toList();
+      expect(order, orderedEquals([...order]..sort()));
+    });
+
+    testWidgets('予約日の年が今年と違うときは、日時に年を付ける（年をまたぐ予約）', (tester) async {
+      // 日本時間 2026-12-25 0:00。最初の週は 12-26〜2027-01-01。
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+        now: DateTime.utc(2026, 12, 24, 15),
       );
+      await app.open('/reserve');
+      await app.tap(MenuSelectionKeys.card('zenshin-60'));
+      await app.tap(MenuSelectionKeys.next);
+
+      await app.tap(WeekTableKeys.cell(const JstDate(2026, 12, 29), _ten));
+      await app.tap(DatetimeSelectionKeys.next);
       expect(
-        top(find.byKey(ReservationSummaryKeys.date)),
-        lessThan(top(find.byKey(ReservationSummaryKeys.price))),
+        _text(tester, ReservationSummaryKeys.dateTime),
+        '12月29日（火）10:00〜11:00',
+        reason: '今年の予約には年を付けない',
       );
+
+      await app.tap(AppTopBarKeys.back);
+      await app.tap(WeekTableKeys.cell(const JstDate(2027, 1, 1), _ten));
+      await app.tap(DatetimeSelectionKeys.next);
       expect(
-        top(find.byKey(ReservationSummaryKeys.price)),
-        lessThan(top(find.byKey(ReservationConfirmKeys.confirmButton))),
+        _text(tester, ReservationSummaryKeys.dateTime),
+        '2027年1月1日（金）10:00〜11:00',
       );
+    });
+
+    testWidgets('予約の内容のカードは、読み上げで「予約の内容」のまとまりになる', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openConfirm(tester);
+
+      expect(find.bySemanticsLabel('予約の内容'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('お名前がないときは、お名前の行を出さない', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(
+          signedInUser: const AuthUser(uid: 'c1', isAnonymous: true),
+        ),
+      );
+      app.container.read(reservationFlowProvider.notifier)
+        ..selectMenu(seedMenus[0])
+        ..selectStartAt(_friday.at(_ten));
+      await app.open('/reserve/confirm');
+
+      expect(app.location, '/reserve/confirm');
+      expect(find.byKey(ReservationSummaryKeys.customerName), findsNothing);
+      expect(find.textContaining('様'), findsNothing);
+    });
+
+    testWidgets('上部バーの「戻る」で日時選択に戻る', (tester) async {
+      final app = await _openConfirm(tester);
+
+      await app.tap(AppTopBarKeys.back);
+
+      expect(app.location, '/reserve/datetime');
     });
 
     testWidgets('「予約を確定する」を押すまで、リポジトリの読み書きを呼ばない', (tester) async {
@@ -187,7 +259,7 @@ void main() {
       expect(created.startAt, _friday.at(_ten));
     });
 
-    testWidgets('成功すると完了画面に「予約が完了しました」・予約内容・「予約一覧を見る」が出る', (
+    testWidgets('成功すると完了画面に「ご予約が確定しました」・日時とメニュー・「ホームに戻る」が出る', (
       tester,
     ) async {
       final app = await _openConfirm(tester);
@@ -195,26 +267,33 @@ void main() {
       await _confirm(app);
 
       expect(app.location, '/reserve/complete');
-      expect(find.text('予約が完了しました'), findsOneWidget);
-      expect(find.byType(MenuImagePlaceholder), findsOneWidget);
-      expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体');
-      expect(_text(tester, ReservationSummaryKeys.date), '2026年11月13日（金）');
-      expect(_text(tester, ReservationSummaryKeys.timeRange), '10:00〜11:00');
-      expect(_text(tester, ReservationSummaryKeys.price), '6,000円（税込）');
-      // 完了画面には手順の表示を出さない。
+      expect(find.text('ご予約が確定しました'), findsOneWidget);
+      expect(find.text('当日お会いできるのを楽しみにしています。'), findsOneWidget);
+      expect(
+        _text(tester, ReservationSummaryKeys.dateTime),
+        '11月13日（金）10:00〜11:00',
+      );
+      expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体（60分）');
+      expect(find.byKey(ReservationSummaryKeys.price), findsNothing);
+      // 完了画面には手順の表示と上部のバーを出さない。
       expect(find.text('確認'), findsNothing);
+      expect(find.byType(AppTopBar), findsNothing);
+      // 後続の Spec で足すもの（確認メール・カレンダーに追加）は出さない。
+      expect(find.textContaining('確認メール'), findsNothing);
+      expect(find.text('カレンダーに追加'), findsNothing);
 
-      await app.tap(ReservationCompleteKeys.viewReservations);
-      expect(app.location, '/mypage');
+      await app.tap(ReservationCompleteKeys.backToHome);
+      expect(app.location, '/home');
     });
 
-    testWidgets('完了画面の「戻る」はメニュー選択に戻り、内容の確認に戻って再度確定できない（要件 28）', (
+    testWidgets('完了画面から端末の「戻る」でメニュー選択に戻り、内容の確認に戻って再度確定できない（要件 28）', (
       tester,
     ) async {
       final app = await _openConfirm(tester);
       await _confirm(app);
 
-      await app.tap(ReservationCompleteKeys.back);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(app.location, '/reserve');
       expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
 
@@ -240,9 +319,16 @@ void main() {
     testWidgets('完了したあとに同じメニューを選ぶと、日時を選び直す新しい予約になる', (tester) async {
       final app = await _openConfirm(tester);
       await _confirm(app);
-      await app.tap(ReservationCompleteKeys.back);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
+      // 完了した予約のメニューは、選んだままにしない。
+      expect(
+        tester.widget<Text>(find.byKey(MenuSelectionKeys.selected)).data,
+        '未選択',
+      );
       await app.tap(MenuSelectionKeys.card('zenshin-60'));
+      await app.tap(MenuSelectionKeys.next);
 
       expect(app.location, '/reserve/datetime');
       expect(
@@ -327,11 +413,13 @@ void main() {
       );
       expect(find.byKey(WeekTableKeys.header(_friday)), findsNothing);
       // 選んでいたメニューのまま。
-      expect(find.text('全身整体'), findsOneWidget);
+      expect(find.text('全身整体（60分）'), findsOneWidget);
       expect(app.container.read(reservationFlowProvider).menu, seedMenus[0]);
     });
 
-    testWidgets('他の人が先に入れた枠は、戻った表で ○ ではなくなる', (tester) async {
+    testWidgets('他の人が先に入れた枠は、戻った表で ◎ ではなくなり、選んでいないことになる', (
+      tester,
+    ) async {
       final reservations = FakeReservationRepository();
       final app = await _openConfirm(tester, reservations: reservations);
       // 確認している間に、他の人が同じ時間を予約した。
@@ -348,6 +436,10 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(
+        tester.widget<Text>(find.byKey(DatetimeSelectionKeys.selected)).data,
+        '未選択',
+      );
     });
   });
 
@@ -362,8 +454,11 @@ void main() {
       expect(app.location, '/reserve/confirm');
       expect(_snackBar(tester).text, _saveFailed);
       expect(_snackBar(tester).color, _errorColor(tester));
-      expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体');
-      expect(_text(tester, ReservationSummaryKeys.timeRange), '10:00〜11:00');
+      expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体（60分）');
+      expect(
+        _text(tester, ReservationSummaryKeys.dateTime),
+        '11月13日（金）10:00〜11:00',
+      );
       expect(_confirmEnabled(tester), isTrue);
 
       // 通知が消えてから（ボタンに重なるので）もう一度押せば、予約できる。
@@ -387,7 +482,7 @@ void main() {
 
       expect(app.location, '/reserve/confirm');
       expect(_snackBar(tester).text, _saveFailed);
-      expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体');
+      expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体（60分）');
       expect(_confirmEnabled(tester), isTrue);
     });
 
@@ -486,6 +581,7 @@ void main() {
       await tester.pump();
       await app.tap(AppTabKeys.customerReserve);
       await app.tap(MenuSelectionKeys.card('zenshin-90'));
+      await app.tap(MenuSelectionKeys.next);
       // 進行表示が出ていると pumpAndSettle が 15 秒のタイムアウトまで時間を
       // 進めてしまうので、画面の切り替えの動きの分だけ待つ。
       final cell = find.byKey(
@@ -493,6 +589,8 @@ void main() {
       );
       await tester.ensureVisible(cell);
       await tester.tap(cell);
+      await tester.pump();
+      await tester.tap(find.byKey(DatetimeSelectionKeys.next));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(app.location, '/reserve/confirm');
@@ -521,12 +619,18 @@ void main() {
 
       expect(app.location, '/reserve/confirm');
       expect(find.byType(SnackBar), findsNothing);
-      expect(_text(tester, ReservationSummaryKeys.timeRange), '11:00〜12:30');
+      expect(
+        _text(tester, ReservationSummaryKeys.dateTime),
+        '11月13日（金）11:00〜12:30',
+      );
 
       // 新しい選択は、ふつうに確定できる。
       await _confirm(app);
       expect(app.location, '/reserve/complete');
-      expect(_text(tester, ReservationSummaryKeys.menuName), seedMenus[1].name);
+      expect(
+        _text(tester, ReservationSummaryKeys.menuName),
+        '${seedMenus[1].name}（90分）',
+      );
     });
 
     testWidgets('前の流れの確定が成功しても、新しい内容の確認は完了にならない', (tester) async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 
 /// 上部のバー（要件 7）。左に戻る、真ん中に題名、右に部品を 1 つ置ける。
 ///
@@ -61,7 +62,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   key: backKey,
                   onPressed: back,
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  icon: const Icon(Icons.chevron_left_rounded),
+                  icon: const AppIcon(AppIconGlyph.chevronLeft),
                   iconSize: AppSizes.topBarIconSize,
                   color: AppColors.ink,
                   style: IconButton.styleFrom(

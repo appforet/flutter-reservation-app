@@ -40,6 +40,14 @@ class FakeValueStream<T> {
     }
   }
 
+  /// エラーを、いま購読している全員に流す（値を流したあとに購読が失敗したときの
+  /// 再現。次からの購読には流さない）。
+  void emitError(Object error) {
+    for (final controller in [..._listeners]) {
+      controller.addError(error);
+    }
+  }
+
   /// [hold] で止めていた値を流す。
   void release() {
     hold = false;

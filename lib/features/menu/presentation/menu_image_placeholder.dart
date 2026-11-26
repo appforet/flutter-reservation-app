@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニューの画像の枠の大きさの種類。
@@ -78,7 +79,7 @@ class MenuImagePlaceholder extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: AppSizes.placeholderGap,
             children: [
-              Icon(Icons.image_outlined, size: iconSize, color: AppColors.pd),
+              AppIcon(AppIconGlyph.image, size: iconSize, color: AppColors.pd),
               Text(
                 label ?? sizeLabel,
                 textAlign: TextAlign.center,

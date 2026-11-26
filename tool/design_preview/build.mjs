@@ -391,7 +391,7 @@ const SCREEN_FLOW = {
       heading: 'お客さんの画面のつながり',
       notes: [
         'ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
-        '完了の画面からは、マイページに進むことも、下のタブの「予約する」から続けて次の予約をすることもできます。',
+        '完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。',
         '下のタブ（「ホーム」「予約する」「マイページ」）で、いつでも行き来できます。',
         'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
         'マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
@@ -404,21 +404,22 @@ const SCREEN_FLOW = {
           next: [
             { action: { act: '下のタブの「予約する」を押す' }, to: {
               screen: 'BookMenu.dc.html',
-              next: [{ action: { act: 'メニューを選ぶ' }, to: {
+              next: [{ action: { act: 'メニューを選んで「日時を選ぶ」を押す' }, to: {
                 screen: 'BookDate.dc.html',
-                next: [{ action: { act: '空いている時間（○）を選ぶ' }, to: {
+                next: [{ action: { act: '空いている時間（◎）を選んで「確認画面へ」を押す' }, to: {
                   screen: 'BookConfirm.dc.html',
                   next: [{ action: { button: '予約を確定する' }, to: {
                     screen: 'BookDone.dc.html',
-                    next: [{ action: { button: '予約一覧を見る' }, to: {
-                      screen: 'MyPage.dc.html',
-                      next: [{ action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } }],
-                    } }],
+                    next: [{ action: { button: 'ホームに戻る' }, to: { screen: 'Home.dc.html' } }],
                   } }],
                 } }],
               } }],
             } },
             { action: { act: 'メニューのカードを押す' }, to: { screen: 'BookDate.dc.html' } },
+            { action: { act: '下のタブの「マイページ」を押す' }, to: {
+              screen: 'MyPage.dc.html',
+              next: [{ action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } }],
+            } },
           ],
         } }],
       },

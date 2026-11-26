@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 
 import '../../../support/component_host.dart';
@@ -30,7 +31,11 @@ void main() {
                 .decoration!
             as BoxDecoration;
     expect(box.color, AppColors.soft);
-    expect(tester.widget<Icon>(find.byType(Icon)).size, 20);
+    expect(tester.widget<AppIcon>(find.byType(AppIcon)).size, 20);
+    expect(
+      tester.widget<AppIcon>(find.byType(AppIcon)).glyph,
+      AppIconGlyph.image,
+    );
     final label = tester.widget<Text>(find.text('画像'));
     expect(label.style?.fontSize, 10);
     expect(label.style?.color, AppColors.pd);
@@ -54,7 +59,7 @@ void main() {
       tester.getSize(find.byType(MenuImagePlaceholder)),
       const Size(112, 84),
     );
-    expect(tester.widget<Icon>(find.byType(Icon)).size, 26);
+    expect(tester.widget<AppIcon>(find.byType(AppIcon)).size, 26);
     expect(tester.widget<Text>(find.text('メニュー画像')).style?.fontSize, 12);
   });
 
