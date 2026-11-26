@@ -42,7 +42,7 @@ void main() {
     expect(find.text('次回はメールアドレスとパスワードでログインします。'), findsOneWidget);
     await app.tap(LogoutDialog.confirmKey);
 
-    expect(app.location, '/login');
+    expect(app.location, '/welcome');
   });
 
   testWidgets('確認で「戻る」を選ぶと、ログアウトしない', (tester) async {

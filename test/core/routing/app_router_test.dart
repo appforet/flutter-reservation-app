@@ -4,9 +4,11 @@ import 'package:reservation_app/app.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 import 'package:reservation_app/features/home/presentation/shop_page.dart';
 
 import '../../support/app_harness.dart';
@@ -45,7 +47,7 @@ void main() {
       expect(app.location, '/staff/reservations');
     });
 
-    testWidgets('起動時の確認でアカウントがなくなっていたら、ログアウトしてログイン画面に移る', (
+    testWidgets('起動時の確認でアカウントがなくなっていたら、ログアウトしてようこそに移る', (
       tester,
     ) async {
       final app = await AppHarness.pump(
@@ -55,8 +57,8 @@ void main() {
       );
 
       expect(app.auth.calls, ['reload', 'signOut']);
-      expect(app.location, '/login');
-      expect(find.byType(LoginPage), findsOneWidget);
+      expect(app.location, '/welcome');
+      expect(find.byType(WelcomePage), findsOneWidget);
     });
   });
 
@@ -72,7 +74,7 @@ void main() {
 
     expect(find.byKey(SessionGateKeys.loading), findsOneWidget);
     expect(find.byKey(AppPageKeys.of('/home')), findsNothing);
-    expect(find.byType(LoginPage), findsNothing);
+    expect(find.byType(WelcomePage), findsNothing);
 
     members.releaseRoles();
     await tester.pumpAndSettle();
@@ -173,8 +175,15 @@ void main() {
     ];
 
     group('ログインしていない人は', () {
+      testWidgets('起動すると、ようこそが開く（#87 要件 15）', (tester) async {
+        final app = await AppHarness.pump(tester);
+
+        expect(app.location, '/welcome');
+        expect(find.byType(WelcomePage), findsOneWidget);
+      });
+
       for (final useEmulator in [true, false]) {
-        for (final path in ['/login', '/signup']) {
+        for (final path in ['/welcome', '/welcome/shop', '/login', '/signup']) {
           testWidgets(
             '$path を開ける（${useEmulator ? 'エミュレータのビルド' : '公開デモのビルド'}）',
             (tester) async {
@@ -192,39 +201,40 @@ void main() {
       }
 
       for (final path in [...customerPaths, ...staffPaths, ...unknownPaths]) {
-        testWidgets('$path を開くとログイン画面に移る', (tester) async {
+        testWidgets('$path を開くとようこそに移る', (tester) async {
           final app = await AppHarness.pump(tester, useEmulator: true);
 
           await app.open(path);
 
-          expect(app.location, '/login');
+          expect(app.location, '/welcome');
         });
       }
 
       for (final path in legacyPaths.keys) {
-        testWidgets('古い $path を開くと、置き換えたあと、ログイン画面に移る', (tester) async {
+        testWidgets('古い $path を開くと、置き換えたあと、ようこそに移る', (tester) async {
           final app = await AppHarness.pump(tester);
 
           await app.open(path);
 
-          expect(app.location, '/login');
+          expect(app.location, '/welcome');
         });
       }
 
-      testWidgets('古い /reservations を開くと、/mypage に置き換えたあと、ログイン画面に移る', (
+      testWidgets('古い /reservations を開くと、/mypage に置き換えたあと、ようこそに移る', (
         tester,
       ) async {
         final app = await AppHarness.pump(tester);
 
         await app.open('/reservations');
 
-        expect(app.location, '/login');
+        expect(app.location, '/welcome');
       });
 
       testWidgets('ログインすると、開こうとしていた URL ではなく最初の画面に進む', (tester) async {
         final app = await AppHarness.pump(tester);
         await app.open('/staff/settings/hours');
 
+        await app.openLogin();
         await app.tap(LoginPage.tryAsStaffKey);
 
         expect(app.location, '/staff/reservations');
@@ -282,6 +292,8 @@ void main() {
       });
 
       for (final path in [
+        '/welcome',
+        '/welcome/shop',
         '/login',
         '/signup',
         ...staffPaths,
@@ -333,6 +345,8 @@ void main() {
       }
 
       for (final path in [
+        '/welcome',
+        '/welcome/shop',
         '/login',
         '/signup',
         ...customerPaths,
@@ -370,7 +384,7 @@ void main() {
   });
 
   group('認証の失効', () {
-    testWidgets('ログインの状態がなくなったら、ログイン画面に戻る', (tester) async {
+    testWidgets('ログインの状態がなくなったら、ようこそに戻る', (tester) async {
       final app = await AppHarness.pump(
         tester,
         auth: FakeAuthRepository(signedInUser: _customer),
@@ -379,12 +393,12 @@ void main() {
       app.auth.emit(null);
       await tester.pumpAndSettle();
 
-      expect(app.location, '/login');
+      expect(app.location, '/welcome');
       // 操作の途中ではないので、D-11 のダイアログは出さない（#87 要件 36）。
       expect(find.byType(SessionExpiredDialog), findsNothing);
     });
 
-    testWidgets('役割の購読が認証の失効で失敗したら、ダイアログを出さずにログアウトしてログイン画面に戻る', (
+    testWidgets('役割の購読が認証の失効で失敗したら、ダイアログを出さずにログアウトしてようこそに戻る', (
       tester,
     ) async {
       final app = await AppHarness.pump(
@@ -396,8 +410,64 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.auth.calls.last, 'signOut');
-      expect(app.location, '/login');
+      expect(app.location, '/welcome');
       expect(find.byType(SessionExpiredDialog), findsNothing);
+    });
+  });
+
+  group('D-11 の「ログイン画面へ」でログアウトしたとき（#87 要件 36）', () {
+    testWidgets('ようこそではなく、ログイン画面に移る。ログイン画面の戻るで、ようこそに移る', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+
+      await app.container
+          .read(authServiceProvider)
+          .signOutAfterSessionExpired();
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/login');
+      expect(find.byType(LoginPage), findsOneWidget);
+
+      await app.tap(LoginPage.backKey);
+
+      expect(app.location, '/welcome');
+    });
+
+    testWidgets('もう一度ログインしたあとのふつうのログアウトでは、ようこそに戻る', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+      await app.container
+          .read(authServiceProvider)
+          .signOutAfterSessionExpired();
+      await tester.pumpAndSettle();
+      await app.tap(LoginPage.tryAsCustomerKey);
+      expect(app.location, '/home');
+
+      app.auth.emit(null);
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/welcome');
+    });
+
+    testWidgets('ログアウトに失敗したら、移り先をようこそに戻しておく', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer)
+          ..signOutError = const AuthNetworkException(),
+      );
+
+      await expectLater(
+        app.container.read(authServiceProvider).signOutAfterSessionExpired(),
+        throwsA(isA<AuthNetworkException>()),
+      );
+      app.auth.emit(null);
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/welcome');
     });
   });
 

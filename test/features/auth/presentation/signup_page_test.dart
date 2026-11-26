@@ -24,6 +24,7 @@ Future<AppHarness> _openSignup(
     useEmulator: useEmulator,
     random: random,
   );
+  await app.openLogin();
   await app.tap(LoginPage.signupEntryKey);
   return app;
 }
@@ -187,7 +188,7 @@ void main() {
     expect(find.text('このメールアドレスはすでに登録されています'), findsNothing);
   });
 
-  testWidgets('上部バーの戻るで、ログイン画面に戻る', (tester) async {
+  testWidgets('ログイン画面の「新規登録」から開いたときは、上部バーの戻るでログイン画面に戻る', (tester) async {
     final app = await _openSignup(tester);
 
     await app.tap(AppTopBarKeys.back);
@@ -195,13 +196,27 @@ void main() {
     expect(app.location, '/login');
   });
 
-  testWidgets('URL で直接開いたときも、上部バーの戻るでログイン画面に移る', (tester) async {
+  testWidgets('ようこその「アカウントを作成」から開いたときは、上部バーの戻るでようこそに戻る', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(tester, useEmulator: true);
+    await app.openSignup();
+    expect(app.location, '/signup');
+
+    await app.tap(AppTopBarKeys.back);
+
+    expect(app.location, '/welcome');
+  });
+
+  testWidgets('URL で直接開いたときは、上部バーの戻るでようこそに移る（デザイン案の戻る先）', (
+    tester,
+  ) async {
     final app = await AppHarness.pump(tester, useEmulator: true);
     await app.open('/signup');
 
     await app.tap(AppTopBarKeys.back);
 
-    expect(app.location, '/login');
+    expect(app.location, '/welcome');
   });
 
   group('公開デモのビルド（エミュレータを使わない）', () {

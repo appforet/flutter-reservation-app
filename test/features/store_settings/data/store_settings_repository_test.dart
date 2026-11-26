@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
@@ -25,6 +27,62 @@ void main() {
 
   test('営業時間のドキュメントがなければ、すべての曜日を定休日にする', () {
     expect(businessHoursFromFirestore(null), BusinessHours.allClosed);
+  });
+
+  group('読み込み元（#97、#87 要件 25 の「通信できない」）', () {
+    test('サーバーで確かめた「ドキュメントなし」は、すべての曜日を定休日にする', () {
+      expect(
+        businessHoursFromSnapshot(isFromCache: false, data: null),
+        BusinessHours.allClosed,
+      );
+    });
+
+    test('端末のキャッシュから流れた「ドキュメントなし」（オフライン）は、読めなかったことにする', () {
+      expect(
+        () => businessHoursFromSnapshot(isFromCache: true, data: null),
+        throwsA(isA<BusinessHoursUnavailableException>()),
+      );
+    });
+
+    test(
+      'キャッシュの「ドキュメントなし」のあとに、サーバーも「ドキュメントなし」と答えたら、同じ購読のまま全曜日を定休日にする',
+      () async {
+        final snapshots = StreamController<BusinessHoursSnapshot>();
+        final events = <Object>[];
+        final subscription = businessHoursFromSnapshots(snapshots.stream)
+            .listen(
+              events.add,
+              onError: events.add,
+            );
+        addTearDown(subscription.cancel);
+
+        snapshots
+          ..add((isFromCache: true, data: null))
+          ..add((isFromCache: false, data: null));
+        await pumpEventQueue();
+
+        expect(events, [
+          isA<BusinessHoursUnavailableException>(),
+          BusinessHours.allClosed,
+        ]);
+        await snapshots.close();
+      },
+    );
+
+    test('キャッシュにある営業時間は、キャッシュからでもそのまま読む', () {
+      final hours = businessHoursFromSnapshot(
+        isFromCache: true,
+        data: {
+          'tuesday': {
+            'isOpen': true,
+            'openTime': '09:30',
+            'closeTime': '18:00',
+          },
+        },
+      );
+      // 2026-11-17 は火曜。
+      expect(hours.of(const JstDate(2026, 11, 17)), isNotNull);
+    });
   });
 
   group('形のおかしいデータ', () {

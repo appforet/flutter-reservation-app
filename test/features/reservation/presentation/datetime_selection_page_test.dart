@@ -1091,7 +1091,7 @@ void main() {
 
       app.auth.emit(null);
       await tester.pumpAndSettle();
-      expect(app.location, '/login');
+      expect(app.location, '/welcome');
       app.auth.emit(
         const AuthUser(uid: 'c2', isAnonymous: true, displayName: 'ゲスト2'),
       );

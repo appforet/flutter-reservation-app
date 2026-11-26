@@ -419,7 +419,7 @@ void main() {
       expect(app.location, AppRoutes.staffSchedule);
     });
 
-    testWidgets('認証の失効で書けなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+    testWidgets('認証の失効で書けなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
       tester,
     ) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25})

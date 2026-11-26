@@ -580,7 +580,7 @@ void main() {
       expect(menus.all.value, seedMenus);
     });
 
-    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
       tester,
     ) async {
       final menus = FakeMenuRepository()
@@ -734,7 +734,7 @@ void main() {
       expect(_saveEnabled(tester), isTrue);
     });
 
-    testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+    testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
       tester,
     ) async {
       final menus = FakeMenuRepository()
@@ -828,7 +828,7 @@ void main() {
         );
       });
 
-      testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+      testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
         tester,
       ) async {
         final (app, _) = await leaveWhileDeleting(

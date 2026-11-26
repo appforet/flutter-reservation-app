@@ -403,12 +403,18 @@ describe('お客さんが予約の流れで読むデータ（メニュー・営�
     );
   });
 
-  test('ログインしていなければ読めない', async () => {
+  test('ログインしていなければ、メニューと占有の記録は読めない', async () => {
     const db = signedOutDb();
     await assertFails(getDoc(doc(db, MENU_PATH)));
-    await assertFails(getDoc(doc(db, HOURS_PATH)));
-    await assertFails(getDoc(doc(db, CLOSED_DAY_PATH)));
     await assertFails(getDoc(doc(db, SLOT_PATH)));
+  });
+
+  // 営業時間と休業日は、ログインしていない人のお店の画面のために読める（#87 要件 25）。
+  // 書けないことは store_settings.test.ts で確かめる。
+  test('ログインしていなくても、営業時間と休業日は読める', async () => {
+    const db = signedOutDb();
+    await assertSucceeds(getDoc(doc(db, HOURS_PATH)));
+    await assertSucceeds(getDoc(doc(db, CLOSED_DAY_PATH)));
   });
 
   test('営業時間のほかの設定のドキュメントは読めない', async () => {
@@ -416,6 +422,7 @@ describe('お客さんが予約の流れで読むデータ（メニュー・営�
       setDoc(doc(db, `${STORE_PATH}/settings/other`), { any: 'data' }),
     );
     await assertFails(getDoc(doc(customerDb(), `${STORE_PATH}/settings/other`)));
+    await assertFails(getDoc(doc(signedOutDb(), `${STORE_PATH}/settings/other`)));
   });
 
   test('予約のキャンセルなしに、占有の記録を削除できない', async () => {

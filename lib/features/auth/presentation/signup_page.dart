@@ -91,12 +91,12 @@ class _SignupPageState extends ConsumerState<SignupPage> {
         if (message == null) return;
         showAppSnackBar(context, message, kind: AppToastKind.error);
       })
-      // 「お客さんとして試す」の失敗（下にログイン画面があっても、ここで出す）。
+      // 「お客さんとして試す」の失敗（下にログイン画面やようこそがあっても、ここで出す）。
       ..listen(loginControllerProvider, (_, next) {
         final error = next.error;
         if (error == null) return;
-        // 処理中に戻るを押して、この画面が閉じていく途中なら、前に戻った
-        // ログイン画面が出す（ログイン画面の listen と同じ条件で、2 回出さない）。
+        // 処理中に戻るを押して、この画面が閉じていく途中なら、前に戻った画面
+        // （ログイン画面かようこそ）が出す（その画面の listen と同じ条件で、2 回出さない）。
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         showAppSnackBar(
           context,
@@ -108,9 +108,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     return Scaffold(
       appBar: AppTopBar(
         title: l10n.signupTitle,
-        // URL で直接開いたときは戻る先がないので、ログイン画面に移る。
+        // URL で直接開いたときは戻る先がないので、ようこそに移る（デザイン案の戻る先）。
         onBack: () =>
-            context.canPop() ? context.pop() : context.go(AppRoutes.login),
+            context.canPop() ? context.pop() : context.go(AppRoutes.welcome),
       ),
       body: SafeArea(
         top: false,

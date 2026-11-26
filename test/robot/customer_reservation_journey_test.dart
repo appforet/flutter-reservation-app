@@ -52,6 +52,7 @@ void main() {
     final app = await AppHarness.pump(tester);
 
     // お客さんとして試すと、ホームが開く。
+    await app.openLogin();
     await app.tap(LoginPage.tryAsCustomerKey);
     expect(app.location, AppRoutes.home);
 
@@ -139,6 +140,7 @@ void main() {
     tester,
   ) async {
     final app = await AppHarness.pump(tester);
+    await app.openLogin();
     await app.tap(LoginPage.tryAsCustomerKey);
     expect(app.location, AppRoutes.home);
 

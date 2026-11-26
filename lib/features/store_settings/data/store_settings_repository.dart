@@ -32,16 +32,27 @@ class StoreSettingsRepository {
   final AppLogger _logger;
 
   /// 営業時間を購読する。まだ決まっていなければ [BusinessHours.allClosed]。
+  ///
+  /// 通信できず、端末のキャッシュにもないときは、[BusinessHoursUnavailableException]
+  /// を流す（[businessHoursFromSnapshots]）。通信が戻ってサーバーの結果が届けば、
+  /// 同じ購読に値が流れる。
   Stream<BusinessHours> watchBusinessHours({required String storeId}) =>
-      _firestore
-          .doc('stores/$storeId/settings/businessHours')
-          .snapshots()
-          .map(
-            (snapshot) => businessHoursFromFirestore(
-              snapshot.data(),
-              onInvalid: _logger.error,
+      businessHoursFromSnapshots(
+        _firestore
+            .doc('stores/$storeId/settings/businessHours')
+            // 読み込み元だけが変わったとき（キャッシュの「ドキュメントなし」のあとに、
+            // サーバーも「ドキュメントなし」と答えたとき）も受け取る。受け取らないと、
+            // 中身が同じなので知らせが来ず、読めなかったままになる（メンバーの
+            // 役割の読み込みと同じ）。
+            .snapshots(includeMetadataChanges: true)
+            .map(
+              (snapshot) => (
+                isFromCache: snapshot.metadata.isFromCache,
+                data: snapshot.data(),
+              ),
             ),
-          );
+        onInvalid: _logger.error,
+      );
 
   /// [from]〜[to]（両端を含む）の休業日を購読する。
   Stream<Set<JstDate>> watchClosedDates({
@@ -158,6 +169,57 @@ Map<String, Object?> closedDateToFirestore(JstDate date) => {
   'date': date.toIsoString(),
   'isClosed': true,
 };
+
+/// 営業時間を読めなかったこと（通信できず、端末のキャッシュにもない）。
+///
+/// 画面は、ほかの読み込みの失敗と同じに扱う（お客さん・スタッフの画面はエラーと
+/// 「再試行」、ログインしていない人のお店の画面は固定の文言。#87 要件 25）。
+final class BusinessHoursUnavailableException implements Exception {
+  const BusinessHoursUnavailableException();
+
+  @override
+  String toString() => 'BusinessHoursUnavailableException';
+}
+
+/// 営業時間のドキュメントの読み込み結果（どこから読んだかと中身）。
+typedef BusinessHoursSnapshot = ({
+  bool isFromCache,
+  Map<String, Object?>? data,
+});
+
+/// 営業時間のドキュメントの読み込み結果の流れを、[BusinessHours] の流れにする。
+///
+/// 1 つずつ [businessHoursFromSnapshot] で変換する。キャッシュの「ドキュメントなし」は
+/// エラーとして流し、購読は続ける。あとでサーバーの結果が届けば、値が流れる。
+Stream<BusinessHours> businessHoursFromSnapshots(
+  Stream<BusinessHoursSnapshot> snapshots, {
+  void Function(String message) onInvalid = _ignore,
+}) => snapshots.map(
+  (snapshot) => businessHoursFromSnapshot(
+    isFromCache: snapshot.isFromCache,
+    data: snapshot.data,
+    onInvalid: onInvalid,
+  ),
+);
+
+/// 営業時間のドキュメントの読み込み結果を [BusinessHours] に変換する。
+///
+/// 端末のキャッシュから流れた「ドキュメントなし」は、[BusinessHoursUnavailableException]
+/// を投げる。オフラインでは、Firestore はキャッシュにないドキュメントを「なし」として
+/// 流すので、そのまま読むと、すべての曜日を定休日として出してしまうためである
+/// （メンバーの役割の読み込みと同じ考え方。`member_repository.dart`）。
+/// サーバーで確かめた「ドキュメントなし」は、[businessHoursFromFirestore] のとおり
+/// すべての曜日を定休日にする。
+BusinessHours businessHoursFromSnapshot({
+  required bool isFromCache,
+  required Map<String, Object?>? data,
+  void Function(String message) onInvalid = _ignore,
+}) {
+  if (isFromCache && data == null) {
+    throw const BusinessHoursUnavailableException();
+  }
+  return businessHoursFromFirestore(data, onInvalid: onInvalid);
+}
 
 /// Firestore の営業時間のドキュメントを [BusinessHours] に変換する。
 ///

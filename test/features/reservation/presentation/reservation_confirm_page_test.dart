@@ -556,7 +556,7 @@ void main() {
     });
   });
 
-  testWidgets('認証の失効のエラーで、D-11 のダイアログを出し、ボタンを押すとログイン画面に戻る（要件 63、#87 要件 36）', (
+  testWidgets('認証の失効のエラーで、D-11 のダイアログを出し、ボタンを押すとログイン画面に移る（要件 63、#87 要件 36）', (
     tester,
   ) async {
     final reservations = FakeReservationRepository()
@@ -576,7 +576,7 @@ void main() {
     expect(find.byType(SessionExpiredDialog), findsNothing);
   });
 
-  testWidgets('D-11 は、外を押しても閉じず、端末の戻るでログアウトしてログイン画面に戻る', (tester) async {
+  testWidgets('D-11 は、外を押しても閉じず、端末の戻るでログアウトしてログイン画面に移る', (tester) async {
     final reservations = FakeReservationRepository()
       ..nextCreateError = const WriteSessionExpiredException();
     final app = await _openConfirm(tester, reservations: reservations);

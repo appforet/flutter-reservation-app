@@ -122,6 +122,8 @@ void main() {
         '/mypage',
         '/reservations/r1',
         '/home',
+        '/welcome',
+        '/welcome/shop',
         '/login',
       ]) {
         expect(legacyRedirectFor(Uri.parse(path)), isNull, reason: path);
@@ -139,6 +141,28 @@ void main() {
       }
     });
 
+    test(
+      'ログインしていない人の移り先は、signedOutLocation で替えられる（D-11 のあとはログイン画面、#87 要件 36）',
+      () {
+        expect(
+          redirectFor(
+            access: RouteAccess.customer,
+            session: const SignedOut(),
+            signedOutLocation: '/login',
+          ),
+          '/login',
+        );
+        expect(
+          redirectFor(
+            access: RouteAccess.signedOut,
+            session: const SignedOut(),
+            signedOutLocation: '/login',
+          ),
+          isNull,
+        );
+      },
+    );
+
     test('役割の読み込みに失敗したときも、行き先を決めない', () {
       expect(
         redirectFor(
@@ -149,14 +173,14 @@ void main() {
       );
     });
 
-    test('ログインしていない人は、ログインしていない人の画面だけを開け、それ以外は /login に移る', () {
+    test('ログインしていない人は、ログインしていない人の画面だけを開け、それ以外は /welcome に移る（#87 要件 15）', () {
       const session = SignedOut();
       expect(
         redirectFor(access: RouteAccess.signedOut, session: session),
         isNull,
       );
       for (final access in [null, RouteAccess.customer, RouteAccess.staff]) {
-        expect(redirectFor(access: access, session: session), '/login');
+        expect(redirectFor(access: access, session: session), '/welcome');
       }
     });
 

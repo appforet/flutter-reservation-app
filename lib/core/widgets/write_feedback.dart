@@ -42,7 +42,7 @@ void showWriteFailed(BuildContext context, {String? message}) {
 /// 書き込みの失敗 [error] を、種類ごとの画面の動きにする（技術的な決定 52）。
 ///
 /// - 認証の失効: ログインの有効期限切れのダイアログ（[SessionExpiredDialog]）を出し、
-///   閉じてから [signOut] でログアウトして、ログイン画面に戻す（要件 63、#87 要件 36。
+///   閉じてから [signOut] でログアウトして、ログイン画面に移す（要件 63、#87 要件 36。
 ///   移動は行き先の振り分けに任せる）。返す Future は、ダイアログを閉じてログアウトが
 ///   終わってから完了する
 /// - それ以外: [showWriteFailed]（文は [failedMessage]。`null` なら「保存できませんでした。…」）

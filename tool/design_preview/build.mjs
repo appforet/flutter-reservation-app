@@ -357,6 +357,7 @@ ${sections}
  */
 const SCREEN_FLOW = {
   screens: {
+    'Welcome.dc.html': 'ようこそ',
     'Login.dc.html': 'ログイン',
     'SignUp.dc.html': 'アカウント登録',
     'Home.dc.html': 'ホーム',
@@ -374,7 +375,6 @@ const SCREEN_FLOW = {
   },
   excluded: {
     'Main.dc.html': '起動中に一瞬だけ出る画面で、ボタンで移る先ではないため',
-    'Welcome.dc.html': '今のアプリにはない画面のため',
     'PasswordReset.dc.html': '今のアプリにはない画面のため',
     'Notifications.dc.html': '今のアプリにはない画面のため',
     'ProfileEdit.dc.html': '今のアプリにはない画面のため',
@@ -400,39 +400,42 @@ const SCREEN_FLOW = {
         'お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。',
         'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
         'マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
-        'ログアウトは、マイページの下にあります。',
+        'ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。',
       ],
       flow: {
-        screen: 'Login.dc.html',
-        next: [{ action: { button: 'お客さんとして試す' }, to: {
-          screen: 'Home.dc.html',
-          next: [
-            { action: { act: '下のタブの「予約する」を押す' }, to: {
-              screen: 'BookMenu.dc.html',
-              next: [{ action: { act: 'メニューを選んで「日時を選ぶ」を押す' }, to: {
-                screen: 'BookDate.dc.html',
-                next: [{ action: { act: '空いている時間（◎）を選んで「確認画面へ」を押す' }, to: {
-                  screen: 'BookConfirm.dc.html',
-                  next: [{ action: { button: '予約を確定する' }, to: {
-                    screen: 'BookDone.dc.html',
-                    next: [{ action: { button: 'ホームに戻る' }, to: { screen: 'Home.dc.html' } }],
+        screen: 'Welcome.dc.html',
+        next: [{ action: { button: 'ログイン' }, to: {
+          screen: 'Login.dc.html',
+          next: [{ action: { button: 'お客さんとして試す' }, to: {
+            screen: 'Home.dc.html',
+            next: [
+              { action: { act: '下のタブの「予約する」を押す' }, to: {
+                screen: 'BookMenu.dc.html',
+                next: [{ action: { act: 'メニューを選んで「日時を選ぶ」を押す' }, to: {
+                  screen: 'BookDate.dc.html',
+                  next: [{ action: { act: '空いている時間（◎）を選んで「確認画面へ」を押す' }, to: {
+                    screen: 'BookConfirm.dc.html',
+                    next: [{ action: { button: '予約を確定する' }, to: {
+                      screen: 'BookDone.dc.html',
+                      next: [{ action: { button: 'ホームに戻る' }, to: { screen: 'Home.dc.html' } }],
+                    } }],
                   } }],
                 } }],
-              } }],
-            } },
-            { action: { act: 'メニューのカードを押す' }, to: { screen: 'BookDate.dc.html' } },
-            { action: { act: '「予約する」・今日の空き時間・メニューの「一覧」を押す' }, to: { screen: 'BookMenu.dc.html' } },
-            { action: { button: '予約内容を確認' }, to: { screen: 'ReservationDetail.dc.html' } },
-            { action: { act: '「お店の情報・アクセス」を押す' }, to: { screen: 'ShopInfo.dc.html' } },
-            { action: { act: '下のタブの「お店」を押す' }, to: {
-              screen: 'ShopInfo.dc.html',
-              next: [{ action: { button: '予約する' }, to: { screen: 'BookMenu.dc.html' } }],
-            } },
-            { action: { act: '下のタブの「マイページ」を押す' }, to: {
-              screen: 'MyPage.dc.html',
-              next: [{ action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } }],
-            } },
-          ],
+              } },
+              { action: { act: 'メニューのカードを押す' }, to: { screen: 'BookDate.dc.html' } },
+              { action: { act: '「予約する」・今日の空き時間・メニューの「一覧」を押す' }, to: { screen: 'BookMenu.dc.html' } },
+              { action: { button: '予約内容を確認' }, to: { screen: 'ReservationDetail.dc.html' } },
+              { action: { act: '「お店の情報・アクセス」を押す' }, to: { screen: 'ShopInfo.dc.html' } },
+              { action: { act: '下のタブの「お店」を押す' }, to: {
+                screen: 'ShopInfo.dc.html',
+                next: [{ action: { button: '予約する' }, to: { screen: 'BookMenu.dc.html' } }],
+              } },
+              { action: { act: '下のタブの「マイページ」を押す' }, to: {
+                screen: 'MyPage.dc.html',
+                next: [{ action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } }],
+              } },
+            ],
+          } }],
         } }],
       },
     },
@@ -444,33 +447,49 @@ const SCREEN_FLOW = {
         'スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。',
       ],
       flow: {
-        screen: 'Login.dc.html',
-        next: [{ action: { button: 'スタッフとして試す' }, to: {
-          screen: 'AdminReservations.dc.html',
-          next: [
-            { action: { act: '「設定」から「営業時間・予約枠」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
-            { action: { act: '「設定」から「メニュー」を押す' }, to: {
-              screen: 'AdminMenu.dc.html',
-              next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
-            } },
-          ],
+        screen: 'Welcome.dc.html',
+        next: [{ action: { button: 'ログイン' }, to: {
+          screen: 'Login.dc.html',
+          next: [{ action: { button: 'スタッフとして試す' }, to: {
+            screen: 'AdminReservations.dc.html',
+            next: [
+              { action: { act: '「設定」から「営業時間・予約枠」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
+              { action: { act: '「設定」から「メニュー」を押す' }, to: {
+                screen: 'AdminMenu.dc.html',
+                next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
+              } },
+            ],
+          } }],
         } }],
       },
     },
     {
       id: 'signup',
-      heading: 'アカウント登録の画面のつながり',
+      heading: 'ログインしていない人の画面のつながり',
       notes: [
+        'アプリを開くと、ようこそが開きます。ログインしていない人がほかの画面の URL を開いたときも、ようこそに移ります。',
+        '「登録せずにお店の情報を見る」で、ログインしなくても、お店の営業時間・定休日・電話番号を見られます。下のタブはなく、「戻る」でようこそに戻ります。「電話する」はログインしなくても使え、「予約する」はログイン画面に進みます。',
+        'ログイン画面とアカウント登録の画面の「戻る」で、ようこそに戻ります。',
         '公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。',
         '開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。',
         'ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。',
       ],
       flow: {
-        screen: 'Login.dc.html',
-        next: [{ action: { button: '新規登録' }, to: {
-          screen: 'SignUp.dc.html',
-          next: [{ action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } }],
-        } }],
+        screen: 'Welcome.dc.html',
+        next: [
+          { action: { button: 'アカウントを作成' }, to: {
+            screen: 'SignUp.dc.html',
+            next: [{ action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } }],
+          } },
+          { action: { button: 'ログイン' }, to: {
+            screen: 'Login.dc.html',
+            next: [{ action: { button: '新規登録' }, to: { screen: 'SignUp.dc.html' } }],
+          } },
+          { action: { button: '登録せずにお店の情報を見る' }, to: {
+            screen: 'ShopInfo.dc.html',
+            next: [{ action: { button: '予約する' }, to: { screen: 'Login.dc.html' } }],
+          } },
+        ],
       },
     },
   ],

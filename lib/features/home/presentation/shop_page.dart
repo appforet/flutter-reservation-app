@@ -105,6 +105,78 @@ class _ShopPageState extends ConsumerState<ShopPage>
   }
 }
 
+/// ログインしていない人のお店の画面（`/welcome/shop`、#87 要件 15・25）。
+///
+/// 本文は、お客さんのお店のタブ（[ShopPage]）と同じ [ShopInfoView] を使う。下のタブは
+/// 出さず、上部のバーの戻るでようこそに戻る。「予約する」はログイン画面に進み、
+/// 「電話する」はログインしていなくても使える。
+///
+/// 営業時間・休業日は、ホームと同じプロバイダー（[homeHoursProvider]）で読む。
+/// 読めないとき（ルールをまだ本番に反映していない・通信できないなど）は、エラーと
+/// 「再試行」の代わりに、ARB の固定の文言（初期データの営業時間・定休日の目安、
+/// [ShopFallbackHoursRows]）を出す。一度読めたあとに失敗したときは、読めていた
+/// 値を出し続ける。
+/// ログインしていない人はメニューを読めないので、最終受付の注記は出さない。
+///
+/// デザイン案: docs/design/ShopInfo.dc.html
+class WelcomeShopPage extends ConsumerStatefulWidget {
+  const WelcomeShopPage({super.key});
+
+  @override
+  ConsumerState<WelcomeShopPage> createState() => _WelcomeShopPageState();
+}
+
+class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
+    with SingleNavigation, DayChangeTimer {
+  /// 最後に読めた営業時間・休業日。一度読めたあとに購読が失敗したときは、固定の
+  /// 文言ではなく、これを出し続ける（実際の営業時間を、初期データの目安で上書き
+  /// しない）。
+  HomeHours? _lastHours;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // 開いたまま日付が変わったら、休業日の範囲を求め直す（お客さんのお店のタブと同じ）。
+    // 前の日の範囲の休業日は、出し続けない。
+    callOnDayChange(
+      today: ref.watch(homeClosedDaysRangeProvider).from,
+      now: ref.read(clockProvider).now(),
+      onDayChange: () {
+        _lastHours = null;
+        ref.invalidate(homeClosedDaysRangeProvider);
+      },
+    );
+    final hours = ref.watch(homeHoursProvider);
+    if (hours case AsyncData(:final value)) _lastHours = value;
+    final hoursSection = switch ((hours, _lastHours)) {
+      (_, final value?) => ShopHoursRows(
+        hours: WeeklyHours.of(value.hours),
+        temporaryClosures: [
+          for (final date in value.closedDays) l10n.monthDayWeekdayOf(date),
+        ],
+      ),
+      // まだ一度も読めずに失敗したときは、エラーにせず固定の文言にする。
+      (AsyncValue(hasError: true), _) => const ShopFallbackHoursRows(),
+      _ => const LoadingSection(),
+    };
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppTopBar(
+        title: l10n.shopPageTitle,
+        onBack: () =>
+            context.canPop() ? context.pop() : context.go(AppRoutes.welcome),
+      ),
+      body: ShopInfoView(
+        hoursSection: KeyedSubtree(
+          key: ShopKeys.hoursSection,
+          child: hoursSection,
+        ),
+        onReserve: () => navigateOnce(() => context.push(AppRoutes.login)),
+      ),
+    );
+  }
+}
+
 /// お店の画面の本文（店名・「電話する」「予約する」・営業時間などの欄）。
 ///
 /// 経路に依存しないので、ログインしていない人のお店の画面（`/welcome/shop`、#97）
@@ -257,36 +329,71 @@ class ShopHoursRows extends StatelessWidget {
           ),
         ),
     ];
+    return _HoursRows(
+      hours: hourLines.isEmpty
+          ? l10n.shopNone
+          : [
+              ...hourLines,
+              if (lastReceptionMinutes case final minutes?)
+                l10n.shopLastReceptionNote(minutes),
+            ].join('\n'),
+      closedWeekdays: hours.closedWeekdays.isEmpty
+          ? l10n.shopNone
+          : [
+              for (final weekday in hours.closedWeekdays)
+                l10n.shopClosedWeekday(l10n.weekdayNameOf(weekday)),
+            ].join(l10n.shopWeekdaySeparator),
+      temporaryClosures: temporaryClosures,
+    );
+  }
+}
+
+/// 営業時間を読めないときの、営業時間・定休日の行（ARB の固定の文言。#87 要件 25）。
+///
+/// 文言は初期データの営業時間・定休日の目安で、読めたときの [ShopHoursRows] と同じ形に
+/// する。臨時休業と最終受付の注記は出さない。ログインしていない人のお店の画面
+/// （[WelcomeShopPage]）だけが使う。
+class ShopFallbackHoursRows extends StatelessWidget {
+  const ShopFallbackHoursRows({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _HoursRows(
+      hours: l10n.shopFallbackHours,
+      closedWeekdays: l10n.shopFallbackClosedWeekdays,
+    );
+  }
+}
+
+/// 営業時間・定休日・臨時休業の行の並び。臨時休業がないときは、その行を出さない。
+class _HoursRows extends StatelessWidget {
+  const _HoursRows({
+    required this.hours,
+    required this.closedWeekdays,
+    this.temporaryClosures = const [],
+  });
+
+  final String hours;
+  final String closedWeekdays;
+  final List<String> temporaryClosures;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ShopInfoRow(
           glyph: AppIconGlyph.clock,
           label: l10n.shopHoursLabel,
-          value: Text(
-            hourLines.isEmpty
-                ? l10n.shopNone
-                : [
-                    ...hourLines,
-                    if (lastReceptionMinutes case final minutes?)
-                      l10n.shopLastReceptionNote(minutes),
-                  ].join('\n'),
-            key: ShopKeys.hours,
-          ),
+          value: Text(hours, key: ShopKeys.hours),
         ),
         const _InfoDivider(),
         ShopInfoRow(
           glyph: AppIconGlyph.calendar,
           label: l10n.shopClosedWeekdaysLabel,
-          value: Text(
-            hours.closedWeekdays.isEmpty
-                ? l10n.shopNone
-                : [
-                    for (final weekday in hours.closedWeekdays)
-                      l10n.shopClosedWeekday(l10n.weekdayNameOf(weekday)),
-                  ].join(l10n.shopWeekdaySeparator),
-            key: ShopKeys.closedWeekdays,
-          ),
+          value: Text(closedWeekdays, key: ShopKeys.closedWeekdays),
         ),
         if (temporaryClosures.isNotEmpty) ...[
           const _InfoDivider(),

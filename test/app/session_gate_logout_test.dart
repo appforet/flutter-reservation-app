@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/app.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
+import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 
 import '../support/app_harness.dart';
 import '../support/fake_auth_repository.dart';
@@ -40,7 +40,7 @@ void main() {
     expect(find.text('ログアウト'), findsOneWidget);
   });
 
-  testWidgets('メールアドレスのお客さんにも確認を出し、「ログアウト」でログアウトしてログイン画面に移る', (
+  testWidgets('メールアドレスのお客さんにも確認を出し、「ログアウト」でログアウトしてようこそに移る', (
     tester,
   ) async {
     final app = await _pumpFailed(
@@ -59,8 +59,8 @@ void main() {
 
     expect(_confirm, findsNothing);
     expect(app.auth.calls.last, 'signOut');
-    expect(app.location, '/login');
-    expect(find.byType(LoginPage), findsOneWidget);
+    expect(app.location, '/welcome');
+    expect(find.byType(WelcomePage), findsOneWidget);
   });
 
   testWidgets('メールアドレスのお客さんが確認で「戻る」を選ぶと、ログアウトせず、失敗の画面のままになる', (
@@ -91,11 +91,11 @@ void main() {
 
     expect(_confirm, findsNothing);
     expect(app.auth.calls.last, 'signOut');
-    expect(app.location, '/login');
+    expect(app.location, '/welcome');
   });
 
   group('匿名アカウントのお客さん', () {
-    testWidgets('確認を出し、「ログアウト」でログアウトしてログイン画面に移る', (tester) async {
+    testWidgets('確認を出し、「ログアウト」でログアウトしてようこそに移る', (tester) async {
       final app = await _pumpFailed(tester, _anonymous);
 
       await app.tap(SessionGateKeys.logout);
@@ -107,8 +107,8 @@ void main() {
       await app.tap(LogoutDialog.confirmKey);
 
       expect(app.auth.calls.last, 'signOut');
-      expect(app.location, '/login');
-      expect(find.byType(LoginPage), findsOneWidget);
+      expect(app.location, '/welcome');
+      expect(find.byType(WelcomePage), findsOneWidget);
     });
 
     testWidgets('確認で「戻る」を選ぶと、ログアウトせず、失敗の画面のままになる', (tester) async {
@@ -158,7 +158,7 @@ void main() {
     expect(app.auth.calls, isNot(contains('signOut')));
   });
 
-  testWidgets('ログイン状態の読み込みに失敗した画面からも、ログアウトしてログイン画面に移る', (tester) async {
+  testWidgets('ログイン状態の読み込みに失敗した画面からも、ログアウトしてようこそに移る', (tester) async {
     final auth = FakeAuthRepository(signedInUser: _customer)
       ..watchUserError = const AuthNetworkException();
     final app = await AppHarness.pump(tester, auth: auth);
@@ -170,8 +170,8 @@ void main() {
     await app.tap(LogoutDialog.confirmKey);
 
     expect(app.auth.calls.last, 'signOut');
-    expect(app.location, '/login');
-    expect(find.byType(LoginPage), findsOneWidget);
+    expect(app.location, '/welcome');
+    expect(find.byType(WelcomePage), findsOneWidget);
   });
 
   testWidgets('ログアウトの途中は「ログアウト」を押せず、2 回ログアウトしない', (tester) async {
@@ -192,7 +192,7 @@ void main() {
 
     gate.complete();
     await tester.pumpAndSettle();
-    expect(app.location, '/login');
+    expect(app.location, '/welcome');
   });
 
   testWidgets('ログアウトに失敗したときは、エラーを記録して失敗の画面のままになる', (tester) async {

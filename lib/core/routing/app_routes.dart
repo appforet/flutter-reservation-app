@@ -1,5 +1,11 @@
 /// 画面の URL（要件 66、#33 要件 8）。
 abstract final class AppRoutes {
+  /// ようこそ（ログインしていない人の最初の画面。#87 の技術的な決定 5）。
+  static const welcome = '/welcome';
+
+  /// ログインしていない人のお店（ようこその下。#87 の技術的な決定 5）。
+  static const welcomeShop = '/welcome/shop';
+
   static const login = '/login';
   static const signup = '/signup';
 

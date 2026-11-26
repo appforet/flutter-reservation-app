@@ -649,7 +649,7 @@ void main() {
       expect(app.auth.currentUser, isNotNull);
     });
 
-    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻る（要件 63）', (
+    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移る（要件 63）', (
       tester,
     ) async {
       final reservations = FakeReservationRepository(
