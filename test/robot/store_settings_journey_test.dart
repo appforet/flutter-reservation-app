@@ -10,16 +10,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
+import 'package:reservation_app/features/staff_home/presentation/staff_home_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
-import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
 
 import '../support/app_harness.dart';
 
@@ -60,9 +59,8 @@ void main() {
     // スタッフとしてログインし、営業時間・予約枠の画面の臨時休業の欄で 11 月 18 日を追加する。
     await app.openLogin();
     await app.tap(LoginPage.tryAsStaffKey);
-    expect(app.location, AppRoutes.staffReservations);
-    await app.tap(AppTabKeys.staffSettings);
-    await app.tap(SettingsKeys.schedule);
+    expect(app.location, AppRoutes.staffHome);
+    await app.tap(StaffHomeKeys.scheduleMenu);
     expect(app.location, AppRoutes.staffSchedule);
     await app.tap(ClosedDaysKeys.add);
     await tester.tap(
@@ -76,10 +74,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ClosedDaysKeys.row(_closedDay)), findsOneWidget);
 
-    // ログアウトして、お客さんとして試す（ログアウトは設定の項目一覧の右上のメニューから）。
-    await app.tap(AppTabKeys.staffSettings);
-    await app.tap(AccountMenuButton.buttonKey);
-    await app.tap(AccountMenuButton.logoutItemKey);
+    // ログアウトして、お客さんとして試す（ログアウトは管理者のホームの右上から）。
+    await app.tap(AppTabKeys.staffHome);
+    await app.tap(StaffHomeKeys.logout);
     // ログアウトの確認は、スタッフにも出る（#87 要件 32、L17）。
     await app.tap(LogoutDialog.confirmKey);
     expect(app.location, AppRoutes.welcome);
@@ -125,9 +122,8 @@ void main() {
       findsOneWidget,
     );
 
-    await app.tap(AppTabKeys.staffSettings);
-    await app.tap(AccountMenuButton.buttonKey);
-    await app.tap(AccountMenuButton.logoutItemKey);
+    await app.tap(AppTabKeys.staffHome);
+    await app.tap(StaffHomeKeys.logout);
     // ログアウトの確認は、スタッフにも出る（#87 要件 32、L17）。
     await app.tap(LogoutDialog.confirmKey);
     await app.openLogin();

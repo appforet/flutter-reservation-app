@@ -72,11 +72,11 @@ flowchart LR
 
 - Firestore とのやり取りは、実線が書くとき、点線が読むときの流れです。読むときも、読める範囲はセキュリティルールが判定します（[データモデル](#3-データモデル)の「誰が読める」）。
 - 画面・状態管理・サービスは Firebase を直接呼ばず、リポジトリ越しに使います。テストでは、リポジトリを偽物に差し替えます（テスト方針 1、Interview Ledger の L26）。
-- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証とメンバーのリポジトリを組み合わせて読むログイン状態と役割（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、営業時間・休業日と担当者・占有の記録を組み合わせて読む空き枠の判定（[slot_availability_providers.dart](../lib/features/reservation/application/slot_availability_providers.dart)）と、同じ組み合わせを 1 日の分だけ読む、ホームの今日の空き時間とスタッフの予約一覧の空きの枠数のもと（[day_slot_sources_provider.dart](../lib/features/reservation/application/day_slot_sources_provider.dart)）、ログイン中のアカウントの ID で読むお客さんの予約一覧（[signed_in_customer_reservations_provider.dart](../lib/features/reservation/application/signed_in_customer_reservations_provider.dart)）、確定の直前の確かめと書き込み・お客さんとスタッフで共通のキャンセルの手順を持つ予約のサービス（[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。予約のキャンセルも、リポジトリ 1 回の書き込みですが、お客さんとスタッフで期限の確かめと期限の近くの拒否の扱いを共通にするため、予約のサービスにまとめています。
+- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証とメンバーのリポジトリを組み合わせて読むログイン状態と役割（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、営業時間・休業日と担当者・占有の記録を組み合わせて読む空き枠の判定（[slot_availability_providers.dart](../lib/features/reservation/application/slot_availability_providers.dart)）と、同じ組み合わせを 1 日の分だけ読む、ホームの今日の空き時間・スタッフの予約一覧の空きの枠数・管理者のホームの本日の空きの枠数のもと（[day_slot_sources_provider.dart](../lib/features/reservation/application/day_slot_sources_provider.dart)）、ログイン中のアカウントの ID で読むお客さんの予約一覧（[signed_in_customer_reservations_provider.dart](../lib/features/reservation/application/signed_in_customer_reservations_provider.dart)）、確定の直前の確かめと書き込み・お客さんとスタッフで共通のキャンセルの手順を持つ予約のサービス（[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。予約のキャンセルも、リポジトリ 1 回の書き込みですが、お客さんとスタッフで期限の確かめと期限の近くの拒否の扱いを共通にするため、予約のサービスにまとめています。
 - 書き込みは、オフラインのときに保留されて後から送られないよう、すべてトランザクションで行います（技術的な決定 9）。
 - スマホ版はストアに出さず、開発者がシミュレータで動かすだけです（技術的な決定 35）。
 
-アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、その中を次の 4 つの層に分けています（技術的な決定 25）。層の分け方と依存の向きは、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) の controller-service-repository の形に合わせています。使わない層のフォルダは作りません（`menu` は `application` を持たず、`home` は `domain` と `presentation` だけ、`staff_reservation` は `presentation` だけ）。
+アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、その中を次の 4 つの層に分けています（技術的な決定 25）。層の分け方と依存の向きは、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) の controller-service-repository の形に合わせています。使わない層のフォルダは作りません（`menu` は `application` を持たず、`home` は `domain` と `presentation` だけ、`staff_home` と `staff_reservation` は `presentation` だけ）。
 
 | 層 | 置くもの | 図の役割 |
 | --- | --- | --- |
@@ -94,8 +94,9 @@ flowchart LR
 | ログイン（`auth`） | ようこそ（`/welcome`。ログインしていない人の最初の画面）・ログイン（`/login`）・新規登録（`/signup`）。ログイン状態と役割（お客さんかスタッフか）を決める | [lib/features/auth/](../lib/features/auth/) |
 | ホーム（`home`） | お客さんのホーム（`/home`。あいさつとお名前・次回のご予約・「予約する」・今日の空き時間・メニュー・お店の情報。次回のご予約は `reservation` のお客さんの予約一覧から、今日の空き時間は `reservation` の今日の空き時間のもとから求める。「予約内容を確認」は予約詳細に、「予約する」・今日の空き時間・メニューの「一覧」はメニュー選択に、お店の情報はお店に進む）とお店（`/shop`。店名・営業時間・定休日・電話番号と「電話する」「予約する」。営業時間・休業日は今日〜30 日後の休業日と組み合わせて読み（ホームのお店の情報は毎週の営業時間だけを読む）、最終受付の注記は公開中のメニューのいちばん短い所要時間から求める）。ログインしていない人のお店（`/welcome/shop`）も、同じ本文の部品で作る（下のタブはなく、「予約する」はログイン画面に進む。メニューは読めないので最終受付の注記は出さず、営業時間・休業日を読めないときは ARB の固定の文言を出す）。自分の `data` は持たず、メニューは `menu` の、営業時間・休業日は `store_settings` の `data` の読み込みを使う。メニューのカードを押すと、予約の流れの状態はさわらず、`/reserve?menuId=<メニューの ID>` に移る（技術的な決定 25） | [lib/features/home/](../lib/features/home/) |
 | 予約（`reservation`） | メニュー選択・日時選択・内容の確認・完了（`/reserve` の下）、マイページ（`/mypage`。お名前・ご予約中・予約履歴・ログアウト）と予約詳細（`/mypage/reservations/:reservationId`。キャンセルはここで行う）。予約済みで開始時刻が今と同じか今より前の予約を「来店済み」と表示する判定は `domain` の [reservation_display_status.dart](../lib/features/reservation/domain/reservation_display_status.dart) にあり、画面は時刻を比べない（技術的な決定 6）。メニュー選択は、ほかの画面から入ってきたときに予約の流れを最初からやり直し、`?menuId=` を受け取ったときは、その ID の公開中のメニューを選んで日時選択に置き換えて進む（見つからない・非公開のときはメニュー選択のまま。要件 66） | [lib/features/reservation/](../lib/features/reservation/) |
+| 管理者のホーム（`staff_home`） | スタッフの最初の画面（`/staff/home`。本日の日付、本日の予約・今週の予約の件数と本日の空きの枠数、本日のスケジュール（本日の予約済みの予約。「予約一覧」でスタッフの予約一覧に進む）、管理メニューの「営業時間・予約枠」「メニューを登録」（メニュー管理に進む）、右上のログアウト）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを今週の 7 日ぶん（スタッフの予約一覧と同じ購読）、空きの枠数は `reservation` の `application` の今日の空き時間のもと（ホームと同じ購読）を使う。本日・今週の件数・空きの数え方・来店済みの判定は `reservation` の `domain` の関数を使う。`staff_reservation` の `presentation` からは、予約の行の部品だけを使う | [lib/features/staff_home/](../lib/features/staff_home/) |
 | スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`。週（月曜〜日曜）の日付の切り替えと日ごとの件数・「休」、状態での絞り込み、選んだ日の件数と空きの枠数、予約のカードとキャンセル）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを週の 7 日ぶん、「休」は `store_settings` の `data` の営業時間と週の休業日を、空きの枠数は `reservation` の `application` の 1 日の空き時間のもとを、キャンセルは `reservation` の `application` の予約のサービスを使う。件数・週の範囲・空きの数え方・来店済みの判定は `reservation` の `domain` の関数を使う。`reservation` の `presentation` からは、画面の部品（確認のダイアログ・状態の印）だけを使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
-| 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）と、営業時間・休業日を 1 画面で直す営業時間・予約枠（`/staff/schedule`。古い `/staff/settings/hours`・`/staff/settings/closed-days` はここに移す） | [lib/features/store_settings/](../lib/features/store_settings/) |
+| 店舗の設定（`store_settings`） | 営業時間・休業日を 1 画面で直す営業時間・予約枠（`/staff/schedule`。スタッフの下のタブの「店舗」と、管理者のホームの管理メニューから開き、戻るで管理者のホームに戻る。古い `/staff/settings`・`/staff/settings/hours`・`/staff/settings/closed-days` はここに移す） | [lib/features/store_settings/](../lib/features/store_settings/) |
 | メニュー（`menu`） | スタッフのメニュー管理（`/staff/menus`）と、メニュー登録（追加・編集・削除。`/staff/menus/new`・`/staff/menus/:menuId`。古い `/staff/settings/menus` の下はここに移す） | [lib/features/menu/](../lib/features/menu/) |
 
 - 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。あわせてルーティングは、行き先の判定（予約の流れの進み具合）と、ログアウト・別の人のログイン・「予約する」タブでの予約の流れのやり直しのために、`reservation` の予約の流れの状態（`reservationFlowProvider`）と確定のコントローラー（`reservationConfirmControllerProvider`）も参照します。ログインしていない人のお店の画面で営業時間・休業日を読めなかったとき、その失敗をログインのあとのホーム・お店に引き継がないよう、ログインしていない状態からログインしたときに `store_settings` の営業時間・休業日のプロバイダー（`businessHoursProvider`・`closedDatesBetweenProvider`）も読み直させます（技術的な決定 24 の例外。[app_router.dart](../lib/core/routing/app_router.dart)）。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
@@ -464,7 +465,7 @@ sequenceDiagram
 
 ### ログインと役割による画面の振り分け
 
-この図で分かること: ログインのあと、アプリがメンバーのドキュメントを読んで役割を決め、お客さんとスタッフを別の最初の画面へ振り分けること。役割が分かるまでは行き先を決めないこと（技術的な決定 28）。ログインしていない人の最初の画面はようこそ（`/welcome`）で、ログイン画面はようこその「ログイン」から開くこと（#87 要件 15）。
+この図で分かること: ログインのあと、アプリがメンバーのドキュメントを読んで役割を決め、お客さんとスタッフを別の最初の画面（お客さんのホームと管理者のホーム）へ振り分けること。役割が分かるまでは行き先を決めないこと（技術的な決定 28）。ログインしていない人の最初の画面はようこそ（`/welcome`）で、ログイン画面はようこその「ログイン」から開くこと（#87 要件 15）。
 
 ```mermaid
 sequenceDiagram
@@ -495,9 +496,9 @@ sequenceDiagram
         Note over App: 役割が分かるまで進行表示を出し、行き先を決めない
         App->>M: 自分のメンバーのドキュメントを読む
         M-->>App: role が staff のドキュメントがある
-        App-->>U: スタッフとして、スタッフの予約一覧（/staff/reservations）へ
+        App-->>U: スタッフとして、管理者のホーム（/staff/home）へ
     else ログインしていない人が URL を直接開いた
-        U->>App: お客さんやスタッフの画面の URL（例: /staff/settings）を開く
+        U->>App: お客さんやスタッフの画面の URL（例: /staff/schedule）を開く
         Note over App: 保存されたログイン状態が分かるまで進行表示を出す
         App->>Auth: 保存されたログイン状態を確かめる
         Auth-->>App: ログインしていない
@@ -507,7 +508,7 @@ sequenceDiagram
 
 - メンバーのドキュメントは、サーバーから読んだ結果だけで役割を決めます。オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で、スタッフをお客さんと決めてしまわないためです。15 秒で読めなければ読み込みの失敗にします（技術的な決定 10・28・52）。
 - 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の要件 66 の表と、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面は、#33 要件 7 でお客さんのホームになりました）。
-- 古い URL は、役割による振り分けの前に新しい URL に置き換えます。`/staff/settings/hours`・`/staff/settings/closed-days` は `/staff/schedule` に、`/staff/settings/menus` の下は `/staff/menus` の下にします（問い合わせの引数は残す）。置き換えたあとの URL で、上の振り分けを行います（#87 技術的な決定 5、[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
+- 古い URL は、役割による振り分けの前に新しい URL に置き換えます。`/staff/settings`・`/staff/settings/hours`・`/staff/settings/closed-days` は `/staff/schedule` に、`/staff/settings/menus` の下は `/staff/menus` の下にします（問い合わせの引数は残す）。置き換えたあとの URL で、上の振り分けを行います（#87 技術的な決定 5、[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
 - ログインしていない人が URL を直接開いたときはようこそに移し（#87 要件 15）、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。ログインしていない人が開けるのは、ようこそ・ログインしていない人のお店（`/welcome/shop`）・ログイン・新規登録だけです。ログアウトしたときと、ログインの状態がなくなったときも、ようこそに戻ります。ただし、書き込みで認証の失効が分かり、D-11 の「ログイン画面へ」でログアウトしたときだけは、ボタンの名前のとおりログイン画面に移します（#87 要件 36。[signed_out_landing.dart](../lib/core/routing/signed_out_landing.dart)）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
 - 前の URL（`/reservations`）は、役割での振り分けの前に新しい URL（`/mypage`）に置き換えます。ログインしていない人やスタッフが開いたときは、置き換えたあとの URL で、上の振り分けのとおりに移ります（[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`、技術的な決定 5）。

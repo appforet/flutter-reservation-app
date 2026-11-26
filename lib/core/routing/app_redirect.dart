@@ -51,6 +51,7 @@ Map<String, RouteAccess> routeAccessOf(
 /// 画面を作り直す作業項目が、古い URL をなくすときに、ここに足す。
 const Map<String, String> _legacyLocations = {
   '/reservations': AppRoutes.mypage,
+  '/staff/settings': AppRoutes.staffSchedule,
   '/staff/settings/hours': AppRoutes.staffSchedule,
   '/staff/settings/closed-days': AppRoutes.staffSchedule,
   '/staff/settings/menus': AppRoutes.staffMenus,
@@ -109,10 +110,10 @@ bool _canOpen(String? fullPath, ReserveProgress progress) => switch (fullPath) {
   _ => true,
 };
 
-/// 役割ごとの最初の画面（#33 要件 7）。
+/// 役割ごとの最初の画面（#33 要件 7。スタッフは管理者のホーム、#87 要件 13）。
 String initialLocationFor(UserRole role) => switch (role) {
   UserRole.customer => AppRoutes.home,
-  UserRole.staff => AppRoutes.staffReservations,
+  UserRole.staff => AppRoutes.staffHome,
 };
 
 /// 開ける人が [access] の画面（URL の形が [fullPath]）を開いたときの移り先。

@@ -29,6 +29,7 @@ import 'package:reservation_app/features/reservation/domain/reservation_display_
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservation_cancel_controller.dart';
+import 'package:reservation_app/features/staff_reservation/presentation/staff_reservation_row.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_providers.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
@@ -691,14 +692,20 @@ class _DayReservations extends StatelessWidget {
                       indent: StaffReservationsSizes.rowDividerIndent,
                       color: AppColors.line,
                     ),
-                  _Row(
+                  StaffReservationRow(
                     key: StaffReservationsKeys.row(reservation.id),
                     reservation: reservation,
                     status: statuses[reservation.id]!,
-                    canCancel: canStaffCancel(reservation, now: now),
-                    busy: busy,
-                    cancelling: cancellingId == reservation.id,
-                    onCancel: () => onCancel(reservation),
+                    statusKey: StaffReservationsKeys.status(reservation.id),
+                    // 「キャンセル」はこれからの予約だけ（デザイン案の電話のボタンの場所）。
+                    action: canStaffCancel(reservation, now: now)
+                        ? _CancelButton(
+                            reservationId: reservation.id,
+                            busy: busy,
+                            cancelling: cancellingId == reservation.id,
+                            onCancel: () => onCancel(reservation),
+                          )
+                        : null,
                   ),
                 ],
               ],
@@ -921,160 +928,6 @@ class _Empty extends StatelessWidget {
         style: const TextStyle(
           fontSize: StaffReservationsSizes.emptyFontSize,
           color: AppColors.sub,
-        ),
-      ),
-    );
-  }
-}
-
-/// 予約のカードの 1 行。開始時刻と終了時刻、縦の線、お名前とメニュー、状態の印、
-/// 「キャンセル」（デザイン案の電話のボタンの場所。これからの予約だけ）。
-///
-/// 予約確定（これからの予約）は縦の線を primary に、キャンセル済みは開始時刻と
-/// お名前に取り消し線を引く（デザイン案）。
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.reservation,
-    required this.status,
-    required this.canCancel,
-    required this.busy,
-    required this.cancelling,
-    required this.onCancel,
-    super.key,
-  });
-
-  final Reservation reservation;
-  final ReservationDisplayStatus status;
-
-  /// スタッフがキャンセルできるか（これからの予約）。「キャンセル」を出す。
-  final bool canCancel;
-  final bool busy;
-  final bool cancelling;
-  final VoidCallback onCancel;
-
-  /// キャンセル済みの予約の、誰がキャンセルしたか。予約済み・分からないときは `null`。
-  String? _cancelledByLabel(AppLocalizations l10n) =>
-      switch ((reservation.status, reservation.cancelledBy)) {
-        (ReservationStatus.cancelled, CancelledBy.customer) =>
-          l10n.staffCancelledByCustomer,
-        (ReservationStatus.cancelled, CancelledBy.staff) =>
-          l10n.staffCancelledByStaff,
-        _ => null,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final id = reservation.id;
-    final cancelled = status == ReservationDisplayStatus.cancelled;
-    final struck = cancelled
-        ? const TextStyle(
-            decoration: TextDecoration.lineThrough,
-            decorationColor: AppColors.sub,
-            color: AppColors.sub,
-          )
-        : const TextStyle(color: AppColors.ink);
-    return Padding(
-      padding: StaffReservationsSizes.rowPadding,
-      child: IntrinsicHeight(
-        child: Row(
-          spacing: StaffReservationsSizes.rowGap,
-          children: [
-            SizedBox(
-              width: StaffReservationsSizes.timeColumnWidth,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    formatTime(JstTime.fromInstant(reservation.startAt)),
-                    style: struck.copyWith(
-                      fontSize: StaffReservationsSizes.startTimeFontSize,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  Text(
-                    l10n.staffReservationEnd(
-                      formatTime(JstTime.fromInstant(reservation.endAt)),
-                    ),
-                    style: const TextStyle(
-                      fontSize: StaffReservationsSizes.endTimeFontSize,
-                      color: AppColors.sub,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              width: StaffReservationsSizes.barWidth,
-              decoration: BoxDecoration(
-                color: status == ReservationDisplayStatus.upcoming
-                    ? AppColors.primary
-                    : AppColors.line,
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(StaffReservationsSizes.barRadius),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: StaffReservationsSizes.textGap,
-                children: [
-                  if (reservation.customerName.isNotEmpty)
-                    Text(
-                      l10n.staffReservationCustomerName(
-                        reservation.customerName,
-                      ),
-                      style: struck.copyWith(
-                        fontSize: StaffReservationsSizes.customerNameFontSize,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  Text(
-                    l10n.staffReservationMenu(
-                      reservation.menuName,
-                      reservation.durationMinutes,
-                    ),
-                    style: const TextStyle(
-                      fontSize: StaffReservationsSizes.menuFontSize,
-                      color: AppColors.sub,
-                    ),
-                  ),
-                  // 誰がキャンセルしたか（今の画面の「キャンセル済み（お客さん）」
-                  // などの代わり、#87 要件 11）。分からないときは出さない。
-                  if (_cancelledByLabel(l10n) case final cancelledBy?)
-                    Text(
-                      cancelledBy,
-                      style: const TextStyle(
-                        fontSize: StaffReservationsSizes.menuFontSize,
-                        color: AppColors.sub,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: StaffReservationsSizes.textGap,
-              children: [
-                ReservationDisplayStatusBadge(
-                  key: StaffReservationsKeys.status(id),
-                  status: status,
-                ),
-                if (canCancel)
-                  _CancelButton(
-                    reservationId: id,
-                    busy: busy,
-                    cancelling: cancelling,
-                    onCancel: onCancel,
-                  ),
-              ],
-            ),
-          ],
         ),
       ),
     );

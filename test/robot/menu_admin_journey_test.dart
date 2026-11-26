@@ -1,4 +1,4 @@
-// スタッフのメニュー管理（#12・#99）の一連の操作: スタッフが設定からメニュー管理に進み、
+// スタッフのメニュー管理（#12・#99）の一連の操作: スタッフが管理者のホームからメニュー管理に進み、
 // メニューを追加し、別のメニューを削除する → お客さんのメニュー選択に、追加したメニューが
 // 最後に並び、削除したメニューと非公開のメニューは出ない（要件 55・56）。
 //
@@ -9,14 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
-import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
+import 'package:reservation_app/features/staff_home/presentation/staff_home_page.dart';
 
 import '../support/app_harness.dart';
 import '../support/fake_menu_repository.dart';
@@ -40,11 +39,10 @@ void main() {
       menus: FakeMenuRepository(menus: [...seedMenus, _hidden]),
     );
 
-    // スタッフとしてログインし、設定 → メニュー管理と進む。
+    // スタッフとしてログインし、管理者のホームの「メニューを登録」からメニュー管理に進む。
     await app.openLogin();
     await app.tap(LoginPage.tryAsStaffKey);
-    await app.tap(AppTabKeys.staffSettings);
-    await app.tap(SettingsKeys.menus);
+    await app.tap(StaffHomeKeys.menusMenu);
     expect(app.location, AppRoutes.staffMenus);
 
     // メニューを追加する。
@@ -74,10 +72,9 @@ void main() {
     expect(app.location, AppRoutes.staffMenus);
     expect(find.byKey(StaffMenusKeys.row('zenshin-90')), findsNothing);
 
-    // 設定に戻ってログアウトし、お客さんとしてメニュー選択を開く。
-    await app.tap(AppTabKeys.staffSettings);
-    await app.tap(AccountMenuButton.buttonKey);
-    await app.tap(AccountMenuButton.logoutItemKey);
+    // 管理者のホームに戻ってログアウトし、お客さんとしてメニュー選択を開く。
+    await app.tap(AppTabKeys.staffHome);
+    await app.tap(StaffHomeKeys.logout);
     // ログアウトの確認は、スタッフにも出る（#87 要件 32、L17）。
     await app.tap(LogoutDialog.confirmKey);
     await app.openLogin();

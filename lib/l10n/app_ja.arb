@@ -126,7 +126,7 @@
   },
   "logout": "ログアウト",
   "@logout": {
-    "description": "右上のメニューの項目と、ログアウトの確認の選択肢。"
+    "description": "マイページのログアウトの行、管理者のホームの右上のログアウトのボタン、ログアウトの確認の選択肢。"
   },
   "logoutConfirmTitle": "ログアウトしますか？",
   "@logoutConfirmTitle": {
@@ -166,15 +166,11 @@
   },
   "reservationsTitle": "予約一覧",
   "@reservationsTitle": {
-    "description": "下部タブの見出し（お客さんの予約一覧・スタッフの予約一覧のタブ）。"
-  },
-  "settingsTitle": "設定",
-  "@settingsTitle": {
-    "description": "スタッフの下部タブと、設定の上部バーの見出し。"
+    "description": "管理者のホームの「本日のスケジュール」の右の、スタッフの予約一覧に進むリンク。デザイン案 AdminDashboard の言葉。"
   },
   "scheduleTitle": "営業時間・予約枠",
   "@scheduleTitle": {
-    "description": "営業時間・予約枠の画面（/staff/schedule）の上部バーの見出しと、設定の項目一覧の行。デザイン案 AdminSchedule の言葉。"
+    "description": "営業時間・予約枠の画面（/staff/schedule）の上部バーの見出しと、管理者のホームの管理メニューの項目。デザイン案 AdminSchedule・AdminDashboard の言葉。"
   },
   "staffBadge": "管理者",
   "@staffBadge": {
@@ -882,10 +878,6 @@
   "@menuChanged": {
     "description": "確定の時点で、選んだメニューの名前・所要時間・料金が変わっていた、または非公開になっていたときに、メニュー選択に戻して画面下部に出す（PR #48 のレビューで決めたこと）。"
   },
-  "settingsMenusItem": "メニュー",
-  "@settingsMenusItem": {
-    "description": "設定の項目一覧の行。メニュー一覧に進む。"
-  },
   "addMenu": "新しいメニューを登録",
   "@addMenu": {
     "description": "メニュー管理の上の主ボタン。メニュー登録（追加）の画面に進む。"
@@ -1259,9 +1251,85 @@
       }
     }
   },
+  "staffTabReservations": "予約",
+  "@staffTabReservations": {
+    "description": "スタッフの下部タブの、スタッフの予約一覧（/staff/reservations）のタブ。デザイン案 AdminDashboard の nav の言葉。"
+  },
+  "staffTabMenus": "メニュー",
+  "@staffTabMenus": {
+    "description": "スタッフの下部タブの、メニュー管理（/staff/menus）のタブ。デザイン案 AdminDashboard の nav の言葉。"
+  },
+  "staffTabSchedule": "店舗",
+  "@staffTabSchedule": {
+    "description": "スタッフの下部タブの、営業時間・予約枠（/staff/schedule）を開くタブ。デザイン案 AdminDashboard の nav の言葉（お店情報の編集を作るまでは営業時間・予約枠を開く。#87 要件 10）。"
+  },
+  "staffHomeTitle": "管理者メニュー",
+  "@staffHomeTitle": {
+    "description": "管理者のホーム（/staff/home）の上部バーの見出し。デザイン案 AdminDashboard の言葉。"
+  },
+  "staffHomeToday": "本日",
+  "@staffHomeToday": {
+    "description": "管理者のホームの、本日の日付の上の小さな見出し。"
+  },
+  "staffHomeTodayCount": "本日の予約",
+  "@staffHomeTodayCount": {
+    "description": "管理者のホームの、本日の予約の件数の見出し（予約済みの予約。来店済みを含み、キャンセル済みは数えない。#87 要件 29）。"
+  },
+  "staffHomeWeekCount": "今週の予約",
+  "@staffHomeWeekCount": {
+    "description": "管理者のホームの、今週（日本時間の月曜 0:00〜次の月曜 0:00）の予約の件数の見出し。"
+  },
+  "staffHomeOpenSlots": "本日の空き",
+  "@staffHomeOpenSlots": {
+    "description": "管理者のホームの、本日の空きの予約枠の数の見出し（#87 要件 27・28）。"
+  },
+  "staffHomeCountUnit": "件",
+  "@staffHomeCountUnit": {
+    "description": "管理者のホームの、予約の件数の単位。"
+  },
+  "staffHomeSlotUnit": "枠",
+  "@staffHomeSlotUnit": {
+    "description": "管理者のホームの、空きの予約枠の数の単位。"
+  },
+  "staffHomeNoValue": "-",
+  "@staffHomeNoValue": {
+    "description": "管理者のホームの数の欄で、まだ読み込んでいない・読み込めなかったときに数の代わりに出す。"
+  },
+  "staffHomeStatLabel": "{label} {value}",
+  "@staffHomeStatLabel": {
+    "description": "管理者のホームの数の欄の読み上げ。例: 本日の予約 5件",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "staffHomeSchedule": "本日のスケジュール",
+  "@staffHomeSchedule": {
+    "description": "管理者のホームの、本日の予約の一覧の見出し。"
+  },
+  "staffHomeNoReservations": "本日の予約はありません",
+  "@staffHomeNoReservations": {
+    "description": "管理者のホームの「本日のスケジュール」に、予約済みの予約がないとき。"
+  },
+  "staffHomeAdminMenu": "管理メニュー",
+  "@staffHomeAdminMenu": {
+    "description": "管理者のホームの、各管理の画面に進むボタンの欄の見出し。"
+  },
+  "staffHomeMenuRegister": "メニューを登録",
+  "@staffHomeMenuRegister": {
+    "description": "管理者のホームの管理メニューの、メニュー管理（/staff/menus）に進むボタン。デザイン案 AdminDashboard の言葉。"
+  },
+  "staffHomeWeekLoadFailed": "今週の予約の件数を読み込めませんでした",
+  "@staffHomeWeekLoadFailed": {
+    "description": "管理者のホームで、本日の予約は読めたが、今週のほかの日の予約を読み込めなかったとき、件数の下に出す。"
+  },
   "staffSlotsLoadFailed": "空きの枠数を読み込めませんでした",
   "@staffSlotsLoadFailed": {
-    "description": "スタッフの予約一覧で、空きの予約枠の数を読み込めなかったとき、件数の下に出す。"
+    "description": "スタッフの予約一覧と管理者のホームで、空きの予約枠の数を読み込めなかったとき、件数の下に出す。"
   },
   "staffNoFilteredReservations": "この日の「{status}」の予約はありません",
   "@staffNoFilteredReservations": {

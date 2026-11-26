@@ -79,6 +79,10 @@ enum AppIconGlyph {
   /// `M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2`
   /// `A16 16 0 0 1 3 6a2 2 0 0 1 2-2z`
   phone,
+
+  /// 十字（「メニューを登録」）。docs/design/AdminDashboard.dc.html の管理メニュー
+  /// `M12 5v14M5 12h14`
+  plus,
 }
 
 /// デザイン案のアイコン（[AppIconGlyph]）を、線で描く部品。
@@ -291,6 +295,9 @@ Path pathOf(AppIconGlyph glyph) {
     case AppIconGlyph.clock:
       circle(12, 12, 9);
       polyline([(12, 7), (12, 12), (15, 14)]);
+    case AppIconGlyph.plus:
+      polyline([(12, 5), (12, 19)]);
+      polyline([(5, 12), (19, 12)]);
     case AppIconGlyph.phone:
       // `a11 11 0 0 0 5 5` は半径 11 の弧で左回り、`A16 16 0 0 1 3 6` は半径 16 の弧。
       path

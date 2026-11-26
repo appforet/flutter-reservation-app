@@ -7,7 +7,7 @@ import 'package:reservation_app/features/auth/application/app_session_provider.d
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
-/// ログアウトする。右上のメニュー・マイページと、役割の読み込みに失敗した画面から使う。
+/// ログアウトする。マイページ・管理者のホームと、役割の読み込みに失敗した画面から使う。
 ///
 /// 先に確認（[LogoutDialog]）を出し、「ログアウト」を選んだときだけログアウトする
 /// （#87 要件 32、L17。前は匿名アカウントのときだけ出していた）。ログアウトしたあとの

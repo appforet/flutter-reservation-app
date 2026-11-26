@@ -406,7 +406,7 @@ void main() {
       expect(find.text('初回'), findsNothing);
       expect(find.bySemanticsLabel(RegExp('手動で追加|に電話')), findsNothing);
       expect(find.byTooltip('予約を手動で追加'), findsNothing);
-      // 上部のバーの右は空けておく（アカウントのメニューも置かない）。
+      // 上部のバーの右は空けておく。
       expect(
         find.descendant(
           of: find.byType(AppTopBar),
@@ -661,7 +661,7 @@ void main() {
       final app = await _openStaffReservations(tester);
       await app.tap(StaffReservationsKeys.nextWeek);
 
-      await app.tap(AppTabKeys.staffSettings);
+      await app.tap(AppTabKeys.staffSchedule);
       await app.tap(AppTabKeys.staffReservations);
 
       expect(_selectedDay(tester, _thisWeek), _today);
@@ -1215,14 +1215,14 @@ void main() {
         await tester.tap(find.byKey(CancelReservationDialog.confirmKey));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        await app.tap(AppTabKeys.staffSettings);
-        expect(app.location, AppRoutes.staffSettings);
+        await app.tap(AppTabKeys.staffSchedule);
+        expect(app.location, AppRoutes.staffSchedule);
         reservations
           ..nextCancelError = const WriteSessionExpiredException()
           ..cancelGate!.complete();
         await tester.pumpAndSettle();
 
-        expect(app.location, AppRoutes.staffSettings);
+        expect(app.location, AppRoutes.staffSchedule);
         await acceptSessionExpired(app);
 
         expect(app.auth.calls, contains('signOut'));
@@ -1295,9 +1295,9 @@ void main() {
     });
   });
 
-  testWidgets('下部タブの「予約一覧」から開ける', (tester) async {
+  testWidgets('下部タブの「予約」から開ける', (tester) async {
     final app = await _openStaffReservations(tester);
-    await app.tap(AppTabKeys.staffSettings);
+    await app.tap(AppTabKeys.staffSchedule);
 
     await app.tap(AppTabKeys.staffReservations);
 

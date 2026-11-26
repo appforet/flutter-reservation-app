@@ -89,6 +89,10 @@ class FakeReservationRepository implements ReservationRepository {
   /// [watchReservationsOn] に渡された日付（呼ばれた順）。
   final watchedDates = <JstDate>[];
 
+  /// [watchReservationsOn] で、値の代わりにエラーを流す日付（その日の読み込みだけが
+  /// 失敗するときの再現）。次からの購読に効く。
+  final failingDates = <JstDate>{};
+
   /// [watchReservationsOn] も [watched] から流す（`hold`・`error` も同じく効く）。
   /// [reservations] のうち、開始時刻が [date] の日の範囲（本物のクエリと同じ
   /// [ReservationDayRange]）に入るものを、開始時刻の早い順に流す。
@@ -98,6 +102,9 @@ class FakeReservationRepository implements ReservationRepository {
     required JstDate date,
   }) {
     watchedDates.add(date);
+    if (failingDates.contains(date)) {
+      return Stream.error(Exception('unavailable'));
+    }
     final range = ReservationDayRange.of(date);
     return watched.stream().map(
       (all) => [

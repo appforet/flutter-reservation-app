@@ -318,13 +318,23 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
               <div class="arrow"><span class="label">「スタッフとして試す」</span><span class="line" aria-hidden="true"></span></div>
               <div class="row">
                 <figure class="node">
-                  <figcaption>スタッフの予約一覧</figcaption>
-                  <div class="shot" style="--w: 390"><iframe src="design/screens/AdminReservations.html" title="スタッフの予約一覧の画面" width="390" height="1120" loading="lazy" tabindex="-1" inert></iframe></div>
-                  <a class="open" href="design/screens/AdminReservations.html" aria-label="スタッフの予約一覧の画面を実物の大きさで開く"></a>
+                  <figcaption>管理者のホーム</figcaption>
+                  <div class="shot" style="--w: 390"><iframe src="design/screens/AdminDashboard.html" title="管理者のホームの画面" width="390" height="1240" loading="lazy" tabindex="-1" inert></iframe></div>
+                  <a class="open" href="design/screens/AdminDashboard.html" aria-label="管理者のホームの画面を実物の大きさで開く"></a>
                 </figure>
                 <div class="branches">
                   <div class="branch">
-                    <div class="arrow"><span class="label">「設定」から「営業時間・予約枠」を押す</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="arrow"><span class="label">「予約一覧」か、下のタブの「予約」を押す</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="row">
+                      <figure class="node">
+                        <figcaption>スタッフの予約一覧</figcaption>
+                        <div class="shot" style="--w: 390"><iframe src="design/screens/AdminReservations.html" title="スタッフの予約一覧の画面" width="390" height="1120" loading="lazy" tabindex="-1" inert></iframe></div>
+                        <a class="open" href="design/screens/AdminReservations.html" aria-label="スタッフの予約一覧の画面を実物の大きさで開く"></a>
+                      </figure>
+                    </div>
+                  </div>
+                  <div class="branch">
+                    <div class="arrow"><span class="label">「営業時間・予約枠」か、下のタブの「店舗」を押す</span><span class="line" aria-hidden="true"></span></div>
                     <div class="row">
                       <figure class="node">
                         <figcaption>営業時間・予約枠</figcaption>
@@ -334,7 +344,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                     </div>
                   </div>
                   <div class="branch">
-                    <div class="arrow"><span class="label">「設定」から「メニュー」を押す</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="arrow"><span class="label">「メニューを登録」か、下のタブの「メニュー」を押す</span><span class="line" aria-hidden="true"></span></div>
                     <div class="row">
                       <figure class="node">
                         <figcaption>メニュー一覧</figcaption>
@@ -362,14 +372,18 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <h3>手順で見る</h3>
       <ol class="steps">
         <li>ようこその画面で、「ログイン」を押す → ログイン</li>
-        <li>ログインの画面で、「スタッフとして試す」を押す → スタッフの予約一覧</li>
-        <li>スタッフの予約一覧の画面で、「設定」から「営業時間・予約枠」を押す → 営業時間・予約枠</li>
-        <li>スタッフの予約一覧の画面で、「設定」から「メニュー」を押す → メニュー一覧</li>
+        <li>ログインの画面で、「スタッフとして試す」を押す → 管理者のホーム</li>
+        <li>管理者のホームの画面で、「予約一覧」か、下のタブの「予約」を押す → スタッフの予約一覧</li>
+        <li>管理者のホームの画面で、「営業時間・予約枠」か、下のタブの「店舗」を押す → 営業時間・予約枠</li>
+        <li>管理者のホームの画面で、「メニューを登録」か、下のタブの「メニュー」を押す → メニュー一覧</li>
         <li>メニュー一覧の画面で、メニューを選ぶ → メニューの編集</li>
       </ol>
     </div>
     <ul class="notes">
-      <li>下のタブ（「予約一覧」「設定」）で、いつでも行き来できます。</li>
+      <li>スタッフとしてログインすると、管理者のホームが開きます。本日・今週の予約の件数、本日の空きの枠数、本日のスケジュールを見られます。</li>
+      <li>下のタブ（「ホーム」「予約」「メニュー」「店舗」）で、いつでも行き来できます。「店舗」のタブでは、営業時間・予約枠が開きます。</li>
+      <li>営業時間・予約枠の「戻る」で、管理者のホームに戻ります。</li>
+      <li>ログアウトは、管理者のホームの右上にあります。ログアウトすると、ようこそに戻ります。</li>
       <li>スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。</li>
     </ul>
   </section>
