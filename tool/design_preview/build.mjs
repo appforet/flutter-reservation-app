@@ -364,6 +364,7 @@ const SCREEN_FLOW = {
     'BookDate.dc.html': '日時選択',
     'BookConfirm.dc.html': '内容の確認',
     'BookDone.dc.html': '完了',
+    'ShopInfo.dc.html': 'お店',
     'MyPage.dc.html': 'マイページ',
     'ReservationDetail.dc.html': '予約詳細',
     'AdminReservations.dc.html': 'スタッフの予約一覧',
@@ -375,7 +376,6 @@ const SCREEN_FLOW = {
     'Main.dc.html': '起動中に一瞬だけ出る画面で、ボタンで移る先ではないため',
     'Welcome.dc.html': '今のアプリにはない画面のため',
     'PasswordReset.dc.html': '今のアプリにはない画面のため',
-    'ShopInfo.dc.html': '今のアプリにはない画面のため',
     'Notifications.dc.html': '今のアプリにはない画面のため',
     'ProfileEdit.dc.html': '今のアプリにはない画面のため',
     'Settings.dc.html': '今のアプリにはない画面のため',
@@ -395,7 +395,8 @@ const SCREEN_FLOW = {
       notes: [
         'ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
         '完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。',
-        '下のタブ（「ホーム」「予約する」「マイページ」）で、いつでも行き来できます。',
+        '下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。',
+        'お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。',
         'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
         'マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
         'ログアウトは、マイページの下にあります。',
@@ -419,6 +420,10 @@ const SCREEN_FLOW = {
               } }],
             } },
             { action: { act: 'メニューのカードを押す' }, to: { screen: 'BookDate.dc.html' } },
+            { action: { act: '下のタブの「お店」を押す' }, to: {
+              screen: 'ShopInfo.dc.html',
+              next: [{ action: { button: '予約する' }, to: { screen: 'BookMenu.dc.html' } }],
+            } },
             { action: { act: '下のタブの「マイページ」を押す' }, to: {
               screen: 'MyPage.dc.html',
               next: [{ action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } }],

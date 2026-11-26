@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -33,8 +33,8 @@ const _sunday = JstDate(2026, 11, 15);
 const _monday = JstDate(2026, 11, 16);
 const _ten = JstTime(10, 0);
 
-/// 縦の短い画面で、表のます目の部分を本文の見えている所に出す（下の欄と浮いた
-/// タブバーで、最初は表が隠れていることがある）。
+/// 縦の短い画面で、表のます目の部分を本文の見えている所に出す（下の欄と下の
+/// タブで、最初は表が隠れていることがある）。
 Future<void> _revealTableBody(WidgetTester tester) async {
   await tester.ensureVisible(find.byKey(WeekTableKeys.body));
   await tester.pumpAndSettle();
@@ -143,7 +143,7 @@ void _expectTableShowsAllRows(WidgetTester tester) {
   );
 }
 
-/// [finder] のうち、上部バーと、浮いたタブバー（通知が出ていれば通知）の間に見えて
+/// [finder] のうち、上部バーと、下のタブ（通知が出ていれば通知）の間に見えて
 /// いる所の真ん中（どちらも本文の上に重なるので、そこをなぞると本文をなぞれない）。
 Offset _visibleCenter(WidgetTester tester, Finder finder) {
   final visible = Rect.fromLTRB(
@@ -151,7 +151,7 @@ Offset _visibleCenter(WidgetTester tester, Finder finder) {
     tester.getRect(find.byType(AppTopBar)).bottom,
     tester.view.physicalSize.width,
     [
-      tester.getRect(find.byType(AppGlassTabBar)).top,
+      tester.getRect(find.byType(AppTabBar)).top,
       // 下の欄（「確認画面へ」）も本文の下で終わる。
       tester.getRect(find.byType(BookingActionBar)).top,
       // 通知も本文の上に重なる。
@@ -935,7 +935,7 @@ void main() {
       expect(body.pixels, body.maxScrollExtent);
     });
 
-    // 667×375 では、下の欄（「確認画面へ」）・浮いたタブバー・通知で本文が
+    // 667×375 では、下の欄（「確認画面へ」）・下のタブ・通知で本文が
     // ほぼ隠れ、なぞる所が残らないので、ここでは見ない（はみ出さないことは、
     // 上の「縦の短い画面」のテストで見ている）。
     for (final size in const [Size(390, 500), Size(844, 390)]) {

@@ -39,7 +39,7 @@ class ReservationCompletePage extends ConsumerWidget {
       body: menu == null || startAt == null
           ? const SizedBox.shrink()
           : SafeArea(
-              // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
+              // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
               bottom: false,
               child: CustomScrollView(
                 slivers: [

@@ -8,7 +8,7 @@ import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
-import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
+import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -745,7 +745,7 @@ void main() {
     expect(find.byKey(StaffReservationsKeys.date), findsOneWidget);
   });
 
-  testWidgets('予約が多い日も、最後の予約の「キャンセル」が浮いたタブバーに隠れない位置までスクロールできる', (
+  testWidgets('予約が多い日も、最後の予約の「キャンセル」が下のタブに隠れない位置までスクロールできる', (
     tester,
   ) async {
     await _openStaffReservations(
@@ -767,7 +767,7 @@ void main() {
 
     expect(
       tester.getRect(find.byKey(StaffReservationsKeys.cancel('r19'))).bottom,
-      lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
+      lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
     );
   });
 }

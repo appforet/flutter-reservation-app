@@ -79,7 +79,7 @@ class _MyPageState extends ConsumerState<MyPage>
       appBar: AppTopBar(title: l10n.mypageTitle),
       body: ListView(
         key: MyPageKeys.list,
-        // 下は、下のタブのぶんの余白（外枠が渡す）を足す。
+        // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
         padding: MyPageSizes.bodyPadding.copyWith(
           bottom:
               MyPageSizes.bodyPadding.bottom +

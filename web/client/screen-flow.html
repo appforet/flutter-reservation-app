@@ -184,6 +184,24 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                   </div>
                 </div>
                 <div class="branch">
+                  <div class="arrow"><span class="label">下のタブの「お店」を押す</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="row">
+                    <figure class="node">
+                      <figcaption>お店</figcaption>
+                      <div class="shot" style="--w: 390"><iframe src="design/screens/ShopInfo.html" title="お店の画面" width="390" height="1560" loading="lazy" tabindex="-1" inert></iframe></div>
+                      <a class="open" href="design/screens/ShopInfo.html" aria-label="お店の画面を実物の大きさで開く"></a>
+                    </figure>
+                    <div class="arrow"><span class="label">「予約する」</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="row">
+                      <figure class="node">
+                        <figcaption>メニュー選択</figcaption>
+                        <div class="shot" style="--w: 390"><iframe src="design/screens/BookMenu.html" title="メニュー選択の画面" width="390" height="1120" loading="lazy" tabindex="-1" inert></iframe></div>
+                        <a class="open" href="design/screens/BookMenu.html" aria-label="メニュー選択の画面を実物の大きさで開く"></a>
+                      </figure>
+                    </div>
+                  </div>
+                </div>
+                <div class="branch">
                   <div class="arrow"><span class="label">下のタブの「マイページ」を押す</span><span class="line" aria-hidden="true"></span></div>
                   <div class="row">
                     <figure class="node">
@@ -217,6 +235,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <li>内容の確認の画面で、「予約を確定する」を押す → 完了</li>
         <li>完了の画面で、「ホームに戻る」を押す → ホーム</li>
         <li>ホームの画面で、メニューのカードを押す → 日時選択</li>
+        <li>ホームの画面で、下のタブの「お店」を押す → お店</li>
+        <li>お店の画面で、「予約する」を押す → メニュー選択</li>
         <li>ホームの画面で、下のタブの「マイページ」を押す → マイページ</li>
         <li>マイページの画面で、予約を押す → 予約詳細</li>
       </ol>
@@ -224,7 +244,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <ul class="notes">
       <li>ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。</li>
       <li>完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。</li>
-      <li>下のタブ（「ホーム」「予約する」「マイページ」）で、いつでも行き来できます。</li>
+      <li>下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。</li>
+      <li>お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。</li>
       <li>お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。</li>
       <li>マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
       <li>ログアウトは、マイページの下にあります。</li>

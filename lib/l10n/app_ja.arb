@@ -1183,5 +1183,75 @@
   "menuImageRecommendedSize": "推奨サイズ 1200×800px",
   "@menuImageRecommendedSize": {
     "description": "メニュー登録の、画像を追加する枠の補足（デザイン案 AdminMenuEdit）。"
+  },
+  "shopTitle": "お店",
+  "@shopTitle": {
+    "description": "お客さんの下部タブの「お店」（#87 要件 8）。"
+  },
+  "shopPageTitle": "お店情報",
+  "@shopPageTitle": {
+    "description": "お店の画面の上部バーの見出し（デザイン案 ShopInfo）。"
+  },
+  "shopHoursLabel": "営業時間",
+  "@shopHoursLabel": {
+    "description": "お店の画面の、営業時間の行の名前。"
+  },
+  "shopHoursLine": "{weekdays}　{hours}",
+  "@shopHoursLine": {
+    "description": "お店の画面の営業時間の 1 行。同じ時刻の曜日をまとめる。例: 月・火・水・金・土　10:00〜20:00",
+    "placeholders": {
+      "weekdays": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "shopWeekdaySeparator": "・",
+  "@shopWeekdaySeparator": {
+    "description": "お店の画面で、曜日を並べるときの区切り。例: 月・火・水"
+  },
+  "shopLastReceptionNote": "（最終受付は終了{minutes}分前）",
+  "@shopLastReceptionNote": {
+    "description": "お店の画面の営業時間の最後の行（デザイン案 ShopInfo の文言。初期データでは 30 分前）。予約は営業時間の終了までに終わる枠だけを受け付ける（slot_availability）ので、minutes には、公開中のメニューのいちばん短い所要時間を入れる（lastReceptionMinutesBeforeClose）。公開中のメニューがない・読めないときは、この行を出さない。",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "shopClosedWeekdaysLabel": "定休日",
+  "@shopClosedWeekdaysLabel": {
+    "description": "お店の画面の、定休日（営業しない曜日）の行の名前。"
+  },
+  "shopClosedWeekday": "{weekday}曜日",
+  "@shopClosedWeekday": {
+    "description": "お店の画面の定休日の曜日。例: 木曜日",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "shopNone": "なし",
+  "@shopNone": {
+    "description": "お店の画面で、営業する曜日・定休日・臨時休業がないときの行の中身。"
+  },
+  "shopTemporaryClosuresLabel": "臨時休業",
+  "@shopTemporaryClosuresLabel": {
+    "description": "お店の画面の、今日から 30 日後までの休業日（臨時休業）の行の名前。休業日がないときは行を出さない。"
+  },
+  "shopPhoneLabel": "電話番号",
+  "@shopPhoneLabel": {
+    "description": "お店の画面の、電話番号の行の名前。"
+  },
+  "shopCallButton": "電話する",
+  "@shopCallButton": {
+    "description": "お店の画面の、お店に電話をかけるボタン。"
+  },
+  "shopReserveButton": "予約する",
+  "@shopReserveButton": {
+    "description": "お店の画面の、メニュー選択に進むボタン。"
   }
 }

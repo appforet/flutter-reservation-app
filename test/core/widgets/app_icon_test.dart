@@ -23,6 +23,11 @@ void main() {
       AppIconGlyph.logout: const Rect.fromLTRB(6, 4, 19, 20),
       AppIconGlyph.bell: const Rect.fromLTRB(4, 5, 20, 21),
       AppIconGlyph.info: const Rect.fromLTRB(3, 3, 21, 21),
+      AppIconGlyph.home: const Rect.fromLTRB(3, 3, 21, 21),
+      AppIconGlyph.shop: const Rect.fromLTRB(3, 4, 21, 20),
+      AppIconGlyph.clock: const Rect.fromLTRB(3, 3, 21, 21),
+      // 半径 16 の弧のふくらみは、両端の (18, 21)・(3, 6) の内側に収まる。
+      AppIconGlyph.phone: const Rect.fromLTRB(3, 4, 20, 21),
     };
     for (final glyph in AppIconGlyph.values) {
       test(glyph.name, () {

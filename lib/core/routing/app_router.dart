@@ -4,11 +4,13 @@ import 'package:reservation_app/core/routing/app_redirect.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_tab_scaffold.dart';
 import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
+import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
@@ -31,6 +33,7 @@ part 'app_router.g.dart';
 abstract final class AppTabKeys {
   static const customerHome = Key('tab.customer.home');
   static const customerReserve = Key('tab.customer.reserve');
+  static const customerShop = Key('tab.customer.shop');
   static const customerMypage = Key('tab.customer.mypage');
   static const staffReservations = Key('tab.staff.reservations');
   static const staffSettings = Key('tab.staff.settings');
@@ -129,6 +132,11 @@ GoRouter appRouter(Ref ref) {
               ),
             ),
           ],
+        ),
+        GoRoute(
+          path: AppRoutes.shop,
+          builder: (context, state) =>
+              ShopPage(key: AppPageKeys.of(AppRoutes.shop)),
         ),
         GoRoute(
           path: AppRoutes.mypage,
@@ -261,31 +269,38 @@ typedef _TabDefinition = ({
   String location,
   List<String> alsoSelectedAt,
   Key key,
-  IconData icon,
+  AppIconGlyph glyph,
   String Function(AppLocalizations l10n) label,
 });
 
-/// お客さんの下部タブ「ホーム」「予約する」「マイページ」（#33 要件 1、技術的な決定 5）。
+/// お客さんの下部タブ「ホーム」「予約する」「お店」「マイページ」（#87 要件 8、技術的な決定 5）。
 final List<_TabDefinition> _customerTabs = [
   (
     location: AppRoutes.home,
     alsoSelectedAt: const [],
     key: AppTabKeys.customerHome,
-    icon: Icons.home_outlined,
+    glyph: AppIconGlyph.home,
     label: (l10n) => l10n.homeTitle,
   ),
   (
     location: AppRoutes.reserve,
     alsoSelectedAt: const [],
     key: AppTabKeys.customerReserve,
-    icon: Icons.edit_calendar_outlined,
+    glyph: AppIconGlyph.calendar,
     label: (l10n) => l10n.reserveTitle,
+  ),
+  (
+    location: AppRoutes.shop,
+    alsoSelectedAt: const [],
+    key: AppTabKeys.customerShop,
+    glyph: AppIconGlyph.shop,
+    label: (l10n) => l10n.shopTitle,
   ),
   (
     location: AppRoutes.mypage,
     alsoSelectedAt: const [],
     key: AppTabKeys.customerMypage,
-    icon: Icons.person_outline_rounded,
+    glyph: AppIconGlyph.person,
     label: (l10n) => l10n.mypageTitle,
   ),
 ];
@@ -296,7 +311,7 @@ final List<_TabDefinition> _staffTabs = [
     location: AppRoutes.staffReservations,
     alsoSelectedAt: const [],
     key: AppTabKeys.staffReservations,
-    icon: Icons.list,
+    glyph: AppIconGlyph.calendar,
     label: (l10n) => l10n.reservationsTitle,
   ),
   (
@@ -306,7 +321,8 @@ final List<_TabDefinition> _staffTabs = [
     // 「設定」のタブを選んだ状態にする。
     alsoSelectedAt: const [AppRoutes.staffSchedule, AppRoutes.staffMenus],
     key: AppTabKeys.staffSettings,
-    icon: Icons.tune,
+    // タブの中身を店舗に替えるまで（#101）は、デザイン案の「店舗」のアイコンを使う。
+    glyph: AppIconGlyph.shop,
     label: (l10n) => l10n.settingsTitle,
   ),
 ];
@@ -356,7 +372,7 @@ class _TabShell extends StatelessWidget {
         for (final tab in tabs)
           AppTabDestination(
             key: tab.key,
-            icon: tab.icon,
+            glyph: tab.glyph,
             label: tab.label(l10n),
           ),
       ],

@@ -224,7 +224,7 @@ class _NotFound extends StatelessWidget {
   }
 }
 
-/// 本文の余白。下は、下のタブのぶんの余白（外枠が渡す）を足す。
+/// 本文の余白。下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
 EdgeInsets _bodyPadding(BuildContext context) =>
     MyPageSizes.bodyPadding.copyWith(
       bottom:
