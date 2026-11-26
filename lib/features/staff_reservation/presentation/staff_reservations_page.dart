@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/refresh_timer.dart';
@@ -17,14 +18,14 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/reservation/application/today_slot_sources_provider.dart';
+import 'package:reservation_app/features/reservation/application/day_slot_sources_provider.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
+import 'package:reservation_app/features/reservation/domain/open_slots.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_counts.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
-import 'package:reservation_app/features/reservation/domain/today_open_slots.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservation_cancel_controller.dart';
@@ -111,8 +112,7 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final clock = ref.read(clockProvider);
-    final now = clock.now();
+    final now = ref.read(clockProvider).now();
     final today = JstDate.fromInstant(now);
     final date = ref.watch(staffSelectedDateProvider);
     final provider = staffReservationsOnProvider(date);
@@ -122,7 +122,8 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
     final openSlots = sources.whenData(
       (sources) => openSlotStartsOn(
         date: date,
-        clock: clock,
+        // 絞り込み・件数・カードと同じ時刻で数える。
+        now: now,
         hours: sources.hours,
         closedDates: sources.closedDates,
         occupiedSlotStarts: sources.occupiedSlotStarts,
@@ -189,15 +190,15 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
     );
   }
 
-  /// 選んだ日を含む週の予約と、「休」に使う営業時間・休業日を読み直す（予約の
-  /// 「再試行」）。週の日付の札の件数も同じ購読から出すので、7 日とも読み直す。
+  /// 選んだ日を含む週の予約と、空きの枠数に使うもの（「休」に使う営業時間・休業日を
+  /// 含む）を読み直す（予約の「再試行」）。週の日付の札の件数も同じ購読から出すので、
+  /// 7 日とも読み直す。通信できないときは空きの枠数も読めていないので、1 回で両方を
+  /// 読み直す。
   void _retryWeek(JstDate date) {
     for (final day in reservationWeekOf(date)) {
       ref.invalidate(staffReservationsOnProvider(day));
     }
-    ref
-      ..invalidate(businessHoursProvider)
-      ..invalidate(weekClosedDatesSource(date));
+    _retrySlotSources(date);
   }
 
   /// 空きの枠数に使うものを読み直す（「再試行」）。
@@ -419,31 +420,50 @@ class _WeekStrip extends ConsumerWidget {
     final week = reservationWeekOf(selected);
     final hours = ref.watch(businessHoursProvider).value;
     final closedDates = ref.watch(weekClosedDatesSource(selected)).value;
-    return Row(
-      spacing: StaffReservationsSizes.dayGap,
-      children: [
-        for (final date in week)
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: StaffReservationsSizes.dayMaxWidth,
-              ),
-              child: _DayButton(
-                key: StaffReservationsKeys.day(date),
-                date: date,
-                selected: date == selected,
-                isToday: date == today,
-                count: switch (ref.watch(staffReservationsOnProvider(date))) {
-                  AsyncValue(:final value?, hasError: false) =>
-                    bookedReservationCount(value),
-                  _ => null,
-                },
-                closed: _isClosed(date, hours, closedDates),
-                onTap: () => onSelect(date),
-              ),
-            ),
+    // 札の押せる範囲は、札どうしの間（dayGap）の半分ずつまで広げる（狭い端末でも
+    // 44 以上にする、#87 要件 5）。両端の札の外側の余白は、本文の左右の余白に
+    // はみ出させ、札の見た目の位置はデザイン案のままにする。
+    const halfGap = StaffReservationsSizes.dayGap / 2;
+    return LayoutBuilder(
+      builder: (context, constraints) => OverflowBox(
+        alignment: Alignment.centerLeft,
+        // 縦は札の高さに合わせる（一覧の中なので、縦の上限がない）。
+        fit: OverflowBoxFit.deferToChild,
+        minWidth: constraints.maxWidth + StaffReservationsSizes.dayGap,
+        maxWidth: constraints.maxWidth + StaffReservationsSizes.dayGap,
+        child: Transform.translate(
+          offset: const Offset(-halfGap, 0),
+          child: Row(
+            children: [
+              for (final date in week)
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth:
+                          StaffReservationsSizes.dayMaxWidth +
+                          StaffReservationsSizes.dayGap,
+                    ),
+                    child: _DayButton(
+                      key: StaffReservationsKeys.day(date),
+                      date: date,
+                      selected: date == selected,
+                      isToday: date == today,
+                      count: switch (ref.watch(
+                        staffReservationsOnProvider(date),
+                      )) {
+                        AsyncValue(:final value?, hasError: false) =>
+                          bookedReservationCount(value),
+                        _ => null,
+                      },
+                      closed: _isClosed(date, hours, closedDates),
+                      onTap: () => onSelect(date),
+                    ),
+                  ),
+                ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 
@@ -502,60 +522,73 @@ class _DayButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: l10n.staffDayLabel(l10n.monthDayWeekdayOf(date), caption),
+      // 件数を読み込めないときは、日付だけを読む（末尾に「、」を残さない）。
+      label: caption.isEmpty
+          ? l10n.monthDayWeekdayOf(date)
+          : l10n.staffDayLabel(l10n.monthDayWeekdayOf(date), caption),
       excludeSemantics: true,
       // 中の InkWell の読み上げを除くので、押す操作はここで渡す。
       onTap: onTap,
-      child: Material(
-        color: selected ? AppColors.primary : AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(
-            Radius.circular(StaffReservationsSizes.dayRadius),
+      // 札どうしの間（左右の余白）を押しても選べるようにする。
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: StaffReservationsSizes.dayGap / 2,
           ),
-          // 枠線は 1px（デザイン案の `border:1px solid`、BorderSide の既定の太さ）。
-          side: BorderSide(color: border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          // 文字を大きくしたときは、札を縦に伸ばし、横は札の幅に収まるまで縮める
-          // （7 日を 1 行に並べるので、札の幅は広げられない）。
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: StaffReservationsSizes.dayHeight,
+          child: Material(
+            color: selected ? AppColors.primary : AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: const BorderRadius.all(
+                Radius.circular(StaffReservationsSizes.dayRadius),
+              ),
+              // 枠線は 1px（デザイン案の `border:1px solid`、BorderSide の既定の太さ）。
+              side: BorderSide(color: border),
             ),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: StaffReservationsSizes.dayLineGap,
-                  children: [
-                    Text(
-                      l10n.weekdayOf(date),
-                      style: TextStyle(
-                        fontSize: StaffReservationsSizes.dayWeekdayFontSize,
-                        color: weekdayColor,
-                      ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              // 文字を大きくしたときは、札を縦に伸ばし、横は札の幅に収まるまで縮める
+              // （7 日を 1 行に並べるので、札の幅は広げられない）。
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: StaffReservationsSizes.dayHeight,
+                ),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: StaffReservationsSizes.dayLineGap,
+                      children: [
+                        Text(
+                          l10n.weekdayOf(date),
+                          style: TextStyle(
+                            fontSize: StaffReservationsSizes.dayWeekdayFontSize,
+                            color: weekdayColor,
+                          ),
+                        ),
+                        Text(
+                          '${date.day}',
+                          style: TextStyle(
+                            fontSize: StaffReservationsSizes.dayNumberFontSize,
+                            fontWeight: FontWeight.w700,
+                            color: foreground,
+                            height: StaffReservationsSizes.dayNumberLineHeight,
+                          ),
+                        ),
+                        Text(
+                          caption,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: StaffReservationsSizes.dayCountFontSize,
+                            color: selected ? AppColors.onp : AppColors.sub,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${date.day}',
-                      style: TextStyle(
-                        fontSize: StaffReservationsSizes.dayNumberFontSize,
-                        fontWeight: FontWeight.w700,
-                        color: foreground,
-                        height: StaffReservationsSizes.dayNumberLineHeight,
-                      ),
-                    ),
-                    Text(
-                      caption,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: StaffReservationsSizes.dayCountFontSize,
-                        color: selected ? AppColors.onp : AppColors.sub,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -728,34 +761,45 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    child: Material(
-      color: selected ? AppColors.ink : AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(
-          Radius.circular(StaffReservationsSizes.filterRadius),
+    // 見た目の札はデザイン案の高さ 40 のまま、上下の余白も押せるようにして、
+    // 押せる範囲を 44 以上にする（#87 要件 5）。
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: StaffReservationsSizes.filterTapPadding,
         ),
-        side: BorderSide(color: selected ? AppColors.ink : AppColors.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: StaffReservationsSizes.filterHeight,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: StaffReservationsSizes.filterHorizontalPadding,
+        child: Material(
+          color: selected ? AppColors.ink : AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.all(
+              Radius.circular(StaffReservationsSizes.filterRadius),
             ),
-            child: Center(
-              widthFactor: 1,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: StaffReservationsSizes.filterFontSize,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.surface : AppColors.ink,
+            side: BorderSide(color: selected ? AppColors.ink : AppColors.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: StaffReservationsSizes.filterHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: StaffReservationsSizes.filterHorizontalPadding,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: StaffReservationsSizes.filterFontSize,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? AppColors.surface : AppColors.ink,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -908,6 +952,16 @@ class _Row extends StatelessWidget {
   final bool cancelling;
   final VoidCallback onCancel;
 
+  /// キャンセル済みの予約の、誰がキャンセルしたか。予約済み・分からないときは `null`。
+  String? _cancelledByLabel(AppLocalizations l10n) =>
+      switch ((reservation.status, reservation.cancelledBy)) {
+        (ReservationStatus.cancelled, CancelledBy.customer) =>
+          l10n.staffCancelledByCustomer,
+        (ReservationStatus.cancelled, CancelledBy.staff) =>
+          l10n.staffCancelledByStaff,
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -989,6 +1043,16 @@ class _Row extends StatelessWidget {
                       color: AppColors.sub,
                     ),
                   ),
+                  // 誰がキャンセルしたか（今の画面の「キャンセル済み（お客さん）」
+                  // などの代わり、#87 要件 11）。分からないときは出さない。
+                  if (_cancelledByLabel(l10n) case final cancelledBy?)
+                    Text(
+                      cancelledBy,
+                      style: const TextStyle(
+                        fontSize: StaffReservationsSizes.menuFontSize,
+                        color: AppColors.sub,
+                      ),
+                    ),
                 ],
               ),
             ),

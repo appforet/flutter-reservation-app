@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/features/reservation/domain/today_open_slots.dart';
+import 'package:reservation_app/features/reservation/domain/open_slots.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 
 import '../../../support/fixed_clock.dart';
@@ -123,7 +123,7 @@ void main() {
       List<DateTime> occupied = const [],
     }) => openSlotStartsOn(
       date: date,
-      clock: FixedClock(now),
+      now: now,
       hours: _hours,
       closedDates: closedDates,
       occupiedSlotStarts: occupied,

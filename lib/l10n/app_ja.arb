@@ -1293,6 +1293,14 @@
       }
     }
   },
+  "staffCancelledByCustomer": "お客様がキャンセル",
+  "@staffCancelledByCustomer": {
+    "description": "スタッフの予約一覧の予約のカードで、お客さんがキャンセルした予約のメニューの下に小さく出す（今の画面の「キャンセル済み（お客さん）」の代わり、#87 要件 11）。"
+  },
+  "staffCancelledByStaff": "管理者がキャンセル",
+  "@staffCancelledByStaff": {
+    "description": "スタッフの予約一覧の予約のカードで、スタッフがキャンセルした予約のメニューの下に小さく出す（今の画面の「キャンセル済み（スタッフ）」の代わり、#87 要件 11）。"
+  },
   "adminBadge": "管理者",
   "@adminBadge": {
     "description": "スタッフの画面の上部バーで、見出しの横に付ける印（デザイン案の管理者の画面）。"

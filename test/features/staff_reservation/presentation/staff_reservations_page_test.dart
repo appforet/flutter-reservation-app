@@ -302,6 +302,42 @@ void main() {
       expect(upcoming.decoration, isNot(TextDecoration.lineThrough));
     });
 
+    testWidgets('キャンセル済みの予約には、誰がキャンセルしたか（お客様・管理者）を小さく出す', (
+      tester,
+    ) async {
+      final app = await _openStaffReservations(tester);
+
+      expect(
+        _textIn(StaffReservationsKeys.row('cancelled'), 'お客様がキャンセル'),
+        findsOneWidget,
+      );
+      expect(find.text('お客様がキャンセル'), findsOneWidget);
+      expect(find.text('管理者がキャンセル'), findsNothing);
+
+      await app.tap(StaffReservationsKeys.day(_thisWeek[2]));
+      expect(
+        _textIn(StaffReservationsKeys.row('yesterday'), '管理者がキャンセル'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('誰がキャンセルしたか分からないキャンセル済みの予約には、その行を出さない', (tester) async {
+      await _openStaffReservations(
+        tester,
+        reservations: FakeReservationRepository(
+          reservations: [
+            _reservation(
+              'unknown',
+              '2026-11-12T16:00:00+09:00',
+              status: ReservationStatus.cancelled,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.textContaining('がキャンセル'), findsNothing);
+    });
+
     testWidgets('スマホの幅（390）でも、状態の印は 1 行に収まる', (tester) async {
       await _openStaffReservations(tester);
 
@@ -400,6 +436,87 @@ void main() {
           tester.getTopLeft(find.byKey(StaffReservationsKeys.day(date))).dx,
       ];
       expect(left, orderedEquals([...left]..sort()));
+    });
+
+    testWidgets('件数を読み込めない日の札は、読み上げで日付だけを読む', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      );
+      reservations.watched.error = Exception('unavailable');
+      await _openStaffReservations(tester, reservations: reservations);
+
+      expect(
+        tester.getSemantics(
+          find.byKey(StaffReservationsKeys.day(_thisWeek[4])),
+        ),
+        isSemantics(label: '11月13日（金）', isButton: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('幅 360 の端末でも、日付の札と絞り込みの札の押せる範囲は 44 以上', (
+      tester,
+    ) async {
+      final app = await _openStaffReservations(
+        tester,
+        size: const Size(360, 1400),
+      );
+
+      for (final date in _thisWeek) {
+        final size = tester.getSize(
+          find.byKey(StaffReservationsKeys.day(date)),
+        );
+        expect(size.width, greaterThanOrEqualTo(44), reason: '$date');
+        expect(size.height, greaterThanOrEqualTo(44), reason: '$date');
+      }
+      for (final status in [null, ...ReservationDisplayStatus.values]) {
+        final key = StaffReservationsKeys.filter(status);
+        expect(
+          tester.getSize(find.byKey(key)).height,
+          greaterThanOrEqualTo(44),
+        );
+        // 見た目の札は、デザイン案の高さ 40 のまま。
+        final chip = find
+            .descendant(of: find.byKey(key), matching: find.byType(Material))
+            .first;
+        expect(tester.getSize(chip).height, 40);
+      }
+
+      // 見た目の札は、本文の左右の余白（16）の内側にそろって並ぶ。
+      Rect chipOf(JstDate date) => tester.getRect(
+        find
+            .descendant(
+              of: find.byKey(StaffReservationsKeys.day(date)),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(chipOf(_thisWeek.first).left, 16);
+      expect(chipOf(_thisWeek.last).right, closeTo(360 - 16, 0.01));
+      expect(
+        chipOf(_thisWeek[1]).left - chipOf(_thisWeek[0]).right,
+        closeTo(8, 0.01),
+      );
+
+      // 札の見た目の外（札どうしの間）を押しても、その日を選べる。
+      final friday = tester.getRect(
+        find.byKey(StaffReservationsKeys.day(_thisWeek[4])),
+      );
+      await tester.tapAt(friday.centerLeft + const Offset(1, 0));
+      await tester.pumpAndSettle();
+      expect(_selectedDay(tester, _thisWeek), _thisWeek[4]);
+
+      // 絞り込みの札の見た目の上（押せる余白）を押しても、その状態で絞り込める。
+      final visited = tester.getRect(
+        find.byKey(
+          StaffReservationsKeys.filter(ReservationDisplayStatus.visited),
+        ),
+      );
+      await app.tap(StaffReservationsKeys.day(_today));
+      await tester.tapAt(visited.topCenter + const Offset(0, 1));
+      await tester.pumpAndSettle();
+      expect(_rowOrder(tester, _allIds), ['morning']);
     });
 
     testWidgets('読み上げでは、日付の札は日付と件数を読む押せるボタン', (tester) async {
@@ -793,6 +910,29 @@ void main() {
       expect(find.byKey(StaffReservationsKeys.list), findsOneWidget);
       // 週のほかの日の件数も読み直す。
       expect(_dayTexts(tester, _thisWeek[4]), ['金', '13', '1件']);
+    });
+
+    testWidgets('予約と空きの枠数の両方を読めなかったときは、予約の「再試行」で両方を読み直す', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      );
+      reservations.watched.error = Exception('unavailable');
+      final availability = FakeAvailabilityRepository(slots: _sampleSlots());
+      availability.occupied.error = Exception('unavailable');
+      final app = await _openStaffReservations(
+        tester,
+        reservations: reservations,
+        availability: availability,
+      );
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+
+      reservations.watched.error = null;
+      availability.occupied.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+
+      expect(_summary(tester), '11月12日（木）予約 3件・空き 7枠');
     });
 
     testWidgets('選んだ週の 7 日の予約を、日ごとに読む', (tester) async {

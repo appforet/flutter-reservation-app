@@ -2,16 +2,16 @@ import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/booking_period.dart';
+import 'package:reservation_app/features/reservation/domain/open_slots.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_counts.dart';
-import 'package:reservation_app/features/reservation/domain/today_open_slots.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'today_slot_sources_provider.g.dart';
+part 'day_slot_sources_provider.g.dart';
 
 /// 今日の空きの予約枠（[todayOpenSlotStarts]）を数えるのに使うもの。
-typedef TodaySlotSources = ({
+typedef DaySlotSources = ({
   BusinessHours hours,
   Set<JstDate> closedDates,
   List<DateTime> occupiedSlotStarts,
@@ -28,7 +28,7 @@ typedef TodaySlotSources = ({
 /// 休業日は、ホームのお店の情報と同じ範囲（[todayClosedDatesSource]）で読み、
 /// 今日の分だけの購読を別に作らない。
 @riverpod
-AsyncValue<TodaySlotSources> todaySlotSources(Ref ref, JstDate today) =>
+AsyncValue<DaySlotSources> todaySlotSources(Ref ref, JstDate today) =>
     _slotSources(
       ref,
       date: today,
@@ -42,7 +42,7 @@ AsyncValue<TodaySlotSources> todaySlotSources(Ref ref, JstDate today) =>
 /// その日を含む週（[reservationWeekOf]）の範囲で読む（週の日付の切り替えの「休」と
 /// 同じ購読を使う）。空きは今の時刻で変わるので、ここでは数えない。
 @riverpod
-AsyncValue<TodaySlotSources> daySlotSources(Ref ref, JstDate date) =>
+AsyncValue<DaySlotSources> daySlotSources(Ref ref, JstDate date) =>
     _slotSources(
       ref,
       date: date,
@@ -51,7 +51,7 @@ AsyncValue<TodaySlotSources> daySlotSources(Ref ref, JstDate date) =>
 
 /// [date] の空きの予約枠を数えるのに使うものを組み合わせる。休業日は
 /// [closedDatesSource] から読む（[date] を含む範囲を渡す）。
-AsyncValue<TodaySlotSources> _slotSources(
+AsyncValue<DaySlotSources> _slotSources(
   Ref ref, {
   required JstDate date,
   required ClosedDatesBetweenProvider closedDatesSource,

@@ -1,4 +1,5 @@
 import 'package:flutter/painting.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 
 /// スタッフの予約一覧の寸法と文字の大きさ。デザイン案の inline style の値を名前付きの
 /// 定数にしたもの（要件 5、技術的な決定 1）。画面に共通の部品の寸法は `AppSizes` にある。
@@ -53,6 +54,11 @@ abstract final class StaffReservationsSizes {
 
   /// 状態での絞り込みの札の高さ（`min-height:40px`）。
   static const double filterHeight = 40;
+
+  /// 状態での絞り込みの札の上下の、押せる余白。見た目の高さ（[filterHeight]）に足して、
+  /// 押せる範囲を [AppSizes.tapTarget]（44）にする。
+  static const double filterTapPadding =
+      (AppSizes.tapTarget - filterHeight) / 2;
 
   /// 状態での絞り込みの札の左右の余白（`padding:0 14px`）。
   static const double filterHorizontalPadding = 14;
