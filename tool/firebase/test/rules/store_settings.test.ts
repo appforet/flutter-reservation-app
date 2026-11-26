@@ -1,4 +1,5 @@
-// 営業時間と休業日の書き込みのルール（#13。技術的な決定 6・8、テスト方針 6）。
+// 営業時間と休業日の書き込みのルール（#13。技術的な決定 6・8、テスト方針 6）と、
+// ログインしていない人の読み取り（#87 要件 25、テスト方針 7）。
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
@@ -9,13 +10,18 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   deleteDoc,
   deleteField,
   doc,
+  getDoc,
+  getDocs,
+  query,
   runTransaction,
   setDoc,
   setLogLevel,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 
 import { JST_OFFSET_MINUTES, STORE_ID } from '../../src/constants.ts';
@@ -96,6 +102,59 @@ const signedOutDb = () => testEnv.unauthenticatedContext().firestore();
 function hoursWith(weekday: keyof typeof BUSINESS_HOURS, day: unknown) {
   return { ...BUSINESS_HOURS, [weekday]: day };
 }
+
+describe('ログインしていない人の読み取り（#87 要件 25）', () => {
+  beforeEach(async () => {
+    await asAdmin(async (db) => {
+      await setDoc(doc(db, HOURS_PATH), BUSINESS_HOURS);
+      await setDoc(doc(db, CLOSED_DAY_PATH), VALID_CLOSED_DAY);
+    });
+  });
+
+  test('ログインしていない人は、営業時間（settings/businessHours）を get できる', async () => {
+    await assertSucceeds(getDoc(doc(signedOutDb(), HOURS_PATH)));
+  });
+
+  test('ログインしていない人は、休業日（dateOverrides）を、アプリと同じ範囲の問い合わせで read できる', async () => {
+    const db = signedOutDb();
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, `${STORE_PATH}/dateOverrides`),
+          where('date', '>=', jstDate(0)),
+          where('date', '<=', jstDate(30)),
+        ),
+      ),
+    );
+    await assertSucceeds(getDoc(doc(db, CLOSED_DAY_PATH)));
+  });
+
+  test('ログインしていない人は、営業時間も休業日も書けない（作成・変更・削除）', async () => {
+    const db = signedOutDb();
+    await assertFails(setDoc(doc(db, HOURS_PATH), BUSINESS_HOURS));
+    await assertFails(
+      updateDoc(doc(db, HOURS_PATH), {
+        monday: { isOpen: true, openTime: '10:00', closeTime: '19:00' },
+      }),
+    );
+    await assertFails(deleteDoc(doc(db, HOURS_PATH)));
+    await assertFails(
+      setDoc(doc(db, closedDayPath(jstDate(8))), closedDay(jstDate(8))),
+    );
+    await assertFails(setDoc(doc(db, CLOSED_DAY_PATH), VALID_CLOSED_DAY));
+    await assertFails(deleteDoc(doc(db, CLOSED_DAY_PATH)));
+  });
+
+  test('ログインしていない人は、営業時間のほかの設定と店舗のドキュメントは読めない', async () => {
+    await asAdmin((db) =>
+      setDoc(doc(db, `${STORE_PATH}/settings/other`), { any: 'data' }),
+    );
+    const db = signedOutDb();
+    await assertFails(getDoc(doc(db, `${STORE_PATH}/settings/other`)));
+    await assertFails(getDocs(collection(db, `${STORE_PATH}/settings`)));
+    await assertFails(getDoc(doc(db, STORE_PATH)));
+  });
+});
 
 describe('営業時間（settings/businessHours）', () => {
   test('スタッフは、アプリと同じ形（月〜日のすべて）でトランザクションで保存できる', async () => {

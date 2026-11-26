@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 import '../support/app_harness.dart';
 
 Finder get _page => find.descendant(
-  of: find.byType(LoginPage),
+  of: find.byType(WelcomePage),
   matching: find.byType(Scaffold),
 );
 
@@ -39,8 +39,8 @@ void main() {
     await AppHarness.pump(tester);
 
     final l10n = AppLocalizations.of(tester.element(_page));
-    expect(find.text(l10n.loginLead), findsOneWidget);
-    expect(find.text(l10n.tryAsCustomer), findsOneWidget);
+    expect(find.text(l10n.welcomeLead), findsOneWidget);
+    expect(find.text(l10n.welcomeShopLink), findsOneWidget);
   });
 
   testWidgets('Material の部品の文言が日本語になる', (tester) async {

@@ -625,7 +625,7 @@ void main() {
       );
     });
 
-    testWidgets('予約日の 0:00 の直前にルールに拒否されたら、ログイン画面に戻さず「保存できませんでした。…」を出す', (
+    testWidgets('予約日の 0:00 の直前にルールに拒否されたら、ようこそに戻さず「保存できませんでした。…」を出す', (
       tester,
     ) async {
       final reservations = FakeReservationRepository(
@@ -647,7 +647,7 @@ void main() {
       expect(app.auth.currentUser, isNotNull);
     });
 
-    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻る（要件 63）', (
+    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてようこそに戻る（要件 63）', (
       tester,
     ) async {
       final reservations = FakeReservationRepository(
@@ -664,7 +664,7 @@ void main() {
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
-      expect(app.location, AppRoutes.login);
+      expect(app.location, AppRoutes.welcome);
     });
 
     testWidgets(
@@ -696,7 +696,7 @@ void main() {
         await acceptSessionExpired(app);
 
         expect(app.auth.calls, contains('signOut'));
-        expect(app.location, AppRoutes.login);
+        expect(app.location, AppRoutes.welcome);
       },
     );
 

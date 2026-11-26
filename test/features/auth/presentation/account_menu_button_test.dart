@@ -35,7 +35,7 @@ void main() {
       ),
     );
 
-    testWidgets('メールアドレスの本文で確認を出し、「ログアウト」でログアウトしてログイン画面に移る', (
+    testWidgets('メールアドレスの本文で確認を出し、「ログアウト」でログアウトしてようこそに移る', (
       tester,
     ) async {
       final app = await pump(tester);
@@ -49,7 +49,7 @@ void main() {
 
       expect(find.byType(LogoutDialog), findsNothing);
       expect(app.auth.calls.last, 'signOut');
-      expect(app.location, '/login');
+      expect(app.location, '/welcome');
     });
 
     testWidgets('確認で「戻る」を選ぶと、ログアウトしない', (tester) async {
@@ -77,7 +77,7 @@ void main() {
     expect(find.text('次回はメールアドレスとパスワードでログインします。'), findsOneWidget);
     await app.tap(LogoutDialog.confirmKey);
 
-    expect(app.location, '/login');
+    expect(app.location, '/welcome');
   });
 
   group('匿名アカウントのお客さん', () {
@@ -97,7 +97,7 @@ void main() {
       await app.tap(LogoutDialog.confirmKey);
 
       expect(app.auth.calls.last, 'signOut');
-      expect(app.location, '/login');
+      expect(app.location, '/welcome');
     });
 
     testWidgets('確認で「戻る」を選ぶと、ログアウトしない', (tester) async {

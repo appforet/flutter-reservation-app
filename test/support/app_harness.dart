@@ -14,6 +14,7 @@ import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/url/url_opener.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/data/member_repository.dart';
+import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
@@ -182,6 +183,12 @@ class AppHarness {
     router.go(location);
     await tester.pumpAndSettle();
   }
+
+  /// ようこそ（ログインしていない人の最初の画面）の「ログイン」で、ログイン画面を開く。
+  Future<void> openLogin() => tap(WelcomeKeys.login);
+
+  /// ようこその「アカウントを作成」で、新規登録の画面を開く。
+  Future<void> openSignup() => tap(WelcomeKeys.signup);
 
   Future<void> tap(Key key) async {
     await tester.ensureVisible(find.byKey(key));

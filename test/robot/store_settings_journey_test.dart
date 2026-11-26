@@ -57,6 +57,7 @@ void main() {
     final app = await AppHarness.pump(tester);
 
     // スタッフとしてログインし、営業時間・予約枠の画面の臨時休業の欄で 11 月 18 日を追加する。
+    await app.openLogin();
     await app.tap(LoginPage.tryAsStaffKey);
     expect(app.location, AppRoutes.staffReservations);
     await app.tap(AppTabKeys.staffSettings);
@@ -80,7 +81,8 @@ void main() {
     await app.tap(AccountMenuButton.logoutItemKey);
     // ログアウトの確認は、スタッフにも出る（#87 要件 32、L17）。
     await app.tap(LogoutDialog.confirmKey);
-    expect(app.location, AppRoutes.login);
+    expect(app.location, AppRoutes.welcome);
+    await app.openLogin();
     await app.tap(LoginPage.tryAsCustomerKey);
 
     // ホームの休業日の行にも出る。
@@ -113,6 +115,7 @@ void main() {
   ) async {
     final app = await AppHarness.pump(tester);
 
+    await app.openLogin();
     await app.tap(LoginPage.tryAsStaffKey);
     await app.open(AppRoutes.staffSchedule);
     await app.tap(BusinessHoursKeys.openSwitch(DateTime.wednesday));
@@ -127,6 +130,7 @@ void main() {
     await app.tap(AccountMenuButton.logoutItemKey);
     // ログアウトの確認は、スタッフにも出る（#87 要件 32、L17）。
     await app.tap(LogoutDialog.confirmKey);
+    await app.openLogin();
     await app.tap(LoginPage.tryAsCustomerKey);
 
     // ホームの営業時間の表の水曜の行にも「定休日」が出る。

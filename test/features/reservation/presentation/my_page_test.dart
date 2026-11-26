@@ -413,7 +413,7 @@ void main() {
   });
 
   group('ログアウト（要件 14）', () {
-    testWidgets('匿名のお客さんは、確認の「ログアウト」でログアウトし、ログイン画面に戻る', (tester) async {
+    testWidgets('匿名のお客さんは、確認の「ログアウト」でログアウトし、ようこそに戻る', (tester) async {
       final app = await _openMyPage(tester);
 
       await app.tap(MyPageKeys.logout);
@@ -421,7 +421,7 @@ void main() {
       await app.tap(LogoutDialog.confirmKey);
 
       expect(app.auth.calls.last, 'signOut');
-      expect(app.location, AppRoutes.login);
+      expect(app.location, AppRoutes.welcome);
     });
 
     testWidgets('ログアウトの行を続けて 2 回押しても、確認は 1 枚だけ出る', (tester) async {
@@ -467,7 +467,7 @@ void main() {
       await app.tap(LogoutDialog.confirmKey);
 
       expect(find.byType(LogoutDialog), findsNothing);
-      expect(app.location, AppRoutes.login);
+      expect(app.location, AppRoutes.welcome);
     });
   });
 }

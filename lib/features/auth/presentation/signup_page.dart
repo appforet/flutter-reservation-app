@@ -108,9 +108,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     return Scaffold(
       appBar: AppTopBar(
         title: l10n.signupTitle,
-        // URL で直接開いたときは戻る先がないので、ログイン画面に移る。
+        // URL で直接開いたときは戻る先がないので、ようこそに移る（デザイン案の戻る先）。
         onBack: () =>
-            context.canPop() ? context.pop() : context.go(AppRoutes.login),
+            context.canPop() ? context.pop() : context.go(AppRoutes.welcome),
       ),
       body: SafeArea(
         top: false,

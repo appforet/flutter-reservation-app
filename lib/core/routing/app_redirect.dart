@@ -64,7 +64,7 @@ const _legacyMenuEditPrefix = '/staff/settings/menus/';
 /// 古い URL でなければ `null`。
 ///
 /// 役割での振り分け（[redirectFor]）より前に行う。置き換えたあとの URL で、
-/// もう一度振り分けが行われる（ログインしていない人はログイン画面に移る）。
+/// もう一度振り分けが行われる（ログインしていない人はようこそに移る）。
 String? legacyRedirectFor(Uri uri) {
   final location = _legacyLocationOf(uri.path);
   if (location == null) return null;
@@ -133,7 +133,8 @@ String? redirectFor({
       // 役割が分かるまでは行き先を決めない（技術的な決定 28）。
       return null;
     case SignedOut():
-      return access == RouteAccess.signedOut ? null : AppRoutes.login;
+      // ログインしていない人の画面のほかは、ようこそに移す（#87 要件 15）。
+      return access == RouteAccess.signedOut ? null : AppRoutes.welcome;
     case SignedIn(:final role):
       final allowed = switch (role) {
         UserRole.customer => RouteAccess.customer,

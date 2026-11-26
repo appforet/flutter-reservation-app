@@ -8,6 +8,7 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_labeled_text_field.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/login_controller.dart';
@@ -16,8 +17,8 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// ログイン画面（`/login`）。
 ///
-/// デザイン案の左上の戻る（ようこそ画面へ）と「パスワードをお忘れの方」は置かない
-/// （ようこそ画面は #97、パスワードの再設定はアカウントの Spec で足す）。
+/// 左上の戻るで、ようこそに戻る（#97）。デザイン案の「パスワードをお忘れの方」は
+/// 置かない（パスワードの再設定はアカウントの Spec で足す）。
 /// 「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」を出す
 /// （#87 要件 12）。デザイン案にない「お客さんとして試す」「スタッフとして試す」は、
 /// いちばん下の「デモ」の区切りの下に置く（#87 要件 11）。
@@ -35,6 +36,7 @@ class LoginPage extends ConsumerStatefulWidget {
   static const signupEntryKey = Key('login.signupEntry');
   static const tryAsCustomerKey = Key('login.tryAsCustomer');
   static const tryAsStaffKey = Key('login.tryAsStaff');
+  static const backKey = Key('login.back');
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
@@ -100,12 +102,19 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     });
 
     return Scaffold(
+      // デザイン案の上部のバーは、題名のない戻るだけ。
+      appBar: AppTopBar(
+        title: '',
+        backKey: LoginPage.backKey,
+        // ようこそから開いたときは、ようこそに戻る。URL で直接開いたときなど、
+        // 戻る先がないときは、ようこそに移る。
+        onBack: () =>
+            context.canPop() ? context.pop() : context.go(AppRoutes.welcome),
+      ),
       body: SafeArea(
+        top: false,
         child: SingleChildScrollView(
-          // 上部のバーの高さを空けて、見出しをデザイン案と同じ高さに置く。
-          padding: AppSizes.pagePadding.copyWith(
-            top: AppSizes.topBarHeight + AppSizes.pagePadding.top,
-          ),
+          padding: AppSizes.pagePadding,
           child: Column(
             // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
             // spacing の間隔を空けないよう、余白は外側の Column に置く。

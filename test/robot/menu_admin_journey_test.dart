@@ -41,6 +41,7 @@ void main() {
     );
 
     // スタッフとしてログインし、設定 → メニュー管理と進む。
+    await app.openLogin();
     await app.tap(LoginPage.tryAsStaffKey);
     await app.tap(AppTabKeys.staffSettings);
     await app.tap(SettingsKeys.menus);
@@ -79,6 +80,7 @@ void main() {
     await app.tap(AccountMenuButton.logoutItemKey);
     // ログアウトの確認は、スタッフにも出る（#87 要件 32、L17）。
     await app.tap(LogoutDialog.confirmKey);
+    await app.openLogin();
     await app.tap(LoginPage.tryAsCustomerKey);
     await app.tap(AppTabKeys.customerReserve);
     expect(app.location, AppRoutes.reserve);

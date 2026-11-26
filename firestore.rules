@@ -361,8 +361,10 @@ service cloud.firestore {
 
       // 営業時間。お客さんは日時選択で読む。書けるのは、その店舗のスタッフだけ（技術的な決定 6）。
       // アプリは月〜日のすべてを、毎回まとめて書く。削除はできない。
+      // ログインしていない人も、お店の画面（/welcome/shop）に出すために読める（#87 要件 25）。
+      // 営業時間は、お店が公開している情報で、個人の情報を含まない。
       match /settings/businessHours {
-        allow get: if isSignedIn();
+        allow get: if true;
         allow create, update: if isStaff(storeId) && isBusinessHoursData();
 
         function isBusinessHoursData() {
@@ -410,8 +412,10 @@ service cloud.firestore {
       // 休業日。お客さんは日時選択で読む。書けるのは、その店舗のスタッフだけ（技術的な決定 6）。
       // ID は日本時間の日付（yyyy-MM-dd）で、`date` は ID と同じ。MVP では `isClosed` は常に true。
       // 過去の日付（日本時間の今日より前）は追加できない（要件 50）。過ぎた休業日の削除はできる。
+      // ログインしていない人も、お店の画面（/welcome/shop）の臨時休業に出すために読める
+      // （#87 要件 25）。日付と休業かどうかだけを持ち、個人の情報を含まない。
       match /dateOverrides/{date} {
-        allow read: if isSignedIn();
+        allow read: if true;
         allow create, update: if isStaff(storeId)
           && isTodayOrLaterInJst(date)
           && hasExactly(['date', 'isClosed'], [])

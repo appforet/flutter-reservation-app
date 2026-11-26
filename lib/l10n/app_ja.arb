@@ -840,7 +840,7 @@
   },
   "sessionExpiredToLogin": "ログイン画面へ",
   "@sessionExpiredToLogin": {
-    "description": "ログインの有効期限切れのダイアログのボタン（D-11）。押すとログアウトし、ログイン画面に移る。"
+    "description": "ログインの有効期限切れのダイアログのボタン（D-11）。押すとログアウトし、ようこそ（ログインしていない人の最初の画面）に移る。文言はデザイン案の D-11 のまま（#87 要件 36）。"
   },
   "upcomingLimitReached": "予約できるのは同時に 3 件までです",
   "@upcomingLimitReached": {
@@ -1272,6 +1272,44 @@
   },
   "shopReserveButton": "予約する",
   "@shopReserveButton": {
-    "description": "お店の画面の、メニュー選択に進むボタン。"
+    "description": "お店の画面の、メニュー選択に進むボタン。ログインしていない人のお店の画面（/welcome/shop）では、ログイン画面に進む。"
+  },
+  "shopFallbackHours": "火・水・木・金・土・日　10:00〜19:00",
+  "@shopFallbackHours": {
+    "description": "ログインしていない人のお店の画面で、営業時間を読めないとき（ルールを本番に反映する前・通信できないなど）に出す営業時間の目安（#87 要件 25）。初期データ（tool/firebase/src/seed_data.ts の BUSINESS_HOURS）の営業時間を、読めたときと同じ形で書く。初期データを変えるときは、ここも直す。"
+  },
+  "shopFallbackClosedWeekdays": "月曜日",
+  "@shopFallbackClosedWeekdays": {
+    "description": "ログインしていない人のお店の画面で、営業時間を読めないときに出す定休日の目安（#87 要件 25）。初期データ（tool/firebase/src/seed_data.ts の BUSINESS_HOURS）の定休日を、読めたときと同じ形で書く。"
+  },
+  "welcomeHeroPlaceholder": "メインビジュアル（院内・施術風景の写真）",
+  "@welcomeHeroPlaceholder": {
+    "description": "ようこその画面の上の、写真の置き場に出す文字（写真はまだ持たない）。"
+  },
+  "welcomeTitle": "{storeName}へ\nようこそ",
+  "@welcomeTitle": {
+    "description": "ようこその画面の見出し。",
+    "placeholders": {
+      "storeName": {
+        "type": "String",
+        "example": "ななかまど整体"
+      }
+    }
+  },
+  "welcomeLead": "空き状況の確認からご予約まで、\nスマートフォンでいつでもかんたんに。",
+  "@welcomeLead": {
+    "description": "ようこその画面の見出しの下の説明。"
+  },
+  "welcomeSignupButton": "アカウントを作成",
+  "@welcomeSignupButton": {
+    "description": "ようこその画面の、新規登録の画面に進むボタン。"
+  },
+  "welcomeLoginButton": "ログイン",
+  "@welcomeLoginButton": {
+    "description": "ようこその画面の、ログイン画面に進むボタン。"
+  },
+  "welcomeShopLink": "登録せずにお店の情報を見る",
+  "@welcomeShopLink": {
+    "description": "ようこその画面の、ログインしていない人のお店の画面（/welcome/shop）に進むリンク。"
   }
 }

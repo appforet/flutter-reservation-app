@@ -9,6 +9,7 @@ import 'package:reservation_app/features/auth/presentation/demo_staff_notice.dar
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/password_field.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
+import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -18,7 +19,8 @@ void main() {
   testWidgets(
     '上から順に、見出し・入力欄とログイン・「または」・Apple と Google・新規登録の入口・「デモ」・お試しのボタンを並べる',
     (tester) async {
-      await AppHarness.pump(tester);
+      final app = await AppHarness.pump(tester);
+      await app.openLogin();
 
       final order = [
         find.text('登録したメールアドレスとパスワードを入力してください。'),
@@ -50,15 +52,41 @@ void main() {
       expect(find.text('新規登録'), findsOneWidget);
       expect(find.text('お客さんとして試す'), findsOneWidget);
       expect(find.text('スタッフとして試す'), findsOneWidget);
-      // 戻る（ようこそ画面は #97）と「パスワードをお忘れの方」は置かない。
-      expect(find.byType(AppBar), findsNothing);
-      expect(find.byKey(AppTopBarKeys.back), findsNothing);
+      // 左上に戻るを置く（#97）。「パスワードをお忘れの方」は置かない。
+      expect(find.byKey(LoginPage.backKey), findsOneWidget);
+      expect(
+        tester.getCenter(find.byKey(LoginPage.backKey)).dy,
+        lessThan(ys.first),
+      );
       expect(find.text('パスワードをお忘れの方'), findsNothing);
     },
   );
 
+  group('左上の戻る（#97）', () {
+    testWidgets('ようこそから開いたときは、ようこそに戻る', (tester) async {
+      final app = await AppHarness.pump(tester);
+      await app.openLogin();
+      expect(app.location, '/login');
+
+      await app.tap(LoginPage.backKey);
+
+      expect(app.location, '/welcome');
+      expect(find.byType(WelcomePage), findsOneWidget);
+    });
+
+    testWidgets('URL で直接開いたときも、ようこそに移る', (tester) async {
+      final app = await AppHarness.pump(tester);
+      await app.open('/login');
+
+      await app.tap(LoginPage.backKey);
+
+      expect(app.location, '/welcome');
+    });
+  });
+
   testWidgets('目のボタンで、パスワードを見せたり隠したりできる', (tester) async {
     final app = await AppHarness.pump(tester);
+    await app.openLogin();
     await app.enterText(LoginPage.passwordFieldKey, 'secret');
 
     bool obscured() => tester
@@ -97,6 +125,7 @@ void main() {
     ]) {
       testWidgets('「$name」を押すと「準備中です」を出し、ログインも保存もしない', (tester) async {
         final app = await AppHarness.pump(tester);
+        await app.openLogin();
 
         await app.tap(key);
 
@@ -120,6 +149,7 @@ void main() {
         '${useEmulator ? 'エミュレータ' : '公開デモ'}のビルドでも、「新規登録」で /signup に進む',
         (tester) async {
           final app = await AppHarness.pump(tester, useEmulator: useEmulator);
+          await app.openLogin();
 
           await app.tap(LoginPage.signupEntryKey);
 
@@ -136,6 +166,7 @@ void main() {
         ..accounts['hanako@example.com'] = 'password'
         ..uidsByEmail['hanako@example.com'] = 'hanako';
       final app = await AppHarness.pump(tester, auth: auth);
+      await app.openLogin();
 
       await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
       await app.enterText(LoginPage.passwordFieldKey, 'password');
@@ -147,6 +178,7 @@ void main() {
 
     testWidgets('失敗すると「メールアドレスまたはパスワードが違います」を入力欄の下に出す', (tester) async {
       final app = await AppHarness.pump(tester);
+      await app.openLogin();
 
       await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
       await app.enterText(LoginPage.passwordFieldKey, 'wrong');
@@ -166,6 +198,7 @@ void main() {
 
     testWidgets('入力が空なら、送らずに「メールアドレスまたはパスワードが違います」を出す', (tester) async {
       final app = await AppHarness.pump(tester);
+      await app.openLogin();
 
       await app.enterText(LoginPage.emailFieldKey, '  ');
       await app.tap(LoginPage.loginButtonKey);
@@ -183,6 +216,7 @@ void main() {
         auth: FakeAuthRepository()
           ..nextError = const TooManyRequestsException(),
       );
+      await app.openLogin();
 
       await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
       await app.enterText(LoginPage.passwordFieldKey, 'wrong');
@@ -203,6 +237,7 @@ void main() {
         tester,
         auth: FakeAuthRepository()..nextError = const AuthNetworkException(),
       );
+      await app.openLogin();
 
       await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
       await app.enterText(LoginPage.passwordFieldKey, 'password');
@@ -226,6 +261,7 @@ void main() {
         ..uidsByEmail['hanako@example.com'] = 'hanako'
         ..nextError = const AuthNetworkException();
       final app = await AppHarness.pump(tester, auth: auth);
+      await app.openLogin();
 
       await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
       await app.enterText(LoginPage.passwordFieldKey, 'password');
@@ -241,6 +277,7 @@ void main() {
     testWidgets('処理中はどのボタンも押せず、二度押しでログインが 1 回しか呼ばれない', (tester) async {
       final auth = FakeAuthRepository()..gate = Completer<void>();
       final app = await AppHarness.pump(tester, auth: auth);
+      await app.openLogin();
 
       await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
       await app.enterText(LoginPage.passwordFieldKey, 'wrong');
@@ -282,6 +319,7 @@ void main() {
         tester,
         random: SequenceRandom([0, 27, 1, 28]),
       );
+      await app.openLogin();
 
       await app.tap(LoginPage.tryAsCustomerKey);
 
@@ -297,6 +335,7 @@ void main() {
         tester,
       ) async {
         final app = await AppHarness.pump(tester);
+        await app.openLogin();
 
         await app.tap(LoginPage.tryAsStaffKey);
 
@@ -311,6 +350,7 @@ void main() {
       final auth = FakeAuthRepository()
         ..accounts['demo-staff@example.com'] = 'changed';
       final app = await AppHarness.pump(tester, auth: auth);
+      await app.openLogin();
 
       await app.tap(LoginPage.tryAsStaffKey);
 
@@ -332,6 +372,7 @@ void main() {
       tester,
     ) async {
       final app = await AppHarness.pump(tester);
+      await app.openLogin();
       await app.tap(LoginPage.tryAsStaffKey);
 
       for (final path in [
@@ -368,6 +409,7 @@ void main() {
         ..accounts['staff2@example.com'] = 'password'
         ..uidsByEmail['staff2@example.com'] = 'demo-staff';
       final app = await AppHarness.pump(tester, auth: auth);
+      await app.openLogin();
 
       await app.enterText(LoginPage.emailFieldKey, 'staff2@example.com');
       await app.enterText(LoginPage.passwordFieldKey, 'password');
@@ -379,6 +421,7 @@ void main() {
 
     testWidgets('ログアウトすると消える', (tester) async {
       final app = await AppHarness.pump(tester);
+      await app.openLogin();
       await app.tap(LoginPage.tryAsStaffKey);
 
       await app.auth.signOut();
@@ -389,6 +432,7 @@ void main() {
 
     testWidgets('帯が消えても、画面の木の形は変えない（Router を作り直さない）', (tester) async {
       final app = await AppHarness.pump(tester);
+      await app.openLogin();
       await app.tap(LoginPage.tryAsStaffKey);
       final router = find.byWidgetPredicate((widget) => widget is Router);
       final before = tester.element(router);
@@ -396,7 +440,7 @@ void main() {
       await app.auth.signOut();
       await tester.pumpAndSettle();
 
-      expect(app.location, '/login');
+      expect(app.location, '/welcome');
       expect(tester.element(router), same(before));
     });
   });

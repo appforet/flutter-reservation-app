@@ -122,6 +122,8 @@ void main() {
         '/mypage',
         '/reservations/r1',
         '/home',
+        '/welcome',
+        '/welcome/shop',
         '/login',
       ]) {
         expect(legacyRedirectFor(Uri.parse(path)), isNull, reason: path);
@@ -149,14 +151,14 @@ void main() {
       );
     });
 
-    test('ログインしていない人は、ログインしていない人の画面だけを開け、それ以外は /login に移る', () {
+    test('ログインしていない人は、ログインしていない人の画面だけを開け、それ以外は /welcome に移る（#87 要件 15）', () {
       const session = SignedOut();
       expect(
         redirectFor(access: RouteAccess.signedOut, session: session),
         isNull,
       );
       for (final access in [null, RouteAccess.customer, RouteAccess.staff]) {
-        expect(redirectFor(access: access, session: session), '/login');
+        expect(redirectFor(access: access, session: session), '/welcome');
       }
     });
 
