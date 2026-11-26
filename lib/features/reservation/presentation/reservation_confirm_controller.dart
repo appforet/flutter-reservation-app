@@ -33,16 +33,20 @@ class ReservationConfirmController extends _$ReservationConfirmController {
   @override
   FutureOr<void> build(String menuId, DateTime startAt) {}
 
-  /// 選んだメニューと日時で予約を作る。処理中に呼んでも何もしない（要件 30）。
-  Future<void> confirm() async {
-    if (state.isLoading) return;
+  /// 選んだメニューと日時で予約を作り、その結果を返す（成功は `AsyncData`、失敗は
+  /// `AsyncError`）。処理中に呼んだときなど、何もしなかったときは `null`（要件 30）。
+  ///
+  /// 画面に残っていれば、画面は [state] で結果を受け取る。返す結果は、処理中に画面を
+  /// 離れたときに、認証の失効を知らせるために使う（#87 要件 36）。
+  Future<AsyncValue<void>?> confirm() async {
+    if (state.isLoading) return null;
     final draft = ref.read(reservationFlowProvider);
     final menu = draft.menu;
     if (menu == null ||
         menu.id != menuId ||
         draft.startAt != startAt ||
         draft.completed) {
-      return;
+      return null;
     }
     final service = ref.read(reservationServiceProvider);
     state = const AsyncLoading();
@@ -55,7 +59,7 @@ class ReservationConfirmController extends _$ReservationConfirmController {
         startAt: startAt,
       ),
     );
-    if (!ref.mounted) return;
+    if (!ref.mounted) return result;
     if (result case AsyncError(:final error, :final stackTrace)) {
       ref
           .read(appLoggerProvider)
@@ -69,5 +73,6 @@ class ReservationConfirmController extends _$ReservationConfirmController {
       }
     }
     state = result;
+    return result;
   }
 }

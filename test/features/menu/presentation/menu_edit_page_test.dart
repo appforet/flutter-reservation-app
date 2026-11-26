@@ -593,6 +593,47 @@ void main() {
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
     });
+
+    testWidgets('保存の間に画面を離れても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()..writeGate = Completer<void>();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await tester.tap(find.byKey(MenuEditKeys.save));
+      await tester.pump();
+      await app.tap(AppTabKeys.staffReservations);
+      expect(app.location, AppRoutes.staffReservations);
+      menus
+        ..nextWriteError = const WriteSessionExpiredException()
+        ..writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, AppRoutes.staffReservations);
+      await acceptSessionExpired(app);
+
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('保存の間に画面を離れて失敗したら、移った先で「保存できませんでした。…」を出す', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()..writeGate = Completer<void>();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await tester.tap(find.byKey(MenuEditKeys.save));
+      await tester.pump();
+      await app.tap(AppTabKeys.staffReservations);
+      menus
+        ..nextWriteError = const WriteNetworkException()
+        ..writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, AppRoutes.staffReservations);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(app.auth.calls, isNot(contains('signOut')));
+    });
   });
 
   group('メニューの削除', () {

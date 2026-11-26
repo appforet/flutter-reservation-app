@@ -633,6 +633,34 @@ void main() {
       expect(app.location, '/reserve/complete');
     });
 
+    testWidgets('処理中に別のタブに移っても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository()
+        ..createGate = Completer<void>();
+      final app = await _openConfirm(tester, reservations: reservations);
+
+      await tester.tap(find.byKey(ReservationConfirmKeys.confirmButton));
+      await tester.pump();
+      await app.tap(AppTabKeys.customerMypage);
+      expect(app.location, '/mypage');
+
+      reservations
+        ..nextCreateError = const WriteSessionExpiredException()
+        ..createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/mypage');
+      expect(find.byType(SessionExpiredDialog), findsOneWidget);
+      expect(app.auth.calls, isNot(contains('signOut')));
+
+      await app.tap(SessionExpiredDialog.confirmKey);
+
+      expect(find.byType(SessionExpiredDialog), findsNothing);
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, '/login');
+    });
+
     testWidgets('処理中に別のタブに移っても、予約ができたら流れを完了にする', (tester) async {
       final reservations = FakeReservationRepository()
         ..createGate = Completer<void>();

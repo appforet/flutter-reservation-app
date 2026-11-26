@@ -134,11 +134,33 @@ class ReservationConfirmPage extends ConsumerWidget {
                   busy: busy,
                   busyKey: ReservationConfirmKeys.progress,
                   onPressed: () =>
-                      unawaited(ref.read(controller.notifier).confirm()),
+                      unawaited(_confirm(context, ref, controller)),
                 ),
               ),
       ),
     );
+  }
+
+  /// 「予約を確定する」。結果は、画面に残っていれば上の `ref.listen` で受け取る。
+  ///
+  /// 処理中に別のタブなどで画面を離れたときは、認証の失効だけを知らせる（ダイアログ
+  /// （D-11）を出してログアウトする。#87 要件 36）。そのために、出し先などを先に
+  /// 取り出しておく。それ以外の失敗は、今までどおり記録だけにする。
+  Future<void> _confirm(
+    BuildContext context,
+    WidgetRef ref,
+    ReservationConfirmControllerProvider controller,
+  ) async {
+    final onExpired = WriteFailureHandler.of(
+      context,
+      ref,
+      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+    );
+    final result = await ref.read(controller.notifier).confirm();
+    if (context.mounted) return;
+    if (result case AsyncError(:final WriteSessionExpiredException error)) {
+      await onExpired(error);
+    }
   }
 
   /// 確定できなかったときの画面の動き（技術的な決定 52）。

@@ -159,27 +159,27 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage>
     );
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
+    // 認証の失効は、ダイアログ（D-11）を出してからログイン画面へ（要件 63、#87
+    // 要件 36）。それ以外は、画面を移動せずに「保存できませんでした。…」を出す
+    // （要件 59）。キャンセルの間に画面を離れても知らせられるよう、先に取り出しておく。
+    final onFailure = WriteFailureHandler.of(
+      context,
+      ref,
+      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+    );
     final result = await ref
         .read(customerReservationCancelControllerProvider.notifier)
         .cancel(reservation);
-    if (!mounted) return;
     // 確認の間に予約日になっていたとき（結果が null）は、何も書いていない。描き直して、
     // 「当日のキャンセルは、お店へお電話ください」に替える。
-    setState(() {});
+    if (mounted) setState(() {});
     switch (result) {
-      case AsyncData():
+      case AsyncData() when mounted:
         // 元の画面のまま、画面下部に出す（要件 62）。
         showWriteSucceeded(context, l10n.reservationCancelled);
       case AsyncError(:final error):
-        // 認証の失効はログイン画面へ（要件 63）。それ以外は、画面を移動せずに
-        // 「保存できませんでした。…」を出す（要件 59）。
-        await handleWriteFailure(
-          context,
-          ref,
-          error,
-          signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
-        );
-      case AsyncLoading() || null:
+        await onFailure(error);
+      case _:
         break;
     }
   }
