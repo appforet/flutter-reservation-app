@@ -2,7 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' show immutable;
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/upcoming_limit.dart';
 
-/// お客さんの予約一覧の 2 つの部分（要件 32）。
+/// マイページの 2 つの部分（要件 32）。「ご予約中」（[upcoming]）と「予約履歴」（[past]）。
 @immutable
 class CustomerReservationList {
   const CustomerReservationList._({required this.upcoming, required this.past});
@@ -28,7 +28,7 @@ class CustomerReservationList {
   /// これからの予約（日時の近い順）。
   final List<Reservation> upcoming;
 
-  /// 過去の予約・キャンセル済み（新しい順）。
+  /// 来店済みとキャンセル済み（新しい順）。
   final List<Reservation> past;
 
   /// 予約が 1 件もないか。

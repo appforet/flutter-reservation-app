@@ -95,7 +95,7 @@ class ReservationCompletePage extends ConsumerWidget {
                       minimumSize: const Size.fromHeight(52),
                       textStyle: const TextStyle(fontSize: 16),
                     ),
-                    onPressed: () => context.go(AppRoutes.reservations),
+                    onPressed: () => context.go(AppRoutes.mypage),
                     child: Text(l10n.viewReservations),
                   ),
                 ),

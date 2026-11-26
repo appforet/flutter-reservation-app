@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/widgets/app_line_icon.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/demo_staff_notice.dart';
@@ -70,11 +71,10 @@ void main() {
         .obscureText;
 
     bool slashed() =>
-        (tester
-                    .widget<CustomPaint>(find.byKey(PasswordFieldKeys.eyeIcon))
-                    .painter!
-                as EyeIconPainter)
-            .slashed;
+        tester
+            .widget<AppLineIcon>(find.byKey(PasswordFieldKeys.eyeIcon))
+            .shape ==
+        AppLineIconShape.eyeOff;
 
     expect(obscured(), isTrue);
     expect(find.byTooltip('パスワードを表示'), findsOneWidget);

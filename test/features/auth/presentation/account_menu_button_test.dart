@@ -49,7 +49,7 @@ void main() {
         signedInUser: const AuthUser(uid: 'demo-staff', isAnonymous: false),
       ),
     );
-    await app.open('/staff/settings/hours');
+    await app.open('/staff/settings');
 
     await _openLogout(app);
 

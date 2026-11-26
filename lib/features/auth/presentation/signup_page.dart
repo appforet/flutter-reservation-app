@@ -169,7 +169,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                         _SubmitButton(
                           controllers: [_name, _email, _password],
                           enabled: signupEnabled && !busy,
-                          loading: state.isLoading,
+                          busy: state.isLoading,
                           onPressed: _signUp,
                         ),
                         if (!signupEnabled) ...[
@@ -185,7 +185,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                           AppOutlinedButton(
                             key: SignupPage.tryAsCustomerKey,
                             label: l10n.tryAsCustomer,
-                            loading: login.running == LoginAction.tryAsCustomer,
+                            busy: login.running == LoginAction.tryAsCustomer,
                             onPressed: busy
                                 ? null
                                 : ref
@@ -214,7 +214,7 @@ class _SubmitButton extends StatelessWidget {
   const _SubmitButton({
     required this.controllers,
     required this.enabled,
-    required this.loading,
+    required this.busy,
     required this.onPressed,
   });
 
@@ -224,7 +224,7 @@ class _SubmitButton extends StatelessWidget {
   /// 入力のほかの理由で押せないときは `false`（公開デモのビルド・処理中）。
   final bool enabled;
 
-  final bool loading;
+  final bool busy;
   final VoidCallback onPressed;
 
   @override
@@ -240,7 +240,7 @@ class _SubmitButton extends StatelessWidget {
         return AppPrimaryButton(
           key: SignupPage.submitButtonKey,
           label: AppLocalizations.of(context).signupButton,
-          loading: loading,
+          busy: busy,
           onPressed: enabled && filled ? onPressed : null,
         );
       },

@@ -6,7 +6,7 @@
   },
   "placeholderMessage": "準備中です",
   "@placeholderMessage": {
-    "description": "仮の画面と、準備中の部品（ログイン画面の Apple・Google のボタンなど）を押したときの通知に出す文言（#87 要件 12）。"
+    "description": "仮の画面に表示する文言と、準備中の部品（#87 の L3。ログイン画面の Apple・Google のボタン、同時に受け付ける人数など）を押したときに画面下部に出す文言。"
   },
   "storeName": "ななかまど整体",
   "@storeName": {
@@ -164,13 +164,46 @@
   "@settingsTitle": {
     "description": "スタッフの下部タブと、設定の上部バーの見出し。"
   },
-  "businessHoursTitle": "営業時間",
-  "@businessHoursTitle": {
-    "description": "営業時間の画面の上部バーの見出し。"
+  "scheduleTitle": "営業時間・予約枠",
+  "@scheduleTitle": {
+    "description": "営業時間・予約枠の画面（/staff/schedule）の上部バーの見出しと、設定の項目一覧の行。デザイン案 AdminSchedule の言葉。"
   },
-  "closedDaysTitle": "休業日",
-  "@closedDaysTitle": {
-    "description": "休業日の画面の上部バーの見出し。"
+  "staffBadge": "管理者",
+  "@staffBadge": {
+    "description": "スタッフの画面の上部バーの見出しの横に付ける印。用語集のスタッフの画面での表示。"
+  },
+  "scheduleBusinessHoursHeading": "曜日ごとの営業時間",
+  "@scheduleBusinessHoursHeading": {
+    "description": "営業時間・予約枠の画面の、曜日ごとの営業時間の欄の見出し。"
+  },
+  "scheduleSlotsHeading": "予約枠の設定",
+  "@scheduleSlotsHeading": {
+    "description": "営業時間・予約枠の画面の、予約枠の設定の欄の見出し。"
+  },
+  "scheduleCapacityLabel": "同時に受け付ける人数",
+  "@scheduleCapacityLabel": {
+    "description": "営業時間・予約枠の画面の、同時に受け付ける人数の行の名前（準備中。#87 の L3）。"
+  },
+  "scheduleCapacityValue": "{count}名",
+  "@scheduleCapacityValue": {
+    "description": "同時に受け付ける人数の値。例: 1名",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scheduleCapacityDecrease": "減らす",
+  "@scheduleCapacityDecrease": {
+    "description": "同時に受け付ける人数を減らすボタンの読み上げ用の名前。"
+  },
+  "scheduleCapacityIncrease": "増やす",
+  "@scheduleCapacityIncrease": {
+    "description": "同時に受け付ける人数を増やすボタンの読み上げ用の名前。"
+  },
+  "scheduleClosedDaysHeading": "臨時休業",
+  "@scheduleClosedDaysHeading": {
+    "description": "営業時間・予約枠の画面の、休業日の欄の見出し。用語集の休業日の画面での表示。"
   },
   "menusTitle": "メニュー",
   "@menusTitle": {
@@ -494,9 +527,9 @@
   "@closeTimeLabel": {
     "description": "営業時間の画面の、終了時刻の選択の読み上げ用の名前。"
   },
-  "businessHoursOpenSwitch": "{weekday}曜日に営業する",
+  "businessHoursOpenSwitch": "{weekday}曜日を営業日にする",
   "@businessHoursOpenSwitch": {
-    "description": "営業時間の画面の、曜日ごとのスイッチの読み上げ用の名前。例: 月曜日に営業する",
+    "description": "営業時間の画面の、曜日ごとのスイッチの読み上げ用の名前。例: 月曜日を営業日にする",
     "placeholders": {
       "weekday": {
         "type": "String"
@@ -505,11 +538,11 @@
   },
   "addClosedDay": "休業日を追加",
   "@addClosedDay": {
-    "description": "休業日の画面の、日付を選んで休業日を追加するボタン。"
+    "description": "営業時間・予約枠の画面の、日付を選んで休業日を追加するボタン。"
   },
   "yearMonthDayWeekday": "{year}年{month}月{day}日（{weekday}）",
   "@yearMonthDayWeekday": {
-    "description": "年・日付と曜日。休業日の一覧と、内容の確認・完了の日時に使う。例: 2026年11月25日（水）",
+    "description": "年・日付と曜日。内容の確認・完了の日時に使う。例: 2026年11月25日（水）",
     "placeholders": {
       "year": {
         "type": "int"
@@ -525,9 +558,42 @@
       }
     }
   },
+  "yearMonthDaySlashWeekday": "{year}/{month}/{day}（{weekday}）",
+  "@yearMonthDaySlashWeekday": {
+    "description": "年/月/日と曜日。営業時間・予約枠の画面の休業日の一覧で、今年でない日に使う（来年の同じ月日と見分けるため）。例: 2027/1/5（火）",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "monthDaySlashWeekday": "{month}/{day}（{weekday}）",
+  "@monthDaySlashWeekday": {
+    "description": "月/日と曜日。営業時間・予約枠の画面の休業日の一覧で、今年の日に使う（デザイン案 AdminSchedule の形）。例: 11/25（水）",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
   "removeClosedDay": "{date}を削除",
   "@removeClosedDay": {
-    "description": "休業日の一覧の、行ごとの削除のボタンの読み上げ用の名前。例: 2026年11月25日（水）を削除",
+    "description": "休業日の一覧の、行ごとの削除のボタンの読み上げ用の名前。例: 11/25（水）を削除",
     "placeholders": {
       "date": {
         "type": "String"
@@ -536,7 +602,7 @@
   },
   "businessHoursSeparator": "〜",
   "@businessHoursSeparator": {
-    "description": "スタッフの営業時間の画面の、開始時刻と終了時刻の選択の間に置く記号。"
+    "description": "営業時間・予約枠の画面の、開始時刻と終了時刻の選択の間に置く記号。"
   },
   "confirmHeading": "予約の内容を確認してください",
   "@confirmHeading": {
@@ -597,14 +663,6 @@
   "menuChanged": "メニューの内容が変わりました。もう一度お選びください",
   "@menuChanged": {
     "description": "確定の時点で、選んだメニューの名前・所要時間・料金が変わっていた、または非公開になっていたときに、メニュー選択に戻して画面下部に出す（PR #48 のレビューで決めたこと）。"
-  },
-  "settingsHoursItem": "営業時間",
-  "@settingsHoursItem": {
-    "description": "設定の項目一覧の行。営業時間の画面に進む。"
-  },
-  "settingsClosedDaysItem": "休業日",
-  "@settingsClosedDaysItem": {
-    "description": "設定の項目一覧の行。休業日の画面に進む。"
   },
   "settingsMenusItem": "メニュー",
   "@settingsMenusItem": {
@@ -691,40 +749,6 @@
   "@menuImageStretch": {
     "description": "メニューの画像の名前（stretch）。"
   },
-  "upcomingReservationsHeading": "これからの予約",
-  "@upcomingReservationsHeading": {
-    "description": "お客さんの予約一覧の見出し。予約済みで、開始時刻が現在時刻より後の予約（要件 32）。"
-  },
-  "pastReservationsHeading": "過去の予約・キャンセル済み",
-  "@pastReservationsHeading": {
-    "description": "お客さんの予約一覧の見出し。開始時刻を過ぎた予約と、キャンセル済みの予約（要件 32）。"
-  },
-  "noReservations": "予約はまだありません",
-  "@noReservations": {
-    "description": "お客さんの予約一覧で、予約が 1 件もないとき（要件 33）。下に「予約する」ボタンを出す。"
-  },
-  "reservationWhen": "{date}{time}",
-  "@reservationWhen": {
-    "description": "予約一覧の行の日時。例: 11月13日（金）10:00〜11:00",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "reservationListPrice": "{price}円",
-  "@reservationListPrice": {
-    "description": "予約一覧の行の料金。例: 6,000円",
-    "placeholders": {
-      "price": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "bookedBadge": "予約済み",
   "@bookedBadge": {
     "description": "予約の状態の印（予約済み）。"
@@ -745,9 +769,171 @@
   "@cancelReservationButton": {
     "description": "予約一覧の行の、予約をキャンセルするボタン（要件 34）。"
   },
-  "sameDayCancelNotice": "当日のキャンセルは店舗へお電話ください",
+  "sameDayCancelNotice": "当日のキャンセルは、お店へお電話ください",
   "@sameDayCancelNotice": {
-    "description": "お客さんの予約一覧で、当日の予約にキャンセルのボタンの代わりに出す（要件 35）。"
+    "description": "予約詳細で、予約日の当日の予約に「予約をキャンセルする」の代わりに出す（要件 35）。"
+  },
+  "mypageTitle": "マイページ",
+  "@mypageTitle": {
+    "description": "マイページの上部のバーの題名と、お客さんの下のタブの名前（デザイン案 MyPage）。"
+  },
+  "mypageCustomerName": "{name} 様",
+  "@mypageCustomerName": {
+    "description": "マイページの上のカードのお名前（デザイン案 MyPage の「[お名前] 様」）。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mypageCustomerNameUnknown": "お客様",
+  "@mypageCustomerNameUnknown": {
+    "description": "マイページの上のカードで、お名前（表示名）がないときに出す。"
+  },
+  "mypageUpcomingHeading": "ご予約中",
+  "@mypageUpcomingHeading": {
+    "description": "マイページの、これからの予約の見出し（デザイン案 MyPage）。"
+  },
+  "mypageHistoryHeading": "予約履歴",
+  "@mypageHistoryHeading": {
+    "description": "マイページの、来店済みとキャンセル済みの予約の見出し（デザイン案 MyPage）。"
+  },
+  "mypageNoUpcomingReservations": "ご予約中の予約はありません",
+  "@mypageNoUpcomingReservations": {
+    "description": "マイページで、これからの予約が 1 件もないとき。下に「予約する」ボタンを出す。"
+  },
+  "mypageMonth": "{month}月",
+  "@mypageMonth": {
+    "description": "マイページの「ご予約中」のカードの、日付の札の月。例: 11月",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "mypageHistoryWhen": "{year}.{month}.{day}（{weekday}）{time}",
+  "@mypageHistoryWhen": {
+    "description": "マイページの予約履歴の行の日時。例: 2026.11.06（金）15:00",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "weekday": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationMenuWithDuration": "{menu}（{minutes}分）",
+  "@reservationMenuWithDuration": {
+    "description": "マイページの「ご予約中」と予約詳細のメニュー。例: 全身整体（60分）",
+    "placeholders": {
+      "menu": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "reservationHistoryMenu": "{menu} {minutes}分",
+  "@reservationHistoryMenu": {
+    "description": "マイページの予約履歴の行のメニュー。例: 全身整体 60分",
+    "placeholders": {
+      "menu": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "upcomingBadge": "予約確定",
+  "@upcomingBadge": {
+    "description": "お客さんの画面の予約の印。これからの予約（要件 22）。"
+  },
+  "visitedBadge": "来店済み",
+  "@visitedBadge": {
+    "description": "お客さんの画面の予約の印。予約済みで、開始時刻が今と同じか今より前の予約（要件 21）。"
+  },
+  "cancelledDisplayBadge": "キャンセル",
+  "@cancelledDisplayBadge": {
+    "description": "お客さんの画面の予約の印。キャンセル済みの予約（要件 22）。"
+  },
+  "reservationDetailTitle": "予約詳細",
+  "@reservationDetailTitle": {
+    "description": "予約詳細の上部のバーの題名（デザイン案 ReservationDetail）。"
+  },
+  "reservationDetailTimeRange": "{start} 〜 {end}",
+  "@reservationDetailTimeRange": {
+    "description": "予約詳細の時刻。例: 12:00 〜 13:00",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationDetailMenuLabel": "メニュー",
+  "@reservationDetailMenuLabel": {
+    "description": "予約詳細の、メニューの行の名前。"
+  },
+  "reservationDetailPriceLabel": "料金",
+  "@reservationDetailPriceLabel": {
+    "description": "予約詳細の、料金の行の名前。"
+  },
+  "reservationDetailPrice": "¥{price}（税込）・お支払いは店頭にて",
+  "@reservationDetailPrice": {
+    "description": "予約詳細の料金。予約した時点の料金。例: ¥6,000（税込）・お支払いは店頭にて",
+    "placeholders": {
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "reservationDetailStoreLabel": "お店",
+  "@reservationDetailStoreLabel": {
+    "description": "予約詳細の、お店の行の名前。行の中身は店名と住所。"
+  },
+  "cancelDeadlineNoticeLead": "変更・キャンセルは",
+  "@cancelDeadlineNoticeLead": {
+    "description": "予約詳細の期限の案内の、太字の期限の前の部分（デザイン案 ReservationDetail）。"
+  },
+  "cancelDeadlineNoticeDeadline": "前日 {time} まで",
+  "@cancelDeadlineNoticeDeadline": {
+    "description": "予約詳細の期限の案内の、太字の期限（要件 35 のキャンセルの期限の直前の時刻）。例: 前日 23:59 まで",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelDeadlineNoticeTail": "アプリから行えます。それ以降はお電話でご連絡ください。",
+  "@cancelDeadlineNoticeTail": {
+    "description": "予約詳細の期限の案内の、太字の期限の後の部分。"
+  },
+  "cancelReservationLink": "予約をキャンセルする",
+  "@cancelReservationLink": {
+    "description": "予約詳細の、予約をキャンセルするボタン（要件 34）。押すと確認のダイアログを出す。"
+  },
+  "reservationNotFound": "予約が見つかりません",
+  "@reservationNotFound": {
+    "description": "予約詳細で、URL の ID の予約がログイン中のお客さんの予約にないとき（技術的な決定 8）。"
+  },
+  "backToMypage": "マイページに戻る",
+  "@backToMypage": {
+    "description": "予約詳細で、予約が見つからないときに出す、マイページに戻るボタン。"
   },
   "cancelConfirm": "この予約をキャンセルしますか？",
   "@cancelConfirm": {

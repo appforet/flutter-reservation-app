@@ -140,7 +140,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         AppPrimaryButton(
                           key: LoginPage.loginButtonKey,
                           label: l10n.loginButton,
-                          loading: state.running == LoginAction.email,
+                          busy: state.running == LoginAction.email,
                           onPressed: busy ? null : _signIn,
                         ),
                       ],
@@ -178,14 +178,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       AppOutlinedButton(
                         key: LoginPage.tryAsCustomerKey,
                         label: l10n.tryAsCustomer,
-                        loading: state.running == LoginAction.tryAsCustomer,
+                        busy: state.running == LoginAction.tryAsCustomer,
                         onPressed: busy ? null : controller.tryAsCustomer,
                       ),
                       AppOutlinedButton(
                         key: LoginPage.tryAsStaffKey,
                         label: l10n.tryAsStaff,
                         tone: AppOutlinedButtonTone.neutral,
-                        loading: state.running == LoginAction.tryAsStaff,
+                        busy: state.running == LoginAction.tryAsStaff,
                         onPressed: busy ? null : controller.tryAsStaff,
                       ),
                     ],

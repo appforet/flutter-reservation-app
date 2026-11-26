@@ -49,24 +49,27 @@ void main() {
       );
     });
 
-    testWidgets('処理中は、文字の代わりに進行表示を出し、押せない', (tester) async {
+    testWidgets('処理中は押せず、文字の前に進行表示を出す', (tester) async {
       var taps = 0;
+      const busyKey = Key('busy');
       await pumpComponent(
         tester,
         AppPrimaryButton(
           label: 'ログイン',
-          loading: true,
+          busy: true,
+          busyKey: busyKey,
           onPressed: () => taps++,
         ),
       );
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('ログイン'), findsNothing);
+      expect(find.byKey(busyKey), findsOneWidget);
+      expect(find.text('ログイン'), findsOneWidget);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
         isFalse,
       );
       expect(tester.getSize(find.byType(FilledButton)).height, 54);
+      await tester.tap(find.byType(FilledButton), warnIfMissed: false);
       expect(taps, 0);
     });
 
@@ -98,6 +101,31 @@ void main() {
   });
 
   group('枠線のボタン', () {
+    testWidgets('処理中は押せず、アイコンの代わりに進行表示を出す', (tester) async {
+      var taps = 0;
+      const busyKey = Key('busy');
+      await pumpComponent(
+        tester,
+        AppOutlinedButton(
+          label: '休業日を追加',
+          icon: Icons.add,
+          busy: true,
+          busyKey: busyKey,
+          onPressed: () => taps++,
+        ),
+      );
+
+      expect(find.byKey(busyKey), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.text('休業日を追加'), findsOneWidget);
+      expect(
+        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).enabled,
+        isFalse,
+      );
+      await tester.tap(find.byType(OutlinedButton), warnIfMissed: false);
+      expect(taps, 0);
+    });
+
     testWidgets('メインの色の枠線（1.5）と濃い緑の 16px 太字で、高さ 52', (tester) async {
       var taps = 0;
       await pumpComponent(
@@ -119,24 +147,6 @@ void main() {
 
       await tester.tap(find.text('電話する'));
       expect(taps, 1);
-    });
-
-    testWidgets('処理中は、文字の代わりに進行表示を出し、押せない', (tester) async {
-      await pumpComponent(
-        tester,
-        AppOutlinedButton(
-          label: 'お客さんとして試す',
-          loading: true,
-          onPressed: () {},
-        ),
-      );
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('お客さんとして試す'), findsNothing);
-      expect(
-        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).enabled,
-        isFalse,
-      );
     });
 
     testWidgets('控えめな種類は、line の枠線（1）と本文の色の 15px', (tester) async {
