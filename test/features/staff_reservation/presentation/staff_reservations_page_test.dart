@@ -9,28 +9,34 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/reservation/domain/occupied_slot.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
+import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_page.dart';
-import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_providers.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
+import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
+import '../../../support/fake_store_settings_repository.dart';
 import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
-/// 日本時間 2026-11-12（木）14:00（構成案のスタッフの予約一覧と同じ想定）。
+/// 日本時間 2026-11-12（木）14:00。その週は 11-09（月、定休日）〜11-15（日）。
 final DateTime _now = DateTime.parse('2026-11-12T14:00:00+09:00');
+
+const _today = JstDate(2026, 11, 12);
 
 Reservation _reservation(
   String id,
   String startAt, {
-  String menuName = '全身整体 60分',
+  String menuName = '全身整体コース',
   int durationMinutes = 60,
   String customerName = '山田 花子',
   ReservationStatus status = ReservationStatus.booked,
@@ -46,12 +52,15 @@ Reservation _reservation(
   cancelledBy: cancelledBy,
 );
 
-/// 構成案と同じ今日の 4 件（登録の順は開始時刻の順にしない）と、前後の日の予約。
+/// 今日の 4 件（登録の順は開始時刻の順にしない）と、前後の日の予約。
+///
+/// 今（14:00）から見て、10:00 は来店済み、13:00 はキャンセル済み、15:00・18:00 は
+/// これからの予約（予約確定）。
 List<Reservation> _sampleReservations() => [
   _reservation(
     'evening',
     '2026-11-12T18:00:00+09:00',
-    menuName: '肩・首集中ケア 30分',
+    menuName: '肩・首集中ケア',
     durationMinutes: 30,
     customerName: '鈴木 一郎',
   ),
@@ -59,7 +68,6 @@ List<Reservation> _sampleReservations() => [
   _reservation(
     'cancelled',
     '2026-11-12T13:00:00+09:00',
-    menuName: '全身整体 90分',
     durationMinutes: 90,
     customerName: '佐藤 健',
     status: ReservationStatus.cancelled,
@@ -68,7 +76,7 @@ List<Reservation> _sampleReservations() => [
   _reservation(
     'afternoon',
     '2026-11-12T15:00:00+09:00',
-    menuName: '肩・首集中ケア 30分',
+    menuName: '肩・首集中ケア',
     durationMinutes: 30,
     customerName: 'ゲスト-A1B2',
   ),
@@ -86,21 +94,40 @@ List<Reservation> _sampleReservations() => [
   ),
 ];
 
+/// 今日のこれからの予約（15:00・18:00 の 30 分）の占有の記録。
+List<OccupiedSlot> _sampleSlots() => [
+  OccupiedSlot(
+    startAt: DateTime.parse('2026-11-12T15:00:00+09:00'),
+    reservationId: 'afternoon',
+  ),
+  OccupiedSlot(
+    startAt: DateTime.parse('2026-11-12T18:00:00+09:00'),
+    reservationId: 'evening',
+  ),
+];
+
 /// スタッフでログインして、スタッフの予約一覧を開く。
 Future<AppHarness> _openStaffReservations(
   WidgetTester tester, {
   FakeReservationRepository? reservations,
+  FakeAvailabilityRepository? availability,
+  FakeStoreSettingsRepository? storeSettings,
   DateTime? now,
   bool settle = true,
-  Size size = const Size(390, 1200),
+  Size size = const Size(390, 1400),
+  double textScale = 1,
 }) async {
   final app = await AppHarness.pump(
     tester,
     size: size,
+    textScale: textScale,
     auth: FakeAuthRepository(signedInUser: _staff),
     reservations:
         reservations ??
         FakeReservationRepository(reservations: _sampleReservations()),
+    availability:
+        availability ?? FakeAvailabilityRepository(slots: _sampleSlots()),
+    storeSettings: storeSettings,
     now: now ?? _now,
     // スタッフのログイン後の最初の画面がこの一覧なので、読み込み中のままのときは、
     // 起動でも落ち着くまで待たない。
@@ -135,8 +162,49 @@ List<String> _rowOrder(WidgetTester tester, List<String> candidates) {
   );
 }
 
-/// 日付の切り替えの真ん中に出ている文字。
-Finder _dateText(String text) => _textIn(StaffReservationsKeys.date, text);
+/// 週の日付の切り替えの [date] の札に出ている文字。
+List<String> _dayTexts(WidgetTester tester, JstDate date) => [
+  for (final text in tester.widgetList<Text>(
+    find.descendant(
+      of: find.byKey(StaffReservationsKeys.day(date)),
+      matching: find.byType(Text),
+    ),
+  ))
+    text.data!,
+];
+
+/// 週の日付の切り替えの [date] の札の地の色と枠線の色。
+(Color?, Color) _dayColors(WidgetTester tester, JstDate date) {
+  final material = tester.widget<Material>(
+    find
+        .descendant(
+          of: find.byKey(StaffReservationsKeys.day(date)),
+          matching: find.byType(Material),
+        )
+        .first,
+  );
+  final shape = material.shape! as RoundedRectangleBorder;
+  return (material.color, shape.side.color);
+}
+
+/// 選んでいる日（週の日付の切り替えで primary の地の札）。
+JstDate? _selectedDay(WidgetTester tester, List<JstDate> week) {
+  for (final date in week) {
+    if (_dayColors(tester, date).$1 == AppColors.primary) return date;
+  }
+  return null;
+}
+
+/// 選んだ日の件数と空きの枠数に出ている文字。
+String _summary(WidgetTester tester) => tester
+    .widgetList<Text>(
+      find.descendant(
+        of: find.byKey(StaffReservationsKeys.summary),
+        matching: find.byType(Text),
+      ),
+    )
+    .map((text) => text.data)
+    .join('／');
 
 /// [id] の予約の「キャンセル」が押せるか。
 bool _cancelEnabled(WidgetTester tester, String id) =>
@@ -144,6 +212,12 @@ bool _cancelEnabled(WidgetTester tester, String id) =>
         .widget<OutlinedButton>(find.byKey(StaffReservationsKeys.cancel(id)))
         .onPressed !=
     null;
+
+List<JstDate> _weekOf(JstDate monday) => [
+  for (var i = 0; i < 7; i++) monday.addDays(i),
+];
+
+final List<JstDate> _thisWeek = _weekOf(const JstDate(2026, 11, 9));
 
 const _allIds = [
   'morning',
@@ -156,10 +230,20 @@ const _allIds = [
 
 void main() {
   group('表示', () {
-    testWidgets('最初に開いたとき、今日の予約が開始時刻の順に出る', (tester) async {
+    testWidgets('最初に開いたとき、上部のバーに「予約管理」と「管理者」が出て、今日の予約が開始時刻の順に出る', (
+      tester,
+    ) async {
       await _openStaffReservations(tester);
 
-      expect(find.widgetWithText(AppBar, '予約一覧'), findsOneWidget);
+      final topBar = find.byType(AppTopBar);
+      expect(
+        find.descendant(of: topBar, matching: find.text('予約管理')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: topBar, matching: find.text('管理者')),
+        findsOneWidget,
+      );
       expect(_rowOrder(tester, _allIds), [
         'morning',
         'cancelled',
@@ -168,46 +252,99 @@ void main() {
       ]);
     });
 
-    testWidgets('各行に開始時刻と終了時刻・メニュー名・お客さんのお名前・状態の印が出る', (tester) async {
+    testWidgets('各行に開始時刻と終了時刻・お名前（様）・メニューと所要時間・状態の印が出る', (tester) async {
       await _openStaffReservations(tester);
 
       final row = StaffReservationsKeys.row('afternoon');
       expect(_textIn(row, '15:00'), findsOneWidget);
       expect(_textIn(row, '〜15:30'), findsOneWidget);
+      expect(_textIn(row, 'ゲスト-A1B2 様'), findsOneWidget);
       expect(_textIn(row, '肩・首集中ケア 30分'), findsOneWidget);
-      expect(_textIn(row, 'ゲスト-A1B2'), findsOneWidget);
       expect(
-        _textIn(StaffReservationsKeys.status('afternoon'), '予約済み'),
+        _textIn(StaffReservationsKeys.status('afternoon'), '予約確定'),
         findsOneWidget,
       );
     });
 
-    testWidgets('キャンセル済みの予約には、誰がキャンセルしたか（お客さん／スタッフ）の印が出る', (
+    testWidgets('状態の印は、今の時刻で「予約確定」「来店済み」「キャンセル」に分かれる（要件 22）', (
+      tester,
+    ) async {
+      await _openStaffReservations(tester);
+
+      for (final (id, label) in [
+        ('morning', '来店済み'),
+        ('cancelled', 'キャンセル'),
+        ('afternoon', '予約確定'),
+        ('evening', '予約確定'),
+      ]) {
+        expect(
+          _textIn(StaffReservationsKeys.status(id), label),
+          findsOneWidget,
+          reason: id,
+        );
+      }
+    });
+
+    testWidgets('キャンセル済みの予約は、開始時刻とお名前に取り消し線を引く', (tester) async {
+      await _openStaffReservations(tester);
+
+      for (final text in ['13:00', '佐藤 健 様']) {
+        final style = tester
+            .widget<Text>(_textIn(StaffReservationsKeys.row('cancelled'), text))
+            .style!;
+        expect(style.decoration, TextDecoration.lineThrough, reason: text);
+      }
+      final upcoming = tester
+          .widget<Text>(
+            _textIn(StaffReservationsKeys.row('afternoon'), '15:00'),
+          )
+          .style!;
+      expect(upcoming.decoration, isNot(TextDecoration.lineThrough));
+    });
+
+    testWidgets('キャンセル済みの予約には、誰がキャンセルしたか（お客様・管理者）を小さく出す', (
       tester,
     ) async {
       final app = await _openStaffReservations(tester);
 
       expect(
-        _textIn(StaffReservationsKeys.status('cancelled'), 'キャンセル済み（お客さん）'),
+        _textIn(StaffReservationsKeys.row('cancelled'), 'お客様がキャンセル'),
         findsOneWidget,
+      );
+      expect(find.text('お客様がキャンセル'), findsOneWidget);
+      expect(find.text('管理者がキャンセル'), findsNothing);
+
+      await app.tap(StaffReservationsKeys.day(_thisWeek[2]));
+      expect(
+        _textIn(StaffReservationsKeys.row('yesterday'), '管理者がキャンセル'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('誰がキャンセルしたか分からないキャンセル済みの予約には、その行を出さない', (tester) async {
+      await _openStaffReservations(
+        tester,
+        reservations: FakeReservationRepository(
+          reservations: [
+            _reservation(
+              'unknown',
+              '2026-11-12T16:00:00+09:00',
+              status: ReservationStatus.cancelled,
+            ),
+          ],
+        ),
       );
 
-      app.container
-          .read(staffSelectedDateProvider.notifier)
-          .select(const JstDate(2026, 11, 11));
-      await tester.pumpAndSettle();
-      expect(
-        _textIn(StaffReservationsKeys.status('yesterday'), 'キャンセル済み（スタッフ）'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('がキャンセル'), findsNothing);
     });
 
     testWidgets('スマホの幅（390）でも、状態の印は 1 行に収まる', (tester) async {
       await _openStaffReservations(tester);
 
       for (final (id, label) in [
-        ('cancelled', 'キャンセル済み（お客さん）'),
-        ('afternoon', '予約済み'),
+        ('cancelled', 'キャンセル'),
+        ('afternoon', '予約確定'),
+        ('morning', '来店済み'),
       ]) {
         final text = _textIn(StaffReservationsKeys.status(id), label);
         final style = tester.widget<Text>(text).style!;
@@ -239,62 +376,242 @@ void main() {
           of: find.byKey(StaffReservationsKeys.row('unnamed')),
           matching: find.byType(Text),
         ),
-        // 開始時刻・終了時刻・メニュー名・状態の印・「キャンセル」。
+        // 開始時刻・終了時刻・メニュー・状態の印・「キャンセル」。
         findsNWidgets(5),
       );
     });
 
-    testWidgets('日付の切り替えに「‹ 11月12日（木） ›」と、今日の「今日」の印（ピンク）が出る', (
+    testWidgets('文字の大きさ 2.0 でも、スマホの画面（390×844）ではみ出さずに出せる', (tester) async {
+      await _openStaffReservations(
+        tester,
+        size: const Size(390, 844),
+        textScale: 2,
+      );
+
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(
+        find.byKey(StaffReservationsKeys.cancel('evening')),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('電話のボタン・予約の手動追加・受付の停止・週表示・初回の印は出ない（#87 の表）', (
       tester,
     ) async {
       await _openStaffReservations(tester);
 
-      expect(_dateText('11月12日（木）'), findsOneWidget);
-      expect(find.byKey(StaffReservationsKeys.previousDay), findsOneWidget);
-      expect(find.byKey(StaffReservationsKeys.nextDay), findsOneWidget);
-      expect(find.byTooltip('前の日'), findsOneWidget);
-      expect(find.byTooltip('次の日'), findsOneWidget);
+      expect(find.text('この日の予約受付を停止する'), findsNothing);
+      expect(find.text('週表示'), findsNothing);
+      expect(find.text('初回'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('手動で追加|に電話')), findsNothing);
+      expect(find.byTooltip('予約を手動で追加'), findsNothing);
+      // 上部のバーの右は空けておく（アカウントのメニューも置かない）。
       expect(
-        _textIn(StaffReservationsKeys.todayBadge, '今日'),
-        findsOneWidget,
-      );
-      final badge = tester.widget<DecoratedBox>(
-        find.byKey(StaffReservationsKeys.todayBadge),
-      );
-      expect(
-        (badge.decoration as BoxDecoration).color,
-        AppColors.accentSoft,
+        find.descendant(
+          of: find.byType(AppTopBar),
+          matching: find.byType(IconButton),
+        ),
+        findsNothing,
       );
     });
+  });
 
-    testWidgets('「›」「‹」で日付を変えると、その日の予約が開始時刻の順に出て、今日でなければ「今日」の印は出ない', (
+  group('週の日付の切り替え', () {
+    testWidgets('選んだ日を含む週の月曜〜日曜の 7 日が、曜日・日・件数で並ぶ', (tester) async {
+      await _openStaffReservations(tester);
+
+      expect(find.text('2026年11月'), findsOneWidget);
+      expect(_dayTexts(tester, _thisWeek[0]), ['月', '9', '休']);
+      expect(_dayTexts(tester, _thisWeek[1]), ['火', '10', '0件']);
+      // キャンセル済みは数えない。
+      expect(_dayTexts(tester, _thisWeek[2]), ['水', '11', '0件']);
+      // 来店済みは数え、キャンセル済みは数えない（#87 要件 29）。
+      expect(_dayTexts(tester, _thisWeek[3]), ['木', '12', '3件']);
+      expect(_dayTexts(tester, _thisWeek[4]), ['金', '13', '1件']);
+      expect(_dayTexts(tester, _thisWeek[5]), ['土', '14', '0件']);
+      expect(_dayTexts(tester, _thisWeek[6]), ['日', '15', '0件']);
+      final left = [
+        for (final date in _thisWeek)
+          tester.getTopLeft(find.byKey(StaffReservationsKeys.day(date))).dx,
+      ];
+      expect(left, orderedEquals([...left]..sort()));
+    });
+
+    testWidgets('件数を読み込めない日の札は、読み上げで日付だけを読む', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      );
+      reservations.watched.error = Exception('unavailable');
+      await _openStaffReservations(tester, reservations: reservations);
+
+      expect(
+        tester.getSemantics(
+          find.byKey(StaffReservationsKeys.day(_thisWeek[4])),
+        ),
+        isSemantics(label: '11月13日（金）', isButton: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('幅 360 の端末でも、日付の札と絞り込みの札の押せる範囲は 44 以上', (
+      tester,
+    ) async {
+      final app = await _openStaffReservations(
+        tester,
+        size: const Size(360, 1400),
+      );
+
+      for (final date in _thisWeek) {
+        final size = tester.getSize(
+          find.byKey(StaffReservationsKeys.day(date)),
+        );
+        expect(size.width, greaterThanOrEqualTo(44), reason: '$date');
+        expect(size.height, greaterThanOrEqualTo(44), reason: '$date');
+      }
+      for (final status in [null, ...ReservationDisplayStatus.values]) {
+        final key = StaffReservationsKeys.filter(status);
+        expect(
+          tester.getSize(find.byKey(key)).height,
+          greaterThanOrEqualTo(44),
+        );
+        // 見た目の札は、デザイン案の高さ 40 のまま。
+        final chip = find
+            .descendant(of: find.byKey(key), matching: find.byType(Material))
+            .first;
+        expect(tester.getSize(chip).height, 40);
+      }
+
+      // 見た目の札は、本文の左右の余白（16）の内側にそろって並ぶ。
+      Rect chipOf(JstDate date) => tester.getRect(
+        find
+            .descendant(
+              of: find.byKey(StaffReservationsKeys.day(date)),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(chipOf(_thisWeek.first).left, 16);
+      expect(chipOf(_thisWeek.last).right, closeTo(360 - 16, 0.01));
+      expect(
+        chipOf(_thisWeek[1]).left - chipOf(_thisWeek[0]).right,
+        closeTo(8, 0.01),
+      );
+
+      // 札の見た目の外（札どうしの間）を押しても、その日を選べる。
+      final friday = tester.getRect(
+        find.byKey(StaffReservationsKeys.day(_thisWeek[4])),
+      );
+      await tester.tapAt(friday.centerLeft + const Offset(1, 0));
+      await tester.pumpAndSettle();
+      expect(_selectedDay(tester, _thisWeek), _thisWeek[4]);
+
+      // 絞り込みの札の見た目の上（押せる余白）を押しても、その状態で絞り込める。
+      final visited = tester.getRect(
+        find.byKey(
+          StaffReservationsKeys.filter(ReservationDisplayStatus.visited),
+        ),
+      );
+      await app.tap(StaffReservationsKeys.day(_today));
+      await tester.tapAt(visited.topCenter + const Offset(0, 1));
+      await tester.pumpAndSettle();
+      expect(_rowOrder(tester, _allIds), ['morning']);
+    });
+
+    testWidgets('読み上げでは、日付の札は日付と件数を読む押せるボタン', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openStaffReservations(tester);
+
+      expect(
+        tester.getSemantics(
+          find.byKey(StaffReservationsKeys.day(_thisWeek[4])),
+        ),
+        isSemantics(
+          label: '11月13日（金）、1件',
+          isButton: true,
+          hasTapAction: true,
+          isSelected: false,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byKey(StaffReservationsKeys.day(_today))),
+        isSemantics(isButton: true, hasTapAction: true, isSelected: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('休業日は「休」を出し、お休みの日でも予約が入っていれば件数を出す', (tester) async {
+      await _openStaffReservations(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {const JstDate(2026, 11, 14)},
+        ),
+        reservations: FakeReservationRepository(
+          reservations: [
+            // 定休日の月曜に、休みにする前から入っていた予約。
+            _reservation('monday', '2026-11-09T11:00:00+09:00'),
+          ],
+        ),
+      );
+
+      expect(_dayTexts(tester, _thisWeek[5]), ['土', '14', '休']);
+      expect(_dayTexts(tester, _thisWeek[0]), ['月', '9', '1件']);
+    });
+
+    testWidgets('今日の札は primary の地で選ばれていて、ほかの日を選ぶと今日は primary の枠線になる', (
       tester,
     ) async {
       final app = await _openStaffReservations(tester);
 
-      await app.tap(StaffReservationsKeys.nextDay);
+      expect(_selectedDay(tester, _thisWeek), _today);
+      expect(_dayColors(tester, _thisWeek[4]), (
+        AppColors.surface,
+        AppColors.line,
+      ));
 
-      expect(_dateText('11月13日（金）'), findsOneWidget);
-      expect(find.byKey(StaffReservationsKeys.todayBadge), findsNothing);
+      await app.tap(StaffReservationsKeys.day(_thisWeek[4]));
+
+      expect(_selectedDay(tester, _thisWeek), _thisWeek[4]);
+      expect(_dayColors(tester, _today), (
+        AppColors.surface,
+        AppColors.primary,
+      ));
       expect(_rowOrder(tester, _allIds), ['tomorrow']);
-
-      await app.tap(StaffReservationsKeys.previousDay);
-      await app.tap(StaffReservationsKeys.previousDay);
-
-      expect(_dateText('11月11日（水）'), findsOneWidget);
-      expect(find.byKey(StaffReservationsKeys.todayBadge), findsNothing);
-      expect(_rowOrder(tester, _allIds), ['yesterday']);
-      expect(app.reservations.watchedDates, [
-        const JstDate(2026, 11, 12),
-        const JstDate(2026, 11, 13),
-        const JstDate(2026, 11, 12),
-        const JstDate(2026, 11, 11),
-      ]);
     });
 
-    testWidgets('日付の真ん中を押すと日付を選べ、選んだ日の予約が出る', (tester) async {
+    testWidgets('前の週・次の週で 7 日ずつ動き、年月と並ぶ 7 日が替わる', (tester) async {
       final app = await _openStaffReservations(tester);
 
+      await app.tap(StaffReservationsKeys.nextWeek);
+
+      final nextWeek = _weekOf(const JstDate(2026, 11, 16));
+      expect(_selectedDay(tester, nextWeek), const JstDate(2026, 11, 19));
+      expect(find.byKey(StaffReservationsKeys.day(_today)), findsNothing);
+      expect(find.byKey(StaffReservationsKeys.empty), findsOneWidget);
+
+      // 月をまたぐ週では、選んでいる日の年月を出す。
+      await app.tap(StaffReservationsKeys.nextWeek);
+      await app.tap(StaffReservationsKeys.nextWeek);
+      expect(
+        _selectedDay(tester, _weekOf(const JstDate(2026, 11, 30))),
+        const JstDate(2026, 12, 3),
+      );
+      expect(find.text('2026年12月'), findsOneWidget);
+
+      for (var i = 0; i < 4; i++) {
+        await app.tap(StaffReservationsKeys.previousWeek);
+      }
+      final lastWeek = _weekOf(const JstDate(2026, 11, 2));
+      expect(_selectedDay(tester, lastWeek), const JstDate(2026, 11, 5));
+      expect(find.byTooltip('前の週'), findsOneWidget);
+      expect(find.byTooltip('次の週'), findsOneWidget);
+    });
+
+    testWidgets('「日付を選ぶ」で日付を選べ、選んだ日の予約が出る', (tester) async {
+      final app = await _openStaffReservations(tester);
+
+      expect(_textIn(StaffReservationsKeys.date, '日付を選ぶ'), findsOneWidget);
       await app.tap(StaffReservationsKeys.date);
       final dialog = find.byType(DatePickerDialog);
       expect(dialog, findsOneWidget);
@@ -304,7 +621,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(_dateText('11月13日（金）'), findsOneWidget);
+      expect(_selectedDay(tester, _thisWeek), const JstDate(2026, 11, 13));
       expect(_rowOrder(tester, _allIds), ['tomorrow']);
     });
 
@@ -323,59 +640,229 @@ void main() {
       expect(dialog.currentDate, DateTime(2030, 1, 15));
     });
 
-    testWidgets('日本時間の 0:30 に開くと、日本時間の今日（UTC では前の日）の予約が出る', (
+    testWidgets('日本時間の 0:30 に開くと、日本時間の今日（UTC では前の日）を選んでいる', (
       tester,
     ) async {
-      final app = await _openStaffReservations(
+      await _openStaffReservations(
         tester,
         now: DateTime.parse('2026-11-12T00:30:00+09:00'),
       );
 
-      expect(_dateText('11月12日（木）'), findsOneWidget);
-      expect(find.byKey(StaffReservationsKeys.todayBadge), findsOneWidget);
-      expect(app.reservations.watchedDates, [const JstDate(2026, 11, 12)]);
+      expect(_selectedDay(tester, _thisWeek), _today);
+      expect(_rowOrder(tester, _allIds), [
+        'morning',
+        'cancelled',
+        'afternoon',
+        'evening',
+      ]);
     });
 
     testWidgets('別のタブから戻ると、また今日から始まる', (tester) async {
       final app = await _openStaffReservations(tester);
-      await app.tap(StaffReservationsKeys.nextDay);
-      expect(_dateText('11月13日（金）'), findsOneWidget);
+      await app.tap(StaffReservationsKeys.nextWeek);
 
       await app.tap(AppTabKeys.staffSettings);
       await app.tap(AppTabKeys.staffReservations);
 
-      expect(_dateText('11月12日（木）'), findsOneWidget);
+      expect(_selectedDay(tester, _thisWeek), _today);
     });
 
-    testWidgets('開いたまま日本時間の 0:00 を過ぎると、「今日」の印が消える（選んだ日はそのまま）', (
+    testWidgets('開いたまま日本時間の 0:00 を過ぎると、今日の枠線が次の日に移る（選んだ日はそのまま）', (
       tester,
     ) async {
       final app = await _openStaffReservations(tester);
-      expect(find.byKey(StaffReservationsKeys.todayBadge), findsOneWidget);
 
       app.clock.current = DateTime.parse('2026-11-13T00:00:00+09:00');
       await tester.pump(const Duration(hours: 10));
       await tester.pumpAndSettle();
 
-      expect(_dateText('11月12日（木）'), findsOneWidget);
-      expect(find.byKey(StaffReservationsKeys.todayBadge), findsNothing);
+      expect(_selectedDay(tester, _thisWeek), _today);
+      expect(
+        _dayColors(tester, _thisWeek[4]),
+        (AppColors.surface, AppColors.primary),
+      );
+    });
+  });
 
-      await app.tap(StaffReservationsKeys.nextDay);
-      expect(find.byKey(StaffReservationsKeys.todayBadge), findsOneWidget);
+  group('状態での絞り込み', () {
+    testWidgets('札に「すべて」と各状態の件数が出て、最初は「すべて」を選んでいる', (tester) async {
+      await _openStaffReservations(tester);
+
+      for (final (status, label) in [
+        (null, 'すべて 4'),
+        (ReservationDisplayStatus.upcoming, '予約確定 2'),
+        (ReservationDisplayStatus.visited, '来店済み 1'),
+        (ReservationDisplayStatus.cancelled, 'キャンセル 1'),
+      ]) {
+        expect(
+          _textIn(StaffReservationsKeys.filter(status), label),
+          findsOneWidget,
+        );
+      }
+      final all = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byKey(StaffReservationsKeys.filter(null)),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(all.color, AppColors.ink);
     });
 
+    testWidgets('札を選ぶと、その状態の予約のカードだけが出て、「すべて」で元に戻る', (tester) async {
+      final app = await _openStaffReservations(tester);
+
+      await app.tap(
+        StaffReservationsKeys.filter(ReservationDisplayStatus.visited),
+      );
+      expect(_rowOrder(tester, _allIds), ['morning']);
+
+      await app.tap(
+        StaffReservationsKeys.filter(ReservationDisplayStatus.upcoming),
+      );
+      expect(_rowOrder(tester, _allIds), ['afternoon', 'evening']);
+
+      await app.tap(
+        StaffReservationsKeys.filter(ReservationDisplayStatus.cancelled),
+      );
+      expect(_rowOrder(tester, _allIds), ['cancelled']);
+
+      await app.tap(StaffReservationsKeys.filter(null));
+      expect(_rowOrder(tester, _allIds), [
+        'morning',
+        'cancelled',
+        'afternoon',
+        'evening',
+      ]);
+    });
+
+    testWidgets('開いたまま開始時刻を過ぎると、その予約は「予約確定」から「来店済み」に移る', (tester) async {
+      final app = await _openStaffReservations(tester);
+      await app.tap(
+        StaffReservationsKeys.filter(ReservationDisplayStatus.visited),
+      );
+      expect(_rowOrder(tester, _allIds), ['morning']);
+
+      // 今日 15:00 の予約の開始時刻になる。
+      app.clock.current = DateTime.parse('2026-11-12T15:00:00+09:00');
+      await tester.pump(const Duration(hours: 1));
+      await tester.pumpAndSettle();
+
+      expect(_rowOrder(tester, _allIds), ['morning', 'afternoon']);
+      expect(
+        _textIn(
+          StaffReservationsKeys.filter(ReservationDisplayStatus.visited),
+          '来店済み 2',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        _textIn(
+          StaffReservationsKeys.filter(ReservationDisplayStatus.upcoming),
+          '予約確定 1',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('絞り込んだ状態の予約がないときは「この日の「…」の予約はありません」が出る', (tester) async {
+      final app = await _openStaffReservations(tester);
+      await app.tap(
+        StaffReservationsKeys.filter(ReservationDisplayStatus.visited),
+      );
+
+      // 明日の予約は、まだ来店済みにならない。
+      await app.tap(StaffReservationsKeys.day(_thisWeek[4]));
+
+      expect(find.byKey(StaffReservationsKeys.list), findsNothing);
+      expect(find.text('この日の「来店済み」の予約はありません'), findsOneWidget);
+    });
+  });
+
+  group('件数と空きの枠数', () {
+    testWidgets('今日は、予約済みの件数と、今より後で占有の記録がない予約枠の数が出る', (tester) async {
+      await _openStaffReservations(tester);
+
+      // 14:30〜18:30 の 9 枠のうち、15:00・18:00 は占有の記録がある。
+      expect(_summary(tester), '11月12日（木）予約 3件・空き 7枠');
+    });
+
+    testWidgets('今日より後の日は営業時間内の空いた予約枠をすべて、今日より前の日は 0 を出す', (
+      tester,
+    ) async {
+      final app = await _openStaffReservations(tester);
+
+      await app.tap(StaffReservationsKeys.day(_thisWeek[4]));
+      // 10:00〜18:30 の 18 枠（明日の占有の記録はない）。
+      expect(_summary(tester), '11月13日（金）予約 1件・空き 18枠');
+
+      await app.tap(StaffReservationsKeys.day(_thisWeek[2]));
+      expect(_summary(tester), '11月11日（水）予約 0件・空き 0枠');
+    });
+
+    testWidgets('定休日・休業日は空き 0 枠', (tester) async {
+      final app = await _openStaffReservations(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {const JstDate(2026, 11, 14)},
+        ),
+      );
+
+      await app.tap(StaffReservationsKeys.day(_thisWeek[5]));
+      expect(_summary(tester), '11月14日（土）予約 0件・空き 0枠');
+
+      await app.tap(StaffReservationsKeys.nextWeek);
+      await app.tap(StaffReservationsKeys.day(const JstDate(2026, 11, 16)));
+      expect(_summary(tester), '11月16日（月）予約 0件・空き 0枠');
+    });
+
+    testWidgets('開いたまま空きの予約枠の開始時刻を過ぎると、空きの枠数が減る', (tester) async {
+      final app = await _openStaffReservations(tester);
+      expect(_summary(tester), '11月12日（木）予約 3件・空き 7枠');
+
+      app.clock.current = DateTime.parse('2026-11-12T14:30:00+09:00');
+      await tester.pump(const Duration(minutes: 30));
+      await tester.pumpAndSettle();
+
+      expect(_summary(tester), '11月12日（木）予約 3件・空き 6枠');
+    });
+
+    testWidgets('空きの枠数を読み込めないときは、件数とカードを出したまま、その旨と「再試行」を出す', (
+      tester,
+    ) async {
+      final availability = FakeAvailabilityRepository(slots: _sampleSlots());
+      availability.occupied.error = Exception('unavailable');
+      final app = await _openStaffReservations(
+        tester,
+        availability: availability,
+      );
+
+      expect(
+        _summary(tester),
+        '11月12日（木）予約 3件／空きの枠数を読み込めませんでした／再試行',
+      );
+      expect(find.byKey(StaffReservationsKeys.list), findsOneWidget);
+
+      availability.occupied.error = null;
+      await app.tap(StaffReservationsKeys.slotsRetry);
+
+      expect(_summary(tester), '11月12日（木）予約 3件・空き 7枠');
+    });
+  });
+
+  group('読み込み', () {
     testWidgets('その日に予約がないとき「この日の予約はありません」が出る', (tester) async {
       final app = await _openStaffReservations(tester);
 
-      await app.tap(StaffReservationsKeys.nextDay);
-      await app.tap(StaffReservationsKeys.nextDay);
+      await app.tap(StaffReservationsKeys.day(_thisWeek[5]));
 
       expect(find.byKey(StaffReservationsKeys.empty), findsOneWidget);
       expect(find.text('この日の予約はありません'), findsOneWidget);
       expect(find.byKey(StaffReservationsKeys.list), findsNothing);
     });
 
-    testWidgets('読み込み中は進行表示を出し、日付の切り替えは出したまま', (tester) async {
+    testWidgets('読み込み中は進行表示を出し、週の日付の切り替えは出したまま', (tester) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       );
@@ -388,6 +875,7 @@ void main() {
 
       expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
       expect(find.byKey(StaffReservationsKeys.list), findsNothing);
+      expect(find.byKey(StaffReservationsKeys.day(_today)), findsOneWidget);
       expect(find.byKey(StaffReservationsKeys.date), findsOneWidget);
 
       reservations.watched.release();
@@ -413,14 +901,49 @@ void main() {
       expect(find.text('読み込めませんでした'), findsOneWidget);
       expect(find.byKey(StaffReservationsKeys.list), findsNothing);
 
+      expect(_dayTexts(tester, _thisWeek[4]), ['金', '13', '']);
+
       reservations.watched.error = null;
       await app.tap(AsyncSectionKeys.retry);
 
       expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
       expect(find.byKey(StaffReservationsKeys.list), findsOneWidget);
+      // 週のほかの日の件数も読み直す。
+      expect(_dayTexts(tester, _thisWeek[4]), ['金', '13', '1件']);
     });
 
-    testWidgets('これからの予約済みの予約には当日でも「キャンセル」が出て、開始時刻を過ぎた予約とキャンセル済みには出ない', (
+    testWidgets('予約と空きの枠数の両方を読めなかったときは、予約の「再試行」で両方を読み直す', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      );
+      reservations.watched.error = Exception('unavailable');
+      final availability = FakeAvailabilityRepository(slots: _sampleSlots());
+      availability.occupied.error = Exception('unavailable');
+      final app = await _openStaffReservations(
+        tester,
+        reservations: reservations,
+        availability: availability,
+      );
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+
+      reservations.watched.error = null;
+      availability.occupied.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+
+      expect(_summary(tester), '11月12日（木）予約 3件・空き 7枠');
+    });
+
+    testWidgets('選んだ週の 7 日の予約を、日ごとに読む', (tester) async {
+      final app = await _openStaffReservations(tester);
+
+      expect(app.reservations.watchedDates.toSet(), _thisWeek.toSet());
+    });
+  });
+
+  group('キャンセルを出す予約', () {
+    testWidgets('これからの予約済みの予約には当日でも「キャンセル」が出て、来店済みとキャンセル済みには出ない', (
       tester,
     ) async {
       await _openStaffReservations(tester);
@@ -461,25 +984,28 @@ void main() {
         findsOneWidget,
       );
     });
-  });
 
-  testWidgets('アプリが前面に戻ると、その時点の時刻で描き直す（スリープ中はタイマーが進まない）', (
-    tester,
-  ) async {
-    final app = await _openStaffReservations(tester);
+    testWidgets('アプリが前面に戻ると、その時点の時刻で描き直す（スリープ中はタイマーが進まない）', (
+      tester,
+    ) async {
+      final app = await _openStaffReservations(tester);
 
-    // タイマーは鳴らさずに、時計だけが 15:00 を過ぎる。
-    app.clock.current = DateTime.parse('2026-11-12T15:30:00+09:00');
-    tester.binding
-      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
+      // タイマーは鳴らさずに、時計だけが 15:00 を過ぎる。
+      app.clock.current = DateTime.parse('2026-11-12T15:30:00+09:00');
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
 
-    expect(find.byKey(StaffReservationsKeys.cancel('afternoon')), findsNothing);
-    expect(
-      find.byKey(StaffReservationsKeys.cancel('evening')),
-      findsOneWidget,
-    );
+      expect(
+        find.byKey(StaffReservationsKeys.cancel('afternoon')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(StaffReservationsKeys.cancel('evening')),
+        findsOneWidget,
+      );
+    });
   });
 
   group('キャンセル', () {
@@ -497,7 +1023,7 @@ void main() {
       expect(dialog.message, isNull);
       expect(dialog.details, [
         (label: '日時', value: '11月12日（木）15:00〜'),
-        (label: 'メニュー', value: '肩・首集中ケア 30分'),
+        (label: 'メニュー', value: '肩・首集中ケア'),
       ]);
       expect(
         _textIn(CancelReservationDialog.confirmKey, 'キャンセルを確定'),
@@ -514,7 +1040,7 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('「キャンセルする」でスタッフとしてキャンセルし、元の画面のまま「キャンセルしました」が出る', (
+    testWidgets('「キャンセルを確定」でスタッフとしてキャンセルし、元の画面のまま「キャンセルしました」が出る', (
       tester,
     ) async {
       final app = await _openStaffReservations(tester);
@@ -528,9 +1054,9 @@ void main() {
       expect(app.location, AppRoutes.staffReservations);
       expect(find.text('キャンセルしました'), findsOneWidget);
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
-      // 行は残り、「キャンセル済み（スタッフ）」に替わって「キャンセル」が消える。
+      // 行は残り、印が「キャンセル」に替わって、「キャンセル」のボタンが消える。
       expect(
-        _textIn(StaffReservationsKeys.status('afternoon'), 'キャンセル済み（スタッフ）'),
+        _textIn(StaffReservationsKeys.status('afternoon'), 'キャンセル'),
         findsOneWidget,
       );
       expect(
@@ -599,7 +1125,7 @@ void main() {
       );
       expect(find.text('キャンセルしました'), findsNothing);
       expect(
-        _textIn(StaffReservationsKeys.status('afternoon'), '予約済み'),
+        _textIn(StaffReservationsKeys.status('afternoon'), '予約確定'),
         findsOneWidget,
       );
       expect(_cancelEnabled(tester, 'afternoon'), isTrue);
@@ -626,7 +1152,8 @@ void main() {
         reservations: reservations,
         size: const Size(390, 844),
       );
-      final list = find.byKey(StaffReservationsKeys.list);
+      // 画面全体が 1 つの縦の一覧（週の日付の切り替えからカードまで）。
+      final list = find.byType(ListView);
       final cancel = find.byKey(StaffReservationsKeys.cancel('r9'));
 
       await tester.drag(list, const Offset(0, -3000));
@@ -796,10 +1323,7 @@ void main() {
       ),
     );
 
-    await tester.drag(
-      find.byKey(StaffReservationsKeys.list),
-      const Offset(0, -5000),
-    );
+    await tester.drag(find.byType(ListView), const Offset(0, -5000));
     await tester.pumpAndSettle();
 
     expect(

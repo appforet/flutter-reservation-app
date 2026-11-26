@@ -166,7 +166,7 @@
   },
   "reservationsTitle": "予約一覧",
   "@reservationsTitle": {
-    "description": "下部タブと、予約一覧の上部バーの見出し。"
+    "description": "下部タブの見出し（お客さんの予約一覧・スタッフの予約一覧のタブ）。"
   },
   "settingsTitle": "設定",
   "@settingsTitle": {
@@ -935,22 +935,6 @@
   "@menuPriceSuffix": {
     "description": "メニュー登録の、料金の入力欄の右に出す単位。"
   },
-  "bookedBadge": "予約済み",
-  "@bookedBadge": {
-    "description": "予約の状態の印（予約済み）。"
-  },
-  "cancelledBadge": "キャンセル済み",
-  "@cancelledBadge": {
-    "description": "予約の状態の印。誰がキャンセルしたかが分からない予約に出す（要件 41）。"
-  },
-  "cancelledByCustomerBadge": "キャンセル済み（お客さん）",
-  "@cancelledByCustomerBadge": {
-    "description": "予約の状態の印。お客さんがキャンセルした予約（要件 41）。"
-  },
-  "cancelledByStaffBadge": "キャンセル済み（スタッフ）",
-  "@cancelledByStaffBadge": {
-    "description": "予約の状態の印。スタッフがキャンセルした予約（要件 41）。"
-  },
   "cancelReservationButton": "キャンセル",
   "@cancelReservationButton": {
     "description": "予約一覧の行の、予約をキャンセルするボタン（要件 34）。"
@@ -1158,18 +1142,6 @@
   "@staffNoReservations": {
     "description": "スタッフの予約一覧で、選んだ日に予約がないとき（要件 45）。"
   },
-  "todayBadge": "今日",
-  "@todayBadge": {
-    "description": "スタッフの予約一覧の日付の切り替えで、選んだ日が今日のときに出す印（画面の構成）。"
-  },
-  "previousDay": "前の日",
-  "@previousDay": {
-    "description": "スタッフの予約一覧の、1 日前に切り替えるボタン（「‹」）の読み上げ（構成案）。"
-  },
-  "nextDay": "次の日",
-  "@nextDay": {
-    "description": "スタッフの予約一覧の、1 日後に切り替えるボタン（「›」）の読み上げ（構成案）。"
-  },
   "staffReservationEnd": "〜{end}",
   "@staffReservationEnd": {
     "description": "スタッフの予約一覧の行の終了時刻（開始時刻の下に出す）。例: 〜11:00",
@@ -1178,6 +1150,156 @@
         "type": "String"
       }
     }
+  },
+  "staffReservationsTitle": "予約管理",
+  "@staffReservationsTitle": {
+    "description": "スタッフの予約一覧の上部バーの見出し（デザイン案 AdminReservations）。"
+  },
+  "staffReservationsMonth": "{year}年{month}月",
+  "@staffReservationsMonth": {
+    "description": "スタッフの予約一覧の、週の日付の切り替えの上の年月（選んだ日の年月）。例: 2026年11月",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "staffPickDate": "日付を選ぶ",
+  "@staffPickDate": {
+    "description": "スタッフの予約一覧の、年月の右のリンク。押すと日付を選べる（デザイン案の「週表示」の場所）。"
+  },
+  "staffDayReservationCount": "{count}件",
+  "@staffDayReservationCount": {
+    "description": "スタッフの予約一覧の週の日付の札の、その日の予約済みの予約の件数（キャンセル済みは数えない）。例: 5件",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffDayClosed": "休",
+  "@staffDayClosed": {
+    "description": "スタッフの予約一覧の週の日付の札の、定休日・休業日の印（予約がない日）。"
+  },
+  "staffDayLabel": "{date}、{count}",
+  "@staffDayLabel": {
+    "description": "スタッフの予約一覧の週の日付の札の読み上げ。例: 11月20日（金）、5件",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "staffFilterAll": "すべて {count}",
+  "@staffFilterAll": {
+    "description": "スタッフの予約一覧の状態での絞り込みの「すべて」と、その日の予約の件数（キャンセル済みを含む）。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffFilterUpcoming": "予約確定 {count}",
+  "@staffFilterUpcoming": {
+    "description": "スタッフの予約一覧の状態での絞り込みの「予約確定」（これからの予約）と、その件数。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffFilterVisited": "来店済み {count}",
+  "@staffFilterVisited": {
+    "description": "スタッフの予約一覧の状態での絞り込みの「来店済み」と、その件数。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffFilterCancelled": "キャンセル {count}",
+  "@staffFilterCancelled": {
+    "description": "スタッフの予約一覧の状態での絞り込みの「キャンセル」（キャンセル済み）と、その件数。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffDaySummary": "{date}予約 {count}件・空き {slots}枠",
+  "@staffDaySummary": {
+    "description": "スタッフの予約一覧の、選んだ日の予約済みの予約の件数と空きの予約枠の数（#87 要件 27・29）。例: 11月20日（金）予約 5件・空き 9枠",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "slots": {
+        "type": "int"
+      }
+    }
+  },
+  "staffDaySummaryWithoutSlots": "{date}予約 {count}件",
+  "@staffDaySummaryWithoutSlots": {
+    "description": "スタッフの予約一覧の、空きの予約枠の数を読み込む前・読み込めなかったときの件数の表示。例: 11月20日（金）予約 5件",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffSlotsLoadFailed": "空きの枠数を読み込めませんでした",
+  "@staffSlotsLoadFailed": {
+    "description": "スタッフの予約一覧で、空きの予約枠の数を読み込めなかったとき、件数の下に出す。"
+  },
+  "staffNoFilteredReservations": "この日の「{status}」の予約はありません",
+  "@staffNoFilteredReservations": {
+    "description": "スタッフの予約一覧で、状態で絞り込んだ予約がないとき。例: この日の「来店済み」の予約はありません",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "staffReservationCustomerName": "{name} 様",
+  "@staffReservationCustomerName": {
+    "description": "スタッフの予約一覧の予約のカードのお名前（デザイン案 AdminReservations）。例: 山田 花子 様",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "staffReservationMenu": "{menu} {minutes}分",
+  "@staffReservationMenu": {
+    "description": "スタッフの予約一覧の予約のカードのメニュー。例: 全身整体コース 60分",
+    "placeholders": {
+      "menu": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "staffCancelledByCustomer": "お客様がキャンセル",
+  "@staffCancelledByCustomer": {
+    "description": "スタッフの予約一覧の予約のカードで、お客さんがキャンセルした予約のメニューの下に小さく出す（今の画面の「キャンセル済み（お客さん）」の代わり、#87 要件 11）。"
+  },
+  "staffCancelledByStaff": "管理者がキャンセル",
+  "@staffCancelledByStaff": {
+    "description": "スタッフの予約一覧の予約のカードで、スタッフがキャンセルした予約のメニューの下に小さく出す（今の画面の「キャンセル済み（スタッフ）」の代わり、#87 要件 11）。"
   },
   "adminBadge": "管理者",
   "@adminBadge": {

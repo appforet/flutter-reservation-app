@@ -17,6 +17,6 @@ class StaffSelectedDate extends _$StaffSelectedDate {
   // ignore: use_setters_to_change_properties
   void select(JstDate date) => state = date;
 
-  /// [days] 日ずらす（「‹」は -1、「›」は 1）。
+  /// [days] 日ずらす（前の週は -7、次の週は 7）。
   void move(int days) => state = state.addDays(days);
 }

@@ -3,7 +3,7 @@ import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/home/domain/upcoming_closed_days.dart';
-import 'package:reservation_app/features/reservation/application/today_slot_sources_provider.dart';
+import 'package:reservation_app/features/reservation/application/day_slot_sources_provider.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
