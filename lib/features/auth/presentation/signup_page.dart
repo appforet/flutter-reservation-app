@@ -89,7 +89,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
           _ => null,
         };
         if (message == null) return;
-        showAppSnackBar(context, message, error: true);
+        showAppSnackBar(context, message, kind: AppToastKind.error);
       })
       // 「お客さんとして試す」の失敗（下にログイン画面があっても、ここで出す）。
       ..listen(loginControllerProvider, (_, next) {
@@ -101,7 +101,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
         showAppSnackBar(
           context,
           loginFailureMessage(l10n, error),
-          error: true,
+          kind: AppToastKind.error,
         );
       });
 

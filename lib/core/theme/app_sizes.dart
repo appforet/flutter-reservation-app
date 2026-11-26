@@ -651,4 +651,98 @@ abstract final class AppSizes {
 
   /// 予約完了の見出しの下の文の行の高さ。
   static const double bookingDoneMessageLineHeight = 1.8;
+
+  // ダイアログ（docs/design/DialogsUser.dc.html・DialogsAdmin.dc.html の
+  // `width:300px;padding:24px 20px 18px;border-radius:20px;gap:14px`）
+
+  /// ダイアログの幅。
+  static const double dialogWidth = 300;
+
+  /// ダイアログの角丸。
+  static const double dialogRadius = 20;
+
+  /// ダイアログの余白。
+  static const EdgeInsets dialogPadding = EdgeInsets.fromLTRB(20, 24, 20, 18);
+
+  /// ダイアログの中の、アイコン・題名・本文・内容の箱・ボタンの間隔。
+  static const double dialogGap = 14;
+
+  /// ダイアログの影のぼかし（`box-shadow:0 18px 48px`）。
+  static const double dialogShadowBlur = 48;
+
+  /// ダイアログの影の下へのずれ。
+  static const double dialogShadowOffsetY = 18;
+
+  /// ダイアログのアイコンの丸の大きさ（`56×56`）。
+  static const double dialogIconCircleSize = 56;
+
+  /// ダイアログのアイコンの大きさ（`svg width="28"`）。
+  static const double dialogIconSize = 28;
+
+  /// ダイアログの題名の文字の大きさ（h3 `font-size:18px;line-height:1.5`、
+  /// Zen Maru Gothic 700）。
+  static const double dialogTitleFontSize = 18;
+
+  /// ダイアログの題名の行の高さ。
+  static const double dialogTitleLineHeight = 1.5;
+
+  /// ダイアログの本文の文字の大きさ（`font-size:14px;line-height:1.75`、sub）。
+  static const double dialogMessageFontSize = 14;
+
+  /// ダイアログの本文の行の高さ。
+  static const double dialogMessageLineHeight = 1.75;
+
+  /// ダイアログの内容の箱の余白（`padding:12px 14px;border-radius:12px`、bg の地）。
+  static const EdgeInsets dialogDetailsPadding = EdgeInsets.symmetric(
+    horizontal: 14,
+    vertical: 12,
+  );
+
+  /// ダイアログの内容の箱の角丸。
+  static const double dialogDetailsRadius = 12;
+
+  /// ダイアログの内容の箱の行の間隔（`gap:6px`）。
+  static const double dialogDetailsRowGap = 6;
+
+  /// ダイアログの内容の箱の、項目名と値の間隔（`gap:10px`）。
+  static const double dialogDetailsColumnGap = 10;
+
+  /// ダイアログの内容の箱の文字の大きさ（`font-size:13px`。値は 700）。
+  static const double dialogDetailsFontSize = 13;
+
+  /// ダイアログのボタンの間隔（`gap:8px`）。
+  static const double dialogButtonGap = 8;
+
+  /// ダイアログのボタンの上の、ほかの間隔に足す空き（`margin-top:4px`）。
+  static const double dialogButtonsTopMargin = 4;
+
+  // トースト（画面下部の通知。docs/design/SheetsToasts.dc.html の
+  // `min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;gap:10px`）
+
+  /// トーストの最小の高さ。
+  static const double toastMinHeight = 52;
+
+  /// トーストの余白。
+  static const EdgeInsets toastPadding = EdgeInsets.fromLTRB(16, 8, 10, 8);
+
+  /// トーストの角丸。
+  static const double toastRadius = 14;
+
+  /// トーストのアイコンと文字の間隔。
+  static const double toastGap = 10;
+
+  /// トーストのアイコンの大きさ（`svg width="20"`）。
+  static const double toastIconSize = 20;
+
+  /// トーストのアイコンの線の太さ（`stroke-width="2.2"`）。
+  static const double toastIconStrokeWidth = 2.2;
+
+  /// トーストの文字の大きさ（`font-size:14px;font-weight:500;line-height:1.5`）。
+  static const double toastFontSize = 14;
+
+  /// トーストの文字の行の高さ。
+  static const double toastLineHeight = 1.5;
+
+  /// トーストを出している時間（デザイン案の「約 3 秒」）。
+  static const Duration toastDuration = Duration(seconds: 3);
 }

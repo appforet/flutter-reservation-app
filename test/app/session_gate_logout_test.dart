@@ -14,7 +14,9 @@ import '../support/fake_auth_repository.dart';
 const _customer = AuthUser(uid: 'c1', isAnonymous: false);
 const _anonymous = AuthUser(uid: 'a1', isAnonymous: true);
 
-Finder get _confirm => find.byType(AnonymousLogoutDialog);
+Finder get _confirm => find.byType(LogoutDialog);
+Finder get _emailNote => find.text('次回はメールアドレスとパスワードでログインします。');
+Finder get _anonymousNote => find.text('ログアウトすると、このデモで入れた予約は見られなくなります');
 Finder get _failed => find.text('読み込めませんでした');
 
 /// [user] でログインし、役割の読み込みに失敗した画面を出す。
@@ -38,13 +40,22 @@ void main() {
     expect(find.text('ログアウト'), findsOneWidget);
   });
 
-  testWidgets('新規登録したお客さんは、確認なしでログアウトしてログイン画面に移る', (tester) async {
+  testWidgets('メールアドレスのお客さんにも確認を出し、「ログアウト」でログアウトしてログイン画面に移る', (
+    tester,
+  ) async {
     final app = await _pumpFailed(
       tester,
       const AuthUser(uid: 'c1', isAnonymous: false, email: 'c@example.com'),
     );
 
     await app.tap(SessionGateKeys.logout);
+    expect(_confirm, findsOneWidget);
+    expect(find.text('ログアウトしますか？'), findsOneWidget);
+    expect(_emailNote, findsOneWidget);
+    expect(_anonymousNote, findsNothing);
+    expect(app.auth.calls, isNot(contains('signOut')));
+
+    await app.tap(LogoutDialog.confirmKey);
 
     expect(_confirm, findsNothing);
     expect(app.auth.calls.last, 'signOut');
@@ -52,8 +63,21 @@ void main() {
     expect(find.byType(LoginPage), findsOneWidget);
   });
 
-  // 失敗の画面では役割を読めていないので、スタッフも「匿名でないアカウント」として扱う。
-  testWidgets('スタッフのアカウントも匿名でないので、確認なしでログアウトしてログイン画面に移る', (
+  testWidgets('メールアドレスのお客さんが確認で「戻る」を選ぶと、ログアウトせず、失敗の画面のままになる', (
+    tester,
+  ) async {
+    final app = await _pumpFailed(tester, _customer);
+
+    await app.tap(SessionGateKeys.logout);
+    await app.tap(LogoutDialog.cancelKey);
+
+    expect(_confirm, findsNothing);
+    expect(app.auth.calls, isNot(contains('signOut')));
+    expect(_failed, findsOneWidget);
+  });
+
+  // 失敗の画面では役割を読めていないが、スタッフも匿名でないので、メールアドレスの本文。
+  testWidgets('スタッフのアカウントにも、メールアドレスの本文で確認を出してからログアウトする', (
     tester,
   ) async {
     final app = await _pumpFailed(
@@ -62,6 +86,8 @@ void main() {
     );
 
     await app.tap(SessionGateKeys.logout);
+    expect(_emailNote, findsOneWidget);
+    await app.tap(LogoutDialog.confirmKey);
 
     expect(_confirm, findsNothing);
     expect(app.auth.calls.last, 'signOut');
@@ -74,9 +100,11 @@ void main() {
 
       await app.tap(SessionGateKeys.logout);
       expect(_confirm, findsOneWidget);
+      expect(_anonymousNote, findsOneWidget);
+      expect(_emailNote, findsNothing);
       expect(app.auth.calls, isNot(contains('signOut')));
 
-      await app.tap(AnonymousLogoutDialog.confirmKey);
+      await app.tap(LogoutDialog.confirmKey);
 
       expect(app.auth.calls.last, 'signOut');
       expect(app.location, '/login');
@@ -87,7 +115,7 @@ void main() {
       final app = await _pumpFailed(tester, _anonymous);
 
       await app.tap(SessionGateKeys.logout);
-      await app.tap(AnonymousLogoutDialog.cancelKey);
+      await app.tap(LogoutDialog.cancelKey);
 
       expect(_confirm, findsNothing);
       expect(app.auth.calls, isNot(contains('signOut')));
@@ -115,7 +143,7 @@ void main() {
     expect(await tester.binding.handlePopRoute(), isFalse);
   });
 
-  testWidgets('匿名かどうか分からないときは、念のため確認を出す', (tester) async {
+  testWidgets('匿名かどうか分からないときは、念のため匿名のアカウントの本文で確認を出す', (tester) async {
     // Web で保存したログイン状態を戻している途中に、ログイン状態の読み込みに失敗した。
     final auth = FakeAuthRepository(signedInUser: _anonymous)
       ..watchUserError = const AuthNetworkException()
@@ -126,6 +154,7 @@ void main() {
     await app.tap(SessionGateKeys.logout);
 
     expect(_confirm, findsOneWidget);
+    expect(_anonymousNote, findsOneWidget);
     expect(app.auth.calls, isNot(contains('signOut')));
   });
 
@@ -138,6 +167,7 @@ void main() {
     auth.watchUserError = null;
 
     await app.tap(SessionGateKeys.logout);
+    await app.tap(LogoutDialog.confirmKey);
 
     expect(app.auth.calls.last, 'signOut');
     expect(app.location, '/login');
@@ -148,8 +178,9 @@ void main() {
     final app = await _pumpFailed(tester, _customer);
     final gate = app.auth.signOutGate = Completer<void>();
 
-    await tester.tap(find.byKey(SessionGateKeys.logout));
-    await tester.pump();
+    await app.tap(SessionGateKeys.logout);
+    await tester.tap(find.byKey(LogoutDialog.confirmKey));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(SessionGateKeys.logout), warnIfMissed: false);
     await tester.pump();
 
@@ -169,6 +200,7 @@ void main() {
     app.auth.signOutError = const AuthNetworkException();
 
     await app.tap(SessionGateKeys.logout);
+    await app.tap(LogoutDialog.confirmKey);
 
     expect(app.auth.calls.last, 'signOut');
     expect(app.logger.errors.last, 'ログアウトできませんでした');

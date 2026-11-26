@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
+
+/// 確認のダイアログ（[AppDialog]）を出す（要件 31）。
+///
+/// 上のボタン（[AppDialog.confirmLabel]）なら `true`、下のボタンやダイアログの外を
+/// 押して閉じたとき、端末の戻るで閉じたときは `false` を返す。
+Future<bool> showAppDialog(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      barrierColor: AppColors.scrim,
+      builder: builder,
+    ) ??
+    false;
+
+/// ダイアログの種類。
+enum AppDialogTone {
+  /// ふつうの操作。主ボタンはメインの色、アイコンの丸は soft の地と pd のアイコン。
+  normal,
+
+  /// 危険な操作（キャンセル・削除・予約にかかる保存）。主ボタンは danger の地、
+  /// アイコンの丸は dangerSoft の地と danger のアイコン。
+  danger,
+}
+
+/// ダイアログの内容の箱の 1 行（項目名と値）。
+typedef AppDialogDetail = ({String label, String value});
+
+/// 共通の確認のダイアログ（要件 31、技術的な決定 10）。
+///
+/// 上から、アイコンの丸（[icon] があるとき）・題名・本文（[message] があるとき）・
+/// 内容の箱（[details] があるとき）・ボタン 2 つ（上が主ボタン、下が枠線のボタン）を
+/// 中央にそろえて縦に並べる。文字の大きさを上げたときや縦の短い画面では、中が縦に
+/// 動き、ボタンまで届く。
+///
+/// 上のボタンは `true`、下のボタンは `false` で閉じる。出すときは [showAppDialog] を使う。
+///
+/// デザイン案: docs/design/DialogsUser.dc.html（D-01・D-07）、
+/// docs/design/DialogsAdmin.dc.html（A-01・A-04・A-06）
+/// （`width:300px;padding:24px 20px 18px;border-radius:20px;gap:14px`）
+class AppDialog extends StatelessWidget {
+  const AppDialog({
+    required this.title,
+    required this.confirmLabel,
+    required this.cancelLabel,
+    this.tone = AppDialogTone.normal,
+    this.icon,
+    this.message,
+    this.details = const [],
+    this.confirmKey,
+    this.cancelKey,
+    super.key,
+  });
+
+  final AppDialogTone tone;
+
+  /// アイコンの丸の中のアイコン。`null` ならアイコンの丸を置かない（A-06）。
+  final AppIconGlyph? icon;
+
+  final String title;
+
+  /// 題名の下の本文。`null` なら置かない。
+  final String? message;
+
+  /// 内容の箱の行。空なら内容の箱を置かない。
+  final List<AppDialogDetail> details;
+
+  /// 上の主ボタンの文字。
+  final String confirmLabel;
+
+  /// 下の枠線のボタンの文字（「戻る」「キャンセル」）。
+  final String cancelLabel;
+
+  /// 上の主ボタンの Key。
+  final Key? confirmKey;
+
+  /// 下の枠線のボタンの Key。
+  final Key? cancelKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final danger = tone == AppDialogTone.danger;
+    final icon = this.icon;
+    final message = this.message;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSizes.dialogWidth),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.all(
+              Radius.circular(AppSizes.dialogRadius),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.dialogShadow,
+                blurRadius: AppSizes.dialogShadowBlur,
+                offset: Offset(0, AppSizes.dialogShadowOffsetY),
+              ),
+            ],
+          ),
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: title,
+            child: SingleChildScrollView(
+              padding: AppSizes.dialogPadding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSizes.dialogGap,
+                children: [
+                  if (icon != null)
+                    Center(
+                      child: _IconCircle(icon: icon, danger: danger),
+                    ),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.heading,
+                      fontFamilyFallback: AppFonts.headingFallback,
+                      fontSize: AppSizes.dialogTitleFontSize,
+                      fontWeight: FontWeight.w700,
+                      height: AppSizes.dialogTitleLineHeight,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  if (message != null)
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: AppFonts.body,
+                        fontSize: AppSizes.dialogMessageFontSize,
+                        height: AppSizes.dialogMessageLineHeight,
+                        color: AppColors.sub,
+                      ),
+                    ),
+                  if (details.isNotEmpty) _Details(details: details),
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: AppSizes.dialogButtonsTopMargin,
+                    ),
+                    child: Column(
+                      spacing: AppSizes.dialogButtonGap,
+                      children: [
+                        AppPrimaryButton(
+                          key: confirmKey,
+                          label: confirmLabel,
+                          backgroundColor: danger
+                              ? AppColors.danger
+                              : AppColors.primary,
+                          onPressed: () => Navigator.of(context).pop(true),
+                        ),
+                        AppOutlinedButton(
+                          key: cancelKey,
+                          label: cancelLabel,
+                          tone: AppOutlinedButtonTone.neutral,
+                          onPressed: () => Navigator.of(context).pop(false),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// アイコンの丸（`56×56;border-radius:28px`）。
+class _IconCircle extends StatelessWidget {
+  const _IconCircle({required this.icon, required this.danger});
+
+  final AppIconGlyph icon;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppSizes.dialogIconCircleSize,
+      height: AppSizes.dialogIconCircleSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: danger ? AppColors.dangerSoft : AppColors.soft,
+        shape: BoxShape.circle,
+      ),
+      child: AppIcon(
+        icon,
+        size: AppSizes.dialogIconSize,
+        color: danger ? AppColors.danger : AppColors.pd,
+      ),
+    );
+  }
+}
+
+/// 内容の箱（bg の地・角丸 12。項目名は sub、値は ink の 700 で右にそろえる）。
+class _Details extends StatelessWidget {
+  const _Details({required this.details});
+
+  final List<AppDialogDetail> details;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(
+      fontFamily: AppFonts.body,
+      fontSize: AppSizes.dialogDetailsFontSize,
+    );
+    return Container(
+      padding: AppSizes.dialogDetailsPadding,
+      decoration: const BoxDecoration(
+        color: AppColors.bg,
+        borderRadius: BorderRadius.all(
+          Radius.circular(AppSizes.dialogDetailsRadius),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.dialogDetailsRowGap,
+        children: [
+          for (final detail in details)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSizes.dialogDetailsColumnGap,
+              children: [
+                Text(
+                  detail.label,
+                  style: style.copyWith(color: AppColors.sub),
+                ),
+                Expanded(
+                  child: Text(
+                    detail.value,
+                    textAlign: TextAlign.right,
+                    style: style.copyWith(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}

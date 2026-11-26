@@ -29,6 +29,12 @@ void main() {
       expect(AppColors.sunday, const Color(0xFFB03A2E));
     });
 
+    test('ダイアログとトーストの危険な操作・失敗の色が、デザイン案（DialogsUser・SheetsToasts）の値と同じ', () {
+      expect(AppColors.danger, const Color(0xFFB23A2E));
+      expect(AppColors.dangerSoft, const Color(0xFFF8E3E0));
+      expect(AppColors.toastIcon, const Color(0xFF9FD8B4));
+    });
+
     test('accentSoft の上の文字の色（デザイン案にない色）', () {
       expect(AppColors.accentText, const Color(0xFFA8422B));
     });
@@ -50,6 +56,13 @@ void main() {
         ('必須の印・「初回」の札', AppColors.accentText, AppColors.accentSoft),
         ('受け付けていないますの「-」', AppColors.sub, AppColors.line),
         ('エラーの文字（白の地）', AppColors.accent, AppColors.surface),
+        ('危険なボタン・失敗の通知（danger の地の白の文字）', AppColors.onp, AppColors.danger),
+        (
+          '危険な操作のアイコンの丸（dangerSoft の地の danger）',
+          AppColors.danger,
+          AppColors.dangerSoft,
+        ),
+        ('成功・お知らせの通知（ink の地の surface の文字）', AppColors.surface, AppColors.ink),
       ]) {
         test(name, () {
           expect(contrast(text, background), greaterThanOrEqualTo(4.5));

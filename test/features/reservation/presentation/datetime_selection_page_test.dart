@@ -816,7 +816,7 @@ void main() {
       showAppSnackBar(
         tester.element(find.byType(WeekTable)),
         'この時間は他の予約が入りました。別の時間をお選びください',
-        error: true,
+        kind: AppToastKind.error,
       );
       await tester.pumpAndSettle();
       final snackBarTop = tester.getRect(find.byType(SnackBar)).top;
@@ -946,16 +946,17 @@ void main() {
         showAppSnackBar(
           tester.element(find.byType(WeekTable)),
           'この時間は他の予約が入りました。別の時間をお選びください',
-          error: true,
+          kind: AppToastKind.error,
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         _expectTableShowsAllRows(tester);
 
-        await tester.dragFrom(
-          _visibleCenter(tester, find.byKey(DatetimeSelectionKeys.body)),
-          const Offset(0, -3000),
-        );
+        // 844×390 では、2 行に折り返したトースト（デザイン案の高さ 52 以上）が本文の
+        // 見えている所をすべて覆い、なぞる所が残らない。いちばん下まで動かしたときの
+        // 位置を見たいので、本文の位置を直接いちばん下にする。
+        final body = _bodyPosition(tester);
+        body.jumpTo(body.maxScrollExtent);
         await tester.pumpAndSettle();
         final snackBarTop = tester.getRect(find.byType(SnackBar)).top;
         final phone = find.byKey(DatetimeSelectionKeys.phoneLink);

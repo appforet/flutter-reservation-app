@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
@@ -310,7 +312,7 @@ void main() {
       expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOneWidget);
       expect(
         tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
-        isNull,
+        AppColors.ink,
       );
       expect(_fieldText(tester, MenuEditKeys.name), '腰の集中ケア');
 
@@ -524,7 +526,7 @@ void main() {
       );
       expect(
         tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
-        AppTheme.light().colorScheme.error,
+        AppColors.danger,
       );
       expect(app.location, AppRoutes.staffMenuNew);
       expect(menus.all.value, seedMenus);
@@ -590,16 +592,27 @@ void main() {
   });
 
   group('メニューの削除', () {
-    testWidgets('「このメニューを削除」で確認を出し、「戻る」なら何もしない', (tester) async {
+    testWidgets('「このメニューを削除」で A-01 の確認を出し、「キャンセル」なら何もしない', (
+      tester,
+    ) async {
       final menus = FakeMenuRepository();
       final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+      // 題名には、入力の途中の名前ではなく、保存済みのメニュー名を出す。
+      await tester.enterText(find.byKey(MenuEditKeys.name), '入力の途中');
+      await tester.pump();
 
       await app.tap(MenuEditKeys.delete);
-      expect(find.text('このメニューを削除しますか？'), findsOneWidget);
+      expect(find.text('「全身整体」を削除しますか？'), findsOneWidget);
       expect(
-        find.text('お客さんのメニュー選択に出なくなります。これまでの予約は、そのまま残ります。'),
+        find.text('削除すると元に戻せません。\nすでに入っている予約はそのまま残ります。'),
         findsOneWidget,
       );
+      expect(_textIn(DeleteMenuDialog.confirmKey, '削除する'), findsOneWidget);
+      expect(_textIn(DeleteMenuDialog.backKey, 'キャンセル'), findsOneWidget);
+      final dialog = tester.widget<AppDialog>(find.byType(AppDialog));
+      expect(dialog.tone, AppDialogTone.danger);
+      expect(dialog.icon, AppIconGlyph.trash);
+      expect(dialog.details, isEmpty);
       await app.tap(DeleteMenuDialog.backKey);
 
       expect(find.byType(DeleteMenuDialog), findsNothing);

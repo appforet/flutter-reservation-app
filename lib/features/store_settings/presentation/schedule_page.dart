@@ -232,6 +232,7 @@ class _CapacityRow extends StatelessWidget {
     showAppSnackBarOn(
       ScaffoldMessenger.of(context),
       AppLocalizations.of(context).placeholderMessage,
+      kind: AppToastKind.info,
       messageKey: ScheduleKeys.comingSoon,
     );
   }

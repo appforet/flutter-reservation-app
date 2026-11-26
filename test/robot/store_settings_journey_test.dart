@@ -12,6 +12,7 @@ import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
@@ -77,6 +78,8 @@ void main() {
     await app.tap(AppTabKeys.staffSettings);
     await app.tap(AccountMenuButton.buttonKey);
     await app.tap(AccountMenuButton.logoutItemKey);
+    // ログアウトの確認は、スタッフにも出る（#87 要件 32、L17）。
+    await app.tap(LogoutDialog.confirmKey);
     expect(app.location, AppRoutes.login);
     await app.tap(LoginPage.tryAsCustomerKey);
 
@@ -122,6 +125,8 @@ void main() {
     await app.tap(AppTabKeys.staffSettings);
     await app.tap(AccountMenuButton.buttonKey);
     await app.tap(AccountMenuButton.logoutItemKey);
+    // ログアウトの確認は、スタッフにも出る（#87 要件 32、L17）。
+    await app.tap(LogoutDialog.confirmKey);
     await app.tap(LoginPage.tryAsCustomerKey);
 
     // ホームの営業時間の表の水曜の行にも「定休日」が出る。

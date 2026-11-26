@@ -153,7 +153,10 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage>
   }
 
   Future<void> _confirmAndCancel(Reservation reservation) async {
-    final confirmed = await showCancelReservationDialog(context);
+    final confirmed = await showCancelReservationDialog(
+      context,
+      reservation: reservation,
+    );
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final result = await ref

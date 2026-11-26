@@ -331,7 +331,7 @@ void main() {
     showAppSnackBar(
       tester.element(find.byType(MenuSelectionPage)),
       'メニューの内容が変わりました',
-      error: true,
+      kind: AppToastKind.error,
     );
     await tester.pumpAndSettle();
 

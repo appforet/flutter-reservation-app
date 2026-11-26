@@ -155,11 +155,18 @@ class ReservationConfirmPage extends ConsumerWidget {
       case MenuChangedRejection():
         // メニュー選択には最新のメニューが出ているので、選び直してもらう。
         final messenger = ScaffoldMessenger.of(context);
-        final errorColor = Theme.of(context).colorScheme.error;
         context.go(AppRoutes.reserve);
-        showAppSnackBarOn(messenger, l10n.menuChanged, errorColor: errorColor);
+        showAppSnackBarOn(
+          messenger,
+          l10n.menuChanged,
+          kind: AppToastKind.error,
+        );
       case UpcomingLimitRejection():
-        showAppSnackBar(context, l10n.upcomingLimitReached, error: true);
+        showAppSnackBar(
+          context,
+          l10n.upcomingLimitReached,
+          kind: AppToastKind.error,
+        );
       default:
         // 認証の失効はログアウトしてログイン画面へ（要件 63）。それ以外は、画面を
         // 移動せず、選んだ内容も消さずに「保存できませんでした。…」を出す（要件 59）。
@@ -178,7 +185,6 @@ class ReservationConfirmPage extends ConsumerWidget {
   void _backToDatetime(BuildContext context, WidgetRef ref, String message) {
     final startAt = ref.read(reservationFlowProvider).startAt;
     final messenger = ScaffoldMessenger.of(context);
-    final errorColor = Theme.of(context).colorScheme.error;
     // 開いたまま日付が変わっていたら、予約できる期間を求め直す。占有の記録と
     // 担当者は購読しているので、競合の元になった記録はもう届いている。
     ref.invalidate(bookingPeriodProvider);
@@ -186,6 +192,6 @@ class ReservationConfirmPage extends ConsumerWidget {
       AppRoutes.reserveDatetime,
       extra: startAt == null ? null : JstDate.fromInstant(startAt),
     );
-    showAppSnackBarOn(messenger, message, errorColor: errorColor);
+    showAppSnackBarOn(messenger, message, kind: AppToastKind.error);
   }
 }

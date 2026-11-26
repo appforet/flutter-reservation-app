@@ -11,17 +11,18 @@ abstract final class WriteFeedbackKeys {
   static const failed = Key('writeFeedback.failed');
 }
 
-/// 書き込みの成功を、画面下部に通常の色で出す（要件 62、画面に共通の決まり 4）。
-/// 画面は移動しない。
+/// 書き込みの成功を、画面下部に成功の通知（ink の地とチェック）で出す（要件 62・33、
+/// 画面に共通の決まり 4）。画面は移動しない。
 void showWriteSucceeded(BuildContext context, String message) {
   showAppSnackBarOn(
     ScaffoldMessenger.of(context),
     message,
+    kind: AppToastKind.success,
     messageKey: WriteFeedbackKeys.succeeded,
   );
 }
 
-/// 書き込みの失敗の共通の表示（要件 59）。画面を移動せず、画面下部にエラーの色で
+/// 書き込みの失敗の共通の表示（要件 59）。画面を移動せず、画面下部に失敗の通知で
 /// 「保存できませんでした。…」（[message] を渡せばその文）を出す。入力した内容は、
 /// 呼び出し元の画面がそのまま持つ。
 void showWriteFailed(BuildContext context, {String? message}) {
@@ -29,7 +30,7 @@ void showWriteFailed(BuildContext context, {String? message}) {
   showAppSnackBarOn(
     ScaffoldMessenger.of(context),
     message ?? l10n.saveFailed,
-    errorColor: Theme.of(context).colorScheme.error,
+    kind: AppToastKind.error,
     messageKey: WriteFeedbackKeys.failed,
   );
 }
@@ -58,7 +59,7 @@ Future<void> handleWriteFailure(
   failedMessage: failedMessage,
 )(error);
 
-/// [handleWriteFailure] を、書き込みの前に必要なもの（通知の出し先・文・色・記録）を
+/// [handleWriteFailure] を、書き込みの前に必要なもの（通知の出し先・文・記録）を
 /// 取り出しておいて行うもの。書き込みの間に画面を離れても、失敗を知らせ、認証の失効なら
 /// ログアウトできる（#99）。
 final class WriteFailureHandler {
@@ -70,13 +71,11 @@ final class WriteFailureHandler {
     String? failedMessage,
   }) : _messenger = ScaffoldMessenger.of(context),
        _message = failedMessage ?? AppLocalizations.of(context).saveFailed,
-       _errorColor = Theme.of(context).colorScheme.error,
        _logger = ref.read(appLoggerProvider),
        _signOut = signOut;
 
   final ScaffoldMessengerState _messenger;
   final String _message;
-  final Color _errorColor;
   final AppLogger _logger;
   final Future<void> Function() _signOut;
 
@@ -104,7 +103,7 @@ final class WriteFailureHandler {
     showAppSnackBarOn(
       _messenger,
       _message,
-      errorColor: _errorColor,
+      kind: AppToastKind.error,
       messageKey: WriteFeedbackKeys.failed,
     );
   }

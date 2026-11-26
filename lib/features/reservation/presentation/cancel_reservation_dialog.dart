@@ -1,21 +1,47 @@
 import 'package:flutter/material.dart';
+import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/time/jst_format.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
-/// キャンセルの確認を出す（要件 36）。スタッフの予約一覧（要件 46）でも同じものを使う。
+/// 予約のキャンセルの確認を出す（要件 36）。お客さんの予約詳細と、スタッフの
+/// 予約一覧（要件 46。[byStaff] を `true` にする）で使う。
 ///
-/// 「キャンセルする」なら `true`、「戻る」やダイアログの外を押して閉じたときは `false` を返す。
-Future<bool> showCancelReservationDialog(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => const CancelReservationDialog(),
-    ) ??
-    false;
+/// 「キャンセルする」（スタッフは「キャンセルを確定」）なら `true`、「戻る」や
+/// ダイアログの外を押して閉じたときは `false` を返す。
+Future<bool> showCancelReservationDialog(
+  BuildContext context, {
+  required Reservation reservation,
+  bool byStaff = false,
+}) => showAppDialog(
+  context,
+  builder: (context) =>
+      CancelReservationDialog(reservation: reservation, byStaff: byStaff),
+);
 
-/// キャンセルの確認。本文は「この予約をキャンセルしますか？」、選択肢は「戻る」
-/// 「キャンセルする」（構成案の「状態・ダイアログ・通知」の「キャンセルの確認」）。
-/// 「キャンセルする」の文字はエラーの色にする（画面に共通の決まり 5）。
+/// 予約のキャンセルの確認。内容の箱に、キャンセルする予約の日時とメニューを出す。
+///
+/// - お客さん（D-01）: カレンダーのアイコン、題名「この予約をキャンセルしますか？」、
+///   本文「キャンセル後は元に戻せません。」、ボタン「キャンセルする」「戻る」
+/// - スタッフ（A-06）: アイコンなし、題名「{お客さんの名前} 様の予約をキャンセル」、
+///   ボタン「キャンセルを確定」「戻る」（理由の選択とお知らせの送信は置かない）
+///
+/// デザイン案: docs/design/DialogsUser.dc.html（D-01）、
+/// docs/design/DialogsAdmin.dc.html（A-06）
 class CancelReservationDialog extends StatelessWidget {
-  const CancelReservationDialog({super.key});
+  const CancelReservationDialog({
+    required this.reservation,
+    this.byStaff = false,
+    super.key,
+  });
+
+  /// キャンセルする予約。
+  final Reservation reservation;
+
+  /// スタッフの予約一覧から開いたか。
+  final bool byStaff;
 
   static const backKey = Key('cancelReservation.back');
   static const confirmKey = Key('cancelReservation.confirm');
@@ -23,26 +49,34 @@ class CancelReservationDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      content: Text(l10n.cancelConfirm),
-      actions: [
-        TextButton(
-          key: backKey,
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.back),
+    final startAt = reservation.startAt;
+    final details = <AppDialogDetail>[
+      (
+        label: l10n.reservationDateTimeLabel,
+        value: l10n.selectedDateTimeValue(
+          l10n.monthDayWeekdayOf(JstDate.fromInstant(startAt)),
+          formatTime(JstTime.fromInstant(startAt)),
         ),
-        TextButton(
-          key: confirmKey,
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(
-            l10n.cancelConfirmAction,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
+      ),
+      (label: l10n.reservationMenuLabel, value: reservation.menuName),
+    ];
+    final name = reservation.customerName;
+    return AppDialog(
+      tone: AppDialogTone.danger,
+      icon: byStaff ? null : AppIconGlyph.calendar,
+      title: byStaff
+          ? (name.isEmpty
+                ? l10n.staffCancelConfirmTitleNoName
+                : l10n.staffCancelConfirmTitle(name))
+          : l10n.cancelConfirm,
+      message: byStaff ? null : l10n.cancelConfirmNote,
+      details: details,
+      confirmLabel: byStaff
+          ? l10n.staffCancelConfirmAction
+          : l10n.cancelConfirmAction,
+      cancelLabel: l10n.back,
+      confirmKey: confirmKey,
+      cancelKey: backKey,
     );
   }
 }

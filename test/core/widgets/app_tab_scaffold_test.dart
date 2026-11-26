@@ -187,7 +187,7 @@ void main() {
       showAppSnackBar(
         tester.element(find.byType(ListView)),
         '保存しました',
-        error: false,
+        kind: AppToastKind.success,
       );
       await tester.pumpAndSettle();
       await _scrollToEnd(tester);

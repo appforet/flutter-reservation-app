@@ -10,6 +10,8 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_labeled_text_field.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
@@ -184,7 +186,11 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   /// 処理中も、上部バーの戻る・下のタブで画面を離れられる。離れたあとに終わったときは、
   /// メニュー管理には連れ戻さず、結果の通知だけを出す（#99 のレビュー）。
   Future<void> _delete() async {
-    final confirmed = await showDeleteMenuDialog(context);
+    // 題名には、入力の途中の名前ではなく、保存済みのメニュー名を出す。
+    final confirmed = await showDeleteMenuDialog(
+      context,
+      menuName: _saved?.name ?? '',
+    );
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -247,6 +253,7 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     showAppSnackBarOn(
       messenger,
       l10n.menuDeleted,
+      kind: AppToastKind.success,
       messageKey: WriteFeedbackKeys.succeeded,
     );
   }
@@ -384,19 +391,26 @@ class _DeleteButton extends StatelessWidget {
   }
 }
 
-/// メニューの削除の確認を出す。「削除する」なら `true`、「戻る」やダイアログの外を
-/// 押して閉じたときは `false` を返す。
-Future<bool> showDeleteMenuDialog(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => const DeleteMenuDialog(),
-    ) ??
-    false;
+/// メニュー [menuName] の削除の確認を出す。「削除する」なら `true`、「キャンセル」や
+/// ダイアログの外を押して閉じたときは `false` を返す。
+Future<bool> showDeleteMenuDialog(
+  BuildContext context, {
+  required String menuName,
+}) => showAppDialog(
+  context,
+  builder: (context) => DeleteMenuDialog(menuName: menuName),
+);
 
-/// メニューの削除の確認。本文は「このメニューを削除しますか？」と補足、選択肢は
-/// 「戻る」「削除する」（キャンセルの確認と同じ形。「削除する」はエラーの色）。
+/// メニューの削除の確認（A-01）。ゴミ箱のアイコン、題名「「{メニュー名}」を
+/// 削除しますか？」、本文「削除すると元に戻せません。…」、ボタン「削除する」（danger）
+/// 「キャンセル」。
+///
+/// デザイン案: docs/design/DialogsAdmin.dc.html（A-01）
 class DeleteMenuDialog extends StatelessWidget {
-  const DeleteMenuDialog({super.key});
+  const DeleteMenuDialog({required this.menuName, super.key});
+
+  /// 削除するメニューの、保存済みの名前。
+  final String menuName;
 
   static const backKey = Key('deleteMenu.back');
   static const confirmKey = Key('deleteMenu.confirm');
@@ -404,27 +418,15 @@ class DeleteMenuDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l10n.deleteMenuConfirm),
-      content: Text(l10n.deleteMenuConfirmNote),
-      actions: [
-        TextButton(
-          key: backKey,
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.back),
-        ),
-        TextButton(
-          key: confirmKey,
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(
-            l10n.deleteMenuConfirmAction,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
+    return AppDialog(
+      tone: AppDialogTone.danger,
+      icon: AppIconGlyph.trash,
+      title: l10n.deleteMenuConfirm(menuName),
+      message: l10n.deleteMenuConfirmNote,
+      confirmLabel: l10n.deleteMenuConfirmAction,
+      cancelLabel: l10n.deleteMenuCancel,
+      confirmKey: confirmKey,
+      cancelKey: backKey,
     );
   }
 }
@@ -535,8 +537,11 @@ class _ImageUploadBox extends StatelessWidget {
         child: InkWell(
           key: MenuEditKeys.imageUpload,
           borderRadius: radius,
-          onTap: () =>
-              showAppSnackBar(context, l10n.placeholderMessage, error: false),
+          onTap: () => showAppSnackBar(
+            context,
+            l10n.placeholderMessage,
+            kind: AppToastKind.info,
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: AppSizes.imageUploadHeight,

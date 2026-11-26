@@ -47,7 +47,7 @@ void main() {
   testWidgets('通知が出きったら、通知の高さの余白を足し、閉じたら外す', (tester) async {
     final context = await _pumpList(tester);
 
-    showAppSnackBar(context, _short, error: false);
+    showAppSnackBar(context, _short, kind: AppToastKind.success);
     await tester.pumpAndSettle();
 
     expect(_snackBarHeight(tester), greaterThan(0));
@@ -62,7 +62,7 @@ void main() {
   testWidgets('時間が過ぎて通知が消えたら、余白を外す', (tester) async {
     final context = await _pumpList(tester);
 
-    showAppSnackBar(context, _short, error: false);
+    showAppSnackBar(context, _short, kind: AppToastKind.success);
     await tester.pumpAndSettle();
     expect(_inset(tester), greaterThan(0));
 
@@ -76,11 +76,11 @@ void main() {
   testWidgets('次の通知に替えたら、途中で余白を外さずに、次の通知の高さの余白にする', (tester) async {
     final context = await _pumpList(tester);
 
-    showAppSnackBar(context, _short, error: false);
+    showAppSnackBar(context, _short, kind: AppToastKind.success);
     await tester.pumpAndSettle();
     final first = _snackBarHeight(tester);
 
-    showAppSnackBar(context, _long, error: true);
+    showAppSnackBar(context, _long, kind: AppToastKind.error);
     // 前の通知が閉じて次の通知が出きるまで、余白は前の通知の高さのまま。
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 16));
@@ -96,7 +96,7 @@ void main() {
   testWidgets('出てくる途中で消した通知は、余白を足さない', (tester) async {
     final context = await _pumpList(tester);
 
-    showAppSnackBar(context, _short, error: false);
+    showAppSnackBar(context, _short, kind: AppToastKind.success);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
@@ -109,7 +109,7 @@ void main() {
     addTearDown(tester.view.reset);
     final context = await _pumpList(tester);
 
-    showAppSnackBar(context, _long, error: true);
+    showAppSnackBar(context, _long, kind: AppToastKind.error);
     await tester.pumpAndSettle();
     final wide = _snackBarHeight(tester);
 
@@ -150,7 +150,7 @@ void main() {
       ),
     );
 
-    showAppSnackBar(pageContext, _long, error: true);
+    showAppSnackBar(pageContext, _long, kind: AppToastKind.error);
     await tester.pumpAndSettle();
 
     final heights = [
@@ -165,7 +165,7 @@ void main() {
   testWidgets('通知の Hero のタグは、通知の文言ごとに違う', (tester) async {
     final context = await _pumpList(tester);
 
-    showAppSnackBar(context, _short, error: false);
+    showAppSnackBar(context, _short, kind: AppToastKind.success);
     await tester.pumpAndSettle();
 
     final hero = tester.widget<Hero>(
