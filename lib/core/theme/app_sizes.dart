@@ -752,4 +752,34 @@ abstract final class AppSizes {
 
   /// トーストを出している時間（デザイン案の「約 3 秒」）。
   static const Duration toastDuration = Duration(seconds: 3);
+
+  // 下のタブ（docs/design/Home.dc.html などの `nav`。`padding:6px 8px 26px`、
+  // 各タブは `padding:8px 0;gap:4px`、印は 56×30・角丸 15、アイコンは 22、
+  // 名前は `font-size:11px`（選んでいるタブは 700、ほかは 500））
+
+  /// 下のタブの上と左右の余白。
+  static const EdgeInsets tabBarPadding = EdgeInsets.fromLTRB(8, 6, 8, 0);
+
+  /// 下のタブの下の余白の最小の値。デザイン案の下の 26 は、端末の下の安全な領域
+  /// （ホームインジケータ）の代わりに描いたものなので、端末の安全な領域があれば
+  /// それを使い、ない端末（Web・ホームボタンのある端末など）では、左右と同じ 8 にする。
+  static const double tabBarMinBottomPadding = 8;
+
+  /// 下のタブの 1 つ分の上下の余白。
+  static const double tabItemVerticalPadding = 8;
+
+  /// 下のタブの印とタブの名前の間隔。
+  static const double tabItemGap = 4;
+
+  /// 下のタブの印（選んでいるタブの soft の丸い地）の大きさ。
+  static const Size tabIndicatorSize = Size(56, 30);
+
+  /// 下のタブのアイコンの大きさ。
+  static const double tabIconSize = 22;
+
+  /// 下のタブの選んでいるタブのアイコンの線の太さ（`stroke-width="2"`）。
+  static const double tabSelectedIconStrokeWidth = 2;
+
+  /// 下のタブの名前の文字の大きさ。
+  static const double tabLabelFontSize = 11;
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 
 /// 主ボタン（要件 5・7）。メインの色の地に白の文字で、横幅いっぱいに広がる。
 ///
@@ -15,6 +16,7 @@ class AppPrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.glyph,
     this.busy = false,
     this.busyKey,
     this.backgroundColor = AppColors.primary,
@@ -28,6 +30,9 @@ class AppPrimaryButton extends StatelessWidget {
 
   /// 文字の前に置くアイコン。
   final IconData? icon;
+
+  /// 文字の前に置く、デザイン案のアイコン（[icon] より先に使う）。
+  final AppIconGlyph? glyph;
 
   /// 処理中か。処理中は押せず、アイコンの場所に進行表示を出す。
   final bool busy;
@@ -67,6 +72,7 @@ class AppPrimaryButton extends StatelessWidget {
         child: _ButtonContent(
           label: label,
           icon: icon,
+          glyph: glyph,
           busy: busy,
           busyKey: busyKey,
         ),
@@ -96,6 +102,7 @@ class AppOutlinedButton extends StatelessWidget {
     required this.onPressed,
     this.tone = AppOutlinedButtonTone.primary,
     this.icon,
+    this.glyph,
     this.busy = false,
     this.busyKey,
     super.key,
@@ -110,6 +117,9 @@ class AppOutlinedButton extends StatelessWidget {
 
   /// 文字の前に置くアイコン。
   final IconData? icon;
+
+  /// 文字の前に置く、デザイン案のアイコン（[icon] より先に使う）。
+  final AppIconGlyph? glyph;
 
   /// 処理中か。処理中は押せず、アイコンの場所に進行表示を出す。
   final bool busy;
@@ -168,6 +178,7 @@ class AppOutlinedButton extends StatelessWidget {
         child: _ButtonContent(
           label: label,
           icon: icon,
+          glyph: glyph,
           busy: busy,
           busyKey: busyKey,
         ),
@@ -180,19 +191,22 @@ class _ButtonContent extends StatelessWidget {
   const _ButtonContent({
     required this.label,
     required this.icon,
+    required this.glyph,
     this.busy = false,
     this.busyKey,
   });
 
   final String label;
   final IconData? icon;
+  final AppIconGlyph? glyph;
   final bool busy;
   final Key? busyKey;
 
   @override
   Widget build(BuildContext context) {
     final text = Text(label, textAlign: TextAlign.center);
-    if (icon == null && !busy) return text;
+    final glyph = this.glyph;
+    if (icon == null && glyph == null && !busy) return text;
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: AppSizes.buttonIconGap,
@@ -205,6 +219,8 @@ class _ButtonContent extends StatelessWidget {
               strokeWidth: AppSizes.buttonProgressStrokeWidth,
             ),
           )
+        else if (glyph != null)
+          AppIcon(glyph, size: AppSizes.buttonIconSize)
         else
           Icon(icon, size: AppSizes.buttonIconSize),
         Flexible(child: text),

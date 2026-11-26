@@ -187,7 +187,7 @@ class _Body extends ConsumerWidget {
     // （帯・週の切り替え・凡例・表・当日の案内）を 1 つにスクロールする。
     return SingleChildScrollView(
       key: DatetimeSelectionKeys.body,
-      // 下の欄が下のタブのぶんの余白を受け持つ。通知の高さの余白は、
+      // 下の欄が MediaQuery の下の余白を受け持つ。通知の高さの余白は、
       // 末尾の SnackBarInsetSpacer が足す。
       padding: AppSizes.bookingBodyPadding.copyWith(
         bottom: AppSizes.bookingDateGap,

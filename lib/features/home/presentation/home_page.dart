@@ -90,7 +90,7 @@ class _HomePageState extends ConsumerState<HomePage>
         actions: const [AccountMenuButton()],
       ),
       body: SingleChildScrollView(
-        // 浮いたタブバーのぶんは、外枠が渡す下の余白を足す。
+        // MediaQuery の下の余白（下のタブの中では 0）を足す。
         padding: EdgeInsets.fromLTRB(
           16,
           0,

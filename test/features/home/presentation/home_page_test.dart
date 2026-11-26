@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
+import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -544,7 +544,7 @@ void main() {
         findsOneWidget,
         reason: '選んだメニューの欄',
       );
-      final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
+      final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
       expect(bar.selectedIndex, 1, reason: '「予約する」タブに切り替わる');
 
       await tester.tap(find.byKey(AppTopBarKeys.back));
@@ -594,7 +594,7 @@ void main() {
 
       await _scrollToEnd(tester);
       final phone = tester.getRect(find.byKey(HomeKeys.phoneLink));
-      final tabBar = tester.getRect(find.byType(AppGlassTabBar));
+      final tabBar = tester.getRect(find.byType(AppTabBar));
       expect(phone.bottom, lessThanOrEqualTo(tabBar.top));
     });
   });

@@ -38,7 +38,7 @@ class SaveButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // 浮いたタブバーのぶんの余白（外枠が渡す）の上に置く。
+    // 端末の下の安全な領域の上に置く（下のタブの中では、タブが受け持つので 0）。
     return SafeArea(
       top: false,
       child: Padding(

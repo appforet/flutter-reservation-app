@@ -62,6 +62,23 @@ enum AppIconGlyph {
   /// 錠前（ログインの有効期限切れ。docs/design/DialogsUser.dc.html の D-11）。
   /// `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`
   lock,
+
+  /// 家（下のタブの「ホーム」）。docs/design/Home.dc.html の `nav`
+  /// `M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z`
+  home,
+
+  /// お店の建物（下のタブの「お店」「店舗」）。docs/design/ShopInfo.dc.html の `nav`
+  /// `M3 9l2-5h14l2 5M3 9h18M5 9v11h14V9M10 20v-6h4v6`
+  shop,
+
+  /// 時計（お店の営業時間）。docs/design/ShopInfo.dc.html
+  /// `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`
+  clock,
+
+  /// 電話（「電話する」・お店の電話番号）。docs/design/ShopInfo.dc.html
+  /// `M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2`
+  /// `A16 16 0 0 1 3 6a2 2 0 0 1 2-2z`
+  phone,
 }
 
 /// デザイン案のアイコン（[AppIconGlyph]）を、線で描く部品。
@@ -251,6 +268,48 @@ Path pathOf(AppIconGlyph glyph) {
         ..lineTo(8, 7)
         ..arcToPoint(const Offset(16, 7), radius: const Radius.circular(4))
         ..lineTo(16, 11);
+    case AppIconGlyph.home:
+      // `a1 1 0 0 1-1 1` などの角は、半径 1 の弧で丸める。
+      path
+        ..moveTo(3, 10.5)
+        ..lineTo(12, 3)
+        ..lineTo(21, 10.5)
+        ..lineTo(21, 20)
+        ..arcToPoint(const Offset(20, 21), radius: const Radius.circular(1))
+        ..lineTo(15, 21)
+        ..lineTo(15, 15)
+        ..lineTo(9, 15)
+        ..lineTo(9, 21)
+        ..lineTo(4, 21)
+        ..arcToPoint(const Offset(3, 20), radius: const Radius.circular(1))
+        ..close();
+    case AppIconGlyph.shop:
+      polyline([(3, 9), (5, 4), (19, 4), (21, 9)]);
+      polyline([(3, 9), (21, 9)]);
+      polyline([(5, 9), (5, 20), (19, 20), (19, 9)]);
+      polyline([(10, 20), (10, 14), (14, 14), (14, 20)]);
+    case AppIconGlyph.clock:
+      circle(12, 12, 9);
+      polyline([(12, 7), (12, 12), (15, 14)]);
+    case AppIconGlyph.phone:
+      // `a11 11 0 0 0 5 5` は半径 11 の弧で左回り、`A16 16 0 0 1 3 6` は半径 16 の弧。
+      path
+        ..moveTo(5, 4)
+        ..lineTo(9, 4)
+        ..lineTo(11, 9)
+        ..lineTo(8.5, 10.5)
+        ..arcToPoint(
+          const Offset(13.5, 15.5),
+          radius: const Radius.circular(11),
+          clockwise: false,
+        )
+        ..lineTo(15, 13)
+        ..lineTo(20, 15)
+        ..lineTo(20, 19)
+        ..arcToPoint(const Offset(18, 21), radius: const Radius.circular(2))
+        ..arcToPoint(const Offset(3, 6), radius: const Radius.circular(16))
+        ..arcToPoint(const Offset(5, 4), radius: const Radius.circular(2))
+        ..close();
   }
   return path;
 }

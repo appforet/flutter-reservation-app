@@ -27,7 +27,7 @@ class SettingsPage extends StatelessWidget {
         actions: const [AccountMenuButton()],
       ),
       body: ListView(
-        // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を空ける。
+        // 下は、MediaQuery の下の余白（下のタブの中では 0）を空ける。
         padding: EdgeInsets.only(
           top: 8,
           bottom: MediaQuery.paddingOf(context).bottom,

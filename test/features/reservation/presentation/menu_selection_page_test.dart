@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
-import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -276,7 +276,7 @@ void main() {
     expect(app.location, '/reserve/datetime');
   });
 
-  testWidgets('メニューが多くても、最後のカードが下の欄と浮いたタブバーに隠れない位置までスクロールできる', (
+  testWidgets('メニューが多くても、最後のカードが下の欄と下のタブに隠れない位置までスクロールできる', (
     tester,
   ) async {
     final many = [
@@ -304,8 +304,8 @@ void main() {
     );
     expect(
       tester.getRect(find.byKey(MenuSelectionKeys.next)).bottom,
-      lessThanOrEqualTo(tester.getRect(find.byType(AppGlassTabBar)).top),
-      reason: '下の欄のボタンは浮いたタブバーの上に置く',
+      lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
+      reason: '下の欄のボタンは下のタブの上に置く',
     );
   });
 
@@ -339,11 +339,11 @@ void main() {
     await tester.pumpAndSettle();
     final last = find.byKey(MenuSelectionKeys.card('menu-8'));
     final snackBar = tester.getRect(find.byType(SnackBar));
-    final tabBar = tester.getRect(find.byType(AppGlassTabBar));
+    final tabBar = tester.getRect(find.byType(AppTabBar));
     expect(
       snackBar.bottom,
       lessThanOrEqualTo(tabBar.top),
-      reason: '通知は浮いたタブバーの上に出る（#36）',
+      reason: '通知は下のタブの上に出る',
     );
     expect(
       tester.getRect(last).bottom,

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_tab_scaffold.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
@@ -27,8 +28,16 @@ Future<void> _pump(WidgetTester tester, Widget page) async {
       ],
       home: AppTabScaffold(
         destinations: const [
-          AppTabDestination(key: Key('tab.0'), icon: Icons.home, label: 'ホーム'),
-          AppTabDestination(key: Key('tab.1'), icon: Icons.list, label: '予約一覧'),
+          AppTabDestination(
+            key: Key('tab.0'),
+            glyph: AppIconGlyph.home,
+            label: 'ホーム',
+          ),
+          AppTabDestination(
+            key: Key('tab.1'),
+            glyph: AppIconGlyph.calendar,
+            label: '予約一覧',
+          ),
         ],
         selectedIndex: 0,
         onSelected: (_) {},
@@ -61,24 +70,23 @@ Future<void> _scrollToEnd(WidgetTester tester) async {
   expect(position.pixels, position.maxScrollExtent, reason: '最後まで届いた');
 }
 
-Rect _tabBar(WidgetTester tester) =>
-    tester.getRect(find.byType(AppGlassTabBar));
+Rect _tabBar(WidgetTester tester) => tester.getRect(find.byType(AppTabBar));
 
 void main() {
-  testWidgets('タブバーは画面の下に浮いていて、中の画面はタブバーの後ろまで広がる', (tester) async {
+  testWidgets('タブは画面の下の端に横幅いっぱいに置き、中の画面はタブの上で終わる', (tester) async {
     await _pump(
       tester,
       Scaffold(body: ListView(children: _rows())),
     );
 
     final bar = _tabBar(tester);
-    expect(bar.left, 16);
-    expect(bar.right, 390 - 16);
-    expect(bar.bottom, 844 - 20);
+    expect(bar.left, 0);
+    expect(bar.right, 390);
+    expect(bar.bottom, 844);
     expect(
       tester.getRect(find.byType(ListView)).bottom,
-      844,
-      reason: '後ろの画面が透けて見えるよう、中の画面は下の端まで広がる',
+      bar.top,
+      reason: '中の画面はタブに隠れない',
     );
   });
 
@@ -98,7 +106,7 @@ void main() {
     );
   });
 
-  testWidgets('padding を指定する一覧も、外枠が渡す下の余白を足せば、最後の行がタブバーに重ならない', (
+  testWidgets('padding を指定する一覧も、MediaQuery の下の余白（0）を足しても、最後の行がタブバーに重ならない', (
     tester,
   ) async {
     await _pump(
@@ -170,7 +178,7 @@ void main() {
   });
 
   group('通知が出ている間の一覧の最後の行（#56 の余白と重ねる）', () {
-    /// padding を指定し、外枠が渡す下の余白を足して、末尾に通知のぶんの余白を置いた一覧。
+    /// padding を指定し、MediaQuery の下の余白（下のタブの中では 0）を足して、末尾に通知のぶんの余白を置いた一覧。
     Widget paddedList() => Builder(
       builder: (context) => ListView(
         padding: EdgeInsets.fromLTRB(
@@ -332,31 +340,55 @@ void main() {
     });
   });
 
-  testWidgets(
-    'キーボードが出ている間は、中の画面に渡す下の余白（padding・viewPadding とも）から、キーボードに隠れたぶんを引く',
-    (
+  testWidgets('中の画面には、下の余白を渡さない（端末の下の安全な領域は、タブが受け持つ）', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    late MediaQueryData inner;
+    await _pump(
       tester,
-    ) async {
-      late MediaQueryData inner;
-      await _pump(
-        tester,
-        Builder(
-          builder: (context) {
-            inner = MediaQuery.of(context);
-            return const SizedBox.expand();
-          },
-        ),
-      );
-      expect(inner.padding.bottom, 20 + AppGlassTabBar.height);
-      expect(inner.viewPadding.bottom, 20 + AppGlassTabBar.height);
+      Builder(
+        builder: (context) {
+          inner = MediaQuery.of(context);
+          return const SizedBox.expand();
+        },
+      ),
+    );
 
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      addTearDown(tester.view.resetViewInsets);
-      await tester.pumpAndSettle();
+    expect(inner.padding.bottom, 0);
+    final bar = _tabBar(tester);
+    final label = tester.getRect(find.text('ホーム'));
+    expect(
+      bar.bottom - label.bottom,
+      greaterThanOrEqualTo(34),
+      reason: 'タブの名前は、端末の下の安全な領域の上に出る',
+    );
+  });
 
-      expect(inner.padding.bottom, 0);
-      expect(inner.viewPadding.bottom, 0);
-      expect(inner.viewInsets.bottom, 0, reason: '中の画面は、すでにキーボードの上で終わる');
-    },
-  );
+  testWidgets('キーボードが出ている間は、中の画面はキーボードの上で終わり、タブはキーボードの後ろに残る', (
+    tester,
+  ) async {
+    late MediaQueryData inner;
+    await _pump(
+      tester,
+      Builder(
+        builder: (context) {
+          inner = MediaQuery.of(context);
+          return const SizedBox.expand(key: _lastRow);
+        },
+      ),
+    );
+    final before = _tabBar(tester);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(find.byKey(_lastRow)).bottom, 844 - 300);
+    expect(inner.viewInsets.bottom, 0, reason: '中の画面は、すでにキーボードの上で終わる');
+    expect(_tabBar(tester), before, reason: 'タブは動かない');
+  });
 }
