@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ボトムシート・トースト</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1688px;height:1680px;box-sizing:border-box;padding:64px;background:{{c.bg}};color:{{c.ink}};font-family:'Noto Sans JP','Hiragino Sans',sans-serif;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:10px">
+<h1 style="margin:0;font-size:40px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif">ボトムシート・トースト</h1>
+<p style="margin:0;font-size:16px;color:{{c.sub}};line-height:1.7">選択肢を選ばせるときはボトムシート、操作の結果を伝えるだけのときはトースト（画面下に約3秒表示）を使います。</p>
+</div>
+<section style="display:flex;flex-direction:column;gap:20px">
+<h2 style="margin:0;font-size:22px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;padding-bottom:10px;border-bottom:1px solid {{c.line}}">ボトムシート</h2>
+<div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:40px"><div style="display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-direction:column;gap:2px">
+<span style="font-size:15px;font-weight:700;color:{{c.ink}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};margin-right:8px">S-01</span>予約の操作</span>
+<span style="font-size:12px;color:{{c.sub}}">マイページ › 予約カードの「…」</span>
+</div>
+<div style="width:360px;height:520px;border-radius:24px;background:rgba(25,32,28,0.55);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;box-sizing:border-box"><div role="dialog" aria-modal="true" aria-label="11月24日（火）12:00〜 の予約" style="width:100%;box-sizing:border-box;padding:10px 16px 28px;border-radius:24px 24px 0 0;background:{{c.surface}};display:flex;flex-direction:column;gap:12px">
+<span style="align-self:center;width:40px;height:5px;border-radius:3px;background:{{c.line}}"></span>
+<h3 style="margin:0;font-size:16px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;color:{{c.ink}};text-align:center">11月24日（火）12:00〜 の予約</h3>
+
+<div style="display:flex;flex-direction:column"><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.ink}}"><span style="display:flex;color:{{c.pd}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>カレンダーに追加</button><div style="height:1px;background:{{c.line}}"></div><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.ink}}"><span style="display:flex;color:{{c.pd}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg></span>日時を変更する</button><div style="height:1px;background:{{c.line}}"></div><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.danger}}"><span style="display:flex;color:{{c.danger}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M6 6l12 12M18 6 6 18"/></svg></span>予約をキャンセルする</button></div>
+<button type="button" style="min-height:50px;width:100%;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;background:{{c.surface}};color:{{c.ink}};border:1px solid {{c.line}}">キャンセル</button>
+</div></div>
+</div><div style="display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-direction:column;gap:2px">
+<span style="font-size:15px;font-weight:700;color:{{c.ink}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};margin-right:8px">S-02</span>写真を選ぶ</span>
+<span style="font-size:12px;color:{{c.sub}}">メニュー登録・お店情報の画像</span>
+</div>
+<div style="width:360px;height:520px;border-radius:24px;background:rgba(25,32,28,0.55);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;box-sizing:border-box"><div role="dialog" aria-modal="true" aria-label="画像を追加" style="width:100%;box-sizing:border-box;padding:10px 16px 28px;border-radius:24px 24px 0 0;background:{{c.surface}};display:flex;flex-direction:column;gap:12px">
+<span style="align-self:center;width:40px;height:5px;border-radius:3px;background:{{c.line}}"></span>
+<h3 style="margin:0;font-size:16px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;color:{{c.ink}};text-align:center">画像を追加</h3>
+
+<div style="display:flex;flex-direction:column"><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.ink}}"><span style="display:flex;color:{{c.pd}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>写真を撮る</button><div style="height:1px;background:{{c.line}}"></div><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.ink}}"><span style="display:flex;color:{{c.pd}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></span>ライブラリから選ぶ</button><div style="height:1px;background:{{c.line}}"></div><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.danger}}"><span style="display:flex;color:{{c.danger}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>画像を削除</button></div>
+<button type="button" style="min-height:50px;width:100%;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;background:{{c.surface}};color:{{c.ink}};border:1px solid {{c.line}}">キャンセル</button>
+</div></div>
+</div><div style="display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-direction:column;gap:2px">
+<span style="font-size:15px;font-weight:700;color:{{c.ink}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};margin-right:8px">S-03</span>時間の選択</span>
+<span style="font-size:12px;color:{{c.sub}}">営業時間・予約枠 › 時間をタップ</span>
+</div>
+<div style="width:360px;height:520px;border-radius:24px;background:rgba(25,32,28,0.55);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;box-sizing:border-box"><div role="dialog" aria-modal="true" aria-label="営業時間を選ぶ" style="width:100%;box-sizing:border-box;padding:10px 16px 28px;border-radius:24px 24px 0 0;background:{{c.surface}};display:flex;flex-direction:column;gap:14px">
+<span style="align-self:center;width:40px;height:5px;border-radius:3px;background:{{c.line}}"></span>
+<div style="display:flex;align-items:center;justify-content:space-between">
+<button type="button" style="min-height:44px;padding:0 6px;border:0;background:transparent;color:{{c.sub}};font-size:15px;font-family:inherit">キャンセル</button>
+<h3 style="margin:0;font-size:16px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif">月曜日の営業時間</h3>
+<button type="button" style="min-height:44px;padding:0 6px;border:0;background:transparent;color:{{c.pd}};font-size:15px;font-weight:700;font-family:inherit">完了</button>
+</div>
+<div style="position:relative;display:flex;align-items:center;gap:8px;padding:0 8px">
+<div style="position:absolute;left:0;right:0;top:80px;height:40px;border-radius:10px;background:{{c.soft}}"></div>
+<div style="position:relative;flex:1;display:flex;align-items:center"><div style="flex:1;display:flex;flex-direction:column"><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">08</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">09</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:{{c.ink}};font-variant-numeric:tabular-nums">10</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">11</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">12</span></div><span style="font-size:20px;font-weight:700">:</span><div style="flex:1;display:flex;flex-direction:column"><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">00</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">30</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:{{c.ink}};font-variant-numeric:tabular-nums">00</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">30</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">00</span></div></div>
+<span style="position:relative;font-size:15px;color:{{c.sub}}">〜</span>
+<div style="position:relative;flex:1;display:flex;align-items:center"><div style="flex:1;display:flex;flex-direction:column"><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">18</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">19</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:{{c.ink}};font-variant-numeric:tabular-nums">20</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">21</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">22</span></div><span style="font-size:20px;font-weight:700">:</span><div style="flex:1;display:flex;flex-direction:column"><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">00</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">30</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:{{c.ink}};font-variant-numeric:tabular-nums">00</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">30</span><span style="height:40px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:400;color:{{c.sub}};font-variant-numeric:tabular-nums">00</span></div></div>
+</div>
+</div></div>
+</div><div style="display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-direction:column;gap:2px">
+<span style="font-size:15px;font-weight:700;color:{{c.ink}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};margin-right:8px">S-04</span>お客様へ連絡</span>
+<span style="font-size:12px;color:{{c.sub}}">管理者：予約一覧 › 電話ボタン</span>
+</div>
+<div style="width:360px;height:520px;border-radius:24px;background:rgba(25,32,28,0.55);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;box-sizing:border-box"><div role="dialog" aria-modal="true" aria-label="高橋 誠 様" style="width:100%;box-sizing:border-box;padding:10px 16px 28px;border-radius:24px 24px 0 0;background:{{c.surface}};display:flex;flex-direction:column;gap:12px">
+<span style="align-self:center;width:40px;height:5px;border-radius:3px;background:{{c.line}}"></span>
+<h3 style="margin:0;font-size:16px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;color:{{c.ink}};text-align:center">高橋 誠 様</h3>
+<div style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;background:{{c.bg}};display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px"><span style="color:{{c.sub}}">電話番号</span><span style="font-weight:700;color:{{c.ink}};text-align:right">090-0000-0000</span></div></div>
+<div style="display:flex;flex-direction:column"><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.ink}}"><span style="display:flex;color:{{c.pd}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>電話をかける</button><div style="height:1px;background:{{c.line}}"></div><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.ink}}"><span style="display:flex;color:{{c.pd}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>メールを送る</button><div style="height:1px;background:{{c.line}}"></div><button type="button" style="display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 6px;border:0;background:transparent;font-size:16px;font-family:inherit;cursor:pointer;color:{{c.ink}}"><span style="display:flex;color:{{c.pd}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></span>予約メモを見る</button></div>
+<button type="button" style="min-height:50px;width:100%;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;background:{{c.surface}};color:{{c.ink}};border:1px solid {{c.line}}">キャンセル</button>
+</div></div>
+</div></div>
+</section>
+<section style="display:flex;flex-direction:column;gap:20px">
+<h2 style="margin:0;font-size:22px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;padding-bottom:10px;border-bottom:1px solid {{c.line}}">トースト・バナー</h2>
+<div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:40px">
+<div style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-01</span>予約確定後（完了画面が出せないとき）</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.ink}};color:{{c.surface}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#9FD8B4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">ご予約を受け付けました</span>
+
+</div>
+</div><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-02</span>日時変更・キャンセル後</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.ink}};color:{{c.surface}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#9FD8B4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">予約をキャンセルしました</span>
+
+</div>
+</div><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-03</span>プロフィール・設定の保存</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.ink}};color:{{c.surface}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#9FD8B4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">保存しました</span>
+
+</div>
+</div></div>
+<div style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-04</span>管理者：メニュー削除（元に戻せる）</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.ink}};color:{{c.surface}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#9FD8B4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">メニューを削除しました</span>
+<button type="button" style="min-height:40px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#9FD8B4;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;flex-shrink:0;text-decoration:none">元に戻す</button>
+</div>
+</div><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-05</span>管理者：お知らせ配信</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.ink}};color:{{c.surface}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#9FD8B4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M4 12 20 4l-6 16-3-7z"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">お知らせを配信しました</span>
+
+</div>
+</div><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-06</span>カレンダー追加</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.ink}};color:{{c.surface}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#9FD8B4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">カレンダーに追加しました</span>
+
+</div>
+</div></div>
+<div style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-07</span>通信エラー（軽度）</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.danger}};color:#FFFFFF;box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">保存できませんでした</span>
+<button type="button" style="min-height:40px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#FFFFFF;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;flex-shrink:0;text-decoration:underline">再試行</button>
+</div>
+</div><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-08</span>入力エラー</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.accentSoft}};color:{{c.ink}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:{{c.accent}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">入力内容をご確認ください</span>
+
+</div>
+</div><div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">T-09</span>パスワード再設定メール送信</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.ink}};color:{{c.surface}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#9FD8B4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">再設定メールを送信しました</span>
+
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">B-01</span>オフライン時（画面上部に固定）</span>
+<div role="status" style="display:flex;align-items:center;gap:10px;width:340px;box-sizing:border-box;padding:10px 14px;border-radius:12px;background:{{c.accentSoft}};color:{{c.ink}};font-size:13px">
+<span style="display:flex;color:{{c.accent}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span><span style="flex:1">オフラインです。最新の空き状況ではない可能性があります</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">B-02</span>予約リマインド通知（プッシュ）</span>
+<div role="status" style="display:flex;gap:12px;width:340px;box-sizing:border-box;padding:12px 14px;border-radius:16px;background:{{c.surface}};border:1px solid {{c.line}};box-shadow:0 8px 24px rgba(0,0,0,0.12)">
+<div style="width:40px;height:40px;border-radius:10px;background:{{c.primary}};display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true" style="flex-shrink:0">
+<path d="M31 58 C31 46 32 30 32 13" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+<ellipse cx="32" cy="11" rx="4" ry="8.5" fill="#FFFFFF"/>
+<ellipse cx="24.5" cy="21" rx="3.8" ry="8.5" fill="#FFFFFF" transform="rotate(-52 24.5 21)"/>
+<ellipse cx="39.5" cy="21" rx="3.8" ry="8.5" fill="#FFFFFF" transform="rotate(52 39.5 21)"/>
+<ellipse cx="23.5" cy="32" rx="3.8" ry="8.5" fill="#FFFFFF" transform="rotate(-58 23.5 32)"/>
+<ellipse cx="40.5" cy="32" rx="3.8" ry="8.5" fill="#FFFFFF" transform="rotate(58 40.5 32)"/>
+<circle cx="43" cy="48" r="5" fill="{{c.berry}}"/>
+<circle cx="50.5" cy="43.5" r="4.4" fill="{{c.berry}}"/>
+<circle cx="50" cy="52.5" r="4" fill="{{c.berry}}"/>
+</svg></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="display:flex;justify-content:space-between;font-size:12px;color:{{c.sub}}"><span>ななかまど整体</span><span>今</span></span><span style="font-size:14px;font-weight:700">明日はご予約日です</span><span style="font-size:13px;color:{{c.sub}}">11月24日（火）12:00〜 全身整体コース</span></div>
+</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;color:{{c.sub}}"><span style="font-family:ui-monospace,Menlo,monospace;color:{{c.pd}};font-weight:700;margin-right:8px">例</span>画面での表示位置</span><div style="width:360px;height:520px;border-radius:24px;background:{{c.bg}};border:1px solid {{c.line}};position:relative;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:56px 16px 0;box-sizing:border-box">
+<span style="font-size:17px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;text-align:center">プロフィール編集</span>
+<div style="height:52px;border-radius:12px;background:{{c.surface}};border:1px solid {{c.line}}"></div>
+<div style="height:52px;border-radius:12px;background:{{c.surface}};border:1px solid {{c.line}}"></div>
+<div style="height:52px;border-radius:12px;background:{{c.surface}};border:1px solid {{c.line}}"></div>
+<div style="height:52px;border-radius:14px;background:{{c.primary}};opacity:0.4"></div>
+<div style="position:absolute;left:10px;right:10px;bottom:28px;display:flex;justify-content:center"><div role="status" style="display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;background:{{c.ink}};color:{{c.surface}};box-shadow:0 8px 24px rgba(0,0,0,0.18)">
+<span style="display:flex;color:#9FD8B4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+<span style="flex:1;font-size:14px;font-weight:500;line-height:1.5">保存しました</span>
+
+</div></div>
+</div></div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["森グリーン", "清潔ブルー", "ななかまど", "ナチュラル"], "default": "森グリーン", "section": "カラーパターン"}, "$preview": {"width": 1688, "height": 1680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {"森グリーン": {"bg": "#F5F7F2", "surface": "#FFFFFF", "ink": "#1F2A24", "sub": "#56635B", "primary": "#3D7A5A", "pd": "#2C5C43", "soft": "#E4EFE7", "line": "#DCE3DD", "accent": "#B4472E", "accentSoft": "#F6E4DE", "berry": "#EE8E72", "onp": "#FFFFFF", "danger": "#B23A2E", "dangerSoft": "#F8E3E0", "desc": "森林浴のような落ち着き。自然・回復をイメージした基本パターン"}, "清潔ブルー": {"bg": "#F4F8FB", "surface": "#FFFFFF", "ink": "#1B2733", "sub": "#536170", "primary": "#2E6A9A", "pd": "#214E73", "soft": "#E3EEF7", "line": "#D9E3EC", "accent": "#9A4A16", "accentSoft": "#F8E9DD", "berry": "#F2A766", "onp": "#FFFFFF", "danger": "#B23A2E", "dangerSoft": "#F8E3E0", "desc": "清潔感と信頼感。医療・治療院らしい誠実な印象"}, "ななかまど": {"bg": "#FBF6F2", "surface": "#FFFFFF", "ink": "#2B1F1C", "sub": "#685853", "primary": "#A3412C", "pd": "#7E2F1F", "soft": "#F5E3DC", "line": "#EADCD5", "accent": "#3F6E52", "accentSoft": "#E2EEE6", "berry": "#F6C9B9", "onp": "#FFFFFF", "danger": "#8C1F14", "dangerSoft": "#F6DEDA", "desc": "店名の由来、ななかまどの赤い実。あたたかく親しみやすい"}, "ナチュラル": {"bg": "#F8F5EE", "surface": "#FFFFFF", "ink": "#26302E", "sub": "#5C6662", "primary": "#2C7570", "pd": "#1F5753", "soft": "#DFEFEC", "line": "#E5DFD3", "accent": "#8E5F1C", "accentSoft": "#F4EAD8", "berry": "#E9B566", "onp": "#FFFFFF", "danger": "#B23A2E", "dangerSoft": "#F8E3E0", "desc": "木と生成りのやさしさ。リラクゼーション寄りの柔らかい印象"}};
+    const c = T[this.props.theme] || T['森グリーン'];
+    const st = this.state || {};
+    const v = { c: c };
+
+    return v;
+  }
+}
+</script>
+</body>
+</html>
