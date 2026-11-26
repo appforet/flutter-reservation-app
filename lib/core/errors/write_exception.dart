@@ -4,7 +4,7 @@
 /// 画面の動きは、種類ごとに次のとおりにする。
 ///
 /// - [WriteConflictException]: 枠の競合（要件 31）
-/// - [WriteSessionExpiredException]: 認証の失効。ログアウトして、ようこそに戻す（要件 63）
+/// - [WriteSessionExpiredException]: 認証の失効。D-11 を出してログアウトし、ログイン画面に移す（要件 63）
 /// - [WriteNetworkException]: 通信の失敗。画面下部に失敗を出す（要件 59）
 sealed class WriteException implements Exception {
   const WriteException([this.cause]);

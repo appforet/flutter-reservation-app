@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
@@ -9,7 +10,10 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/welcome_sizes.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_logo.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
+import 'package:reservation_app/features/auth/presentation/login_controller.dart';
+import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -32,18 +36,34 @@ abstract final class WelcomeKeys {
 /// 新規登録の画面に進む（#87 要件 26）。ログイン・新規登録は上に重ねて開き、
 /// 戻るでこの画面に戻る。
 ///
+/// ログイン・新規登録の画面の操作（「お客さんとして試す」など）の処理中に戻ると、
+/// その画面はもう失敗を出せないので、この画面がいちばん上にあるときは、ここで出す。
+///
 /// デザイン案: docs/design/Welcome.dc.html
-class WelcomePage extends StatefulWidget {
+class WelcomePage extends ConsumerStatefulWidget {
   const WelcomePage({super.key});
 
   @override
-  State<WelcomePage> createState() => _WelcomePageState();
+  ConsumerState<WelcomePage> createState() => _WelcomePageState();
 }
 
-class _WelcomePageState extends State<WelcomePage> with SingleNavigation {
+class _WelcomePageState extends ConsumerState<WelcomePage>
+    with SingleNavigation {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    ref.listen(loginControllerProvider, (_, next) {
+      final error = next.error;
+      if (error == null) return;
+      // ログイン・新規登録の画面が上にあるときは、その画面が出す（同じ通知を 2 回
+      // 出さない。ログイン・新規登録の画面の listen と同じ条件）。
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      showAppSnackBar(
+        context,
+        loginFailureMessage(l10n, error),
+        kind: AppToastKind.error,
+      );
+    });
     return Scaffold(
       backgroundColor: AppColors.bg,
       // 写真の場所とボタンが画面に収まらないとき（背の低い画面・大きい文字）は、

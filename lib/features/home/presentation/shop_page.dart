@@ -114,7 +114,8 @@ class _ShopPageState extends ConsumerState<ShopPage>
 /// 営業時間・休業日は、ホームと同じプロバイダー（[homeHoursProvider]）で読む。
 /// 読めないとき（ルールをまだ本番に反映していない・通信できないなど）は、エラーと
 /// 「再試行」の代わりに、ARB の固定の文言（初期データの営業時間・定休日の目安、
-/// [ShopFallbackHoursRows]）を出す。
+/// [ShopFallbackHoursRows]）を出す。一度読めたあとに失敗したときは、読めていた
+/// 値を出し続ける。
 /// ログインしていない人はメニューを読めないので、最終受付の注記は出さない。
 ///
 /// デザイン案: docs/design/ShopInfo.dc.html
@@ -127,24 +128,35 @@ class WelcomeShopPage extends ConsumerStatefulWidget {
 
 class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
     with SingleNavigation, DayChangeTimer {
+  /// 最後に読めた営業時間・休業日。一度読めたあとに購読が失敗したときは、固定の
+  /// 文言ではなく、これを出し続ける（実際の営業時間を、初期データの目安で上書き
+  /// しない）。
+  HomeHours? _lastHours;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // 開いたまま日付が変わったら、休業日の範囲を求め直す（お客さんのお店のタブと同じ）。
+    // 前の日の範囲の休業日は、出し続けない。
     callOnDayChange(
       today: ref.watch(homeClosedDaysRangeProvider).from,
       now: ref.read(clockProvider).now(),
-      onDayChange: () => ref.invalidate(homeClosedDaysRangeProvider),
+      onDayChange: () {
+        _lastHours = null;
+        ref.invalidate(homeClosedDaysRangeProvider);
+      },
     );
-    final hoursSection = switch (ref.watch(homeHoursProvider)) {
-      // 一度読めたあとに失敗したときも、固定の文言にする（エラーにしない）。
-      AsyncValue(hasError: true) => const ShopFallbackHoursRows(),
-      AsyncValue(:final value?) => ShopHoursRows(
+    final hours = ref.watch(homeHoursProvider);
+    if (hours case AsyncData(:final value)) _lastHours = value;
+    final hoursSection = switch ((hours, _lastHours)) {
+      (_, final value?) => ShopHoursRows(
         hours: WeeklyHours.of(value.hours),
         temporaryClosures: [
           for (final date in value.closedDays) l10n.monthDayWeekdayOf(date),
         ],
       ),
+      // まだ一度も読めずに失敗したときは、エラーにせず固定の文言にする。
+      (AsyncValue(hasError: true), _) => const ShopFallbackHoursRows(),
       _ => const LoadingSection(),
     };
     return Scaffold(

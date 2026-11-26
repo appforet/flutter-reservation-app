@@ -580,7 +580,7 @@ void main() {
       expect(menus.all.value, seedMenus);
     });
 
-    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてようこそに戻す', (
+    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
       tester,
     ) async {
       final menus = FakeMenuRepository()
@@ -591,7 +591,7 @@ void main() {
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
-      expect(app.location, AppRoutes.welcome);
+      expect(app.location, AppRoutes.login);
     });
 
     testWidgets('保存の間に画面を離れても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）', (
@@ -613,7 +613,7 @@ void main() {
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
-      expect(app.location, AppRoutes.welcome);
+      expect(app.location, AppRoutes.login);
     });
 
     testWidgets('保存の間に画面を離れて失敗したら、移った先で「保存できませんでした。…」を出す', (
@@ -734,7 +734,7 @@ void main() {
       expect(_saveEnabled(tester), isTrue);
     });
 
-    testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてようこそに戻す', (
+    testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
       tester,
     ) async {
       final menus = FakeMenuRepository()
@@ -746,7 +746,7 @@ void main() {
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
-      expect(app.location, AppRoutes.welcome);
+      expect(app.location, AppRoutes.login);
     });
 
     testWidgets('失敗と出ても、メニューが一覧から消えていたら（実はサーバーに届いていたら）、削除できたものとしてメニュー管理に戻す', (
@@ -828,7 +828,7 @@ void main() {
         );
       });
 
-      testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてようこそに戻す', (
+      testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
         tester,
       ) async {
         final (app, _) = await leaveWhileDeleting(
@@ -840,7 +840,7 @@ void main() {
         await acceptSessionExpired(app);
 
         expect(app.auth.calls, contains('signOut'));
-        expect(app.location, AppRoutes.welcome);
+        expect(app.location, AppRoutes.login);
       });
     });
 

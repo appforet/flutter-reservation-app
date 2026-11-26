@@ -4,6 +4,7 @@ import 'package:reservation_app/app.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
@@ -411,6 +412,62 @@ void main() {
       expect(app.auth.calls.last, 'signOut');
       expect(app.location, '/welcome');
       expect(find.byType(SessionExpiredDialog), findsNothing);
+    });
+  });
+
+  group('D-11 の「ログイン画面へ」でログアウトしたとき（#87 要件 36）', () {
+    testWidgets('ようこそではなく、ログイン画面に移る。ログイン画面の戻るで、ようこそに移る', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+
+      await app.container
+          .read(authServiceProvider)
+          .signOutAfterSessionExpired();
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/login');
+      expect(find.byType(LoginPage), findsOneWidget);
+
+      await app.tap(LoginPage.backKey);
+
+      expect(app.location, '/welcome');
+    });
+
+    testWidgets('もう一度ログインしたあとのふつうのログアウトでは、ようこそに戻る', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+      await app.container
+          .read(authServiceProvider)
+          .signOutAfterSessionExpired();
+      await tester.pumpAndSettle();
+      await app.tap(LoginPage.tryAsCustomerKey);
+      expect(app.location, '/home');
+
+      app.auth.emit(null);
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/welcome');
+    });
+
+    testWidgets('ログアウトに失敗したら、移り先をようこそに戻しておく', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer)
+          ..signOutError = const AuthNetworkException(),
+      );
+
+      await expectLater(
+        app.container.read(authServiceProvider).signOutAfterSessionExpired(),
+        throwsA(isA<AuthNetworkException>()),
+      );
+      app.auth.emit(null);
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/welcome');
     });
   });
 

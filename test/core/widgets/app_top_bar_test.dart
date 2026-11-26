@@ -106,6 +106,37 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('題名を渡さないと、戻るだけを出し、読み上げの見出しを作らない（#119 のレビュー）', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpComponent(
+      tester,
+      const SizedBox(),
+      appBar: AppTopBar(onBack: () {}),
+    );
+
+    expect(find.byKey(AppTopBarKeys.back), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppTopBar),
+        matching: find.byType(Text),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppTopBar),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && (widget.properties.header ?? false),
+        ),
+      ),
+      findsNothing,
+    );
+    semantics.dispose();
+  });
+
   testWidgets('文字の大きさ 2.0 でも、題名はバーからはみ出さない（1.34 倍までにする）', (tester) async {
     await pumpComponent(
       tester,

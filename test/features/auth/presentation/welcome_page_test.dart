@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/theme/welcome_sizes.dart';
 import 'package:reservation_app/core/widgets/app_logo.dart';
+import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
@@ -9,6 +12,7 @@ import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 
 import '../../../support/app_harness.dart';
+import '../../../support/fake_auth_repository.dart';
 
 void main() {
   testWidgets(
@@ -137,6 +141,35 @@ void main() {
     expect(app.location, '/welcome/shop');
     expect(find.byType(WelcomeShopPage), findsOneWidget);
   });
+
+  for (final (name, open, tryAsCustomer) in [
+    ('新規登録', WelcomeKeys.signup, SignupPage.tryAsCustomerKey),
+    ('ログイン', WelcomeKeys.login, LoginPage.tryAsCustomerKey),
+  ]) {
+    testWidgets('$nameの画面で「お客さんとして試す」の処理中に戻ると、失敗はようこそが出す（#119 のレビュー）', (
+      tester,
+    ) async {
+      final auth = FakeAuthRepository()
+        ..gate = Completer<void>()
+        ..nextError = const AuthNetworkException();
+      final app = await AppHarness.pump(tester, auth: auth);
+      await app.tap(open);
+      await tester.tap(find.byKey(tryAsCustomer));
+      await tester.pump();
+
+      final handled = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(handled, isTrue);
+      expect(app.location, '/welcome');
+      auth.gate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('保存できませんでした。通信状況を確認して、もう一度お試しください'),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('ボタンを続けて 2 回押しても、画面を 1 つだけ開く', (tester) async {
     final app = await AppHarness.pump(tester);

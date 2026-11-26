@@ -652,7 +652,7 @@ void main() {
       ]);
     });
 
-    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてようこそに戻る（要件 63）', (
+    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移る（要件 63）', (
       tester,
     ) async {
       final reservations = FakeReservationRepository(
@@ -668,7 +668,7 @@ void main() {
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
-      expect(app.location, AppRoutes.welcome);
+      expect(app.location, AppRoutes.login);
     });
 
     testWidgets(
@@ -699,11 +699,11 @@ void main() {
         await acceptSessionExpired(app);
 
         expect(app.auth.calls, contains('signOut'));
-        expect(app.location, AppRoutes.welcome);
+        expect(app.location, AppRoutes.login);
       },
     );
 
-    testWidgets('開始時刻の直前にルールに拒否されたら、ようこそに戻さず「保存できませんでした。…」を出す', (
+    testWidgets('開始時刻の直前にルールに拒否されたら、ログイン画面に戻さず「保存できませんでした。…」を出す', (
       tester,
     ) async {
       // サーバーに届いた時点で開始時刻を過ぎていて、permission-denied になった。

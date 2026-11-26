@@ -1,3 +1,4 @@
+import 'package:reservation_app/core/routing/signed_out_landing.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -22,9 +23,18 @@ class AuthService {
 
   /// 書き込みで認証の失効が分かったあとに、ログアウトする（要件 63、技術的な決定 52）。
   ///
-  /// ログイン画面への移動は、行き先の振り分けに任せる。失敗はそのまま投げる。
-  Future<void> signOutAfterSessionExpired() =>
-      ref.read(authRepositoryProvider).signOut();
+  /// D-11 のボタンの「ログイン画面へ」のとおり、ログアウトのあとはようこそではなく
+  /// ログイン画面に移す（#87 要件 36。移動は行き先の振り分けに任せる）。
+  /// 失敗はそのまま投げる（移り先は、ようこそに戻しておく）。
+  Future<void> signOutAfterSessionExpired() async {
+    final landing = ref.read(signedOutLandingProvider.notifier)..landOnLogin();
+    try {
+      await ref.read(authRepositoryProvider).signOut();
+    } on Object {
+      landing.reset();
+      rethrow;
+    }
+  }
 }
 
 /// 認証のサービス。

@@ -141,6 +141,28 @@ void main() {
       }
     });
 
+    test(
+      'ログインしていない人の移り先は、signedOutLocation で替えられる（D-11 のあとはログイン画面、#87 要件 36）',
+      () {
+        expect(
+          redirectFor(
+            access: RouteAccess.customer,
+            session: const SignedOut(),
+            signedOutLocation: '/login',
+          ),
+          '/login',
+        );
+        expect(
+          redirectFor(
+            access: RouteAccess.signedOut,
+            session: const SignedOut(),
+            signedOutLocation: '/login',
+          ),
+          isNull,
+        );
+      },
+    );
+
     test('役割の読み込みに失敗したときも、行き先を決めない', () {
       expect(
         redirectFor(

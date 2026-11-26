@@ -556,7 +556,7 @@ void main() {
     });
   });
 
-  testWidgets('認証の失効のエラーで、D-11 のダイアログを出し、ボタンを押すとようこそに戻る（要件 63、#87 要件 36）', (
+  testWidgets('認証の失効のエラーで、D-11 のダイアログを出し、ボタンを押すとログイン画面に移る（要件 63、#87 要件 36）', (
     tester,
   ) async {
     final reservations = FakeReservationRepository()
@@ -572,11 +572,11 @@ void main() {
     await app.tap(SessionExpiredDialog.confirmKey);
 
     expect(app.auth.calls, contains('signOut'));
-    expect(app.location, '/welcome');
+    expect(app.location, '/login');
     expect(find.byType(SessionExpiredDialog), findsNothing);
   });
 
-  testWidgets('D-11 は、外を押しても閉じず、端末の戻るでログアウトしてようこそに戻る', (tester) async {
+  testWidgets('D-11 は、外を押しても閉じず、端末の戻るでログアウトしてログイン画面に移る', (tester) async {
     final reservations = FakeReservationRepository()
       ..nextCreateError = const WriteSessionExpiredException();
     final app = await _openConfirm(tester, reservations: reservations);
@@ -592,7 +592,7 @@ void main() {
 
     expect(find.byType(SessionExpiredDialog), findsNothing);
     expect(app.auth.calls, contains('signOut'));
-    expect(app.location, '/welcome');
+    expect(app.location, '/login');
   });
 
   testWidgets('内容の確認を開いたまま日本時間の 0:00 を過ぎ、選んだ日が当日になったときは、予約を作らない', (
@@ -658,7 +658,7 @@ void main() {
 
       expect(find.byType(SessionExpiredDialog), findsNothing);
       expect(app.auth.calls, contains('signOut'));
-      expect(app.location, '/welcome');
+      expect(app.location, '/login');
     });
 
     testWidgets('処理中に別のタブに移っても、予約ができたら流れを完了にする', (tester) async {

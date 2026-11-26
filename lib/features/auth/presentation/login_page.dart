@@ -91,7 +91,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       if (error == null || next.showsInvalidCredential) return;
       // 新規登録画面が上にあるときは、その画面の「お客さんとして試す」の失敗なので、
       // 新規登録画面が出す。前に出ている画面だけが出すことにして、同じ通知を 2 回
-      // 出さない（新規登録画面の listen も同じ条件）。
+      // 出さない（新規登録画面・ようこその listen も同じ条件）。処理中にこの画面から
+      // 戻ったときは、ようこそが出す。
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
       // 入力欄の下に出せない失敗は、画面下部に出す。
       showAppSnackBar(
@@ -102,9 +103,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     });
 
     return Scaffold(
-      // デザイン案の上部のバーは、題名のない戻るだけ。
+      // デザイン案の上部のバーは、題名のない戻るだけ（読み上げの見出しも作らない）。
       appBar: AppTopBar(
-        title: '',
         backKey: LoginPage.backKey,
         // ようこそから開いたときは、ようこそに戻る。URL で直接開いたときなど、
         // 戻る先がないときは、ようこそに移る。

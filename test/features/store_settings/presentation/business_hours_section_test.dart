@@ -436,7 +436,7 @@ void main() {
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
-    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてようこそに戻す', (
+    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
       tester,
     ) async {
       final storeSettings = FakeStoreSettingsRepository()
@@ -447,7 +447,7 @@ void main() {
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
-      expect(app.location, AppRoutes.welcome);
+      expect(app.location, AppRoutes.login);
     });
 
     testWidgets('保存の間に画面を離れても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）', (
@@ -470,7 +470,7 @@ void main() {
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
-      expect(app.location, AppRoutes.welcome);
+      expect(app.location, AppRoutes.login);
     });
 
     testWidgets('編集していない間に設定が変わったら、新しい設定を出す。編集の途中なら入力を消さない', (

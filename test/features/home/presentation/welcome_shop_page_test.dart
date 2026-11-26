@@ -155,18 +155,50 @@ void main() {
       });
     }
 
-    testWidgets('一度読めたあとに購読が失敗したときも、固定の文言にする', (tester) async {
-      final storeSettings = FakeStoreSettingsRepository(
-        hours: BusinessHours.allClosed,
-      );
-      await _openWelcomeShop(tester, storeSettings: storeSettings);
-      expect(_text(tester, ShopKeys.hours), 'なし');
+    for (final (name, fail)
+        in <(String, void Function(FakeStoreSettingsRepository))>[
+          (
+            '営業時間',
+            (repository) =>
+                repository.businessHours.emitError(Exception('offline')),
+          ),
+          (
+            '休業日',
+            (repository) => repository.closed.emitError(Exception('offline')),
+          ),
+        ]) {
+      testWidgets('一度読めたあとに$nameの購読が失敗しても、読めていた営業時間を出し続ける（固定の文言で上書きしない）', (
+        tester,
+      ) async {
+        final storeSettings = FakeStoreSettingsRepository(
+          hours: BusinessHours(
+            byWeekday: {
+              for (
+                var weekday = DateTime.monday;
+                weekday <= DateTime.sunday;
+                weekday++
+              )
+                weekday: const DayHours(
+                  isOpen: true,
+                  openTime: JstTime(9, 0),
+                  closeTime: JstTime(18, 0),
+                ),
+            },
+          ),
+          closedDates: {_nov25},
+        );
+        await _openWelcomeShop(tester, storeSettings: storeSettings);
+        expect(_text(tester, ShopKeys.hours), '月・火・水・木・金・土・日　9:00〜18:00');
 
-      storeSettings.businessHours.emitError(Exception('permission-denied'));
-      await tester.pumpAndSettle();
+        fail(storeSettings);
+        await tester.pumpAndSettle();
 
-      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
-    });
+        expect(_text(tester, ShopKeys.hours), '月・火・水・木・金・土・日　9:00〜18:00');
+        expect(_text(tester, ShopKeys.closedWeekdays), 'なし');
+        expect(_text(tester, ShopKeys.temporaryClosures), '11月25日（水）');
+        expect(_inHours(find.text('読み込めませんでした')), findsNothing);
+      });
+    }
 
     testWidgets('読み込み中は、その部分に進行表示を出す', (tester) async {
       final storeSettings = FakeStoreSettingsRepository();

@@ -115,7 +115,7 @@ class ReservationRepository {
     // 保存の一部なので、書き込みと同じく 15 秒で失敗にする（要件 59）。
     // permission-denied は、予約の作成以外と同じく認証の失効にする（技術的な決定 52）。
     // スタッフでなくなった（メンバーのドキュメントを消された）アカウントは、ここで
-    // ようこそに戻る。ルールを反映する前の本番でも同じになる（PR #51 の本文）。
+    // ログイン画面に戻る。ルールを反映する前の本番でも同じになる（PR #51 の本文）。
     final snapshot = await runFirestoreWrite(
       () => _firestore
           .collection('stores/$storeId/reservations')

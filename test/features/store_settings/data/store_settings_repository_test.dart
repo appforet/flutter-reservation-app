@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
@@ -41,6 +43,31 @@ void main() {
         throwsA(isA<BusinessHoursUnavailableException>()),
       );
     });
+
+    test(
+      'キャッシュの「ドキュメントなし」のあとに、サーバーも「ドキュメントなし」と答えたら、同じ購読のまま全曜日を定休日にする',
+      () async {
+        final snapshots = StreamController<BusinessHoursSnapshot>();
+        final events = <Object>[];
+        final subscription = businessHoursFromSnapshots(snapshots.stream)
+            .listen(
+              events.add,
+              onError: events.add,
+            );
+        addTearDown(subscription.cancel);
+
+        snapshots
+          ..add((isFromCache: true, data: null))
+          ..add((isFromCache: false, data: null));
+        await pumpEventQueue();
+
+        expect(events, [
+          isA<BusinessHoursUnavailableException>(),
+          BusinessHours.allClosed,
+        ]);
+        await snapshots.close();
+      },
+    );
 
     test('キャッシュにある営業時間は、キャッシュからでもそのまま読む', () {
       final hours = businessHoursFromSnapshot(

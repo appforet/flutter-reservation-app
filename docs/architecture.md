@@ -98,7 +98,7 @@ flowchart LR
 | 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）と、営業時間・休業日を 1 画面で直す営業時間・予約枠（`/staff/schedule`。古い `/staff/settings/hours`・`/staff/settings/closed-days` はここに移す） | [lib/features/store_settings/](../lib/features/store_settings/) |
 | メニュー（`menu`） | スタッフのメニュー管理（`/staff/menus`）と、メニュー登録（追加・編集・削除。`/staff/menus/new`・`/staff/menus/:menuId`。古い `/staff/settings/menus` の下はここに移す） | [lib/features/menu/](../lib/features/menu/) |
 
-- 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。あわせてルーティングは、行き先の判定（予約の流れの進み具合）と、ログアウト・別の人のログイン・「予約する」タブでの予約の流れのやり直しのために、`reservation` の予約の流れの状態（`reservationFlowProvider`）と確定のコントローラー（`reservationConfirmControllerProvider`）も参照します。ログインしていない人のお店の画面で営業時間・休業日を読めなかったとき、その失敗をログインのあとのホーム・お店に引き継がないよう、ログインの状態が変わったときに `store_settings` の営業時間・休業日のプロバイダー（`businessHoursProvider`・`closedDatesBetweenProvider`）も読み直させます（技術的な決定 24 の例外。[app_router.dart](../lib/core/routing/app_router.dart)）。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
+- 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。あわせてルーティングは、行き先の判定（予約の流れの進み具合）と、ログアウト・別の人のログイン・「予約する」タブでの予約の流れのやり直しのために、`reservation` の予約の流れの状態（`reservationFlowProvider`）と確定のコントローラー（`reservationConfirmControllerProvider`）も参照します。ログインしていない人のお店の画面で営業時間・休業日を読めなかったとき、その失敗をログインのあとのホーム・お店に引き継がないよう、ログインしていない状態からログインしたときに `store_settings` の営業時間・休業日のプロバイダー（`businessHoursProvider`・`closedDatesBetweenProvider`）も読み直させます（技術的な決定 24 の例外。[app_router.dart](../lib/core/routing/app_router.dart)）。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
 - ホームは、お客さんの最初の画面として #33 で足した機能です（技術的な決定 24）。
 
 使っている主なパッケージ:
@@ -449,7 +449,7 @@ sequenceDiagram
         alt 端末の時計で、期限まで 1 分以内か、もう過ぎている
             Note over App: 期限を過ぎたための失敗として、画面を移動せずに<br/>「保存できませんでした。…」（要件 59）
         else 期限まで 1 分より前（端末の時計が大きく遅れているなど）
-            Note over App: 認証の失効として「もう一度ログインしてください」のダイアログ（D-11）を出し、<br/>「ログイン画面へ」でログアウトしてようこそに戻す（技術的な決定 52）
+            Note over App: 認証の失効として「もう一度ログインしてください」のダイアログ（D-11）を出し、<br/>「ログイン画面へ」でログアウトしてログイン画面に移す（技術的な決定 52）
         end
     end
 ```
@@ -508,7 +508,7 @@ sequenceDiagram
 - メンバーのドキュメントは、サーバーから読んだ結果だけで役割を決めます。オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で、スタッフをお客さんと決めてしまわないためです。15 秒で読めなければ読み込みの失敗にします（技術的な決定 10・28・52）。
 - 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の要件 66 の表と、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面は、#33 要件 7 でお客さんのホームになりました）。
 - 古い URL は、役割による振り分けの前に新しい URL に置き換えます。`/staff/settings/hours`・`/staff/settings/closed-days` は `/staff/schedule` に、`/staff/settings/menus` の下は `/staff/menus` の下にします（問い合わせの引数は残す）。置き換えたあとの URL で、上の振り分けを行います（#87 技術的な決定 5、[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
-- ログインしていない人が URL を直接開いたときはようこそに移し（#87 要件 15）、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。ログインしていない人が開けるのは、ようこそ・ログインしていない人のお店（`/welcome/shop`）・ログイン・新規登録だけです。ログアウトしたときと、ログインの状態がなくなったときも、ようこそに戻ります。
+- ログインしていない人が URL を直接開いたときはようこそに移し（#87 要件 15）、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。ログインしていない人が開けるのは、ようこそ・ログインしていない人のお店（`/welcome/shop`）・ログイン・新規登録だけです。ログアウトしたときと、ログインの状態がなくなったときも、ようこそに戻ります。ただし、書き込みで認証の失効が分かり、D-11 の「ログイン画面へ」でログアウトしたときだけは、ボタンの名前のとおりログイン画面に移します（#87 要件 36。[signed_out_landing.dart](../lib/core/routing/signed_out_landing.dart)）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
 - 前の URL（`/reservations`）は、役割での振り分けの前に新しい URL（`/mypage`）に置き換えます。ログインしていない人やスタッフが開いたときは、置き換えたあとの URL で、上の振り分けのとおりに移ります（[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`、技術的な決定 5）。
 

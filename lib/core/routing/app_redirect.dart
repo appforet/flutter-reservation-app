@@ -122,19 +122,24 @@ String initialLocationFor(UserRole role) => switch (role) {
 /// 予約の流れの 2〜4 の画面は、[reserveProgress] がそこまで進んでいなければ
 /// （URL から直接開いたときや、再読み込みしたとき）メニュー選択に戻す。予約が
 /// 完了したあとは、完了画面のほかはメニュー選択に戻す。
+///
+/// ログインしていない人が、ログインしていない人の画面のほかを開いたときは、
+/// [signedOutLocation]（ふつうはようこそ。`SignedOutLanding`）に移す。
 String? redirectFor({
   required RouteAccess? access,
   required AppSession session,
   String? fullPath,
   ReserveProgress reserveProgress = ReserveProgress.none,
+  String signedOutLocation = AppRoutes.welcome,
 }) {
   switch (session) {
     case SessionLoading() || SessionFailed():
       // 役割が分かるまでは行き先を決めない（技術的な決定 28）。
       return null;
     case SignedOut():
-      // ログインしていない人の画面のほかは、ようこそに移す（#87 要件 15）。
-      return access == RouteAccess.signedOut ? null : AppRoutes.welcome;
+      // ログインしていない人の画面のほかは、ようこそ（D-11 のあとはログイン画面）に
+      // 移す（#87 要件 15・36）。
+      return access == RouteAccess.signedOut ? null : signedOutLocation;
     case SignedIn(:final role):
       final allowed = switch (role) {
         UserRole.customer => RouteAccess.customer,

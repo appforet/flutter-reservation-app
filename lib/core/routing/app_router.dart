@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_redirect.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
+import 'package:reservation_app/core/routing/signed_out_landing.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_tab_scaffold.dart';
@@ -53,6 +54,8 @@ abstract final class AppPageKeys {
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
   final session = ValueNotifier<AppSession>(ref.read(appSessionProvider));
+  // 最後に決まったログイン状態が「ログインしていない」か（読み込み中・失敗は数えない）。
+  var signedOut = session.value is SignedOut;
   ref
     ..listen(appSessionProvider, (previous, next) {
       // ログアウト・別の人のログイン・役割の変更では、予約の流れの選択を消す
@@ -60,12 +63,25 @@ GoRouter appRouter(Ref ref) {
       if (!_isSameSignedInUser(previous, next)) {
         ref
           ..invalidate(reservationFlowProvider)
-          ..invalidate(reservationConfirmControllerProvider)
-          // ログインしていない人のお店の画面（`/welcome/shop`）が、ルールの反映前などで
-          // 営業時間・休業日を読めなかったとき、失敗した購読はログインしても読み直さない。
-          // ログインしたあとのホーム・お店に、その失敗を引き継がないよう読み直させる。
-          ..invalidate(businessHoursProvider)
-          ..invalidate(closedDatesBetweenProvider);
+          ..invalidate(reservationConfirmControllerProvider);
+      }
+      switch (next) {
+        case SignedOut():
+          signedOut = true;
+        case SignedIn():
+          if (signedOut) {
+            // ログインしていない人のお店の画面（`/welcome/shop`）が、ルールの反映前
+            // などで営業時間・休業日を読めなかったとき、失敗した購読はログインしても
+            // 読み直さない。ログインしたあとのホーム・お店に、その失敗を引き継がない
+            // よう、ログインしていない状態からログインしたときだけ読み直させる。
+            ref
+              ..invalidate(businessHoursProvider)
+              ..invalidate(closedDatesBetweenProvider);
+          }
+          signedOut = false;
+          ref.read(signedOutLandingProvider.notifier).reset();
+        case SessionLoading() || SessionFailed():
+          break;
       }
       session.value = next;
     })
@@ -252,6 +268,7 @@ GoRouter appRouter(Ref ref) {
           reserveProgress: _reserveProgressOf(
             ref.read(reservationFlowProvider),
           ),
+          signedOutLocation: ref.read(signedOutLandingProvider),
         ),
     // 一覧にない URL は redirect で移すので、ここは役割の読み込み中にしか使わない
     // （読み込み中は、アプリの外枠が進行表示を出している）。
