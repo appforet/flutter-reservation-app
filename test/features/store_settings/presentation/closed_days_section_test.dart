@@ -18,6 +18,7 @@ import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
 import '../../../support/fixed_clock.dart';
+import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -417,12 +418,15 @@ void main() {
       expect(app.location, AppRoutes.staffSchedule);
     });
 
-    testWidgets('認証の失効で書けなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+    testWidgets('認証の失効で書けなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+      tester,
+    ) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25})
         ..nextWriteError = const WriteSessionExpiredException();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
       await app.tap(ClosedDaysKeys.remove(_nov25));
+      await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);

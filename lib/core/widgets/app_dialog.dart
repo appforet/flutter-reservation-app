@@ -28,6 +28,10 @@ enum AppDialogTone {
   /// 危険な操作（キャンセル・削除・予約にかかる保存）。主ボタンは danger の地、
   /// アイコンの丸は dangerSoft の地と danger のアイコン。
   danger,
+
+  /// 注意の知らせ（予約の重複 D-05）。主ボタンはメインの色、アイコンの丸は
+  /// dangerSoft の地と danger のアイコン。
+  caution,
 }
 
 /// ダイアログの内容の箱の 1 行（項目名と値）。
@@ -36,7 +40,8 @@ typedef AppDialogDetail = ({String label, String value});
 /// 共通の確認のダイアログ（要件 31、技術的な決定 10）。
 ///
 /// 上から、アイコンの丸（[icon] があるとき）・題名・本文（[message] があるとき）・
-/// 内容の箱（[details] があるとき）・ボタン 2 つ（上が主ボタン、下が枠線のボタン）を
+/// 内容の箱（[details] があるとき）・ボタン 2 つ（上が主ボタン、下が枠線のボタン。
+/// [cancelLabel] が `null` なら主ボタンだけ）を
 /// 中央にそろえて縦に並べる。文字の大きさを上げたときや縦の短い画面では、中が縦に
 /// 動き、ボタンまで届く。
 ///
@@ -49,7 +54,7 @@ class AppDialog extends StatelessWidget {
   const AppDialog({
     required this.title,
     required this.confirmLabel,
-    required this.cancelLabel,
+    this.cancelLabel,
     this.tone = AppDialogTone.normal,
     this.icon,
     this.message,
@@ -75,8 +80,9 @@ class AppDialog extends StatelessWidget {
   /// 上の主ボタンの文字。
   final String confirmLabel;
 
-  /// 下の枠線のボタンの文字（「戻る」「キャンセル」）。
-  final String cancelLabel;
+  /// 下の枠線のボタンの文字（「戻る」「キャンセル」）。`null` なら下のボタンを置かない
+  /// （D-05・D-11）。
+  final String? cancelLabel;
 
   /// 上の主ボタンの Key。
   final Key? confirmKey;
@@ -86,9 +92,9 @@ class AppDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final danger = tone == AppDialogTone.danger;
     final icon = this.icon;
     final message = this.message;
+    final cancelLabel = this.cancelLabel;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -123,7 +129,10 @@ class AppDialog extends StatelessWidget {
                 children: [
                   if (icon != null)
                     Center(
-                      child: _IconCircle(icon: icon, danger: danger),
+                      child: _IconCircle(
+                        icon: icon,
+                        danger: tone != AppDialogTone.normal,
+                      ),
                     ),
                   Semantics(
                     namesRoute: true,
@@ -163,17 +172,18 @@ class AppDialog extends StatelessWidget {
                         AppPrimaryButton(
                           key: confirmKey,
                           label: confirmLabel,
-                          backgroundColor: danger
+                          backgroundColor: tone == AppDialogTone.danger
                               ? AppColors.danger
                               : AppColors.primary,
                           onPressed: () => Navigator.of(context).pop(true),
                         ),
-                        AppOutlinedButton(
-                          key: cancelKey,
-                          label: cancelLabel,
-                          tone: AppOutlinedButtonTone.neutral,
-                          onPressed: () => Navigator.of(context).pop(false),
-                        ),
+                        if (cancelLabel != null)
+                          AppOutlinedButton(
+                            key: cancelKey,
+                            label: cancelLabel,
+                            tone: AppOutlinedButtonTone.neutral,
+                            onPressed: () => Navigator.of(context).pop(false),
+                          ),
                       ],
                     ),
                   ),

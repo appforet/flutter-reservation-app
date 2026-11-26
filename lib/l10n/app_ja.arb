@@ -818,9 +818,29 @@
   "@backToHome": {
     "description": "完了画面のボタン。ホームに移る（デザイン案 BookDone）。"
   },
-  "slotConflict": "この時間は他の予約が入りました。別の時間をお選びください",
-  "@slotConflict": {
-    "description": "確定の時点で枠が埋まっていたときに、日時選択に戻して画面下部に出す（要件 31）。"
+  "slotConflictTitle": "この時間は先に予約が入りました",
+  "@slotConflictTitle": {
+    "description": "確定の時点で枠が埋まっていたときのダイアログの題名（デザイン案 DialogsUser の D-05、#87 要件 35）。"
+  },
+  "slotConflictMessage": "申し訳ありません。別の日時をお選びください。",
+  "@slotConflictMessage": {
+    "description": "予約の重複のダイアログの本文（D-05）。"
+  },
+  "slotConflictReselect": "日時を選び直す",
+  "@slotConflictReselect": {
+    "description": "予約の重複のダイアログのボタン（D-05）。閉じると日時選択に戻る。"
+  },
+  "sessionExpiredTitle": "もう一度ログインしてください",
+  "@sessionExpiredTitle": {
+    "description": "書き込みで認証の失効が分かったときのダイアログの題名（デザイン案 DialogsUser の D-11、#87 要件 36）。"
+  },
+  "sessionExpiredMessage": "ログインの情報が無効になりました。もう一度ログインしてください。",
+  "@sessionExpiredMessage": {
+    "description": "ログインの有効期限切れのダイアログの本文（D-11）。Firebase Authentication のログインは決まった時間では切れないので、デザイン案の「安全のため、一定時間が経つとログアウトされます。」は使わない（PR #113 のレビュー）。"
+  },
+  "sessionExpiredToLogin": "ログイン画面へ",
+  "@sessionExpiredToLogin": {
+    "description": "ログインの有効期限切れのダイアログのボタン（D-11）。押すとログアウトし、ログイン画面に移る。"
   },
   "upcomingLimitReached": "予約できるのは同時に 3 件までです",
   "@upcomingLimitReached": {

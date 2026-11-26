@@ -20,6 +20,7 @@ import 'package:reservation_app/features/staff_reservation/presentation/staff_re
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
+import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -651,7 +652,9 @@ void main() {
       ]);
     });
 
-    testWidgets('認証の失効では、ログアウトしてログイン画面に戻る（要件 63）', (tester) async {
+    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻る（要件 63）', (
+      tester,
+    ) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       )..nextCancelError = const WriteSessionExpiredException();
@@ -662,7 +665,9 @@ void main() {
 
       await app.tap(StaffReservationsKeys.cancel('afternoon'));
       await app.tap(CancelReservationDialog.confirmKey);
+      await acceptSessionExpired(app);
 
+      expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
     });
 

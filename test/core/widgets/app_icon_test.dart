@@ -23,6 +23,7 @@ void main() {
       AppIconGlyph.logout: const Rect.fromLTRB(6, 4, 19, 20),
       AppIconGlyph.bell: const Rect.fromLTRB(4, 5, 20, 21),
       AppIconGlyph.info: const Rect.fromLTRB(3, 3, 21, 21),
+      AppIconGlyph.lock: const Rect.fromLTRB(5, 3, 19, 21),
     };
     for (final glyph in AppIconGlyph.values) {
       test(glyph.name, () {

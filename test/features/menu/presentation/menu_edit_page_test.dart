@@ -18,6 +18,7 @@ import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_menu_repository.dart';
+import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -579,12 +580,15 @@ void main() {
       expect(menus.all.value, seedMenus);
     });
 
-    testWidgets('認証の失効で保存できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+      tester,
+    ) async {
       final menus = FakeMenuRepository()
         ..nextWriteError = const WriteSessionExpiredException();
       final app = await _openEdit(tester, 'zenshin-60', menus: menus);
 
       await app.tap(MenuEditKeys.save);
+      await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
@@ -689,13 +693,16 @@ void main() {
       expect(_saveEnabled(tester), isTrue);
     });
 
-    testWidgets('認証の失効で削除できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+    testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+      tester,
+    ) async {
       final menus = FakeMenuRepository()
         ..nextWriteError = const WriteSessionExpiredException();
       final app = await _openEdit(tester, 'zenshin-60', menus: menus);
 
       await app.tap(MenuEditKeys.delete);
       await app.tap(DeleteMenuDialog.confirmKey);
+      await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
@@ -780,11 +787,16 @@ void main() {
         );
       });
 
-      testWidgets('認証の失効で削除できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+      testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+        tester,
+      ) async {
         final (app, _) = await leaveWhileDeleting(
           tester,
           error: const WriteSessionExpiredException(),
         );
+        // 移った先の画面の上に出る。
+        expect(app.location, AppRoutes.staffReservations);
+        await acceptSessionExpired(app);
 
         expect(app.auth.calls, contains('signOut'));
         expect(app.location, AppRoutes.login);

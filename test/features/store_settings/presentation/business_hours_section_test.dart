@@ -15,6 +15,7 @@ import 'package:reservation_app/features/store_settings/presentation/business_ho
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
+import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -434,12 +435,15 @@ void main() {
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
-    testWidgets('認証の失効で保存できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+      tester,
+    ) async {
       final storeSettings = FakeStoreSettingsRepository()
         ..nextWriteError = const WriteSessionExpiredException();
       final app = await _openHours(tester, storeSettings: storeSettings);
 
       await app.tap(BusinessHoursKeys.save);
+      await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);

@@ -25,6 +25,7 @@ import 'package:reservation_app/features/reservation/presentation/booking_action
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
+import 'package:reservation_app/features/reservation/presentation/slot_conflict_dialog.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 内容の確認の Key（文言の変更で壊れないもの）。
@@ -149,9 +150,13 @@ class ReservationConfirmPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     switch (error) {
       case WriteConflictException():
-        _backToDatetime(context, ref, l10n.slotConflict);
+        // 通知は出さず、予約の重複のダイアログ（D-05）を出す。どう閉じても
+        // 日時選択に戻す（#87 要件 35）。
+        await showSlotConflictDialog(context);
+        if (!context.mounted) return;
+        _backToDatetime(context, ref);
       case OutsideBookingPeriodRejection():
-        _backToDatetime(context, ref, l10n.outsideBookingPeriod);
+        _backToDatetime(context, ref, message: l10n.outsideBookingPeriod);
       case MenuChangedRejection():
         // メニュー選択には最新のメニューが出ているので、選び直してもらう。
         final messenger = ScaffoldMessenger.of(context);
@@ -168,7 +173,8 @@ class ReservationConfirmPage extends ConsumerWidget {
           kind: AppToastKind.error,
         );
       default:
-        // 認証の失効はログアウトしてログイン画面へ（要件 63）。それ以外は、画面を
+        // 認証の失効は、ダイアログ（D-11）を閉じたらログアウトしてログイン画面へ
+        // （要件 63、#87 要件 36）。それ以外は、画面を
         // 移動せず、選んだ内容も消さずに「保存できませんでした。…」を出す（要件 59）。
         await handleWriteFailure(
           context,
@@ -180,9 +186,13 @@ class ReservationConfirmPage extends ConsumerWidget {
   }
 
   /// 選んでいたメニューのまま、選んだ日を含む週の表（日時選択）に戻し、
-  /// 画面下部に [message] を出す（要件 31、#33 要件 40）。表は占有の記録を
+  /// [message] があれば画面下部に出す（要件 31、#33 要件 40）。表は占有の記録を
   /// 購読しているので、最新の状態で出る。
-  void _backToDatetime(BuildContext context, WidgetRef ref, String message) {
+  void _backToDatetime(
+    BuildContext context,
+    WidgetRef ref, {
+    String? message,
+  }) {
     final startAt = ref.read(reservationFlowProvider).startAt;
     final messenger = ScaffoldMessenger.of(context);
     // 開いたまま日付が変わっていたら、予約できる期間を求め直す。占有の記録と
@@ -192,6 +202,8 @@ class ReservationConfirmPage extends ConsumerWidget {
       AppRoutes.reserveDatetime,
       extra: startAt == null ? null : JstDate.fromInstant(startAt),
     );
-    showAppSnackBarOn(messenger, message, kind: AppToastKind.error);
+    if (message != null) {
+      showAppSnackBarOn(messenger, message, kind: AppToastKind.error);
+    }
   }
 }
