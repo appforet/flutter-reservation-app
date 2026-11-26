@@ -19,10 +19,11 @@
   <meta charset="UTF-8">
   <!--
     起動画面をスマートフォンの幅で出すため。Flutter が起動すると、この meta を消して同じ内容のものを足し直す
-    （Flutter が足す meta の内容に合わせてある）。これがないと、Flutter が起動するまでのあいだ、
+    （Flutter が足す meta の内容と属性に合わせてある。flt-viewport の属性がないと、デバッグ版の Flutter が
+    「既存の viewport の meta を置き換える」という警告をコンソールに出す）。これがないと、Flutter が起動するまでのあいだ、
     スマートフォンのブラウザは 980px の幅で描くので、起動画面が小さく出る。
   -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta flt-viewport name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Flutter project.">
 
