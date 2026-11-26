@@ -135,6 +135,19 @@ void main() {
       expect(find.byTooltip('11/25（水）を削除'), findsOneWidget);
     });
 
+    testWidgets('今年でない休業日には年を付ける（来年の同じ月日と見分けられる、#106）', (tester) async {
+      const nextYearNov12 = JstDate(2027, 11, 12);
+      await _openClosedDays(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_nov25, nextYearNov12},
+        ),
+      );
+
+      expect(_rowLabels(tester), ['11/25（水）', '2027/11/12（金）']);
+      expect(find.byTooltip('2027/11/12（金）を削除'), findsOneWidget);
+    });
+
     testWidgets('休業日がない（空）ときは、一覧に何も出さず、追加できる', (tester) async {
       await _openClosedDays(tester);
 

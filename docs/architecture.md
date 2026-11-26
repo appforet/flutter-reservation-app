@@ -500,6 +500,7 @@ sequenceDiagram
 
 - メンバーのドキュメントは、サーバーから読んだ結果だけで役割を決めます。オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で、スタッフをお客さんと決めてしまわないためです。15 秒で読めなければ読み込みの失敗にします（技術的な決定 10・28・52）。
 - 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の要件 66 の表と、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面は、#33 要件 7 でお客さんのホームになりました）。
+- 古い URL（`/staff/settings/hours`・`/staff/settings/closed-days`）は、役割による振り分けの前に `/staff/schedule` に置き換えます（[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
 - ログインしていない人が URL を直接開いたときはログイン画面に移し、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
 

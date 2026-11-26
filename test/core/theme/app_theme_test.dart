@@ -143,6 +143,7 @@ void main() {
       expect(AppSizes.scheduleWeekdayWidth, 44);
       expect(AppSizes.scheduleTimeRadius, 10);
       expect(AppSizes.scheduleTimeFontSize, 14);
+      expect(AppSizes.scheduleTimeMenuMaxHeight, 320);
       expect(AppSizes.scheduleCapacityRowMinHeight, 60);
       expect(AppSizes.stepperButtonRadius, 12);
       expect(AppSizes.stepperValueWidth, 40);

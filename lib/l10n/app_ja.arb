@@ -510,9 +510,27 @@
       }
     }
   },
+  "yearMonthDaySlashWeekday": "{year}/{month}/{day}（{weekday}）",
+  "@yearMonthDaySlashWeekday": {
+    "description": "年/月/日と曜日。営業時間・予約枠の画面の休業日の一覧で、今年でない日に使う（来年の同じ月日と見分けるため）。例: 2027/1/5（火）",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
   "monthDaySlashWeekday": "{month}/{day}（{weekday}）",
   "@monthDaySlashWeekday": {
-    "description": "月/日と曜日。営業時間・予約枠の画面の休業日の一覧に使う（デザイン案 AdminSchedule の形）。例: 11/25（水）",
+    "description": "月/日と曜日。営業時間・予約枠の画面の休業日の一覧で、今年の日に使う（デザイン案 AdminSchedule の形）。例: 11/25（水）",
     "placeholders": {
       "month": {
         "type": "int"

@@ -292,7 +292,7 @@ class _TimeSelect extends StatelessWidget {
             isDense: true,
             padding: padding,
             icon: const SizedBox.shrink(),
-            menuMaxHeight: 320,
+            menuMaxHeight: AppSizes.scheduleTimeMenuMaxHeight,
             style: _timeStyle,
             // 押す前の表示には Key を付けない（開いた一覧の行と Key が重ならないように）。
             selectedItemBuilder: (context) => [

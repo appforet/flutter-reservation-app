@@ -132,6 +132,7 @@ class _ClosedDaysSectionState extends ConsumerState<ClosedDaysSection>
                     for (final date in dates)
                       _ClosedDayRow(
                         date: date,
+                        today: today,
                         onRemove: busy
                             ? null
                             : () => unawaited(
@@ -157,19 +158,30 @@ class _ClosedDaysSectionState extends ConsumerState<ClosedDaysSection>
 }
 
 class _ClosedDayRow extends StatelessWidget {
-  const _ClosedDayRow({required this.date, required this.onRemove});
+  const _ClosedDayRow({
+    required this.date,
+    required this.today,
+    required this.onRemove,
+  });
 
   final JstDate date;
+
+  /// 今日。今年でない日は、来年の同じ月日と見分けられるように年を付ける。
+  final JstDate today;
   final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final label = l10n.monthDaySlashWeekday(
-      date.month,
-      date.day,
-      l10n.weekdayOf(date),
-    );
+    final weekday = l10n.weekdayOf(date);
+    final label = date.year == today.year
+        ? l10n.monthDaySlashWeekday(date.month, date.day, weekday)
+        : l10n.yearMonthDaySlashWeekday(
+            date.year,
+            date.month,
+            date.day,
+            weekday,
+          );
     return Padding(
       key: ClosedDaysKeys.row(date),
       padding: AppSizes.closedDayRowPadding,

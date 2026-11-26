@@ -238,6 +238,10 @@ abstract final class AppSizes {
   /// 営業時間の枠と「定休日」の文字の大きさ（`font-size:14px`）。
   static const double scheduleTimeFontSize = 14;
 
+  /// 時刻を選ぶ一覧（開いたとき）の最大の高さ。デザイン案にはないので、
+  /// 390×844 の画面で上下に余白が残る高さにする。
+  static const double scheduleTimeMenuMaxHeight = 320;
+
   /// 同時に受け付ける人数の行の最小の高さ（`min-height:60px`）。
   static const double scheduleCapacityRowMinHeight = 60;
 
