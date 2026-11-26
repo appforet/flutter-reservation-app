@@ -62,3 +62,40 @@ flutter:
           weight: 500
         - asset: assets/fonts/NotoSansJP-Bold.ttf
           weight: 700
+
+# アプリのアイコン（要件 6）。デザイン案の「アプリアイコン・ロゴ」の A 案（メインカラー地）。
+# 作り直すときは `sh tool/app_icon/regenerate.sh`（元画像を作り、この設定で各プラットフォームの画像を作る）。
+# 生成ツールは、アプリの依存に入れると開発用の依存（cli_util・coverage）の版が下がるので、dev_dependencies には入れず、
+# tool/app_icon/pubspec.yaml で版を固定している。
+flutter_launcher_icons:
+  image_path: tool/app_icon/images/icon.png
+  ios: true
+  remove_alpha_ios: true
+  background_color_ios: "#3D7A5A"
+  android: true
+  # Android 7 までのアイコン。アダプティブアイコンより前のランチャーは角を丸めないので、角を丸めた画像を使う。
+  image_path_android: tool/app_icon/images/icon_android_legacy.png
+  # Android 8 からのアダプティブアイコン。前景の画像に余白を描いてあるので、ツールの余白（既定 16%）は付けない。
+  adaptive_icon_background: "#3D7A5A"
+  adaptive_icon_foreground: tool/app_icon/images/icon_foreground.png
+  adaptive_icon_foreground_inset: 0
+  web:
+    generate: true
+    image_path: tool/app_icon/images/icon.png
+    background_color: "#3D7A5A"
+    theme_color: "#3D7A5A"
+
+# 起動画面（要件 6）。デザイン案の「スプラッシュ」（docs/design/Main.dc.html）。
+# 作り直すときは、上のアイコンと同じく `sh tool/app_icon/regenerate.sh`。
+# Web は、このツールだと消すためにパッケージを実行時に読み込む必要があるので、web/index.html に手で書いてある。
+flutter_native_splash:
+  color: "#3D7A5A"
+  image: tool/app_icon/images/splash.png
+  # Android 12 からは、中央の丸に切り抜いたアイコンしか出せない（店名などの文字は出せない）。
+  # 白い角丸の地とロゴだけでよいことは、Issue #91 で決めた。
+  android_12:
+    color: "#3D7A5A"
+    image: tool/app_icon/images/splash_android12.png
+  ios: true
+  android: true
+  web: false
