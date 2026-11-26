@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -390,8 +390,8 @@ void main() {
 
         expect(app.location, AppRoutes.reservationDetail(id));
         expect(find.byType(ReservationDetailPage), findsOneWidget);
-        final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
-        expect(bar.selectedIndex, 2);
+        final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
+        expect(bar.selectedIndex, 3);
       });
     }
 

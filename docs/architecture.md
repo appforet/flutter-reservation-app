@@ -92,7 +92,7 @@ flowchart LR
 | 機能 | 担当する画面 | 主なファイルの場所 |
 | --- | --- | --- |
 | ログイン（`auth`） | ログイン（`/login`）・新規登録（`/signup`）。ログイン状態と役割（お客さんかスタッフか）を決める | [lib/features/auth/](../lib/features/auth/) |
-| ホーム（`home`） | お客さんのホーム（`/home`）。自分の `data` は持たず、メニューは `menu` の、営業時間・休業日は `store_settings` の `data` の読み込みを使う。メニューのカードを押すと、予約の流れの状態はさわらず、`/reserve?menuId=<メニューの ID>` に移る（技術的な決定 25） | [lib/features/home/](../lib/features/home/) |
+| ホーム（`home`） | お客さんのホーム（`/home`）とお店（`/shop`。店名・営業時間・定休日・電話番号と「電話する」「予約する」。営業時間・休業日はホームと同じプロバイダーで読む）。自分の `data` は持たず、メニューは `menu` の、営業時間・休業日は `store_settings` の `data` の読み込みを使う。メニューのカードを押すと、予約の流れの状態はさわらず、`/reserve?menuId=<メニューの ID>` に移る（技術的な決定 25） | [lib/features/home/](../lib/features/home/) |
 | 予約（`reservation`） | メニュー選択・日時選択・内容の確認・完了（`/reserve` の下）、マイページ（`/mypage`。お名前・ご予約中・予約履歴・ログアウト）と予約詳細（`/mypage/reservations/:reservationId`。キャンセルはここで行う）。予約済みで開始時刻が今と同じか今より前の予約を「来店済み」と表示する判定は `domain` の [reservation_display_status.dart](../lib/features/reservation/domain/reservation_display_status.dart) にあり、画面は時刻を比べない（技術的な決定 6）。メニュー選択は、ほかの画面から入ってきたときに予約の流れを最初からやり直し、`?menuId=` を受け取ったときは、その ID の公開中のメニューを選んで日時選択に置き換えて進む（見つからない・非公開のときはメニュー選択のまま。要件 66） | [lib/features/reservation/](../lib/features/reservation/) |
 | スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを、キャンセルは `reservation` の `application` の予約のサービスを使う。`reservation` の `presentation` からは、画面の部品（確認のダイアログ・状態の表示）だけを使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
 | 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）と、営業時間・休業日を 1 画面で直す営業時間・予約枠（`/staff/schedule`。古い `/staff/settings/hours`・`/staff/settings/closed-days` はここに移す） | [lib/features/store_settings/](../lib/features/store_settings/) |

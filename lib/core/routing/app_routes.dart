@@ -30,6 +30,9 @@ abstract final class AppRoutes {
   static const reservationDetailPath = 'reservations/:reservationId';
   static const reservationIdParameter = 'reservationId';
 
+  /// お店（お客さんのタブ。#87 の技術的な決定 5）。
+  static const shop = '/shop';
+
   static const staffReservations = '/staff/reservations';
   static const staffSettings = '/staff/settings';
 

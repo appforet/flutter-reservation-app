@@ -327,7 +327,7 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
           : () => unawaited(_save(draft, input)),
     );
     return ListView(
-      // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
+      // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
       padding: AppSizes.pagePadding.add(
         EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       ),

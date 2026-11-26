@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/app.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
-import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
+import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/home/presentation/shop_page.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_auth_repository.dart';
@@ -138,6 +139,7 @@ void main() {
       '/reserve/datetime',
       '/reserve/confirm',
       '/reserve/complete',
+      '/shop',
       '/mypage',
       '/mypage/reservations/r1',
     ];
@@ -161,6 +163,7 @@ void main() {
       '/',
       '/nowhere',
       '/home/extra',
+      '/shop/extra',
       '/staff',
       '/staff/menus/m1/extra',
       '/staff/settings/menus/m1/extra',
@@ -393,7 +396,7 @@ void main() {
   });
 
   group('下部タブ', () {
-    testWidgets('お客さんは左から「ホーム」「予約する」「マイページ」で、それぞれの URL に移る', (
+    testWidgets('お客さんは左から「ホーム」「予約する」「お店」「マイページ」で、それぞれの URL に移る', (
       tester,
     ) async {
       final app = await AppHarness.pump(
@@ -403,18 +406,22 @@ void main() {
       final tabs = [
         AppTabKeys.customerHome,
         AppTabKeys.customerReserve,
+        AppTabKeys.customerShop,
         AppTabKeys.customerMypage,
       ];
 
       final labels = [
         for (final key in tabs) _tabLabel(tester, key),
       ];
-      expect(labels, ['ホーム', '予約する', 'マイページ']);
+      expect(labels, ['ホーム', '予約する', 'お店', 'マイページ']);
       final xs = [for (final key in tabs) tester.getCenter(find.byKey(key)).dx];
       expect(xs, orderedEquals([...xs]..sort()));
 
       await app.tap(AppTabKeys.customerReserve);
       expect(app.location, '/reserve');
+      await app.tap(AppTabKeys.customerShop);
+      expect(app.location, '/shop');
+      expect(find.byType(ShopPage), findsOneWidget);
       await app.tap(AppTabKeys.customerMypage);
       expect(app.location, '/mypage');
       await app.tap(AppTabKeys.customerHome);
@@ -450,8 +457,8 @@ void main() {
 
       await app.open('/mypage/reservations/r1');
 
-      final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
-      expect(bar.selectedIndex, 2);
+      final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
+      expect(bar.selectedIndex, 3);
     });
 
     for (final path in [
@@ -469,8 +476,8 @@ void main() {
 
         await app.open(path);
 
-        final bar = tester.widget<AppGlassTabBar>(
-          find.byType(AppGlassTabBar),
+        final bar = tester.widget<AppTabBar>(
+          find.byType(AppTabBar),
         );
         expect(bar.selectedIndex, 1);
       });

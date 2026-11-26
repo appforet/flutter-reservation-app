@@ -1,0 +1,352 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/clock/day_change_timer.dart';
+import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/theme/shop_sizes.dart';
+import 'package:reservation_app/core/time/jst_format.dart';
+import 'package:reservation_app/core/url/phone_call.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
+import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/single_navigation.dart';
+import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
+import 'package:reservation_app/features/home/domain/weekly_hours.dart';
+import 'package:reservation_app/features/home/presentation/home_providers.dart';
+import 'package:reservation_app/l10n/gen/app_localizations.dart';
+
+/// お店の画面の Key（文言の変更で壊れないもの）。
+abstract final class ShopKeys {
+  /// 「電話する」。
+  static const call = Key('shop.call');
+
+  /// 「予約する」。
+  static const reserve = Key('shop.reserve');
+
+  /// 営業時間・定休日・臨時休業の部分。「再試行」は、この中の `AsyncSectionKeys.retry`。
+  static const hoursSection = Key('shop.hoursSection');
+
+  /// 営業時間の行の中身。
+  static const hours = Key('shop.hours');
+
+  /// 定休日の行の中身。
+  static const closedWeekdays = Key('shop.closedWeekdays');
+
+  /// 臨時休業（今日〜30 日後の休業日）の行の中身。
+  static const temporaryClosures = Key('shop.temporaryClosures');
+
+  /// 電話番号の行の中身。
+  static const phoneNumber = Key('shop.phoneNumber');
+}
+
+/// お客さんのお店のタブ（`/shop`、#87 の表の「お店」）。
+///
+/// 営業時間・休業日は、ホームと同じプロバイダー（[homeHoursProvider]）で読み、
+/// 読めないときはエラーと「再試行」を出す（#87 要件 25 の後半）。
+/// 「予約する」はメニュー選択（`/reserve`）に進む。
+///
+/// デザイン案: docs/design/ShopInfo.dc.html
+class ShopPage extends ConsumerStatefulWidget {
+  const ShopPage({super.key});
+
+  @override
+  ConsumerState<ShopPage> createState() => _ShopPageState();
+}
+
+class _ShopPageState extends ConsumerState<ShopPage>
+    with SingleNavigation, DayChangeTimer {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // 開いたまま日付が変わったら、休業日の範囲（今日〜30 日後）を求め直す
+    // （ホームと同じ。昨日の休業日を出し続けない）。
+    callOnDayChange(
+      today: ref.watch(homeClosedDaysRangeProvider).from,
+      now: ref.read(clockProvider).now(),
+      onDayChange: () => ref.invalidate(homeClosedDaysRangeProvider),
+    );
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppTopBar(title: l10n.shopPageTitle),
+      body: ShopInfoView(
+        hoursSection: KeyedSubtree(
+          key: ShopKeys.hoursSection,
+          child: AsyncSection(
+            value: ref.watch(homeHoursProvider),
+            onRetry: () => retryHomeHours(ref),
+            data: (data) => ShopHoursRows(
+              hours: WeeklyHours.of(data.hours),
+              temporaryClosures: [
+                for (final date in data.closedDays)
+                  l10n.monthDayWeekdayOf(date),
+              ],
+            ),
+          ),
+        ),
+        onReserve: () => navigateOnce(() => context.go(AppRoutes.reserve)),
+      ),
+    );
+  }
+}
+
+/// お店の画面の本文（店名・「電話する」「予約する」・営業時間などの欄）。
+///
+/// 経路に依存しないので、ログインしていない人のお店の画面（`/welcome/shop`、#97）
+/// からも使う。営業時間・定休日の行（[hoursSection]）と、「予約する」の行き先
+/// （[onReserve]）は、使う画面が渡す。電話番号の行と「電話する」は、ここで持つ。
+///
+/// デザイン案: docs/design/ShopInfo.dc.html
+class ShopInfoView extends ConsumerWidget {
+  const ShopInfoView({
+    required this.hoursSection,
+    required this.onReserve,
+    super.key,
+  });
+
+  /// 営業時間・定休日の行（ふつうは [ShopHoursRows]。読み込み中・失敗の表示を含む）。
+  final Widget hoursSection;
+
+  /// 「予約する」を押したときの処理。
+  final VoidCallback onReserve;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final phoneNumber = l10n.storePhoneNumber;
+    return SingleChildScrollView(
+      padding: AppSizes.pagePadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: ShopSizes.sectionGap,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.storeName,
+                  style: const TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontFamilyFallback: AppFonts.headingFallback,
+                    fontSize: AppSizes.pageTitleFontSize,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              // 2 つのボタンは同じ高さにそろえる（文字を大きくして片方が折り返しても）。
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSizes.buttonGap,
+                  children: [
+                    Expanded(
+                      child: AppOutlinedButton(
+                        key: ShopKeys.call,
+                        label: l10n.shopCallButton,
+                        glyph: AppIconGlyph.phone,
+                        onPressed: () => unawaited(callPhone(ref, phoneNumber)),
+                      ),
+                    ),
+                    Expanded(
+                      child: AppPrimaryButton(
+                        key: ShopKeys.reserve,
+                        label: l10n.shopReserveButton,
+                        glyph: AppIconGlyph.calendar,
+                        onPressed: onReserve,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border.all(color: AppColors.line),
+                  borderRadius: BorderRadius.circular(AppSizes.cardRadius),
+                ),
+                child: Padding(
+                  padding: ShopSizes.infoCardPadding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      hoursSection,
+                      const _InfoDivider(),
+                      ShopInfoRow(
+                        glyph: AppIconGlyph.phone,
+                        label: l10n.shopPhoneLabel,
+                        value: Text(
+                          phoneNumber,
+                          key: ShopKeys.phoneNumber,
+                          style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
+          const SnackBarInsetSpacer(),
+        ],
+      ),
+    );
+  }
+}
+
+/// お店の画面の営業時間・定休日・臨時休業の行。
+///
+/// 営業時間は、同じ時刻の曜日を 1 行にまとめ、最後に最終受付の注記を付ける。
+/// 臨時休業（[temporaryClosures]、今日〜30 日後の休業日の日付）は、ないときは行を出さない。
+class ShopHoursRows extends StatelessWidget {
+  const ShopHoursRows({
+    required this.hours,
+    this.temporaryClosures = const [],
+    super.key,
+  });
+
+  final WeeklyHours hours;
+
+  /// 臨時休業の日付（「11月25日（水）」の形、早い順）。
+  final List<String> temporaryClosures;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    String weekdays(List<int> weekdays) => [
+      for (final weekday in weekdays) l10n.weekdayNameOf(weekday),
+    ].join(l10n.shopWeekdaySeparator);
+    final hourLines = [
+      for (final group in hours.groups)
+        l10n.shopHoursLine(
+          weekdays(group.weekdays),
+          l10n.businessHoursRange(
+            formatTime(group.openTime),
+            formatTime(group.closeTime),
+          ),
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ShopInfoRow(
+          glyph: AppIconGlyph.clock,
+          label: l10n.shopHoursLabel,
+          value: Text(
+            hourLines.isEmpty
+                ? l10n.shopNone
+                : [...hourLines, l10n.shopLastReceptionNote].join('\n'),
+            key: ShopKeys.hours,
+          ),
+        ),
+        const _InfoDivider(),
+        ShopInfoRow(
+          glyph: AppIconGlyph.calendar,
+          label: l10n.shopClosedWeekdaysLabel,
+          value: Text(
+            hours.closedWeekdays.isEmpty
+                ? l10n.shopNone
+                : [
+                    for (final weekday in hours.closedWeekdays)
+                      l10n.shopClosedWeekday(l10n.weekdayNameOf(weekday)),
+                  ].join(l10n.shopWeekdaySeparator),
+            key: ShopKeys.closedWeekdays,
+          ),
+        ),
+        if (temporaryClosures.isNotEmpty) ...[
+          const _InfoDivider(),
+          ShopInfoRow(
+            glyph: AppIconGlyph.calendar,
+            label: l10n.shopTemporaryClosuresLabel,
+            value: Text(
+              temporaryClosures.join('\n'),
+              key: ShopKeys.temporaryClosures,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// お店の画面の欄の 1 行（左にアイコン、右に名前と中身）。
+///
+/// デザイン案: docs/design/ShopInfo.dc.html の `section` の中の行
+/// （`padding:12px 0;gap:12px`、名前は 12px sub、中身は 15px ink・行の高さ 1.6）
+class ShopInfoRow extends StatelessWidget {
+  const ShopInfoRow({
+    required this.glyph,
+    required this.label,
+    required this.value,
+    super.key,
+  });
+
+  final AppIconGlyph glyph;
+  final String label;
+
+  /// 中身（[Text] など。文字の様式は、この行が決める）。
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: ShopSizes.infoRowPadding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: ShopSizes.infoRowGap,
+        children: [
+          AppIcon(glyph, size: ShopSizes.infoIconSize, color: AppColors.pd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: ShopSizes.infoLabelGap,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: ShopSizes.infoLabelFontSize,
+                    color: AppColors.sub,
+                  ),
+                ),
+                DefaultTextStyle.merge(
+                  style: const TextStyle(
+                    fontSize: ShopSizes.infoValueFontSize,
+                    height: ShopSizes.infoValueLineHeight,
+                    color: AppColors.ink,
+                  ),
+                  child: value,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 欄の行の間の線（`height:1px;background:line`）。
+class _InfoDivider extends StatelessWidget {
+  const _InfoDivider();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: ShopSizes.infoGap),
+    child: Divider(
+      height: ShopSizes.dividerThickness,
+      thickness: ShopSizes.dividerThickness,
+      color: AppColors.line,
+    ),
+  );
+}

@@ -190,7 +190,7 @@ class _MenuList extends ConsumerWidget {
     final selected = _selectedOf(ref, menus);
     const padding = AppSizes.bookingBodyPadding;
     return ListView(
-      // 下の欄がないとき（メニューがないとき）は、浮いたタブバーのぶんの余白
+      // 下の欄がないとき（メニューがないとき）は、MediaQuery の下の余白
       // （外枠が渡す）を足す。下の欄があるときは、その欄が余白を受け持つ。
       padding: padding.copyWith(
         bottom: padding.bottom + MediaQuery.paddingOf(context).bottom,
