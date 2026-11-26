@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 
 /// 画面下部の通知（SnackBar）が出ている間の、一覧の下に足す余白（#56）。
 ///
@@ -37,15 +38,16 @@ ValueListenable<double> snackBarInsetOf(ScaffoldMessengerState messenger) =>
     _insetOf(messenger).height;
 
 /// [messenger] に [content] の通知を出し、出ている間の通知の高さを覚える。
-/// [backgroundColor] を渡すとその色で出す。
+/// [backgroundColor] の地で、デザイン案のトーストの形（浮いた形・角丸 14・約 3 秒）で
+/// 出す（要件 33。中身の余白とアイコンは [content] が持つ）。
 ///
-/// いまの通知は、どれも文言と色だけなので、受け取るのはその 2 つだけにしている。
+/// いまの通知は、どれも中身と色だけなので、受け取るのはその 2 つだけにしている。
 /// 「元に戻す」のような action や、出している時間を変える通知を作るときは、ここに
 /// 引数を足す（`showSnackBar` を直接呼ぶと、その通知には余白が付かない）。
 void showSnackBarWithInset(
   ScaffoldMessengerState messenger, {
   required Widget content,
-  Color? backgroundColor,
+  required Color backgroundColor,
 }) {
   final inset = _insetOf(messenger);
   final measure = _SnackBarMeasure(
@@ -56,6 +58,12 @@ void showSnackBarWithInset(
     SnackBar(
       content: _SnackBarMeasureScope(measure: measure, child: content),
       backgroundColor: backgroundColor,
+      behavior: SnackBarBehavior.floating,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppSizes.toastRadius)),
+      ),
+      padding: EdgeInsets.zero,
+      duration: AppSizes.toastDuration,
       // 出てくる動き（高さが 0 から伸びる）が終わったら測る。
       onVisible: measure.scheduleMeasure,
     ),

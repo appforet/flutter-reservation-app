@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
-import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
@@ -364,7 +363,7 @@ void main() {
       );
       expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOne);
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, isNull);
+      expect(snackBar.backgroundColor, AppColors.ink);
       expect(app.location, AppRoutes.staffSchedule);
       expect(_textIn(BusinessHoursKeys.closeTime(_monday), '15:00'), findsOne);
     });
@@ -412,7 +411,7 @@ void main() {
         findsOneWidget,
       );
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, AppTheme.light().colorScheme.error);
+      expect(snackBar.backgroundColor, AppColors.danger);
       expect(app.location, AppRoutes.staffSchedule);
       // 入力した内容（月曜を営業にした）は残っていて、保存し直せる。
       expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsOneWidget);

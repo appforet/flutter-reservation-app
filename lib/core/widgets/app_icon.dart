@@ -42,6 +42,22 @@ enum AppIconGlyph {
   /// 斜めの線を足した目（パスワードを見せている間の「パスワードを隠す」）。
   /// デザイン案には描かれていない状態なので、[eye] に同じ線で斜めの線を足す。
   eyeOff,
+
+  /// ゴミ箱（メニューの削除の確認。docs/design/DialogsAdmin.dc.html の A-01）。
+  /// `M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13`
+  trash,
+
+  /// 扉から出る矢印（ログアウトの確認。docs/design/DialogsUser.dc.html の D-07）。
+  /// `M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10`
+  logout,
+
+  /// ベル（お知らせ。「準備中です」の通知）。docs/design/Home.dc.html のお知らせの
+  /// `<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>`
+  bell,
+
+  /// 丸の中の「i」（注意。失敗の通知。docs/design/SheetsToasts.dc.html の T-07）。
+  /// `<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>`
+  info,
 }
 
 /// デザイン案のアイコン（[AppIconGlyph]）を、線で描く部品。
@@ -200,6 +216,29 @@ Path pathOf(AppIconGlyph glyph) {
         ..close();
       circle(12, 12, 3);
       if (glyph == AppIconGlyph.eyeOff) polyline([(3, 3), (21, 21)]);
+    case AppIconGlyph.trash:
+      polyline([(4, 7), (20, 7)]);
+      polyline([(9, 7), (9, 4), (15, 4), (15, 7)]);
+      polyline([(6, 7), (7, 20), (17, 20), (18, 7)]);
+    case AppIconGlyph.logout:
+      polyline([(15, 4), (19, 4), (19, 20), (15, 20)]);
+      polyline([(10, 8), (6, 12), (10, 16)]);
+      polyline([(6, 12), (16, 12)]);
+    case AppIconGlyph.bell:
+      // `a6 6 0 0 1 12 0`（半径 6 の弧で、上を回って右へ）。
+      path
+        ..moveTo(6, 16)
+        ..lineTo(6, 11)
+        ..arcToPoint(const Offset(18, 11), radius: const Radius.circular(6))
+        ..lineTo(18, 16)
+        ..lineTo(20, 18)
+        ..lineTo(4, 18)
+        ..close();
+      polyline([(10, 21), (14, 21)]);
+    case AppIconGlyph.info:
+      circle(12, 12, 9);
+      polyline([(12, 11), (12, 16)]);
+      dot(12, 8);
   }
   return path;
 }

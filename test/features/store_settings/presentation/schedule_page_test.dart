@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
@@ -169,10 +171,14 @@ void main() {
           tester.widget<Text>(find.byKey(ScheduleKeys.comingSoon)).data,
           '準備中です',
         );
-        // エラーの色にはしない。
+        // 失敗ではなく、お知らせの通知（ink の地とベル）にする。
         expect(
           tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
-          isNull,
+          AppColors.ink,
+        );
+        expect(
+          tester.widget<AppToastContent>(find.byType(AppToastContent)).kind,
+          AppToastKind.info,
         );
         expect(
           tester.widget<Text>(find.byKey(ScheduleKeys.capacityValue)).data,

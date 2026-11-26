@@ -19,6 +19,10 @@ void main() {
       AppIconGlyph.person: const Rect.fromLTRB(4, 4, 20, 21),
       AppIconGlyph.eye: const Rect.fromLTRB(2, 5, 22, 19),
       AppIconGlyph.eyeOff: const Rect.fromLTRB(2, 3, 22, 21),
+      AppIconGlyph.trash: const Rect.fromLTRB(4, 4, 20, 20),
+      AppIconGlyph.logout: const Rect.fromLTRB(6, 4, 19, 20),
+      AppIconGlyph.bell: const Rect.fromLTRB(4, 5, 20, 21),
+      AppIconGlyph.info: const Rect.fromLTRB(3, 3, 21, 21),
     };
     for (final glyph in AppIconGlyph.values) {
       test(glyph.name, () {

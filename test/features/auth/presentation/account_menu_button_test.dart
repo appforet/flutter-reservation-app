@@ -27,19 +27,41 @@ void main() {
     expect(find.text('ログアウト'), findsOneWidget);
   });
 
-  testWidgets('メールアドレスのお客さんは、確認なしでログアウトしてログイン画面に移る', (tester) async {
-    final app = await AppHarness.pump(
+  group('メールアドレスのお客さん', () {
+    Future<AppHarness> pump(WidgetTester tester) => AppHarness.pump(
       tester,
       auth: FakeAuthRepository(
         signedInUser: const AuthUser(uid: 'c1', isAnonymous: false),
       ),
     );
 
-    await _openLogout(app);
+    testWidgets('メールアドレスの本文で確認を出し、「ログアウト」でログアウトしてログイン画面に移る', (
+      tester,
+    ) async {
+      final app = await pump(tester);
 
-    expect(find.byType(AnonymousLogoutDialog), findsNothing);
-    expect(app.auth.calls.last, 'signOut');
-    expect(app.location, '/login');
+      await _openLogout(app);
+      expect(find.byType(LogoutDialog), findsOneWidget);
+      expect(find.text('次回はメールアドレスとパスワードでログインします。'), findsOneWidget);
+      expect(app.auth.calls, isNot(contains('signOut')));
+
+      await app.tap(LogoutDialog.confirmKey);
+
+      expect(find.byType(LogoutDialog), findsNothing);
+      expect(app.auth.calls.last, 'signOut');
+      expect(app.location, '/login');
+    });
+
+    testWidgets('確認で「戻る」を選ぶと、ログアウトしない', (tester) async {
+      final app = await pump(tester);
+
+      await _openLogout(app);
+      await app.tap(LogoutDialog.cancelKey);
+
+      expect(find.byType(LogoutDialog), findsNothing);
+      expect(app.auth.calls, isNot(contains('signOut')));
+      expect(app.location, '/home');
+    });
   });
 
   testWidgets('スタッフも、右上のメニューからログアウトできる', (tester) async {
@@ -52,6 +74,8 @@ void main() {
     await app.open('/staff/settings');
 
     await _openLogout(app);
+    expect(find.text('次回はメールアドレスとパスワードでログインします。'), findsOneWidget);
+    await app.tap(LogoutDialog.confirmKey);
 
     expect(app.location, '/login');
   });
@@ -66,10 +90,11 @@ void main() {
       );
 
       await _openLogout(app);
-      expect(find.byType(AnonymousLogoutDialog), findsOneWidget);
+      expect(find.byType(LogoutDialog), findsOneWidget);
+      expect(find.text('ログアウトすると、このデモで入れた予約は見られなくなります'), findsOneWidget);
       expect(app.auth.calls, isNot(contains('signOut')));
 
-      await app.tap(AnonymousLogoutDialog.confirmKey);
+      await app.tap(LogoutDialog.confirmKey);
 
       expect(app.auth.calls.last, 'signOut');
       expect(app.location, '/login');
@@ -84,9 +109,9 @@ void main() {
       );
 
       await _openLogout(app);
-      await app.tap(AnonymousLogoutDialog.cancelKey);
+      await app.tap(LogoutDialog.cancelKey);
 
-      expect(find.byType(AnonymousLogoutDialog), findsNothing);
+      expect(find.byType(LogoutDialog), findsNothing);
       expect(app.auth.calls, isNot(contains('signOut')));
       expect(app.location, '/home');
     });

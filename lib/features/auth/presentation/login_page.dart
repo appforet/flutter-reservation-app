@@ -73,7 +73,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     showAppSnackBar(
       context,
       AppLocalizations.of(context).placeholderMessage,
-      error: false,
+      kind: AppToastKind.info,
     );
   }
 
@@ -92,7 +92,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       // 出さない（新規登録画面の listen も同じ条件）。
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
       // 入力欄の下に出せない失敗は、画面下部に出す。
-      showAppSnackBar(context, loginFailureMessage(l10n, error), error: true);
+      showAppSnackBar(
+        context,
+        loginFailureMessage(l10n, error),
+        kind: AppToastKind.error,
+      );
     });
 
     return Scaffold(

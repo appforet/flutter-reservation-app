@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
@@ -394,8 +396,18 @@ void main() {
 
       await _tapCancel(app, 'tomorrow');
 
+      // D-01: カレンダーのアイコン、題名・本文、内容の箱に日時とメニュー。
       expect(find.byType(CancelReservationDialog), findsOneWidget);
       expect(find.text('この予約をキャンセルしますか？'), findsOneWidget);
+      expect(find.text('キャンセル後は元に戻せません。'), findsOneWidget);
+      final dialog = tester.widget<AppDialog>(find.byType(AppDialog));
+      expect(dialog.tone, AppDialogTone.danger);
+      expect(dialog.icon, AppIconGlyph.calendar);
+      expect(dialog.details, [
+        (label: '日時', value: '11月13日（金）10:00〜'),
+        (label: 'メニュー', value: '全身整体'),
+      ]);
+      expect(find.text('11月13日（金）10:00〜'), findsOneWidget);
       expect(
         _textIn(CancelReservationDialog.confirmKey, 'キャンセルする'),
         findsOneWidget,

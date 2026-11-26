@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 
-/// アプリの色。デザイン案（`docs/design/`）の配色「森グリーン」の 12 色を、
+/// アプリの色。デザイン案（`docs/design/`）の配色「森グリーン」の 14 色を、
 /// デザイン案の名前のまま置く（技術的な決定 1）。
 ///
 /// 画面には直接の色の値（`Color(0x…)`）を書かず、ここの定数を使う。
@@ -49,9 +49,31 @@ abstract final class AppColors {
   /// [primary] の上の文字。
   static const Color onp = Color(0xFFFFFFFF);
 
+  /// 危険な操作・失敗の色（ダイアログの危険なボタン、失敗の通知の地）。
+  ///
+  /// あとから足された 3 枚（`DialogsUser`・`DialogsAdmin`・`SheetsToasts`）の色。
+  /// 使うのはダイアログとトーストの部品だけにする。入力欄のエラーの色は [accent] のまま
+  /// （`ColorScheme.error`）。
+  static const Color danger = Color(0xFFB23A2E);
+
+  /// [danger] の薄い地（危険な操作のダイアログのアイコンの丸）。
+  static const Color dangerSoft = Color(0xFFF8E3E0);
+
+  /// [ink] の地の通知（成功・お知らせ）のアイコンの色。
+  ///
+  /// 配色の 14 色には含まれず、デザイン案（`SheetsToasts.dc.html` の T-02・T-03）に
+  /// 固定の値で書かれている。
+  static const Color toastIcon = Color(0xFF9FD8B4);
+
+  /// ダイアログの後ろの暗い幕（`rgba(25,32,28,0.55)`。`DialogsUser.dc.html`）。
+  static const Color scrim = Color(0x8C19201C);
+
+  /// ダイアログの影（`box-shadow:0 18px 48px rgba(0,0,0,0.25)`）。
+  static const Color dialogShadow = Color(0x40000000);
+
   /// 日時選択の表の、土曜の見出しの文字。
   ///
-  /// 配色の 12 色には含まれず、デザイン案（`BookDate.dc.html`）に固定の値で書かれている。
+  /// 配色の 14 色には含まれず、デザイン案（`BookDate.dc.html`）に固定の値で書かれている。
   static const Color saturday = Color(0xFF2F5D9A);
 
   /// 日時選択の表の、日曜・祝日の見出しの文字（[saturday] と同じく固定の値）。

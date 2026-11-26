@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -97,8 +98,8 @@ String _text(WidgetTester tester, Key key) =>
   );
 }
 
-Color _errorColor(WidgetTester tester) =>
-    Theme.of(tester.element(find.byType(Scaffold).last)).colorScheme.error;
+/// 失敗の通知の地の色（T-07 の danger）。
+Color _errorColor(WidgetTester tester) => AppColors.danger;
 
 void main() {
   group('内容の確認', () {

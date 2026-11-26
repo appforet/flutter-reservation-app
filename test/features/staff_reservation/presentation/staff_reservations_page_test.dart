@@ -7,6 +7,7 @@ import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
@@ -486,13 +487,24 @@ void main() {
 
       await app.tap(StaffReservationsKeys.cancel('afternoon'));
 
+      // A-06: アイコンと本文はなく、題名はお客さんの名前、内容の箱に日時とメニュー。
       expect(find.byType(CancelReservationDialog), findsOneWidget);
-      expect(find.text('この予約をキャンセルしますか？'), findsOneWidget);
+      expect(find.text('ゲスト-A1B2 様の予約をキャンセル'), findsOneWidget);
+      final dialog = tester.widget<AppDialog>(find.byType(AppDialog));
+      expect(dialog.tone, AppDialogTone.danger);
+      expect(dialog.icon, isNull);
+      expect(dialog.message, isNull);
+      expect(dialog.details, [
+        (label: '日時', value: '11月12日（木）15:00〜'),
+        (label: 'メニュー', value: '肩・首集中ケア 30分'),
+      ]);
       expect(
-        _textIn(CancelReservationDialog.confirmKey, 'キャンセルする'),
+        _textIn(CancelReservationDialog.confirmKey, 'キャンセルを確定'),
         findsOneWidget,
       );
       expect(_textIn(CancelReservationDialog.backKey, '戻る'), findsOneWidget);
+      // 理由の選択と「お客様にお知らせを送る」は置かない。
+      expect(find.text('お客様にお知らせを送る'), findsNothing);
 
       await app.tap(CancelReservationDialog.backKey);
 

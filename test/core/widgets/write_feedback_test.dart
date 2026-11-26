@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -107,6 +109,28 @@ void main() {
         matchRoot: true,
       ),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('成功は成功の通知、失敗は失敗の通知（danger の地）で出す', (tester) async {
+    final page = await _pump(tester, RecordingLogger());
+
+    showWriteSucceeded(page.context, '保存しました');
+    await tester.pump();
+    expect(
+      tester.widget<AppToastContent>(find.byType(AppToastContent)).kind,
+      AppToastKind.success,
+    );
+
+    showWriteFailed(page.context);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<AppToastContent>(find.byType(AppToastContent)).kind,
+      AppToastKind.error,
+    );
+    expect(
+      tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+      AppColors.danger,
     );
   });
 }

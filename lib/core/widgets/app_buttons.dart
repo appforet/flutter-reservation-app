@@ -17,6 +17,7 @@ class AppPrimaryButton extends StatelessWidget {
     this.icon,
     this.busy = false,
     this.busyKey,
+    this.backgroundColor = AppColors.primary,
     super.key,
   });
 
@@ -34,13 +35,17 @@ class AppPrimaryButton extends StatelessWidget {
   /// 処理中の進行表示の Key。
   final Key? busyKey;
 
+  /// 地の色。ふつうはメインの色。危険な操作のダイアログ（`app_dialog.dart`）は
+  /// [AppColors.danger] を渡す。文字は白（[AppColors.onp]）のまま。
+  final Color backgroundColor;
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: backgroundColor,
           foregroundColor: AppColors.onp,
           minimumSize: const Size(
             AppSizes.tapTarget,

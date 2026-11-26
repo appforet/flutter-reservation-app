@@ -1,21 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 設定の変更が予約済みの予約にかかるときの確認を出す（要件 53）。
 ///
-/// 「保存する」なら `true`、「戻る」やダイアログの外を押して閉じたときは `false` を返す。
+/// 「このまま保存する」なら `true`、「戻る」やダイアログの外を押して閉じたときは
+/// `false` を返す。
 Future<bool> showSettingsImpactDialog(
   BuildContext context, {
   required int count,
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => SettingsImpactDialog(count: count),
-    ) ??
-    false;
+}) => showAppDialog(
+  context,
+  builder: (context) => SettingsImpactDialog(count: count),
+);
 
-/// 設定の変更の確認。本文は「この変更の対象に予約済みの予約が ○ 件あります。…」、
-/// 選択肢は「戻る」「保存する」（構成案の「状態・ダイアログ・通知」の「設定の変更の確認」）。
+/// 設定の変更の確認（A-04）。カレンダーのアイコン、題名「この変更の対象に予約が
+/// ○ 件あります」、本文「予約は自動ではキャンセルされません。…」、ボタン
+/// 「このまま保存する」（danger）「戻る」。
+///
+/// デザイン案の予約の一覧と「予約を確認する」は置かない（ダイアログには件数しか
+/// 渡していないため。仕様書 #87 の後続の Spec 5）。
+///
+/// デザイン案: docs/design/DialogsAdmin.dc.html（A-04）
 class SettingsImpactDialog extends StatelessWidget {
   const SettingsImpactDialog({required this.count, super.key});
 
@@ -28,23 +35,15 @@ class SettingsImpactDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      content: Text(l10n.settingsImpactConfirm(count)),
-      actions: [
-        TextButton(
-          key: backKey,
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.back),
-        ),
-        TextButton(
-          key: saveKey,
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(
-            l10n.saveButton,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
+    return AppDialog(
+      tone: AppDialogTone.danger,
+      icon: AppIconGlyph.calendar,
+      title: l10n.settingsImpactConfirm(count),
+      message: l10n.settingsImpactConfirmNote,
+      confirmLabel: l10n.settingsImpactSave,
+      cancelLabel: l10n.back,
+      confirmKey: saveKey,
+      cancelKey: backKey,
     );
   }
 }

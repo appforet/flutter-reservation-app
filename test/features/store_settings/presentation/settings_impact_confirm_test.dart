@@ -10,6 +10,8 @@ import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
@@ -63,7 +65,7 @@ List<Reservation> _reservations() => [
   _reservation('sat-10', _nov14, const JstTime(10, 0)),
 ];
 
-const _message = 'この変更の対象に予約済みの予約が 2 件あります。予約は自動ではキャンセルされません';
+const _message = 'この変更の対象に予約が 2 件あります';
 
 Future<AppHarness> _open(
   WidgetTester tester,
@@ -110,7 +112,9 @@ Future<void> _addClosedDay(WidgetTester tester, int day) async {
 
 void main() {
   group('確認のダイアログ', () {
-    testWidgets('本文は件数入りの文言、選択肢は「戻る」「保存する」（「保存する」は太字）', (tester) async {
+    testWidgets('A-04 の形: 題名は件数入り、本文は個別の連絡の案内、ボタンは上から「このまま保存する」（danger）「戻る」', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(),
@@ -120,25 +124,27 @@ void main() {
         ),
       );
 
-      expect(find.byType(AlertDialog), findsOneWidget);
+      final dialog = tester.widget<AppDialog>(find.byType(AppDialog));
+      expect(dialog.tone, AppDialogTone.danger);
+      expect(dialog.icon, AppIconGlyph.calendar);
+      expect(dialog.details, isEmpty);
+      expect(find.text('この変更の対象に予約が 3 件あります'), findsOneWidget);
       expect(
-        find.text('この変更の対象に予約済みの予約が 3 件あります。予約は自動ではキャンセルされません'),
+        find.text('予約は自動ではキャンセルされません。お客様に個別にご連絡のうえ、必要ならキャンセルしてください。'),
+        findsOneWidget,
+      );
+      expect(
+        _textIn(SettingsImpactDialog.saveKey, 'このまま保存する'),
         findsOneWidget,
       );
       expect(_textIn(SettingsImpactDialog.backKey, '戻る'), findsOneWidget);
-      expect(_textIn(SettingsImpactDialog.saveKey, '保存する'), findsOneWidget);
-      // 「戻る」が左、「保存する」が右（構成案と同じ順）。
+      // 上が「このまま保存する」、下が「戻る」。
       expect(
-        tester.getCenter(find.byKey(SettingsImpactDialog.backKey)).dx,
-        lessThan(tester.getCenter(find.byKey(SettingsImpactDialog.saveKey)).dx),
+        tester.getCenter(find.byKey(SettingsImpactDialog.saveKey)).dy,
+        lessThan(tester.getCenter(find.byKey(SettingsImpactDialog.backKey)).dy),
       );
-      final save = tester.widget<Text>(
-        find.descendant(
-          of: find.byKey(SettingsImpactDialog.saveKey),
-          matching: find.text('保存する'),
-        ),
-      );
-      expect(save.style?.fontWeight, FontWeight.w700);
+      // デザイン案の予約の一覧と「予約を確認する」は置かない。
+      expect(find.text('予約を確認する'), findsNothing);
     });
   });
 

@@ -128,9 +128,17 @@
   "@logout": {
     "description": "右上のメニューの項目と、ログアウトの確認の選択肢。"
   },
+  "logoutConfirmTitle": "ログアウトしますか？",
+  "@logoutConfirmTitle": {
+    "description": "ログアウトの確認の題名（デザイン案 DialogsUser の D-07）。全員に出す。"
+  },
+  "logoutEmailConfirm": "次回はメールアドレスとパスワードでログインします。",
+  "@logoutEmailConfirm": {
+    "description": "メールアドレスでログインしている人（スタッフを含む）のログアウトの確認の本文（D-07）。"
+  },
   "logoutAnonymousConfirm": "ログアウトすると、このデモで入れた予約は見られなくなります",
   "@logoutAnonymousConfirm": {
-    "description": "匿名アカウントのお客さんがログアウトするときの確認（要件 10）。"
+    "description": "匿名アカウントのお客さんと、匿名かどうか分からないときの、ログアウトの確認の本文（要件 10）。"
   },
   "back": "戻る",
   "@back": {
@@ -461,9 +469,17 @@
   "@saved": {
     "description": "設定の保存が成功したときに、画面下部に出す（要件 62）。"
   },
-  "settingsImpactConfirm": "この変更の対象に予約済みの予約が {count} 件あります。予約は自動ではキャンセルされません",
+  "settingsImpactConfirmNote": "予約は自動ではキャンセルされません。お客様に個別にご連絡のうえ、必要ならキャンセルしてください。",
+  "@settingsImpactConfirmNote": {
+    "description": "設定の変更が予約にかかるときの確認の本文（デザイン案 DialogsAdmin の A-04）。"
+  },
+  "settingsImpactSave": "このまま保存する",
+  "@settingsImpactSave": {
+    "description": "設定の変更が予約にかかるときの確認の、保存するボタン（A-04）。"
+  },
+  "settingsImpactConfirm": "この変更の対象に予約が {count} 件あります",
   "@settingsImpactConfirm": {
-    "description": "営業時間の保存・休業日の追加が、これからの予約済みの予約にかかるときに、保存の前に出す確認（要件 53）。選択肢は「戻る」「保存する」。",
+    "description": "営業時間の保存・休業日の追加が、これからの予約済みの予約にかかるときに、保存の前に出す確認の題名（要件 53、デザイン案 DialogsAdmin の A-04）。ボタンは「このまま保存する」「戻る」。",
     "placeholders": {
       "count": {
         "type": "int"
@@ -1059,15 +1075,36 @@
   },
   "cancelConfirm": "この予約をキャンセルしますか？",
   "@cancelConfirm": {
-    "description": "キャンセルの確認のダイアログの本文（要件 36）。"
+    "description": "お客さんの予約のキャンセルの確認の題名（要件 36、デザイン案 DialogsUser の D-01）。"
+  },
+  "cancelConfirmNote": "キャンセル後は元に戻せません。",
+  "@cancelConfirmNote": {
+    "description": "お客さんの予約のキャンセルの確認の本文（デザイン案 DialogsUser の D-01）。"
+  },
+  "staffCancelConfirmTitle": "{name} 様の予約をキャンセル",
+  "@staffCancelConfirmTitle": {
+    "description": "スタッフの予約一覧の、キャンセルの確認の題名（デザイン案 DialogsAdmin の A-06）。{name} は予約したときのお客さんのお名前。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "staffCancelConfirmTitleNoName": "予約をキャンセル",
+  "@staffCancelConfirmTitleNoName": {
+    "description": "スタッフの予約一覧の、キャンセルの確認の題名で、お客さんのお名前がない予約のとき（A-06）。"
+  },
+  "staffCancelConfirmAction": "キャンセルを確定",
+  "@staffCancelConfirmAction": {
+    "description": "スタッフの予約一覧の、キャンセルの確認のキャンセルするボタン（A-06）。"
   },
   "cancelConfirmAction": "キャンセルする",
   "@cancelConfirmAction": {
-    "description": "キャンセルの確認のダイアログの、キャンセルする選択肢（要件 36）。文字はエラーの色。"
+    "description": "お客さんの予約のキャンセルの確認の、キャンセルするボタン（要件 36、D-01）。danger の地。"
   },
   "reservationCancelled": "キャンセルしました",
   "@reservationCancelled": {
-    "description": "キャンセルが成功したときに、画面下部に通常の色で出す（要件 62）。"
+    "description": "キャンセルが成功したときに、画面下部に成功の通知で出す（要件 62、T-02）。"
   },
   "staffNoReservations": "この日の予約はありません",
   "@staffNoReservations": {
@@ -1102,13 +1139,22 @@
   "@deleteMenuButton": {
     "description": "メニュー登録の、保存済みのメニューを削除するボタン（#99）。"
   },
-  "deleteMenuConfirm": "このメニューを削除しますか？",
+  "deleteMenuConfirm": "「{name}」を削除しますか？",
   "@deleteMenuConfirm": {
-    "description": "メニューの削除の確認の本文。"
+    "description": "メニューの削除の確認の題名（デザイン案 DialogsAdmin の A-01）。{name} は保存済みのメニュー名。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
-  "deleteMenuConfirmNote": "お客さんのメニュー選択に出なくなります。これまでの予約は、そのまま残ります。",
+  "deleteMenuConfirmNote": "削除すると元に戻せません。\nすでに入っている予約はそのまま残ります。",
   "@deleteMenuConfirmNote": {
-    "description": "メニューの削除の確認の補足。"
+    "description": "メニューの削除の確認の本文（A-01。デザイン案と同じ位置で改行する）。"
+  },
+  "deleteMenuCancel": "キャンセル",
+  "@deleteMenuCancel": {
+    "description": "メニューの削除の確認の、削除をやめるボタン（A-01）。"
   },
   "deleteMenuConfirmAction": "削除する",
   "@deleteMenuConfirmAction": {

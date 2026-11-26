@@ -417,8 +417,8 @@ void main() {
       final app = await _openMyPage(tester);
 
       await app.tap(MyPageKeys.logout);
-      expect(find.byType(AnonymousLogoutDialog), findsOneWidget);
-      await app.tap(AnonymousLogoutDialog.confirmKey);
+      expect(find.byType(LogoutDialog), findsOneWidget);
+      await app.tap(LogoutDialog.confirmKey);
 
       expect(app.auth.calls.last, 'signOut');
       expect(app.location, AppRoutes.login);
@@ -434,20 +434,22 @@ void main() {
       tester.widget<InkWell>(find.byKey(MyPageKeys.logout)).onTap!();
       await tester.pumpAndSettle();
 
-      expect(find.byType(AnonymousLogoutDialog), findsOneWidget);
+      expect(find.byType(LogoutDialog), findsOneWidget);
     });
 
     testWidgets('確認で「戻る」を押すと、ログアウトしない', (tester) async {
       final app = await _openMyPage(tester);
 
       await app.tap(MyPageKeys.logout);
-      await app.tap(AnonymousLogoutDialog.cancelKey);
+      await app.tap(LogoutDialog.cancelKey);
 
       expect(app.auth.calls, isNot(contains('signOut')));
       expect(app.location, AppRoutes.mypage);
     });
 
-    testWidgets('メールアドレスで登録したお客さんは、確認なしでログアウトする', (tester) async {
+    testWidgets('メールアドレスで登録したお客さんにも確認を出し、「ログアウト」でログアウトする', (
+      tester,
+    ) async {
       final app = await _openMyPage(
         tester,
         user: const AuthUser(
@@ -459,8 +461,12 @@ void main() {
       );
 
       await app.tap(MyPageKeys.logout);
+      expect(find.byType(LogoutDialog), findsOneWidget);
+      expect(find.text('次回はメールアドレスとパスワードでログインします。'), findsOneWidget);
+      expect(app.auth.calls, isNot(contains('signOut')));
+      await app.tap(LogoutDialog.confirmKey);
 
-      expect(find.byType(AnonymousLogoutDialog), findsNothing);
+      expect(find.byType(LogoutDialog), findsNothing);
       expect(app.location, AppRoutes.login);
     });
   });
