@@ -13,8 +13,10 @@ rsvg-convert（`brew install librsvg`）。
 
 書く画像:
   icon.png               1024×1024。A 案（メインカラー地に白い葉と berry の実）。角丸は付けない
-                         （iOS・Android のランチャーが自分で角を丸めるため）。
-                         iOS・Android（Android 8 より前）・Web のアイコンに使う
+                         （iOS は OS が角を丸めるため）。iOS・Web のアイコンに使う
+  icon_android_legacy.png  1024×1024。icon.png の角を、デザイン案と同じ割合（180 に対して 40）で丸めたもの。
+                         Android 7 までのアイコン（mipmap-*/ic_launcher.png）に使う。アダプティブアイコンより
+                         前のランチャーは角を丸めないため
   icon_foreground.png    1024×1024 の透明の地。Android のアダプティブアイコンの前景。
                          ランチャーで見える 72dp（108dp のうち）に対して、デザイン案と同じ 70% の大きさにする
   splash.png             スプラッシュの中央のまとまり（白い角丸の地とロゴ・店名・ローマ字・3 つの点）。
@@ -101,6 +103,18 @@ def make_icon() -> None:
     icon = Image.new("RGBA", (size, size), PRIMARY)
     paste_center(icon, render_logo(ONP, BERRY, round(size * 126 / 180)), size / 2, size / 2)
     icon.convert("RGB").save(OUT_DIR / "icon.png")
+
+
+def make_icon_android_legacy() -> None:
+    """Android 7 までのアイコン。角丸の縁がぎざぎざにならないよう、4 倍の大きさで切り抜きの形を描いて縮める。"""
+    size = 1024
+    icon = Image.open(OUT_DIR / "icon.png").convert("RGBA")
+    mask = Image.new("L", (size * 4, size * 4), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, size * 4 - 1, size * 4 - 1), radius=round(size * 4 * 40 / 180), fill=255
+    )
+    icon.putalpha(mask.resize((size, size), Image.LANCZOS))
+    icon.save(OUT_DIR / "icon_android_legacy.png")
 
 
 def make_icon_foreground() -> None:
@@ -194,6 +208,7 @@ def make_web_splash(splash: Image.Image) -> None:
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     make_icon()
+    make_icon_android_legacy()
     make_icon_foreground()
     make_web_splash(make_splash())
     make_splash_android12()

@@ -78,6 +78,8 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   background_color_ios: "#3D7A5A"
   android: true
+  # Android 7 までのアイコン。アダプティブアイコンより前のランチャーは角を丸めないので、角を丸めた画像を使う。
+  image_path_android: tool/app_icon/images/icon_android_legacy.png
   # Android 8 からのアダプティブアイコン。前景の画像に余白を描いてあるので、ツールの余白（既定 16%）は付けない。
   adaptive_icon_background: "#3D7A5A"
   adaptive_icon_foreground: tool/app_icon/images/icon_foreground.png
