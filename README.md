@@ -21,7 +21,7 @@
 
 | ホーム | 日時選択 | マイページ |
 | --- | --- | --- |
-| <img src="docs/screenshots/ios-home.png" width="240" alt="スマホ版のお客さんのホーム。次回のご予約・予約する・今日の空き時間・メニューと、下のタブ（ホーム・予約する・お店・マイページ）"> | <img src="docs/screenshots/ios-datetime.png" width="240" alt="スマホ版の日時選択。週の空き枠の表（◎・×・休）で時間を選び、確認画面へ進む"> | <img src="docs/screenshots/ios-mypage.png" width="240" alt="スマホ版のマイページ。お名前・ご予約中の予約・ログアウト"> |
+| <img src="docs/screenshots/ios-home.png" width="240" alt="スマホ版のお客さんのホーム。次回のご予約・予約する・今日の空き時間と、下のタブ（ホーム・予約する・お店・マイページ）"> | <img src="docs/screenshots/ios-datetime.png" width="240" alt="スマホ版の日時選択。週の空き枠の表（◎・×・休）で時間を選び、確認画面へ進む"> | <img src="docs/screenshots/ios-mypage.png" width="240" alt="スマホ版のマイページ。お名前・ご予約中の予約・ログアウト"> |
 
 **ログインしていない人・スタッフ（Web 版・ブラウザ）**
 

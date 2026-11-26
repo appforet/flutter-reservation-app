@@ -366,6 +366,9 @@ ${sections}
  *
  * - screens:  載せる画面（canvas.json のファイル名 → 図に出す名前）。図に出す名前は、今のアプリの画面の
  *             呼び方にそろえるため、canvas.json の title（デザイン案の画面の名前）とは別に書く。
+ *             呼び方は、docs/architecture.md の機能の表・説明での画面の呼び方（例: 管理者のホーム・
+ *             スタッフの予約一覧・お店・メニュー管理）に合わせる。画面の上に出す題（ARB の *Title。
+ *             例: 管理者メニュー・予約管理・お店情報）とは、同じとは限らない。
  * - excluded: 載せない画面と、その理由。canvas.json の画面は、screens か excluded のどちらかに必ず入れる
  *             （どちらにもない画面があると、生成も --check もエラーにする）。
  * - diagrams: 図ごとの見出し・補足・つながり。flow は出発点の画面から始まる木で、
@@ -589,6 +592,69 @@ function validateScreenFlow(canvas) {
   }
   if (errors.length) {
     throw new Error(`画面遷移図の定義（SCREEN_FLOW）に誤りがあります:\n  ${errors.join('\n  ')}`);
+  }
+}
+
+const VOID_TAGS = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr']);
+
+/**
+ * 生成した画面のページの、画面の外枠（body の最初の子）と、その直接の子（タグの名前と属性）。
+ * 外枠が body の最初の要素の div でなければ null。
+ */
+function phoneFrameOf(html) {
+  const body = (html.match(/<body>([\s\S]*)<\/body>/) ?? [, ''])[1];
+  const root = body.match(/^\s*<div\b([^>]*)>/);
+  if (!root) return null;
+  const children = [];
+  const re = /<(\/?)([a-zA-Z][\w-]*)\b([^>]*?)(\/?)>/g;
+  re.lastIndex = root.index + root[0].length;
+  let depth = 0;
+  let m;
+  while ((m = re.exec(body))) {
+    const [, closing, tag, attrs, selfClosing] = m;
+    if (closing) {
+      if (depth === 0) break; // 外枠の閉じタグ
+      depth -= 1;
+      continue;
+    }
+    if (depth === 0) children.push({ tag: tag.toLowerCase(), attrs });
+    if (!selfClosing && !VOID_TAGS.has(tag.toLowerCase())) depth += 1;
+  }
+  return { attrs: root[1], children };
+}
+
+/**
+ * PHONE_FRAME_HEAD が前提にする画面のつくりを確かめる（デザイン案が変わって崩れたら、生成も --check も失敗させる）。
+ * - 画面の外枠が、body の最初の子の div である（高さを枠に合わせる対象）
+ * - FLOW_VIEWPORT より縦に長い画面は、外枠の直接の子に、縮んで切れる中身（flex:1・overflow-y:auto・min-height:0）がある
+ * - hideTabs を付けた画面は、外枠の直接の子に、隠す下のタブ（nav）がある
+ */
+function validatePhoneFrames(screens) {
+  const errors = [];
+  const visit = (node) => {
+    const screen = screens.get(node.screen);
+    const frame = screen && phoneFrameOf(screen.html);
+    if (!frame) {
+      errors.push(`${node.screen}: body の最初の子が、画面の外枠の <div> になっていません`);
+    } else {
+      const style = (attrs) => (attrs.match(/\sstyle="([^"]*)"/) ?? [, ''])[1].replace(/\s/g, '');
+      const scrolls = frame.children.some((c) =>
+        ['flex:1', 'overflow-y:auto', 'min-height:0'].every((d) => style(c.attrs).includes(d)),
+      );
+      if (screen.height > FLOW_VIEWPORT.height && !scrolls) {
+        errors.push(
+          `${node.screen}: 縦に長い画面なのに、外枠の直接の子に、縮む中身（flex:1; overflow-y:auto; min-height:0）がありません`,
+        );
+      }
+      if (node.hideTabs && !frame.children.some((c) => c.tag === 'nav')) {
+        errors.push(`${node.screen}: hideTabs を付けたのに、外枠の直接の子に下のタブ（<nav>）がありません`);
+      }
+    }
+    for (const edge of node.next ?? []) visit(edge.to);
+  };
+  for (const d of SCREEN_FLOW.diagrams) visit(d.flow);
+  if (errors.length) {
+    throw new Error(`画面遷移図で端末の大きさに合わせられない画面があります（PHONE_FRAME_HEAD）:\n  ${[...new Set(errors)].join('\n  ')}`);
   }
 }
 
@@ -822,6 +888,7 @@ function build() {
   if (unused.length) throw new Error(`canvas.json の order にない画面があります: ${unused.join(', ')}`);
   files.set('index.html', buildIndex(canvas, screens));
   validateScreenFlow(canvas);
+  validatePhoneFrames(screens);
   return { files, flow: buildScreenFlow(screens) };
 }
 
