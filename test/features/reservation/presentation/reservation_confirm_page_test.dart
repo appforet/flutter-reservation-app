@@ -6,7 +6,10 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
+import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
@@ -15,6 +18,7 @@ import 'package:reservation_app/features/reservation/presentation/reservation_co
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
+import 'package:reservation_app/features/reservation/presentation/slot_conflict_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 
 import '../../../support/app_harness.dart';
@@ -33,7 +37,9 @@ const _customer = AuthUser(
 const _friday = JstDate(2026, 11, 13);
 const _ten = JstTime(10, 0);
 
-const _slotConflict = 'この時間は他の予約が入りました。別の時間をお選びください';
+// 表の 2 週目（20 日〜26 日）の日。
+const _secondWeekDay = JstDate(2026, 11, 24);
+
 const _saveFailed = '保存できませんでした。通信状況を確認して、もう一度お試しください';
 const _upcomingLimit = '予約できるのは同時に 3 件までです';
 const _outsideBookingPeriod = '選んだ日時は予約できなくなりました。別の日時をお選びください';
@@ -387,27 +393,27 @@ void main() {
     });
   });
 
-  group('枠の競合（要件 31）', () {
-    testWidgets('案内を出して、選んでいたメニューのまま、その日を含む週の表に戻る', (
-      tester,
-    ) async {
-      // 2 週目（20 日〜26 日）の日を選ぶ。
-      const date = JstDate(2026, 11, 24);
+  group('枠の競合（要件 31、#87 要件 35）', () {
+    /// 2 週目（20 日〜26 日）の日を選んで確定し、枠の競合にする。
+    Future<AppHarness> conflict(WidgetTester tester) async {
       final reservations = FakeReservationRepository()
         ..nextCreateError = const WriteConflictException();
       final app = await _openConfirm(
         tester,
-        date: date,
+        date: _secondWeekDay,
         reservations: reservations,
       );
-
       await _confirm(app);
+      return app;
+    }
 
+    /// 選んでいたメニューのまま、その日を含む週の表に戻り、通知は出ていない。
+    void expectBackToDatetime(WidgetTester tester, AppHarness app) {
+      expect(find.byType(SlotConflictDialog), findsNothing);
       expect(app.location, '/reserve/datetime');
-      expect(_snackBar(tester).text, _slotConflict);
-      expect(_snackBar(tester).color, _errorColor(tester));
+      expect(find.byType(SnackBar), findsNothing);
       // その日を含む週（20 日〜26 日）が開く。
-      expect(find.byKey(WeekTableKeys.header(date)), findsOneWidget);
+      expect(find.byKey(WeekTableKeys.header(_secondWeekDay)), findsOneWidget);
       expect(
         find.byKey(WeekTableKeys.header(const JstDate(2026, 11, 20))),
         findsOneWidget,
@@ -416,6 +422,55 @@ void main() {
       // 選んでいたメニューのまま。
       expect(find.text('全身整体（60分）'), findsOneWidget);
       expect(app.container.read(reservationFlowProvider).menu, seedMenus[0]);
+    }
+
+    testWidgets('内容の確認の画面に D-05 のダイアログを出し、通知は出さない', (tester) async {
+      final app = await conflict(tester);
+
+      expect(app.location, '/reserve/confirm');
+      expect(find.byType(SlotConflictDialog), findsOneWidget);
+      expect(find.text('この時間は先に予約が入りました'), findsOneWidget);
+      expect(find.text('申し訳ありません。別の日時をお選びください。'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(SlotConflictDialog.confirmKey),
+          matching: find.text('日時を選び直す'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(OutlinedButton), findsNothing);
+      final dialog = tester.widget<AppDialog>(find.byType(AppDialog));
+      expect(dialog.icon, AppIconGlyph.info);
+      expect(dialog.tone, AppDialogTone.caution);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('「日時を選び直す」で、選んでいたメニューのまま、その日を含む週の表に戻る', (
+      tester,
+    ) async {
+      final app = await conflict(tester);
+
+      await app.tap(SlotConflictDialog.confirmKey);
+
+      expectBackToDatetime(tester, app);
+    });
+
+    testWidgets('ダイアログの外を押して閉じても、同じく日時選択に戻る', (tester) async {
+      final app = await conflict(tester);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      expectBackToDatetime(tester, app);
+    });
+
+    testWidgets('端末の戻るで閉じても、内容の確認を閉じずに、同じく日時選択に戻る', (tester) async {
+      final app = await conflict(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expectBackToDatetime(tester, app);
     });
 
     testWidgets('他の人が先に入れた枠は、戻った表で ◎ ではなくなり、選んでいないことになる', (
@@ -428,6 +483,7 @@ void main() {
       app.availability.book(_friday.at(_ten), 60, reservationId: 'other');
 
       await _confirm(app);
+      await app.tap(SlotConflictDialog.confirmKey);
 
       expect(app.location, '/reserve/datetime');
       expect(
@@ -500,13 +556,42 @@ void main() {
     });
   });
 
-  testWidgets('認証の失効のエラーで、ログイン画面に戻る（要件 63）', (tester) async {
+  testWidgets('認証の失効のエラーで、D-11 のダイアログを出し、ボタンを押すとログイン画面に戻る（要件 63、#87 要件 36）', (
+    tester,
+  ) async {
     final reservations = FakeReservationRepository()
       ..nextCreateError = const WriteSessionExpiredException();
     final app = await _openConfirm(tester, reservations: reservations);
 
     await _confirm(app);
 
+    expect(find.byType(SessionExpiredDialog), findsOneWidget);
+    expect(app.auth.calls, isNot(contains('signOut')));
+    expect(app.location, '/reserve/confirm');
+
+    await app.tap(SessionExpiredDialog.confirmKey);
+
+    expect(app.auth.calls, contains('signOut'));
+    expect(app.location, '/login');
+    expect(find.byType(SessionExpiredDialog), findsNothing);
+  });
+
+  testWidgets('D-11 は、外を押しても閉じず、端末の戻るでログアウトしてログイン画面に戻る', (tester) async {
+    final reservations = FakeReservationRepository()
+      ..nextCreateError = const WriteSessionExpiredException();
+    final app = await _openConfirm(tester, reservations: reservations);
+    await _confirm(app);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(SessionExpiredDialog), findsOneWidget);
+    expect(app.auth.calls, isNot(contains('signOut')));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SessionExpiredDialog), findsNothing);
+    expect(app.auth.calls, contains('signOut'));
     expect(app.location, '/login');
   });
 
@@ -546,6 +631,34 @@ void main() {
       reservations.createGate!.complete();
       await tester.pumpAndSettle();
       expect(app.location, '/reserve/complete');
+    });
+
+    testWidgets('処理中に別のタブに移っても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository()
+        ..createGate = Completer<void>();
+      final app = await _openConfirm(tester, reservations: reservations);
+
+      await tester.tap(find.byKey(ReservationConfirmKeys.confirmButton));
+      await tester.pump();
+      await app.tap(AppTabKeys.customerMypage);
+      expect(app.location, '/mypage');
+
+      reservations
+        ..nextCreateError = const WriteSessionExpiredException()
+        ..createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/mypage');
+      expect(find.byType(SessionExpiredDialog), findsOneWidget);
+      expect(app.auth.calls, isNot(contains('signOut')));
+
+      await app.tap(SessionExpiredDialog.confirmKey);
+
+      expect(find.byType(SessionExpiredDialog), findsNothing);
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, '/login');
     });
 
     testWidgets('処理中に別のタブに移っても、予約ができたら流れを完了にする', (tester) async {

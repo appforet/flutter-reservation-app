@@ -20,6 +20,7 @@ import 'package:reservation_app/features/staff_reservation/presentation/staff_re
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
+import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -651,7 +652,9 @@ void main() {
       ]);
     });
 
-    testWidgets('認証の失効では、ログアウトしてログイン画面に戻る（要件 63）', (tester) async {
+    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻る（要件 63）', (
+      tester,
+    ) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       )..nextCancelError = const WriteSessionExpiredException();
@@ -662,9 +665,43 @@ void main() {
 
       await app.tap(StaffReservationsKeys.cancel('afternoon'));
       await app.tap(CancelReservationDialog.confirmKey);
+      await acceptSessionExpired(app);
 
+      expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
     });
+
+    testWidgets(
+      'キャンセルの間に画面を離れても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）',
+      (
+        tester,
+      ) async {
+        final reservations = FakeReservationRepository(
+          reservations: _sampleReservations(),
+        )..cancelGate = Completer<void>();
+        final app = await _openStaffReservations(
+          tester,
+          reservations: reservations,
+        );
+
+        await app.tap(StaffReservationsKeys.cancel('afternoon'));
+        await tester.tap(find.byKey(CancelReservationDialog.confirmKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await app.tap(AppTabKeys.staffSettings);
+        expect(app.location, AppRoutes.staffSettings);
+        reservations
+          ..nextCancelError = const WriteSessionExpiredException()
+          ..cancelGate!.complete();
+        await tester.pumpAndSettle();
+
+        expect(app.location, AppRoutes.staffSettings);
+        await acceptSessionExpired(app);
+
+        expect(app.auth.calls, contains('signOut'));
+        expect(app.location, AppRoutes.login);
+      },
+    );
 
     testWidgets('開始時刻の直前にルールに拒否されたら、ログイン画面に戻さず「保存できませんでした。…」を出す', (
       tester,

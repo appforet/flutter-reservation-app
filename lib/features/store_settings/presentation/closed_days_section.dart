@@ -72,13 +72,37 @@ class _ClosedDaysSectionState extends ConsumerState<ClosedDaysSection>
     );
     if (picked == null || !mounted) return;
     // 予約済みの予約にかかるときは、追加の前に確認を出す（要件 53）。
-    await ref
-        .read(closedDaysEditorProvider.notifier)
-        .add(
-          JstDate(picked.year, picked.month, picked.day),
-          confirm: (count) async =>
-              mounted && await showSettingsImpactDialog(context, count: count),
-        );
+    await _write(
+      (editor) => editor.add(
+        JstDate(picked.year, picked.month, picked.day),
+        confirm: (count) async =>
+            mounted && await showSettingsImpactDialog(context, count: count),
+      ),
+    );
+  }
+
+  /// 休業日の追加・削除 [write] を行い、結果を知らせる。
+  ///
+  /// 書き込みの間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを
+  /// 出してログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく。
+  Future<void> _write(
+    Future<AsyncValue<bool>?> Function(ClosedDaysEditor editor) write,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final onFailure = WriteFailureHandler.of(
+      context,
+      ref,
+      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+    );
+    final result = await write(ref.read(closedDaysEditorProvider.notifier));
+    switch (result) {
+      case AsyncError(:final error):
+        await onFailure(error);
+      case AsyncData(value: true) when mounted:
+        showWriteSucceeded(context, l10n.saved);
+      case _:
+        break;
+    }
   }
 
   @override
@@ -95,25 +119,6 @@ class _ClosedDaysSectionState extends ConsumerState<ClosedDaysSection>
       now: ref.read(clockProvider).now(),
       onDayChange: () => ref.invalidate(closedDaysTodayProvider),
     );
-
-    ref.listen(closedDaysEditorProvider, (previous, next) {
-      if (previous?.isLoading != true || next.isLoading) return;
-      switch (next) {
-        case AsyncError(:final error):
-          unawaited(
-            handleWriteFailure(
-              context,
-              ref,
-              error,
-              signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
-            ),
-          );
-        case AsyncData(value: true):
-          showWriteSucceeded(context, l10n.saved);
-        case AsyncData() || AsyncLoading():
-          break;
-      }
-    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,9 +141,7 @@ class _ClosedDaysSectionState extends ConsumerState<ClosedDaysSection>
                         onRemove: busy
                             ? null
                             : () => unawaited(
-                                ref
-                                    .read(closedDaysEditorProvider.notifier)
-                                    .remove(date),
+                                _write((editor) => editor.remove(date)),
                               ),
                       ),
                   ],

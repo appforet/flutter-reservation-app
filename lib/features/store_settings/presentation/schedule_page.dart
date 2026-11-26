@@ -87,13 +87,32 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
 
   /// [draft] を保存する。予約済みの予約にかかるときは、先に確認を出す（要件 53）。
   /// 「戻る」なら保存せず、入力した内容はそのまま残す。
-  Future<void> _save(BusinessHours draft) => ref
-      .read(businessHoursSaverProvider.notifier)
-      .save(
-        draft,
-        confirm: (count) async =>
-            mounted && await showSettingsImpactDialog(context, count: count),
-      );
+  ///
+  /// 保存の間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを出して
+  /// ログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく。
+  Future<void> _save(BusinessHours draft) async {
+    final l10n = AppLocalizations.of(context);
+    final onFailure = WriteFailureHandler.of(
+      context,
+      ref,
+      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+    );
+    final result = await ref
+        .read(businessHoursSaverProvider.notifier)
+        .save(
+          draft,
+          confirm: (count) async =>
+              mounted && await showSettingsImpactDialog(context, count: count),
+        );
+    switch (result) {
+      case AsyncError(:final error):
+        await onFailure(error);
+      case AsyncData(value: true) when mounted:
+        showWriteSucceeded(context, l10n.saved);
+      case _:
+        break;
+    }
+  }
 
   void _update(int weekday, DayHours hours) =>
       setState(() => _draft = _draft!.withDay(weekday, hours));
@@ -102,25 +121,6 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final saving = ref.watch(businessHoursSaverProvider).isLoading;
-
-    ref.listen(businessHoursSaverProvider, (previous, next) {
-      if (previous?.isLoading != true || next.isLoading) return;
-      switch (next) {
-        case AsyncError(:final error):
-          unawaited(
-            handleWriteFailure(
-              context,
-              ref,
-              error,
-              signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
-            ),
-          );
-        case AsyncData(value: true):
-          showWriteSucceeded(context, l10n.saved);
-        case AsyncData() || AsyncLoading():
-          break;
-      }
-    });
 
     final hours = ref.watch(businessHoursProvider);
     // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。

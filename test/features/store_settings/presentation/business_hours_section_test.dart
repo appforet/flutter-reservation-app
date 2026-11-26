@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -15,6 +16,7 @@ import 'package:reservation_app/features/store_settings/presentation/business_ho
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
+import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -434,12 +436,38 @@ void main() {
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
-    testWidgets('認証の失効で保存できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+      tester,
+    ) async {
       final storeSettings = FakeStoreSettingsRepository()
         ..nextWriteError = const WriteSessionExpiredException();
       final app = await _openHours(tester, storeSettings: storeSettings);
 
       await app.tap(BusinessHoursKeys.save);
+      await acceptSessionExpired(app);
+
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('保存の間に画面を離れても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..writeGate = Completer<void>();
+      final app = await _openHours(tester, storeSettings: storeSettings);
+
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
+      await tester.pump();
+      await app.tap(AppTabKeys.staffReservations);
+      expect(app.location, AppRoutes.staffReservations);
+      storeSettings
+        ..nextWriteError = const WriteSessionExpiredException()
+        ..writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, AppRoutes.staffReservations);
+      await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);

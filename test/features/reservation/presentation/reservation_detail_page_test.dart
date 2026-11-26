@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
@@ -18,6 +19,7 @@ import 'package:reservation_app/features/reservation/presentation/reservation_de
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
+import '../../../support/session_expired.dart';
 
 const _customer = AuthUser(
   uid: 'customer-1',
@@ -645,7 +647,9 @@ void main() {
       expect(app.auth.currentUser, isNotNull);
     });
 
-    testWidgets('認証の失効では、ログアウトしてログイン画面に戻る（要件 63）', (tester) async {
+    testWidgets('認証の失効では、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻る（要件 63）', (
+      tester,
+    ) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       )..nextCancelError = const WriteSessionExpiredException();
@@ -657,9 +661,44 @@ void main() {
 
       await _tapCancel(app, 'tomorrow');
       await app.tap(CancelReservationDialog.confirmKey);
+      await acceptSessionExpired(app);
 
+      expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
     });
+
+    testWidgets(
+      'キャンセルの間に画面を離れても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）',
+      (
+        tester,
+      ) async {
+        final reservations = FakeReservationRepository(
+          reservations: _sampleReservations(),
+        )..cancelGate = Completer<void>();
+        final app = await _openDetail(
+          tester,
+          'tomorrow',
+          reservations: reservations,
+        );
+
+        await _tapCancel(app, 'tomorrow');
+        await tester.tap(find.byKey(CancelReservationDialog.confirmKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await app.tap(AppTabKeys.customerHome);
+        expect(app.location, AppRoutes.home);
+        reservations
+          ..nextCancelError = const WriteSessionExpiredException()
+          ..cancelGate!.complete();
+        await tester.pumpAndSettle();
+
+        expect(app.location, AppRoutes.home);
+        await acceptSessionExpired(app);
+
+        expect(app.auth.calls, contains('signOut'));
+        expect(app.location, AppRoutes.login);
+      },
+    );
 
     testWidgets('確認のダイアログを開いている間に予約日の 0:00 を過ぎたら、キャンセルせずに当日の案内に替える', (
       tester,

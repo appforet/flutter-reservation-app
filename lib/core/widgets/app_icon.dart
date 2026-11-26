@@ -59,6 +59,10 @@ enum AppIconGlyph {
   /// `<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>`
   info,
 
+  /// 錠前（ログインの有効期限切れ。docs/design/DialogsUser.dc.html の D-11）。
+  /// `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`
+  lock,
+
   /// 家（下のタブの「ホーム」）。docs/design/Home.dc.html の `nav`
   /// `M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z`
   home,
@@ -256,6 +260,14 @@ Path pathOf(AppIconGlyph glyph) {
       circle(12, 12, 9);
       polyline([(12, 11), (12, 16)]);
       dot(12, 8);
+    case AppIconGlyph.lock:
+      roundedRect(5, 11, 14, 10);
+      // `a4 4 0 0 1 8 0`（半径 4 の弧で、上を回って右へ）。
+      path
+        ..moveTo(8, 11)
+        ..lineTo(8, 7)
+        ..arcToPoint(const Offset(16, 7), radius: const Radius.circular(4))
+        ..lineTo(16, 11);
     case AppIconGlyph.home:
       // `a1 1 0 0 1-1 1` などの角は、半径 1 の弧で丸める。
       path

@@ -23,6 +23,7 @@ void main() {
       AppIconGlyph.logout: const Rect.fromLTRB(6, 4, 19, 20),
       AppIconGlyph.bell: const Rect.fromLTRB(4, 5, 20, 21),
       AppIconGlyph.info: const Rect.fromLTRB(3, 3, 21, 21),
+      AppIconGlyph.lock: const Rect.fromLTRB(5, 3, 19, 21),
       AppIconGlyph.home: const Rect.fromLTRB(3, 3, 21, 21),
       AppIconGlyph.shop: const Rect.fromLTRB(3, 4, 21, 20),
       AppIconGlyph.clock: const Rect.fromLTRB(3, 3, 21, 21),

@@ -167,11 +167,31 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   /// 成功したら、入力を保存した値の形（[MenuDraft.asSaved]）にそろえ、保存済みの内容と
   /// 同じにする。名前の前後の空白や全角の数字のまま残すと、保存済みの内容と食い違って
   /// 「編集の途中」のままになり、他の方が保存した内容が届いても表示が入れ替わらない。
+  ///
+  /// 失敗したら、画面を移動せずに知らせる（認証の失効ならダイアログを出してログアウト
+  /// する）。保存の間に画面を離れても知らせられるよう、失敗の表示に要るものは先に
+  /// 取り出しておく（#87 要件 36）。
   Future<void> _save(MenuDraft draft, MenuInput input) async {
-    final succeeded = await ref
+    final l10n = AppLocalizations.of(context);
+    final onFailure = WriteFailureHandler.of(
+      context,
+      ref,
+      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+    );
+    final result = await ref
         .read(menuSaverProvider.notifier)
         .save(menuId: _menuId, isNew: !_exists, menu: input);
-    if (!succeeded || !mounted) return;
+    switch (result) {
+      case AsyncError(:final error):
+        await onFailure(error);
+        return;
+      case AsyncData():
+        break;
+      case AsyncLoading() || null:
+        return;
+    }
+    if (!mounted) return;
+    showWriteSucceeded(context, l10n.saved);
     setState(() => _exists = true);
     final saved = draft.asSaved;
     _saved = saved;
@@ -263,21 +283,6 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     final l10n = AppLocalizations.of(context);
     final saving = ref.watch(menuSaverProvider).isLoading;
     final busy = saving || ref.watch(menuDeleterProvider).isLoading;
-    final signOut = ref.read(authServiceProvider).signOutAfterSessionExpired;
-
-    ref.listen(menuSaverProvider, (previous, next) {
-      if (previous?.isLoading != true || next.isLoading) return;
-      switch (next) {
-        case AsyncError(:final error):
-          unawaited(
-            handleWriteFailure(context, ref, error, signOut: signOut),
-          );
-        case AsyncData():
-          showWriteSucceeded(context, l10n.saved);
-        case AsyncLoading():
-          break;
-      }
-    });
 
     final menus = widget.menuId == null ? null : ref.watch(staffMenusProvider);
     // 入力の欄と「保存する」を出すか。追加なら出す。編集なら、メニューの一覧を

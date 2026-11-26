@@ -152,6 +152,45 @@ void main() {
     expect(tester.widget<AppIcon>(find.byType(AppIcon)).color, AppColors.pd);
   });
 
+  testWidgets('注意の知らせは、主ボタンが primary の地、アイコンの丸が dangerSoft の地', (
+    tester,
+  ) async {
+    await _pumpOpener(
+      tester,
+      dialog: _dialog(tone: AppDialogTone.caution, icon: AppIconGlyph.info),
+      results: [],
+    );
+
+    expect(_buttonBackground(tester, _confirmKey), AppColors.primary);
+    expect(_circleColor(tester), AppColors.dangerSoft);
+    expect(
+      tester.widget<AppIcon>(find.byType(AppIcon)).color,
+      AppColors.danger,
+    );
+  });
+
+  testWidgets('下のボタンの文字を渡さなければ、主ボタンだけを置く', (tester) async {
+    final results = <bool>[];
+    await _pumpOpener(
+      tester,
+      dialog: const AppDialog(
+        title: 'もう一度ログインしてください',
+        confirmLabel: 'ログイン画面へ',
+        confirmKey: _confirmKey,
+        cancelKey: _cancelKey,
+      ),
+      results: results,
+    );
+
+    expect(find.byKey(_confirmKey), findsOneWidget);
+    expect(find.byKey(_cancelKey), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
+
+    await tester.tap(find.byKey(_confirmKey));
+    await tester.pumpAndSettle();
+    expect(results, [true]);
+  });
+
   testWidgets('アイコン・本文・内容の箱は、渡さなければ置かない', (tester) async {
     await _pumpOpener(
       tester,

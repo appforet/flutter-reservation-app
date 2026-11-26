@@ -23,16 +23,18 @@ class MenuSaver extends _$MenuSaver {
   @override
   FutureOr<void> build() {}
 
-  /// [menuId] のメニューを [menu] の内容で保存し、成功したら `true` を返す。
-  /// [isNew] なら追加（すでにあれば書き換え）、そうでなければ編集。
+  /// [menuId] のメニューを [menu] の内容で保存し、その結果を返す（成功は [AsyncData]、
+  /// 失敗は [WriteException] の [AsyncError]）。[isNew] なら追加（すでにあれば
+  /// 書き換え）、そうでなければ編集。処理中の二度目は、何もせず `null` を返す。
   ///
-  /// 失敗したとき（状態は [AsyncError]）と、処理中の二度目（何もしない）は `false`。
-  Future<bool> save({
+  /// 保存の間に画面を離れると、この provider は破棄されて状態は残らない。そのため、
+  /// 失敗の表示は、呼び出し元が返した結果で行う（#87 要件 36）。
+  Future<AsyncValue<void>?> save({
     required String menuId,
     required bool isNew,
     required MenuInput menu,
   }) async {
-    if (state.isLoading) return false;
+    if (state.isLoading) return null;
     state = const AsyncLoading();
     // 書き込みの間に画面が閉じて、provider が破棄されることがあるので、先に取り出しておく。
     final repository = ref.read(menuRepositoryProvider);
@@ -47,7 +49,7 @@ class MenuSaver extends _$MenuSaver {
           : repository.updateMenu(storeId: storeId, menuId: menuId, menu: menu),
     );
     if (ref.mounted) state = result;
-    return result is AsyncData;
+    return result;
   }
 }
 

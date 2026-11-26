@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/app.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
+import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
@@ -379,9 +380,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.location, '/login');
+      // 操作の途中ではないので、D-11 のダイアログは出さない（#87 要件 36）。
+      expect(find.byType(SessionExpiredDialog), findsNothing);
     });
 
-    testWidgets('役割の購読が認証の失効で失敗したら、ログアウトしてログイン画面に戻る', (tester) async {
+    testWidgets('役割の購読が認証の失効で失敗したら、ダイアログを出さずにログアウトしてログイン画面に戻る', (
+      tester,
+    ) async {
       final app = await AppHarness.pump(
         tester,
         auth: FakeAuthRepository(signedInUser: _staff),
@@ -392,6 +397,7 @@ void main() {
 
       expect(app.auth.calls.last, 'signOut');
       expect(app.location, '/login');
+      expect(find.byType(SessionExpiredDialog), findsNothing);
     });
   });
 

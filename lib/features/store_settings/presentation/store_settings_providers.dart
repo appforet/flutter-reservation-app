@@ -43,12 +43,16 @@ class BusinessHoursSaver extends _$BusinessHoursSaver {
   /// 保存の前に、いま保存されている設定から [hours] に変えることで、新しく営業時間の外・
   /// 定休日にかかる予約済みの予約を [SettingsImpactService] で数え、1 件以上なら
   /// [confirm] で確かめる（要件 53）。
-  Future<void> save(
+  ///
+  /// 結果（[_writeAfterImpactCheck]）を返す。保存の間に画面を離れると、この provider は
+  /// 破棄されて状態は残らないので、失敗の表示は、呼び出し元が返した結果で行う（#87 要件 36）。
+  /// 何もしなかったときは `null`。
+  Future<AsyncValue<bool>?> save(
     BusinessHours hours, {
     required ConfirmSettingsImpact confirm,
   }) async {
-    if (state.isLoading || _confirming || !hours.canSave) return;
-    await _writeAfterImpactCheck(
+    if (state.isLoading || _confirming || !hours.canSave) return null;
+    return _writeAfterImpactCheck(
       ref,
       setState: (value) => state = value,
       count: (service) => service.countAffectedByBusinessHours(hours),
@@ -86,14 +90,16 @@ class ClosedDaysEditor extends _$ClosedDaysEditor {
   ///
   /// 追加の前に、その日に新しくかかる予約済みの予約を [SettingsImpactService] で数え、
   /// 1 件以上なら [confirm] で確かめる（要件 53）。
-  Future<void> add(
+  ///
+  /// 結果は [BusinessHoursSaver.save] と同じく返す。何もしなかったときは `null`。
+  Future<AsyncValue<bool>?> add(
     JstDate date, {
     required ConfirmSettingsImpact confirm,
   }) async {
-    if (state.isLoading || _confirming) return;
+    if (state.isLoading || _confirming) return null;
     final today = JstDate.fromInstant(ref.read(clockProvider).now());
-    if (!canAddClosedDate(date, today: today)) return;
-    await _writeAfterImpactCheck(
+    if (!canAddClosedDate(date, today: today)) return null;
+    return _writeAfterImpactCheck(
       ref,
       setState: (value) => state = value,
       count: (service) => service.countAffectedByClosedDate(date),
@@ -106,8 +112,10 @@ class ClosedDaysEditor extends _$ClosedDaysEditor {
 
   /// [date] を休業日から外す。処理中・確認中の二度目は何もしない。
   /// 休業日を外しても予約にはかからないので、確認は出さない。
-  Future<void> remove(JstDate date) async {
-    if (state.isLoading || _confirming) return;
+  ///
+  /// 結果は [BusinessHoursSaver.save] と同じく返す。何もしなかったときは `null`。
+  Future<AsyncValue<bool>?> remove(JstDate date) async {
+    if (state.isLoading || _confirming) return null;
     state = const AsyncLoading();
     final result = await _write(
       ref,
@@ -116,6 +124,7 @@ class ClosedDaysEditor extends _$ClosedDaysEditor {
           repository.removeClosedDate(storeId: storeId, date: date),
     );
     if (ref.mounted) state = result;
+    return result;
   }
 
   Future<bool> _confirmOnce(ConfirmSettingsImpact confirm, int count) async {
@@ -133,7 +142,11 @@ class ClosedDaysEditor extends _$ClosedDaysEditor {
 ///
 /// 数え上げは保存の一部なので、失敗したら書き込みの失敗（[WriteException] の
 /// [AsyncError]）にして、保存しない（失敗の記録はサービスが行う）。
-Future<void> _writeAfterImpactCheck(
+///
+/// 結果を返す: 書き込んだら `true` の [AsyncData]、確認で「戻る」を選んだら `false` の
+/// [AsyncData]、数え上げか書き込みの失敗は [AsyncError]。数え上げや確認の間に画面が
+/// 閉じて書き込まなかったときは `null`。
+Future<AsyncValue<bool>?> _writeAfterImpactCheck(
   Ref ref, {
   required void Function(AsyncValue<bool> value) setState,
   required Future<int> Function(SettingsImpactService service) count,
@@ -153,10 +166,11 @@ Future<void> _writeAfterImpactCheck(
   try {
     affected = await count(service);
   } on WriteException catch (error, stackTrace) {
-    if (ref.mounted) setState(AsyncError(error, stackTrace));
-    return;
+    final failed = AsyncError<bool>(error, stackTrace);
+    if (ref.mounted) setState(failed);
+    return failed;
   }
-  if (!ref.mounted) return;
+  if (!ref.mounted) return null;
   if (affected > 0) {
     // 確認を出している間は、処理中にしない（ボタンの進行表示を出さない）。
     setState(const AsyncData(false));
@@ -168,11 +182,13 @@ Future<void> _writeAfterImpactCheck(
       logger.error('設定の変更の確認を出せませんでした', error: error, stackTrace: stackTrace);
       confirmed = false;
     }
-    if (!ref.mounted || !confirmed) return;
+    if (!ref.mounted) return null;
+    if (!confirmed) return const AsyncData(false);
     setState(const AsyncLoading());
   }
   final result = await _write(ref, failureMessage, write);
   if (ref.mounted) setState(result);
+  return result;
 }
 
 /// 書き込みを行い、結果（成功は `true` の [AsyncData]、失敗は [WriteException] の

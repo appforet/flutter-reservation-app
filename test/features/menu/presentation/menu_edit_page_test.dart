@@ -18,6 +18,7 @@ import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_menu_repository.dart';
+import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -579,15 +580,59 @@ void main() {
       expect(menus.all.value, seedMenus);
     });
 
-    testWidgets('認証の失効で保存できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+    testWidgets('認証の失効で保存できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+      tester,
+    ) async {
       final menus = FakeMenuRepository()
         ..nextWriteError = const WriteSessionExpiredException();
       final app = await _openEdit(tester, 'zenshin-60', menus: menus);
 
       await app.tap(MenuEditKeys.save);
+      await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('保存の間に画面を離れても、認証の失効なら移った先で D-11 を出し、ボタンでログアウトする（#87 要件 36）', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()..writeGate = Completer<void>();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await tester.tap(find.byKey(MenuEditKeys.save));
+      await tester.pump();
+      await app.tap(AppTabKeys.staffReservations);
+      expect(app.location, AppRoutes.staffReservations);
+      menus
+        ..nextWriteError = const WriteSessionExpiredException()
+        ..writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, AppRoutes.staffReservations);
+      await acceptSessionExpired(app);
+
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('保存の間に画面を離れて失敗したら、移った先で「保存できませんでした。…」を出す', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()..writeGate = Completer<void>();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await tester.tap(find.byKey(MenuEditKeys.save));
+      await tester.pump();
+      await app.tap(AppTabKeys.staffReservations);
+      menus
+        ..nextWriteError = const WriteNetworkException()
+        ..writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, AppRoutes.staffReservations);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(app.auth.calls, isNot(contains('signOut')));
     });
   });
 
@@ -689,13 +734,16 @@ void main() {
       expect(_saveEnabled(tester), isTrue);
     });
 
-    testWidgets('認証の失効で削除できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+    testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+      tester,
+    ) async {
       final menus = FakeMenuRepository()
         ..nextWriteError = const WriteSessionExpiredException();
       final app = await _openEdit(tester, 'zenshin-60', menus: menus);
 
       await app.tap(MenuEditKeys.delete);
       await app.tap(DeleteMenuDialog.confirmKey);
+      await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
@@ -780,11 +828,16 @@ void main() {
         );
       });
 
-      testWidgets('認証の失効で削除できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+      testWidgets('認証の失効で削除できなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に戻す', (
+        tester,
+      ) async {
         final (app, _) = await leaveWhileDeleting(
           tester,
           error: const WriteSessionExpiredException(),
         );
+        // 移った先の画面の上に出る。
+        expect(app.location, AppRoutes.staffReservations);
+        await acceptSessionExpired(app);
 
         expect(app.auth.calls, contains('signOut'));
         expect(app.location, AppRoutes.login);
