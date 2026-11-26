@@ -12,12 +12,13 @@ import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
-import 'package:reservation_app/features/reservation/presentation/customer_reservations_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/my_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
@@ -31,7 +32,7 @@ part 'app_router.g.dart';
 abstract final class AppTabKeys {
   static const customerHome = Key('tab.customer.home');
   static const customerReserve = Key('tab.customer.reserve');
-  static const customerReservations = Key('tab.customer.reservations');
+  static const customerMypage = Key('tab.customer.mypage');
   static const staffReservations = Key('tab.staff.reservations');
   static const staffSettings = Key('tab.staff.settings');
 }
@@ -134,10 +135,24 @@ GoRouter appRouter(Ref ref) {
           ],
         ),
         GoRoute(
-          path: AppRoutes.reservations,
-          builder: (context, state) => CustomerReservationsPage(
-            key: AppPageKeys.of(AppRoutes.reservations),
-          ),
+          path: AppRoutes.mypage,
+          builder: (context, state) =>
+              MyPage(key: AppPageKeys.of(AppRoutes.mypage)),
+          routes: [
+            GoRoute(
+              path: AppRoutes.reservationDetailPath,
+              builder: (context, state) {
+                final reservationId =
+                    state.pathParameters[AppRoutes.reservationIdParameter]!;
+                return ReservationDetailPage(
+                  key: AppPageKeys.of(
+                    AppRoutes.reservationDetail(reservationId),
+                  ),
+                  reservationId: reservationId,
+                );
+              },
+            ),
+          ],
         ),
       ],
       // 「予約する」タブを押したら、メニュー選択からやり直す（要件 29）。
@@ -203,6 +218,7 @@ GoRouter appRouter(Ref ref) {
     initialLocation: AppRoutes.login,
     refreshListenable: session,
     // 古い URL は、役割での振り分けの前に新しい URL に置き換える（#87 の技術的な決定 5）。
+    // 置き換えた先で、もう一度この振り分けを通る。
     redirect: (context, state) =>
         legacyRedirectFor(state.uri) ??
         redirectFor(
@@ -253,7 +269,7 @@ typedef _TabDefinition = ({
   String Function(AppLocalizations l10n) label,
 });
 
-/// お客さんの下部タブ「ホーム」「予約する」「予約一覧」（#33 要件 1）。
+/// お客さんの下部タブ「ホーム」「予約する」「マイページ」（#33 要件 1、技術的な決定 5）。
 final List<_TabDefinition> _customerTabs = [
   (
     location: AppRoutes.home,
@@ -270,11 +286,11 @@ final List<_TabDefinition> _customerTabs = [
     label: (l10n) => l10n.reserveTitle,
   ),
   (
-    location: AppRoutes.reservations,
+    location: AppRoutes.mypage,
     alsoSelectedAt: const [],
-    key: AppTabKeys.customerReservations,
-    icon: Icons.list,
-    label: (l10n) => l10n.reservationsTitle,
+    key: AppTabKeys.customerMypage,
+    icon: Icons.person_outline_rounded,
+    label: (l10n) => l10n.mypageTitle,
   ),
 ];
 

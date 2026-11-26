@@ -665,40 +665,6 @@
   "@menuPriceSuffix": {
     "description": "メニュー登録の、料金の入力欄の右に出す単位。"
   },
-  "upcomingReservationsHeading": "これからの予約",
-  "@upcomingReservationsHeading": {
-    "description": "お客さんの予約一覧の見出し。予約済みで、開始時刻が現在時刻より後の予約（要件 32）。"
-  },
-  "pastReservationsHeading": "過去の予約・キャンセル済み",
-  "@pastReservationsHeading": {
-    "description": "お客さんの予約一覧の見出し。開始時刻を過ぎた予約と、キャンセル済みの予約（要件 32）。"
-  },
-  "noReservations": "予約はまだありません",
-  "@noReservations": {
-    "description": "お客さんの予約一覧で、予約が 1 件もないとき（要件 33）。下に「予約する」ボタンを出す。"
-  },
-  "reservationWhen": "{date}{time}",
-  "@reservationWhen": {
-    "description": "予約一覧の行の日時。例: 11月13日（金）10:00〜11:00",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "reservationListPrice": "{price}円",
-  "@reservationListPrice": {
-    "description": "予約一覧の行の料金。例: 6,000円",
-    "placeholders": {
-      "price": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "bookedBadge": "予約済み",
   "@bookedBadge": {
     "description": "予約の状態の印（予約済み）。"
@@ -719,9 +685,171 @@
   "@cancelReservationButton": {
     "description": "予約一覧の行の、予約をキャンセルするボタン（要件 34）。"
   },
-  "sameDayCancelNotice": "当日のキャンセルは店舗へお電話ください",
+  "sameDayCancelNotice": "当日のキャンセルは、お店へお電話ください",
   "@sameDayCancelNotice": {
-    "description": "お客さんの予約一覧で、当日の予約にキャンセルのボタンの代わりに出す（要件 35）。"
+    "description": "予約詳細で、予約日の当日の予約に「予約をキャンセルする」の代わりに出す（要件 35）。"
+  },
+  "mypageTitle": "マイページ",
+  "@mypageTitle": {
+    "description": "マイページの上部のバーの題名と、お客さんの下のタブの名前（デザイン案 MyPage）。"
+  },
+  "mypageCustomerName": "{name} 様",
+  "@mypageCustomerName": {
+    "description": "マイページの上のカードのお名前（デザイン案 MyPage の「[お名前] 様」）。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mypageCustomerNameUnknown": "お客様",
+  "@mypageCustomerNameUnknown": {
+    "description": "マイページの上のカードで、お名前（表示名）がないときに出す。"
+  },
+  "mypageUpcomingHeading": "ご予約中",
+  "@mypageUpcomingHeading": {
+    "description": "マイページの、これからの予約の見出し（デザイン案 MyPage）。"
+  },
+  "mypageHistoryHeading": "予約履歴",
+  "@mypageHistoryHeading": {
+    "description": "マイページの、来店済みとキャンセル済みの予約の見出し（デザイン案 MyPage）。"
+  },
+  "mypageNoUpcomingReservations": "ご予約中の予約はありません",
+  "@mypageNoUpcomingReservations": {
+    "description": "マイページで、これからの予約が 1 件もないとき。下に「予約する」ボタンを出す。"
+  },
+  "mypageMonth": "{month}月",
+  "@mypageMonth": {
+    "description": "マイページの「ご予約中」のカードの、日付の札の月。例: 11月",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "mypageHistoryWhen": "{year}.{month}.{day}（{weekday}）{time}",
+  "@mypageHistoryWhen": {
+    "description": "マイページの予約履歴の行の日時。例: 2026.11.06（金）15:00",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "weekday": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationMenuWithDuration": "{menu}（{minutes}分）",
+  "@reservationMenuWithDuration": {
+    "description": "マイページの「ご予約中」と予約詳細のメニュー。例: 全身整体（60分）",
+    "placeholders": {
+      "menu": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "reservationHistoryMenu": "{menu} {minutes}分",
+  "@reservationHistoryMenu": {
+    "description": "マイページの予約履歴の行のメニュー。例: 全身整体 60分",
+    "placeholders": {
+      "menu": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "upcomingBadge": "予約確定",
+  "@upcomingBadge": {
+    "description": "お客さんの画面の予約の印。これからの予約（要件 22）。"
+  },
+  "visitedBadge": "来店済み",
+  "@visitedBadge": {
+    "description": "お客さんの画面の予約の印。予約済みで、開始時刻が今と同じか今より前の予約（要件 21）。"
+  },
+  "cancelledDisplayBadge": "キャンセル",
+  "@cancelledDisplayBadge": {
+    "description": "お客さんの画面の予約の印。キャンセル済みの予約（要件 22）。"
+  },
+  "reservationDetailTitle": "予約詳細",
+  "@reservationDetailTitle": {
+    "description": "予約詳細の上部のバーの題名（デザイン案 ReservationDetail）。"
+  },
+  "reservationDetailTimeRange": "{start} 〜 {end}",
+  "@reservationDetailTimeRange": {
+    "description": "予約詳細の時刻。例: 12:00 〜 13:00",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationDetailMenuLabel": "メニュー",
+  "@reservationDetailMenuLabel": {
+    "description": "予約詳細の、メニューの行の名前。"
+  },
+  "reservationDetailPriceLabel": "料金",
+  "@reservationDetailPriceLabel": {
+    "description": "予約詳細の、料金の行の名前。"
+  },
+  "reservationDetailPrice": "¥{price}（税込）・お支払いは店頭にて",
+  "@reservationDetailPrice": {
+    "description": "予約詳細の料金。予約した時点の料金。例: ¥6,000（税込）・お支払いは店頭にて",
+    "placeholders": {
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "reservationDetailStoreLabel": "お店",
+  "@reservationDetailStoreLabel": {
+    "description": "予約詳細の、お店の行の名前。行の中身は店名と住所。"
+  },
+  "cancelDeadlineNoticeLead": "変更・キャンセルは",
+  "@cancelDeadlineNoticeLead": {
+    "description": "予約詳細の期限の案内の、太字の期限の前の部分（デザイン案 ReservationDetail）。"
+  },
+  "cancelDeadlineNoticeDeadline": "前日 {time} まで",
+  "@cancelDeadlineNoticeDeadline": {
+    "description": "予約詳細の期限の案内の、太字の期限（要件 35 のキャンセルの期限の直前の時刻）。例: 前日 23:59 まで",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelDeadlineNoticeTail": "アプリから行えます。それ以降はお電話でご連絡ください。",
+  "@cancelDeadlineNoticeTail": {
+    "description": "予約詳細の期限の案内の、太字の期限の後の部分。"
+  },
+  "cancelReservationLink": "予約をキャンセルする",
+  "@cancelReservationLink": {
+    "description": "予約詳細の、予約をキャンセルするボタン（要件 34）。押すと確認のダイアログを出す。"
+  },
+  "reservationNotFound": "予約が見つかりません",
+  "@reservationNotFound": {
+    "description": "予約詳細で、URL の ID の予約がログイン中のお客さんの予約にないとき（技術的な決定 8）。"
+  },
+  "backToMypage": "マイページに戻る",
+  "@backToMypage": {
+    "description": "予約詳細で、予約が見つからないときに出す、マイページに戻るボタン。"
   },
   "cancelConfirm": "この予約をキャンセルしますか？",
   "@cancelConfirm": {

@@ -50,6 +50,7 @@ Map<String, RouteAccess> routeAccessOf(
 ///
 /// 画面を作り直す作業項目が、古い URL をなくすときに、ここに足す。
 const Map<String, String> _legacyLocations = {
+  '/reservations': AppRoutes.mypage,
   '/staff/settings/hours': AppRoutes.staffSchedule,
   '/staff/settings/closed-days': AppRoutes.staffSchedule,
   '/staff/settings/menus': AppRoutes.staffMenus,

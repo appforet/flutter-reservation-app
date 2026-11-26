@@ -879,12 +879,12 @@ void main() {
       expect(app.location, '/reserve');
     });
 
-    testWidgets('「予約一覧」タブに移ってから「予約する」タブに戻ると、メニュー選択からやり直しになる', (
+    testWidgets('「マイページ」タブに移ってから「予約する」タブに戻ると、メニュー選択からやり直しになる', (
       tester,
     ) async {
       final app = await _openDatetime(tester);
 
-      await app.tap(AppTabKeys.customerReservations);
+      await app.tap(AppTabKeys.customerMypage);
       await app.tap(AppTabKeys.customerReserve);
 
       expect(app.location, '/reserve');
