@@ -103,6 +103,8 @@ Future<AppHarness> _openMyPage(
         reservations ??
         FakeReservationRepository(reservations: _sampleReservations()),
     now: _now,
+    // 最初に開くホームも予約を読むので、読み込み中のまま止めているときは待たない。
+    settle: settle,
   );
   app.router.go(AppRoutes.mypage);
   if (settle) {

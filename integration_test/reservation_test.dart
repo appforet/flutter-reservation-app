@@ -82,7 +82,7 @@ void main() {
 
     // お客さんとして試す（匿名ログイン）と、ホームが開く。
     await _tap(tester, find.byKey(LoginPage.tryAsCustomerKey));
-    await _pumpUntilFound(tester, find.byKey(HomeKeys.intro));
+    await _pumpUntilFound(tester, find.byKey(HomeKeys.customerName));
     expect(location(), AppRoutes.home);
 
     // 下のタブの「予約する」→ メニュー選択（カード →「日時を選ぶ」）→ 日時選択の週の表。

@@ -87,6 +87,27 @@ Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingPeriod period) async* {
   );
 }
 
+/// 担当者の、日本時間の [date] の 0:00 から翌日の 0:00 までの占有の記録。
+///
+/// 予約できる期間（[occupiedSlots]）は翌日からなので、今日の空き時間
+/// （#87 要件 27・28）は、今日の分だけをこれで読む。読み方は [occupiedSlots] と同じ。
+@Riverpod(retry: noRetry)
+Stream<List<OccupiedSlot>> occupiedSlotsOn(Ref ref, JstDate date) async* {
+  final repository = ref.watch(availabilityRepositoryProvider);
+  final storeId = ref.watch(storeIdProvider);
+  final staff = await ref.watch(assignedStaffMemberProvider.future);
+  if (staff == null) {
+    yield const [];
+    return;
+  }
+  yield* repository.watchOccupiedSlots(
+    storeId: storeId,
+    staffMemberId: staff.id,
+    from: date.at(const JstTime(0, 0)),
+    to: date.addDays(1).at(const JstTime(0, 0)),
+  );
+}
+
 /// `isActive` の担当者のドキュメントから、予約を受け付ける担当者を選ぶ。
 ///
 /// MVP では 1 人。万一複数いても毎回同じ人になるよう、ID の順で先頭を選ぶ。

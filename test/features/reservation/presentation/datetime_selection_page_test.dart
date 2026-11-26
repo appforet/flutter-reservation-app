@@ -59,6 +59,9 @@ Future<AppHarness> _openDatetime(
     now: now,
     textScale: textScale,
     size: size,
+    // 最初に開くホームも占有の記録・営業時間を読むので、読み込み中のまま止めている
+    // ときは待たない。
+    settle: settle,
   );
   await app.open('/reserve');
   // 縦の短い画面では、カードが下の欄に隠れていることがある。
@@ -670,6 +673,7 @@ void main() {
       final availability = FakeAvailabilityRepository();
       await _openDatetime(tester, availability: availability);
       expect(find.byType(WeekTable), findsOneWidget);
+      final watchedBefore = availability.watchedStaffMemberIds.length;
 
       availability.occupied.hold = true;
       availability.staff.emit(
@@ -680,7 +684,11 @@ void main() {
 
       expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
       expect(find.byType(WeekTable), findsNothing);
-      expect(availability.watchedStaffMemberIds, ['incho', 'fukuincho']);
+      // 担当者が替わってから読み始めた記録（最初に開いたホームも今日の分を読むので、
+      // 開いたあとの分だけを比べる。ホームは見えていない間は読み直さない）。
+      expect(availability.watchedStaffMemberIds.sublist(watchedBefore), [
+        'fukuincho',
+      ]);
 
       availability.occupied.release();
       await tester.pumpAndSettle();
@@ -701,6 +709,10 @@ void main() {
       int hoursListened() => storeSettings.businessHours.listenCount;
       int closedListened() => storeSettings.closed.listenCount;
       final (hours, closed) = (hoursListened(), closedListened());
+      // ホームは今日の占有の記録も読むので、担当者と占有の記録も同じく比べる。
+      final staffListened = availability.staff.listenCount;
+      final occupiedListened = availability.occupied.listenCount;
+      final watchedStaff = [...availability.watchedStaffMemberIds];
 
       await app.tap(DatetimeSelectionKeys.nextWeek);
       await app.tap(DatetimeSelectionKeys.nextWeek);
@@ -709,9 +721,9 @@ void main() {
       expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
       expect(hoursListened(), hours);
       expect(closedListened(), closed);
-      expect(availability.staff.listenCount, 1);
-      expect(availability.occupied.listenCount, 1);
-      expect(availability.watchedStaffMemberIds, ['incho']);
+      expect(availability.staff.listenCount, staffListened);
+      expect(availability.occupied.listenCount, occupiedListened);
+      expect(availability.watchedStaffMemberIds, watchedStaff);
     });
   });
 
