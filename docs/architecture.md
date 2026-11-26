@@ -118,6 +118,7 @@ flowchart LR
         Emulator["エミュレータ<br/>Auth・Firestore"]
         DevScripts["開発者用スクリプト<br/>初期データの投入・リセット<br/>スタッフの役割の付与・解除"]
         FontScript["開発者用スクリプト<br/>同梱のフォントのサブセットを作る"]
+        AppIconScript["開発者用スクリプト<br/>アプリのアイコンと起動画面の画像を作る"]
         Deploy["手動の firebase deploy<br/>Web 版／ルールとインデックス"]
     end
 
@@ -146,6 +147,7 @@ flowchart LR
     DevScripts -- "ふだんはエミュレータに" --> Emulator
     GoogleFonts -- "決まったコミットのフォントを取る" --> FontScript
     FontScript -- "使う文字に絞って assets/fonts/ に書く" --> Code
+    AppIconScript -- "デザイン案から作り、ios/・android/・web/ に書く" --> Code
     Code -- "プッシュ" --> PR
     PR --> CI
     CI -- "通ったらスカッシュマージ" --> Main
@@ -165,10 +167,11 @@ flowchart LR
 - 公開中のデモを置き換えずに、Hosting のプレビュー用 URL（7 日間有効）に公開する `make preview` もあります。図では省いています。
 - CI の `firebase`・`integration` のジョブは、ジョブの中でエミュレータを起動して確かめます。本物の Firebase には接続しません。
 - フォントのサブセットを作るスクリプト（`python3 tool/fonts/subset_fonts.py`）は、フォントを変えるときや、文言に新しい文字を足したときだけ手元で実行し、できたファイル（`assets/fonts/`）をコミットします。アプリは実行時にフォントを取りに行きません（#87 技術的な決定 2）。ARB の文字がフォントにないときは、テスト（`test/core/theme/app_fonts_test.dart`）が失敗します。
+- アプリのアイコンと起動画面の画像を作るスクリプト（`sh tool/app_icon/regenerate.sh`）は、デザイン案のアイコン・スプラッシュを変えるときだけ手元で実行し、できたファイル（`ios/`・`android/`・`web/` の画像と設定）をコミットします。デザイン案の寸法・色から元画像を作り（`tool/app_icon/generate.py`）、`flutter_launcher_icons` と `flutter_native_splash` で各プラットフォームの画像にします。この 2 つのツールは、アプリの依存に入れると開発用の依存の版が下がるので、`tool/app_icon/pubspec.yaml` で版を固定しています（#91）。
 - 開発者用スクリプトは、ふだんはエミュレータに向けて実行します。本番を指定したときは、鍵ファイルではなく、開発者の Google アカウントの認証情報で接続します（技術的な決定 14・20）。
 - 毎日のリセットは、Workload Identity 連携で、GitHub の ID トークンを短時間だけ有効な認証情報に替えて接続します（技術的な決定 22）。順番は、下の[毎日のリセット](#毎日のリセット)のシーケンス図にあります。
 
-関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）・[tool/fonts/](../tool/fonts/)（同梱のフォントのサブセットを作るスクリプト）
+関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）・[tool/fonts/](../tool/fonts/)（同梱のフォントのサブセットを作るスクリプト）・[tool/app_icon/](../tool/app_icon/)（アプリのアイコンと起動画面の画像を作るスクリプト）
 
 ## 3. データモデル
 
