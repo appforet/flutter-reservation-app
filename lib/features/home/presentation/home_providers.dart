@@ -55,7 +55,7 @@ void retryHomeHours(WidgetRef ref) {
 }
 
 /// ホームの今日の空き時間を読み直す（「再試行」）。[today] は日本時間の今日。
-void retryDaySlotSources(WidgetRef ref, JstDate today) => ref
+void retryTodaySlotSources(WidgetRef ref, JstDate today) => ref
   ..invalidate(businessHoursProvider)
   ..invalidate(todayClosedDatesSource(today))
   ..invalidate(assignedStaffMemberProvider)

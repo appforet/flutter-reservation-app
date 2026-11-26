@@ -10,7 +10,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'day_slot_sources_provider.g.dart';
 
-/// 今日の空きの予約枠（[todayOpenSlotStarts]）を数えるのに使うもの。
+/// ある日（日本時間）の空きの予約枠（[openSlotStartsOn]・[todayOpenSlotStarts]）を
+/// 数えるのに使うもの。
 typedef DaySlotSources = ({
   BusinessHours hours,
   Set<JstDate> closedDates,

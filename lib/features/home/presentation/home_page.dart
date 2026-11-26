@@ -218,7 +218,7 @@ class _HomePageState extends ConsumerState<HomePage>
             gap,
             _TodaySlotsSection(
               openSlots: openSlots,
-              onRetry: () => retryDaySlotSources(ref, today),
+              onRetry: () => retryTodaySlotSources(ref, today),
               onOpen: _startReservation,
             ),
             gap,
