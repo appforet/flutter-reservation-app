@@ -10,7 +10,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'menu_admin_providers.g.dart';
 
-/// スタッフのメニュー一覧（非公開のものも含め、追加した順。要件 55・56）。
+/// スタッフのメニュー管理の一覧（非公開のものも含め、追加した順。要件 55・56）。
 @Riverpod(retry: noRetry)
 Stream<List<Menu>> staffMenus(Ref ref) => ref
     .watch(menuRepositoryProvider)

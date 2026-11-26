@@ -487,7 +487,7 @@
   },
   "saveButton": "保存する",
   "@saveButton": {
-    "description": "営業時間・メニューの編集の画面の、保存のボタン。"
+    "description": "営業時間・予約枠とメニュー登録の画面の、保存のボタン。"
   },
   "saved": "保存しました",
   "@saved": {
@@ -884,7 +884,7 @@
   },
   "unpublishedBadge": "非公開",
   "@unpublishedBadge": {
-    "description": "メニュー一覧で、非公開のメニューの行に付ける印（要件 55）。"
+    "description": "メニュー管理で、非公開のメニューの行に付ける印（要件 55）。"
   },
   "menuListDetail": "{duration}・¥{price}",
   "@menuListDetail": {
