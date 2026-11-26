@@ -71,14 +71,36 @@ void main() {
     expect(logoBox.size, const Size.square(WelcomeSizes.logoBoxSize));
   });
 
-  testWidgets('390×844 では、ボタンを画面の下に寄せ、スクロールしなくても見える', (tester) async {
+  for (final bottomInset in [0.0, 34.0]) {
+    testWidgets(
+      '390×844 では、スクロールせずに、ボタンを画面の下から 40 に寄せる（ホームインジケータの高さ $bottomInset）',
+      (tester) async {
+        tester.view.padding = FakeViewPadding(bottom: bottomInset);
+        addTearDown(tester.view.resetPadding);
+        await AppHarness.pump(tester);
+
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byType(WelcomePage),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(scrollable.position.maxScrollExtent, 0);
+        final shopLink = tester.getRect(find.byKey(WelcomeKeys.shop));
+        expect(shopLink.bottom, 844 - WelcomeSizes.bodyPadding.bottom);
+      },
+    );
+  }
+
+  testWidgets('ホームインジケータが下の余白より高いときは、その上にボタンを置く', (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 60);
+    addTearDown(tester.view.resetPadding);
     await AppHarness.pump(tester);
 
-    final shopLink = tester.getRect(find.byKey(WelcomeKeys.shop));
-    expect(
-      shopLink.bottom,
-      844 - WelcomeSizes.bodyPadding.bottom,
-    );
+    await tester.drag(find.byType(WelcomePage), const Offset(0, -500));
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(find.byKey(WelcomeKeys.shop)).bottom, 844 - 60);
   });
 
   for (final useEmulator in [true, false]) {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
@@ -58,9 +60,13 @@ class _WelcomePageState extends State<WelcomePage> with SingleNavigation {
                   Expanded(
                     child: Padding(
                       padding: WelcomeSizes.bodyPadding.copyWith(
-                        bottom:
-                            WelcomeSizes.bodyPadding.bottom +
-                            MediaQuery.paddingOf(context).bottom,
+                        // デザイン案の下の余白（40）は、ホームインジケータの分を含む
+                        // （844 の画面の下端から 40）。足すと 390×844 の画面から
+                        // はみ出すので、ホームインジケータのほうが大きいときだけ広げる。
+                        bottom: math.max(
+                          WelcomeSizes.bodyPadding.bottom,
+                          MediaQuery.paddingOf(context).bottom,
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

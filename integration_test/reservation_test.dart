@@ -27,6 +27,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
@@ -80,7 +81,9 @@ void main() {
     );
     String location() => container.read(appRouterProvider).state.uri.path;
 
-    // お客さんとして試す（匿名ログイン）と、ホームが開く。
+    // 最初の画面のようこそから「ログイン」でログイン画面に進み、お客さんとして試す
+    // （匿名ログイン）と、ホームが開く。
+    await _tap(tester, find.byKey(WelcomeKeys.login));
     await _tap(tester, find.byKey(LoginPage.tryAsCustomerKey));
     await _pumpUntilFound(tester, find.byKey(HomeKeys.intro));
     expect(location(), AppRoutes.home);

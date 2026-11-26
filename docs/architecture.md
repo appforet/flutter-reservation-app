@@ -304,7 +304,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 #### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: [store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart)。読み書き）
 
-曜日ごとの営業時間を、1 つのドキュメントに持ちます。ドキュメントがないとき、または曜日の項目がないときは、アプリはその曜日を定休日として扱います。スタッフの営業時間・予約枠の画面は、「保存する」で月〜日のすべて（定休日の曜日も時刻を持つ）を、1 回のトランザクションでまとめて書きます（技術的な決定 9）。
+曜日ごとの営業時間を、1 つのドキュメントに持ちます。ドキュメントがないとき、または曜日の項目がないときは、アプリはその曜日を定休日として扱います。ただし、通信できず端末のキャッシュにもないとき（Firestore がキャッシュから「ドキュメントなし」を流したとき）は、定休日にせず、読めなかったことにします（ログインしていない人のお店の画面は固定の文言、ほかの画面はエラーと再試行。[store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart) の `businessHoursFromSnapshot`）。スタッフの営業時間・予約枠の画面は、「保存する」で月〜日のすべて（定休日の曜日も時刻を持つ）を、1 回のトランザクションでまとめて書きます（技術的な決定 9）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
