@@ -31,16 +31,19 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約詳細の Key（文言の変更で壊れないもの）。
 ///
-/// 前の予約一覧（`/reservations`）から役割が残る部品は、前の Key の値のままにする
-/// （技術的な決定 4）。
+/// 前の予約一覧（`/reservations`）から役割が残る部品（キャンセルの操作と当日の案内）は、
+/// 前の Key の値のままにする（技術的な決定 4）。
 abstract final class ReservationDetailKeys {
   static const deadlineNotice = Key('reservationDetail.deadlineNotice');
   static const notFound = Key('reservationDetail.notFound');
   static const backToMypage = Key('reservationDetail.backToMypage');
 
   /// [reservationId] の予約の状態の印。
+  ///
+  /// 下に残るマイページの予約履歴の印（`MyPageKeys.status`。前の Key の値）と
+  /// 重ならないように、別の値にする。
   static Key status(String reservationId) =>
-      ValueKey('customerReservations.status:$reservationId');
+      ValueKey('reservationDetail.status:$reservationId');
 
   /// [reservationId] の予約の「予約をキャンセルする」。
   static Key cancel(String reservationId) =>
@@ -124,7 +127,16 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage>
     );
   }
 
-  void _backToMypage() => navigateOnce(() => context.go(AppRoutes.mypage));
+  /// マイページに戻る。予約詳細は `/mypage` の下に積んであるので、戻れるときは
+  /// 閉じて戻る（`go` で移ると、Web のブラウザの履歴が 1 件増え、ブラウザの戻るで
+  /// 予約詳細がもう一度開く）。戻れないときだけ `/mypage` に移る。
+  void _backToMypage() => navigateOnce(() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.mypage);
+    }
+  });
 
   /// 確認のダイアログを出し、「キャンセルする」ならキャンセルする（要件 36・59・62）。
   ///

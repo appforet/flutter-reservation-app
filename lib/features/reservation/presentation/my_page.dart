@@ -23,6 +23,7 @@ import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
+import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
@@ -68,6 +69,9 @@ class MyPage extends ConsumerStatefulWidget {
 
 class _MyPageState extends ConsumerState<MyPage>
     with SingleNavigation, RefreshTimer {
+  /// ログアウトの確認やログアウトを待っている間か（続けて押されても 1 回だけにする）。
+  bool _logoutInProgress = false;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -105,12 +109,23 @@ class _MyPageState extends ConsumerState<MyPage>
             },
           ),
           const SizedBox(height: MyPageSizes.sectionGap),
-          _LogoutRow(onTap: () => logout(context, ref)),
+          _LogoutRow(onTap: _logout),
           // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
           const SnackBarInsetSpacer(),
         ],
       ),
     );
+  }
+
+  Future<void> _logout() async {
+    if (_logoutInProgress) return;
+    _logoutInProgress = true;
+    try {
+      await logout(context, ref);
+    } finally {
+      // ログアウトしたあとは、行き先の振り分けでこの画面がなくなっている。
+      if (mounted) _logoutInProgress = false;
+    }
   }
 
   void _openDetail(Reservation reservation) => navigateOnce(
@@ -125,6 +140,9 @@ class _MyPageState extends ConsumerState<MyPage>
 }
 
 /// お名前のカード。お名前（表示名）がないときは「お客様」と出す。
+///
+/// お名前は、予約に写すお名前（[customerNameOf]。スタッフの予約一覧に出る）と
+/// 同じ長さまでに切り詰め、お客さんとスタッフで食い違わないようにする。
 class _ProfileCard extends ConsumerWidget {
   const _ProfileCard();
 
@@ -132,7 +150,7 @@ class _ProfileCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final name = switch (ref.watch(appSessionProvider)) {
-      SignedIn(:final user) => user.displayName?.trim() ?? '',
+      SignedIn(:final user) => customerNameOf(user.displayName).trim(),
       _ => '',
     };
     return AppCard(

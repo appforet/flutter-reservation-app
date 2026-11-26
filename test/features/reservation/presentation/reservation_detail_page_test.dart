@@ -10,6 +10,7 @@ import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
+import 'package:reservation_app/features/reservation/presentation/my_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 
 import '../../../support/app_harness.dart';
@@ -213,6 +214,29 @@ void main() {
         );
       });
     }
+
+    testWidgets('状態の印の Key は、下に残っているマイページの予約履歴の印と重ならない', (tester) async {
+      final app = await _openDetail(tester, 'cancelled-by-staff');
+      app.router.go(AppRoutes.mypage);
+      await tester.pumpAndSettle();
+      await app.tap(MyPageKeys.row('cancelled-by-staff'));
+
+      // マイページから開くと、予約詳細の下に、予約履歴を出したマイページが残っている。
+      expect(
+        find.byKey(
+          MyPageKeys.status('cancelled-by-staff'),
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          ReservationDetailKeys.status('cancelled-by-staff'),
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+    });
 
     for (final (name, id) in [
       ('ない ID', 'nowhere'),
