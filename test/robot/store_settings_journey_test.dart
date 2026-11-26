@@ -14,6 +14,7 @@ import 'package:reservation_app/features/auth/presentation/account_menu_button.d
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
+import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
@@ -83,15 +84,14 @@ void main() {
     expect(app.location, AppRoutes.login);
     await app.tap(LoginPage.tryAsCustomerKey);
 
-    // ホームの休業日の行にも出る。
+    // ホームのお店の情報から開くお店の画面の、臨時休業の行にも出る。
     expect(app.location, AppRoutes.home);
-    await tester.ensureVisible(find.byKey(HomeKeys.closedDays));
+    await tester.ensureVisible(find.byKey(HomeKeys.shopInfo));
+    await app.tap(HomeKeys.shopInfo);
+    expect(app.location, AppRoutes.shop);
     expect(
-      find.descendant(
-        of: find.byKey(HomeKeys.closedDays),
-        matching: find.text('11月18日（水）はお休みです'),
-      ),
-      findsOneWidget,
+      tester.widget<Text>(find.byKey(ShopKeys.temporaryClosures)).data,
+      contains('11月18日（水）'),
     );
 
     // メニューを選んで、日時選択の週の表を開く。
@@ -129,11 +129,11 @@ void main() {
     await app.tap(LogoutDialog.confirmKey);
     await app.tap(LoginPage.tryAsCustomerKey);
 
-    // ホームの営業時間の表の水曜の行にも「定休日」が出る。
-    final wednesdayRow = find.byKey(HomeKeys.hoursRow(DateTime.wednesday));
-    await tester.ensureVisible(wednesdayRow);
+    // ホームのお店の情報の定休日にも水曜が出る。
+    final hours = find.byKey(HomeKeys.hoursSection);
+    await tester.ensureVisible(hours);
     expect(
-      find.descendant(of: wednesdayRow, matching: find.text('定休日')),
+      find.descendant(of: hours, matching: find.textContaining('水曜日')),
       findsOneWidget,
     );
 

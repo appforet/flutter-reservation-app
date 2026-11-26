@@ -1,49 +1,77 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_brand_mark.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
-import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
+import 'package:reservation_app/features/reservation/domain/occupied_slot.dart';
+import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
-import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
+import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_menu_repository.dart';
+import '../../../support/fake_reservation_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
 
-const _introduction =
-    '肩こりや腰の重さなど、日々の不調をうかがいながら、一人ひとりに合わせた施術を行います。'
-    '完全予約制で、待ち時間なくご案内します。';
+const _customer = AuthUser(
+  uid: 'c1',
+  isAnonymous: false,
+  displayName: '山田 花子',
+);
 
-const _customer = AuthUser(uid: 'c1', isAnonymous: true, displayName: 'ゲスト');
-
-// 既定の今日は 2026-11-12（木）。30 日後は 12 月 12 日（土）。
+// 既定の今は 2026-11-12（木）9:00（日本時間）。営業時間は 10:00〜19:00。
 const _today = JstDate(2026, 11, 12);
-const _nov25 = JstDate(2026, 11, 25);
-const _dec12 = JstDate(2026, 12, 12);
-const _dec13 = JstDate(2026, 12, 13);
+
+DateTime _at(JstDate date, int hour, [int minute = 0]) =>
+    date.at(JstTime(hour, minute));
+
+/// [startAt] からの 30 分の占有の記録。
+OccupiedSlot _slot(DateTime startAt) =>
+    OccupiedSlot(startAt: startAt, reservationId: 'r');
+
+Reservation _reservation(
+  String id,
+  DateTime startAt, {
+  ReservationStatus status = ReservationStatus.booked,
+}) => Reservation(
+  id: id,
+  menuName: '全身整体',
+  durationMinutes: 60,
+  priceYen: 6000,
+  startAt: startAt,
+  status: status,
+);
 
 /// お客さんとしてログインした状態でアプリを起動する（最初の画面はホーム）。
 Future<AppHarness> _openHome(
   WidgetTester tester, {
+  AuthUser customer = _customer,
   FakeMenuRepository? menus,
   FakeStoreSettingsRepository? storeSettings,
+  FakeAvailabilityRepository? availability,
+  FakeReservationRepository? reservations,
   DateTime? now,
   Finder? waitFor,
 }) async {
   final app = await AppHarness.pump(
     tester,
-    auth: FakeAuthRepository(signedInUser: _customer),
+    auth: FakeAuthRepository(signedInUser: customer),
     menus: menus,
     storeSettings: storeSettings,
+    availability: availability,
+    reservations: reservations,
     now: now,
     settle: waitFor == null,
   );
@@ -70,238 +98,402 @@ Finder _inSection(Key section, Finder matching) =>
 Finder _textIn(Key section, String text) =>
     _inSection(section, find.text(text));
 
-/// 曜日の行の、営業時間の文字。
-String _hoursOf(WidgetTester tester, int weekday) => tester
-    .widgetList<Text>(
-      find.descendant(
-        of: find.byKey(HomeKeys.hoursRow(weekday)),
-        matching: find.byType(Text),
-      ),
-    )
-    .last
-    .data!;
-
-List<String> _closedDayTexts(WidgetTester tester) => [
+/// 今日の空き時間に出ている時刻（左から順）。
+List<String> _slotTimes(WidgetTester tester) => [
   for (final text in tester.widgetList<Text>(
-    _inSection(HomeKeys.closedDays, find.byType(Text)),
+    _inSection(HomeKeys.todaySlotsSection, find.byType(Text)),
   ))
-    text.data!,
+    if (text.data case final data?
+        when RegExp(r'^\d{1,2}:\d{2}$').hasMatch(data))
+      data,
 ];
-
-/// ホームの中身をいちばん下までスクロールする。
-Future<void> _scrollToEnd(WidgetTester tester) async {
-  await tester.drag(
-    find.byType(SingleChildScrollView),
-    const Offset(0, -5000),
-  );
-  await tester.pumpAndSettle();
-}
 
 void main() {
   group('並びと文言', () {
-    testWidgets('上から、店舗の紹介・メニュー・営業時間・アクセスの順に並び、上部バーの見出しは「ホーム」', (
+    testWidgets('上から、あいさつとお名前・次回のご予約・予約する・今日の空き時間・メニュー・お店の情報の順に並ぶ', (
       tester,
     ) async {
-      final app = await _openHome(tester);
+      final app = await _openHome(
+        tester,
+        reservations: FakeReservationRepository(
+          reservations: [_reservation('r1', _at(_today.addDays(12), 12))],
+        ),
+      );
 
       expect(app.location, '/home');
-      expect(
-        find.descendant(of: find.byType(AppBar), matching: find.text('ホーム')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(AccountMenuButton.buttonKey),
-        findsOneWidget,
-        reason: '右上のメニュー（ログアウト）',
-      );
-
       final ys = [
-        for (final key in [
-          HomeKeys.intro,
-          HomeKeys.menuSection,
-          HomeKeys.hoursSection,
-          HomeKeys.access,
+        for (final finder in [
+          find.byKey(HomeKeys.customerName),
+          find.byKey(HomeKeys.nextReservation),
+          find.byKey(HomeKeys.reserve),
+          find.byKey(HomeKeys.todaySlotsSection),
+          find.byKey(HomeKeys.menuSection),
+          find.byKey(HomeKeys.shopInfo),
         ])
-          tester.getTopLeft(find.byKey(key)).dy,
+          tester.getTopLeft(finder).dy,
       ];
       expect(ys, orderedEquals([...ys]..sort()));
     });
 
-    testWidgets('見出しに、写真の代わりの「お店の画像」の枠と、店舗名・ひとことの紹介・紹介文を出す（#99）', (
-      tester,
-    ) async {
+    testWidgets('上部にお店の印と店名を出し、右上のアカウントのメニューは出さない', (tester) async {
       await _openHome(tester);
 
-      final placeholder = _inSection(
-        HomeKeys.intro,
-        find.byType(MenuImagePlaceholder),
-      );
-      expect(placeholder, findsOneWidget);
-      expect(
-        find.descendant(of: placeholder, matching: find.text('お店の画像')),
-        findsOneWidget,
-      );
-      final size = tester.getSize(placeholder);
-      expect(size.width / size.height, closeTo(358 / 196, 0.01));
-      expect(_inSection(HomeKeys.intro, find.byType(Image)), findsNothing);
-      for (final text in [
-        'ななかまど整体',
-        'からだの不調に、ていねいに向き合う整体院です',
-        _introduction,
-      ]) {
-        expect(_textIn(HomeKeys.intro, text), findsOneWidget);
-      }
+      expect(find.byType(AppBrandMark), findsOneWidget);
+      expect(find.text('ななかまど整体'), findsOneWidget);
+      expect(find.byKey(AccountMenuButton.buttonKey), findsNothing);
     });
 
-    testWidgets('メニューを、メニュー選択と同じ順に、画像・名前・所要時間・料金のカードで並べる', (tester) async {
+    testWidgets('あいさつと、ログイン中のお客さんのお名前を出す', (tester) async {
       await _openHome(tester);
 
-      expect(find.text('メニュー'), findsOneWidget);
-      final ys = [
+      expect(find.text('こんにちは'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(HomeKeys.customerName)).data,
+        '山田 花子 さん',
+      );
+    });
+
+    testWidgets('お名前が分からないときは「お客様」', (tester) async {
+      await _openHome(
+        tester,
+        customer: const AuthUser(uid: 'c1', isAnonymous: true),
+      );
+
+      expect(
+        tester.widget<Text>(find.byKey(HomeKeys.customerName)).data,
+        'お客様',
+      );
+    });
+
+    testWidgets('次回のご予約に、いちばん近いこれからの予約の日時・メニュー・「予約確定」を出す', (
+      tester,
+    ) async {
+      await _openHome(
+        tester,
+        reservations: FakeReservationRepository(
+          reservations: [
+            _reservation('later', _at(_today.addDays(20), 15)),
+            _reservation('next', _at(_today.addDays(12), 12)),
+            _reservation(
+              'cancelled',
+              _at(_today.addDays(1), 10),
+              status: ReservationStatus.cancelled,
+            ),
+            _reservation('past', _at(_today.addDays(-3), 10)),
+          ],
+        ),
+      );
+
+      for (final text in ['次回のご予約', '予約確定', '11月24日（火）12:00〜', '全身整体（60分）']) {
+        expect(_textIn(HomeKeys.nextReservation, text), findsOneWidget);
+      }
+      expect(_textIn(HomeKeys.nextReservation, '予約内容を確認'), findsOneWidget);
+    });
+
+    testWidgets('これからの予約がないときは、同じカードで「次回のご予約はありません」を出す', (tester) async {
+      await _openHome(
+        tester,
+        reservations: FakeReservationRepository(
+          reservations: [_reservation('past', _at(_today.addDays(-3), 10))],
+        ),
+      );
+
+      expect(find.byKey(HomeKeys.nextReservation), findsNothing);
+      expect(
+        _textIn(HomeKeys.noNextReservation, '次回のご予約はありません'),
+        findsOneWidget,
+      );
+      expect(find.byKey(HomeKeys.viewReservation), findsNothing);
+    });
+
+    testWidgets('「予約する」のカードに、説明「空き状況を見てそのまま予約」を出す', (tester) async {
+      await _openHome(tester);
+
+      expect(_textIn(HomeKeys.reserve, '予約する'), findsOneWidget);
+      expect(_textIn(HomeKeys.reserve, '空き状況を見てそのまま予約'), findsOneWidget);
+    });
+
+    testWidgets('メニューを、メニュー選択と同じ順に、画像の枠・名前・所要時間と料金で横に並べる', (tester) async {
+      await _openHome(tester);
+
+      final xs = [
         for (final menu in seedMenus)
-          tester.getTopLeft(find.byKey(HomeKeys.menuCard(menu.id))).dy,
+          tester.getTopLeft(find.byKey(HomeKeys.menuCard(menu.id))).dx,
       ];
-      expect(ys, orderedEquals([...ys]..sort()));
-
+      expect(xs, orderedEquals([...xs]..sort()));
       final card = find.byKey(HomeKeys.menuCard('zenshin-60'));
-      for (final text in ['全身整体', '60分', '6,000円（税込）']) {
-        expect(
-          find.descendant(of: card, matching: find.text(text)),
-          findsOneWidget,
-        );
-      }
-      // 画像は持たないので、デザイン案と同じ「メニュー画像」の枠を出す（#99）。
       expect(
-        find.descendant(
-          of: card,
-          matching: find.byType(MenuImagePlaceholder),
-        ),
+        find.descendant(of: card, matching: find.byType(MenuImagePlaceholder)),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: card, matching: find.text('メニュー画像')),
+        find.descendant(of: card, matching: find.text('全身整体')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('60分・¥6,000')),
         findsOneWidget,
       );
     });
 
-    testWidgets('営業時間を月〜日の表で出し、営業しない曜日は「定休日」', (tester) async {
+    testWidgets('お店の情報に、営業時間と定休日を出す', (tester) async {
       await _openHome(tester);
 
-      expect(find.text('営業時間'), findsOneWidget);
-      expect(_hoursOf(tester, DateTime.monday), '定休日');
-      for (
-        var weekday = DateTime.tuesday;
-        weekday <= DateTime.sunday;
-        weekday++
-      ) {
-        expect(_hoursOf(tester, weekday), '10:00〜19:00');
-      }
-      final ys = [
-        for (var weekday = 1; weekday <= 7; weekday++)
-          tester.getTopLeft(find.byKey(HomeKeys.hoursRow(weekday))).dy,
-      ];
-      expect(ys, orderedEquals([...ys]..sort()), reason: '月曜から順に並ぶ');
+      expect(_textIn(HomeKeys.shopInfo, 'お店の情報・アクセス'), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byKey(HomeKeys.hoursRow(DateTime.monday)),
-          matching: find.text('月'),
-        ),
+        _textIn(HomeKeys.hoursSection, '火・水・木・金・土・日　10:00〜19:00\n定休日：月曜日'),
         findsOneWidget,
       );
     });
 
-    testWidgets('今日から 30 日後までの休業日を「11月25日（水）はお休みです」の形で 1 日 1 行で出す', (
-      tester,
-    ) async {
+    testWidgets('お知らせのベル・お知らせの欄・お店の写真を出さない', (tester) async {
+      await _openHome(tester);
+
+      expect(find.text('お知らせ'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('お知らせ')), findsNothing);
+      expect(find.text('外観'), findsNothing);
+      expect(find.text('お店の画像'), findsNothing);
+      expect(find.byType(Image), findsNothing);
+      expect(
+        _inSection(HomeKeys.shopInfo, find.byType(MenuImagePlaceholder)),
+        findsNothing,
+      );
+    });
+  });
+
+  group('今日の空き時間', () {
+    testWidgets('今日の空きの予約枠の開始時刻を、早い順に「◎」と並べる', (tester) async {
       await _openHome(
         tester,
-        storeSettings: FakeStoreSettingsRepository(
-          closedDates: {_dec13, _nov25, _today, _dec12},
+        // 日本時間 13:10。13:30 から 18:30 まで。
+        now: _at(_today, 13, 10),
+        availability: FakeAvailabilityRepository(
+          slots: [
+            for (final start in [
+              _at(_today, 14),
+              _at(_today, 14, 30),
+              _at(_today.addDays(1), 15),
+            ])
+              _slot(start),
+          ],
         ),
       );
 
-      expect(_closedDayTexts(tester), [
-        '11月12日（木）はお休みです',
-        '11月25日（水）はお休みです',
-        '12月12日（土）はお休みです',
+      expect(_slotTimes(tester), [
+        '13:30',
+        '15:00',
+        '15:30',
+        '16:00',
+        '16:30',
+        '17:00',
+        '17:30',
+        '18:00',
+        '18:30',
       ]);
+      expect(
+        _inSection(
+          HomeKeys.todaySlot(_at(_today, 13, 30)),
+          find.text('◎'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('該当する休業日がないときは、休業日の行を出さない', (tester) async {
+    testWidgets('今日が休業日なら「今日の空き時間はありません」', (tester) async {
       await _openHome(
         tester,
-        storeSettings: FakeStoreSettingsRepository(closedDates: {_dec13}),
+        storeSettings: FakeStoreSettingsRepository(closedDates: {_today}),
       );
 
-      expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsOneWidget);
-      expect(find.byKey(HomeKeys.closedDays), findsNothing);
-      expect(find.textContaining('はお休みです'), findsNothing);
+      expect(_slotTimes(tester), isEmpty);
+      expect(
+        _textIn(HomeKeys.noTodaySlots, '今日の空き時間はありません'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('アクセスに、住所・最寄り駅からの道のり・電話番号を出す', (tester) async {
-      await _openHome(tester);
+    testWidgets('今日が定休日なら「今日の空き時間はありません」', (tester) async {
+      // 2026-11-16 は月曜（定休日）。
+      await _openHome(tester, now: _at(const JstDate(2026, 11, 16), 9));
 
-      for (final text in [
-        'アクセス',
-        '〒000-0000\n東京都架空区みどり町 1-2-3 さくらビル 2F',
-        'みどり町駅 東口から徒歩 3 分。\n駅前の大通りを右へ進み、2 つ目の角です。',
-        '00-0000-0000',
-      ]) {
-        expect(_textIn(HomeKeys.access, text), findsOneWidget);
-      }
+      expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
     });
 
-    testWidgets('お知らせ・スタッフの紹介・口コミや評価・クーポン・地図・SNS へのリンクがない', (
-      tester,
-    ) async {
-      await _openHome(tester);
-      await _scrollToEnd(tester);
+    testWidgets('予約を受け付ける担当者がいないときは「今日の空き時間はありません」', (tester) async {
+      await _openHome(
+        tester,
+        availability: FakeAvailabilityRepository(staffMember: null),
+      );
 
-      for (final word in [
-        'お知らせ',
-        'スタッフ',
-        '口コミ',
-        '評価',
-        'クーポン',
-        '地図',
-        'SNS',
-        'Instagram',
-        'LINE',
-      ]) {
-        expect(find.textContaining(word), findsNothing, reason: word);
-      }
-      expect(find.byIcon(Icons.map_outlined), findsNothing);
-      expect(find.byIcon(Icons.star), findsNothing);
+      expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
+    });
+
+    testWidgets('開いたまま予約枠の開始時刻を過ぎると、その時刻を消す', (tester) async {
+      final app = await _openHome(tester, now: _at(_today, 18, 10));
+      expect(_slotTimes(tester), ['18:30']);
+
+      app.clock.current = _at(_today, 18, 30);
+      await tester.pump(const Duration(minutes: 20));
+      await tester.pumpAndSettle();
+
+      expect(_slotTimes(tester), isEmpty);
+      expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
+    });
+
+    testWidgets('占有の記録が増えると、表示も変わる', (tester) async {
+      final availability = FakeAvailabilityRepository();
+      await _openHome(
+        tester,
+        now: _at(_today, 17, 40),
+        availability: availability,
+      );
+      expect(_slotTimes(tester), ['18:00', '18:30']);
+
+      availability.book(_at(_today, 18), 30);
+      await tester.pumpAndSettle();
+
+      expect(_slotTimes(tester), ['18:30']);
+    });
+
+    testWidgets('開いたまま日付が変わると、新しい今日の空き時間を出す', (tester) async {
+      // 日本時間 2026-11-12（木）23:50。
+      final app = await _openHome(tester, now: _at(_today, 23, 50));
+      expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
+
+      app.clock.current = _at(
+        _today.addDays(1),
+        0,
+      ).add(const Duration(seconds: 1));
+      await tester.pump(const Duration(minutes: 10));
+      await tester.pumpAndSettle();
+
+      expect(_slotTimes(tester), hasLength(18));
+      expect(_slotTimes(tester).first, '10:00');
     });
   });
 
   group('読み込み中・失敗・メニューなし', () {
-    testWidgets('メニューの読み込み中は、メニューの部分だけに進行表示を出す', (tester) async {
-      final menus = FakeMenuRepository()..all.hold = true;
+    testWidgets('予約の読み込み中は、次回のご予約の部分だけに進行表示を出す', (tester) async {
+      final reservations = FakeReservationRepository()..watched.hold = true;
       await _openHome(
         tester,
-        menus: menus,
-        waitFor: find.byKey(HomeKeys.hoursRow(DateTime.monday)),
+        reservations: reservations,
+        waitFor: find.byKey(HomeKeys.menuCard('zenshin-60')),
       );
 
       expect(
-        _inSection(HomeKeys.menuSection, find.byKey(AsyncSectionKeys.loading)),
+        _inSection(
+          HomeKeys.nextReservationSection,
+          find.byKey(AsyncSectionKeys.loading),
+        ),
         findsOneWidget,
       );
-      expect(_textIn(HomeKeys.intro, 'ななかまど整体'), findsOneWidget);
-      expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsOneWidget);
-      expect(find.byKey(HomeKeys.phoneLink), findsOneWidget);
+      expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
+      expect(_slotTimes(tester), isNotEmpty);
 
-      menus.all.release();
+      reservations.watched.release();
       await tester.pumpAndSettle();
-      expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
+      expect(find.byKey(HomeKeys.noNextReservation), findsOneWidget);
+    });
+
+    testWidgets('予約の読み込みに失敗したら、次回のご予約の部分に「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
+      tester,
+    ) async {
+      final reservations = FakeReservationRepository();
+      reservations.watched.error = Exception('offline');
+      await _openHome(tester, reservations: reservations);
+
+      expect(
+        _textIn(HomeKeys.nextReservationSection, '読み込めませんでした'),
+        findsOneWidget,
+      );
+
+      reservations.watched.error = null;
+      await tester.tap(
+        _inSection(
+          HomeKeys.nextReservationSection,
+          find.byKey(AsyncSectionKeys.retry),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('読み込めませんでした'), findsNothing);
+      expect(find.byKey(HomeKeys.noNextReservation), findsOneWidget);
+    });
+
+    testWidgets('占有の記録の読み込み中は、今日の空き時間の部分だけに進行表示を出す', (tester) async {
+      final availability = FakeAvailabilityRepository()..occupied.hold = true;
+      await _openHome(
+        tester,
+        availability: availability,
+        waitFor: find.byKey(HomeKeys.menuCard('zenshin-60')),
+      );
+
+      expect(
+        _inSection(
+          HomeKeys.todaySlotsSection,
+          find.byKey(AsyncSectionKeys.loading),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
+
+      availability.occupied.release();
+      await tester.pumpAndSettle();
+      expect(_slotTimes(tester), hasLength(18));
+    });
+
+    testWidgets('占有の記録の読み込みに失敗したら、今日の空き時間の部分に「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
+      tester,
+    ) async {
+      final availability = FakeAvailabilityRepository();
+      availability.occupied.error = Exception('offline');
+      await _openHome(tester, availability: availability);
+
+      expect(
+        _textIn(HomeKeys.todaySlotsSection, '読み込めませんでした'),
+        findsOneWidget,
+      );
+      expect(_textIn(HomeKeys.menuSection, '読み込めませんでした'), findsNothing);
+
+      availability.occupied.error = null;
+      final retry = _inSection(
+        HomeKeys.todaySlotsSection,
+        find.byKey(AsyncSectionKeys.retry),
+      );
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(find.text('読み込めませんでした'), findsNothing);
+      expect(_slotTimes(tester), hasLength(18));
+    });
+
+    testWidgets('メニューの読み込みに失敗したら、メニューの部分に「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository();
+      menus.all.error = Exception('offline');
+      await _openHome(tester, menus: menus);
+
+      expect(_textIn(HomeKeys.menuSection, '読み込めませんでした'), findsOneWidget);
+      expect(_textIn(HomeKeys.hoursSection, '読み込めませんでした'), findsNothing);
+
+      menus.all.error = null;
+      final retry = _inSection(
+        HomeKeys.menuSection,
+        find.byKey(AsyncSectionKeys.retry),
+      );
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(find.text('読み込めませんでした'), findsNothing);
       expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
     });
 
-    testWidgets('営業時間の読み込み中は、営業時間の部分だけに進行表示を出す（画像の枠・紹介・アクセスは出す）', (
-      tester,
-    ) async {
-      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25});
+    testWidgets('営業時間の読み込み中は、お店の情報の営業時間の部分に進行表示を出す', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
       storeSettings.businessHours.hold = true;
       await _openHome(
         tester,
@@ -313,79 +505,23 @@ void main() {
         _inSection(HomeKeys.hoursSection, find.byKey(AsyncSectionKeys.loading)),
         findsOneWidget,
       );
-      expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsNothing);
-      expect(find.byKey(HomeKeys.closedDays), findsNothing);
-      expect(
-        _inSection(HomeKeys.intro, find.byType(MenuImagePlaceholder)),
-        findsOneWidget,
-      );
-      expect(_textIn(HomeKeys.intro, 'ななかまど整体'), findsOneWidget);
-      expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
-      expect(find.byKey(HomeKeys.phoneLink), findsOneWidget);
+      expect(_textIn(HomeKeys.shopInfo, 'お店の情報・アクセス'), findsOneWidget);
 
       storeSettings.businessHours.release();
       await tester.pumpAndSettle();
       expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
-      expect(_closedDayTexts(tester), ['11月25日（水）はお休みです']);
     });
 
-    testWidgets('休業日の読み込み中も、営業時間の部分を読み込み中にする', (tester) async {
+    testWidgets('営業時間の読み込みに失敗したら、お店の情報に「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
+      tester,
+    ) async {
       final storeSettings = FakeStoreSettingsRepository();
-      storeSettings.closed.hold = true;
-      await _openHome(
-        tester,
-        storeSettings: storeSettings,
-        waitFor: find.byKey(HomeKeys.menuCard('zenshin-60')),
-      );
-
-      expect(
-        _inSection(HomeKeys.hoursSection, find.byKey(AsyncSectionKeys.loading)),
-        findsOneWidget,
-      );
-
-      storeSettings.closed.release();
-      await tester.pumpAndSettle();
-      expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsOneWidget);
-    });
-
-    testWidgets('メニューの読み込みに失敗したら、メニューの部分に「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
-      tester,
-    ) async {
-      final menus = FakeMenuRepository();
-      menus.all.error = Exception('offline');
-      final app = await _openHome(tester, menus: menus);
-
-      expect(_textIn(HomeKeys.menuSection, '読み込めませんでした'), findsOneWidget);
-      expect(_textIn(HomeKeys.hoursSection, '読み込めませんでした'), findsNothing);
-      expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsOneWidget);
-      expect(_textIn(HomeKeys.intro, 'ななかまど整体'), findsOneWidget);
-
-      menus.all.error = null;
-      final listened = menus.all.listenCount;
-      await tester.tap(
-        _inSection(HomeKeys.menuSection, find.byKey(AsyncSectionKeys.retry)),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('読み込めませんでした'), findsNothing);
-      expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
-      expect(menus.all.listenCount, listened + 1);
-      expect(app.location, '/home');
-    });
-
-    testWidgets('営業時間の読み込みに失敗したら、営業時間の部分に「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
-      tester,
-    ) async {
-      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25});
       storeSettings.businessHours.error = Exception('offline');
-      await _openHome(tester, storeSettings: storeSettings);
+      final app = await _openHome(tester, storeSettings: storeSettings);
 
       expect(_textIn(HomeKeys.hoursSection, '読み込めませんでした'), findsOneWidget);
-      expect(_textIn(HomeKeys.menuSection, '読み込めませんでした'), findsNothing);
-      expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
 
       storeSettings.businessHours.error = null;
-      final listened = storeSettings.businessHours.listenCount;
       final retry = _inSection(
         HomeKeys.hoursSection,
         find.byKey(AsyncSectionKeys.retry),
@@ -394,137 +530,65 @@ void main() {
       await tester.tap(retry);
       await tester.pumpAndSettle();
 
-      expect(find.text('読み込めませんでした'), findsNothing);
-      expect(_hoursOf(tester, DateTime.monday), '定休日');
-      expect(_closedDayTexts(tester), ['11月25日（水）はお休みです']);
-      expect(storeSettings.businessHours.listenCount, listened + 1);
-    });
-
-    testWidgets('休業日の読み込みに失敗したときも、営業時間の部分に「読み込めませんでした」を出し、再試行で読み直す', (
-      tester,
-    ) async {
-      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25});
-      storeSettings.closed.error = Exception('offline');
-      await _openHome(tester, storeSettings: storeSettings);
-
-      expect(_textIn(HomeKeys.hoursSection, '読み込めませんでした'), findsOneWidget);
-
-      storeSettings.closed.error = null;
-      final retry = _inSection(
-        HomeKeys.hoursSection,
-        find.byKey(AsyncSectionKeys.retry),
-      );
-      await tester.ensureVisible(retry);
-      await tester.tap(retry);
-      await tester.pumpAndSettle();
-
-      expect(_closedDayTexts(tester), ['11月25日（水）はお休みです']);
+      expect(_textIn(HomeKeys.hoursSection, '読み込めませんでした'), findsNothing);
+      expect(app.location, '/home', reason: '再試行はお店の画面に進まない');
     });
 
     testWidgets('公開中のメニューが 1 つもないときは「現在予約できるメニューはありません」', (tester) async {
-      await _openHome(tester, menus: FakeMenuRepository(menus: const []));
+      await _openHome(
+        tester,
+        menus: FakeMenuRepository(
+          menus: [seedMenus.first.copyWith(isPublished: false)],
+        ),
+      );
 
       expect(
-        _textIn(HomeKeys.menuSection, '現在予約できるメニューはありません'),
+        _textIn(HomeKeys.noMenus, '現在予約できるメニューはありません'),
         findsOneWidget,
       );
-      expect(find.byKey(HomeKeys.noMenus), findsOneWidget);
-    });
-  });
-
-  group('開いている間の変更', () {
-    testWidgets('開いたまま日付が変わると、休業日の範囲を求め直す（昨日の休業日を出し続けない）', (
-      tester,
-    ) async {
-      // 日本時間 2026-11-12 23:50。範囲は 12 日〜12 月 12 日。
-      final app = await _openHome(
-        tester,
-        storeSettings: FakeStoreSettingsRepository(
-          closedDates: {_today, _nov25, _dec13},
-        ),
-        now: DateTime.utc(2026, 11, 12, 14, 50),
-      );
-      expect(_closedDayTexts(tester), [
-        '11月12日（木）はお休みです',
-        '11月25日（水）はお休みです',
-      ]);
-
-      // 日本時間 11-13 0:00 を過ぎた。範囲は 13 日〜12 月 13 日になる。
-      app.clock.current = DateTime.utc(2026, 11, 12, 15, 0, 1);
-      await tester.pump(const Duration(minutes: 10));
-      await tester.pumpAndSettle();
-
-      expect(_closedDayTexts(tester), [
-        '11月25日（水）はお休みです',
-        '12月13日（日）はお休みです',
-      ]);
-    });
-
-    testWidgets('メニューが変わると、表示も変わる', (tester) async {
-      final menus = FakeMenuRepository();
-      await _openHome(tester, menus: menus);
-
-      menus.all.emit([
-        seedMenus.first.copyWith(priceYen: 6500),
-        const Menu(
-          id: 'koshi-60',
-          name: '腰の集中ケア',
-          durationMinutes: 60,
-          priceYen: 6000,
-          isPublished: true,
-        ),
-      ]);
-      await tester.pumpAndSettle();
-
-      expect(find.text('6,500円（税込）'), findsOneWidget);
-      expect(find.byKey(HomeKeys.menuCard('koshi-60')), findsOneWidget);
-      expect(find.byKey(HomeKeys.menuCard('kata-kubi-30')), findsNothing);
-
-      menus.all.emit(const []);
-      await tester.pumpAndSettle();
-      expect(find.byKey(HomeKeys.noMenus), findsOneWidget);
-    });
-
-    testWidgets('営業時間と休業日が変わると、表示も変わる', (tester) async {
-      final storeSettings = FakeStoreSettingsRepository();
-      await _openHome(tester, storeSettings: storeSettings);
-      expect(find.byKey(HomeKeys.closedDays), findsNothing);
-
-      storeSettings.businessHours.emit(
-        BusinessHours(
-          byWeekday: {
-            ...seedBusinessHours.byWeekday,
-            DateTime.tuesday: DayHours.defaultClosed,
-            DateTime.saturday: const DayHours(
-              isOpen: true,
-              openTime: JstTime(9, 30),
-              closeTime: JstTime(17, 0),
-            ),
-          },
-        ),
-      );
-      storeSettings.closed.emit({_nov25});
-      await tester.pumpAndSettle();
-
-      expect(_hoursOf(tester, DateTime.tuesday), '定休日');
-      expect(_hoursOf(tester, DateTime.saturday), '9:30〜17:00');
-      expect(_closedDayTexts(tester), ['11月25日（水）はお休みです']);
-      expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
-
-      storeSettings.closed.emit({});
-      await tester.pumpAndSettle();
-      expect(find.byKey(HomeKeys.closedDays), findsNothing);
     });
   });
 
   group('画面の移動', () {
-    testWidgets('浮いた「予約する」ボタンは出さない（#99。予約は下のタブかメニューのカードから始める）', (
-      tester,
-    ) async {
-      await _openHome(tester);
+    testWidgets('「予約内容を確認」を押すと、その予約の予約詳細が開く', (tester) async {
+      final app = await _openHome(
+        tester,
+        reservations: FakeReservationRepository(
+          reservations: [_reservation('r1', _at(_today.addDays(12), 12))],
+        ),
+      );
 
-      expect(find.byType(FloatingActionButton), findsNothing);
+      await app.tap(HomeKeys.viewReservation);
+
+      expect(app.location, '/mypage/reservations/r1');
+      expect(find.byType(ReservationDetailPage), findsOneWidget);
     });
+
+    for (final (name, key) in [
+      ('「予約する」', HomeKeys.reserve),
+      ('今日の空き時間の時刻', HomeKeys.todaySlot(_at(_today, 10))),
+      ('今日の空き時間の「すべて見る」', HomeKeys.todaySlotsSeeAll),
+      ('メニューの「一覧」', HomeKeys.menuList),
+    ]) {
+      testWidgets('$nameを押すと、前に選んでいたものを外して、「予約する」タブのメニュー選択が開く', (
+        tester,
+      ) async {
+        final app = await _openHome(tester);
+        app.container.read(reservationFlowProvider.notifier)
+          ..selectMenu(seedMenus.first)
+          ..selectStartAt(_at(_today.addDays(1), 10));
+
+        await app.tap(key);
+
+        expect(app.location, '/reserve');
+        expect(find.byType(MenuSelectionPage), findsOneWidget);
+        final draft = app.container.read(reservationFlowProvider);
+        expect(draft.menu, isNull);
+        expect(draft.startAt, isNull);
+        final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
+        expect(bar.selectedIndex, 1, reason: '「予約する」タブに切り替わる');
+      });
+    }
 
     testWidgets('メニューのカードを押すと、そのメニューを選んだ状態で「予約する」タブの日時選択が開き、「戻る」でメニュー選択に戻る', (
       tester,
@@ -539,13 +603,6 @@ void main() {
         app.container.read(reservationFlowProvider).menu?.id,
         'kata-kubi-30',
       );
-      expect(
-        find.text('肩・首集中ケア（30分）'),
-        findsOneWidget,
-        reason: '選んだメニューの欄',
-      );
-      final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
-      expect(bar.selectedIndex, 1, reason: '「予約する」タブに切り替わる');
 
       await tester.tap(find.byKey(AppTopBarKeys.back));
       await tester.pumpAndSettle();
@@ -568,34 +625,31 @@ void main() {
       expect(draft.startAt, isNull);
     });
 
-    testWidgets('電話番号を押すと、tel: の URL でリンクを開く処理を呼ぶ', (tester) async {
+    testWidgets('お店の情報を押すと、「お店」タブのお店の画面が開く', (tester) async {
       final app = await _openHome(tester);
 
-      await app.tap(HomeKeys.phoneLink);
+      await app.tap(HomeKeys.shopInfo);
 
-      expect(app.urlOpener.opened, [Uri.parse('tel:0000000000')]);
-      expect(app.location, '/home');
-    });
-
-    testWidgets('電話をかけるアプリを開けなかったときは、記録だけをして画面はそのまま', (tester) async {
-      final app = await _openHome(tester);
-      app.urlOpener.error = Exception('no app');
-
-      await app.tap(HomeKeys.phoneLink);
-
-      expect(app.logger.errors, isNotEmpty);
-      expect(app.location, '/home');
+      expect(app.location, '/shop');
+      expect(find.byType(ShopPage), findsOneWidget);
+      expect(find.byKey(AppTabKeys.customerShop), findsOneWidget);
+      final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
+      expect(bar.selectedIndex, 2, reason: '「お店」タブに切り替わる');
     });
   });
 
   group('いちばん下', () {
-    testWidgets('最後の行（電話番号）までスクロールすると、タブバーに隠れずに見られる', (tester) async {
+    testWidgets('お店の情報までスクロールすると、タブバーに隠れずに見られる', (tester) async {
       await _openHome(tester);
 
-      await _scrollToEnd(tester);
-      final phone = tester.getRect(find.byKey(HomeKeys.phoneLink));
+      await tester.drag(
+        find.byKey(HomeKeys.customerName),
+        const Offset(0, -5000),
+      );
+      await tester.pumpAndSettle();
+      final shop = tester.getRect(find.byKey(HomeKeys.shopInfo));
       final tabBar = tester.getRect(find.byType(AppTabBar));
-      expect(phone.bottom, lessThanOrEqualTo(tabBar.top));
+      expect(shop.bottom, lessThanOrEqualTo(tabBar.top));
     });
   });
 }

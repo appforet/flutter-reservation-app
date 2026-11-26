@@ -267,7 +267,7 @@ Stream<Set<JstDate>> closedDates(Ref ref, BookingPeriod period) => ref
       to: BookingWeek.last(period).dates.last,
     );
 
-/// [from]〜[to]（両端を含む）の休業日。お客さんのホームが読む。
+/// [from]〜[to]（両端を含む）の休業日。お客さんのホーム・お店の画面が読む（今日の空き時間は、今日だけを読む）。
 @Riverpod(retry: noRetry)
 Stream<Set<JstDate>> closedDatesBetween(Ref ref, JstDate from, JstDate to) =>
     ref

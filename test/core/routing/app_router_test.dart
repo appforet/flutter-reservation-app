@@ -489,23 +489,6 @@ void main() {
       });
     }
   });
-
-  testWidgets('仮置きのホームの上部バーに、見出し「ホーム」と右上のメニューがある', (tester) async {
-    await AppHarness.pump(
-      tester,
-      auth: FakeAuthRepository(signedInUser: _customer),
-    );
-
-    final appBar = find.byType(AppBar);
-    expect(
-      find.descendant(of: appBar, matching: find.text('ホーム')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: appBar, matching: find.byIcon(Icons.more_vert)),
-      findsOneWidget,
-    );
-  });
 }
 
 /// 下部タブ [key] の名前。
