@@ -138,7 +138,9 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
     final shown = _pendingMenuId != null && !menus.hasError
         ? const AsyncLoading<List<Menu>>()
         : menus;
-    final listed = shown.hasValue && !shown.isLoading ? shown.value : null;
+    // 下の欄は、本文が一覧を出しているときだけ出す（失敗・読み込み中の表示と
+    // そろえる。前の値が残ったままのエラーでも、「日時を選ぶ」を出さない）。
+    final listed = AsyncSection.showsData(shown) ? shown.requireValue : null;
     return Scaffold(
       appBar: AppTopBar(
         title: l10n.reserveFlowTitle,

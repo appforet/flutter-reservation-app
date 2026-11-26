@@ -260,8 +260,8 @@ void main() {
 
       for (final text in [
         '予約できます',
-        '予約済み',
-        '定休日',
+        '予約不可',
+        'お休み',
         '受付時間外',
         '当日のご予約は、お電話でお問い合わせください',
         '00-0000-0000',
@@ -393,6 +393,30 @@ void main() {
       }
       expect(markAt(const JstDate(2026, 12, 13), _ten), '−');
       expect(markAt(const JstDate(2026, 12, 14), _ten), '休', reason: '月曜は定休日');
+    });
+
+    testWidgets('最後の週の、期間の外の日の臨時の休業日も「休」にする（定休日の曜日とそろえる）', (
+      tester,
+    ) async {
+      await _openDatetime(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {const JstDate(2026, 12, 17)},
+        ),
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.byKey(DatetimeSelectionKeys.nextWeek));
+        await tester.pumpAndSettle();
+      }
+      final mark = tester
+          .widget<Text>(
+            find.descendant(
+              of: _cell(const JstDate(2026, 12, 17), _ten),
+              matching: find.byType(Text),
+            ),
+          )
+          .data;
+      expect(mark, '休', reason: '12-17 は期間（12-12 まで）の外の木曜');
     });
 
     testWidgets('休・− のますは、画面の地の色にする（× のますと見分ける、#33 要件 35）', (
@@ -623,6 +647,21 @@ void main() {
       expect(find.text('読み込めませんでした'), findsNothing);
       expect(find.byType(WeekTable), findsOneWidget);
       expect(storeSettings.businessHours.listenCount, listened + 1);
+    });
+
+    testWidgets('枠を選んだあとに空き枠の読み込みに失敗したら、失敗の表示にし、選んでいないことにする', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openDatetime(tester, storeSettings: storeSettings);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      expect(_enabled(tester, DatetimeSelectionKeys.next), isTrue);
+
+      storeSettings.businessHours.emitError(Exception('offline'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('読み込めませんでした'), findsOneWidget);
+      expect(_enabled(tester, DatetimeSelectionKeys.next), isFalse);
     });
 
     testWidgets('担当者が替わったら、新しい担当者の占有の記録が届くまで読み込み中にする（前の担当者の記録で ◎ を出さない）', (

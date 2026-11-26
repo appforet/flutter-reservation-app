@@ -149,12 +149,12 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
 ///
 /// 確定の時点で埋まっていて日時選択に戻されたとき（#33 要件 40）や、選んだあとに
 /// 枠が埋まったときは、選んでいないことにする（埋まった日時で先に進ませない）。
+/// 表が失敗・読み込み中の表示のとき（前の値が残っていても）も、選んでいないことにする。
 DateTime? _bookableSelection(WidgetRef ref, Menu menu) {
   final startAt = ref.watch(reservationFlowProvider.select((d) => d.startAt));
-  final availability = ref
-      .watch(slotAvailabilityProvider(menu.durationMinutes))
-      .value;
-  if (startAt == null || availability == null) return null;
+  final value = ref.watch(slotAvailabilityProvider(menu.durationMinutes));
+  if (startAt == null || !AsyncSection.showsData(value)) return null;
+  final availability = value.requireValue;
   final mark = availability.markAt(
     JstDate.fromInstant(startAt),
     JstTime.fromInstant(startAt),
@@ -236,61 +236,64 @@ class _SelectedMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Container(
-      padding: AppSizes.selectedMenuPadding,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
+    // 地は Material で塗る（Container の地だと、「変更」の波紋が地の下に隠れる）。
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColors.line),
         borderRadius: BorderRadius.circular(AppSizes.selectedMenuRadius),
       ),
-      child: Row(
-        spacing: AppSizes.selectedMenuGap,
-        children: [
-          const AppIcon(
-            AppIconGlyph.list,
-            size: AppSizes.smallIconSize,
-            color: AppColors.pd,
-          ),
-          Expanded(
-            child: Text(
-              l10n.menuNameWithDuration(
-                menu.name,
-                l10n.menuDuration(menu.durationMinutes),
-              ),
-              style: const TextStyle(
-                fontSize: AppSizes.selectedMenuFontSize,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
+      child: Padding(
+        padding: AppSizes.selectedMenuPadding,
+        child: Row(
+          spacing: AppSizes.selectedMenuGap,
+          children: [
+            const AppIcon(
+              AppIconGlyph.list,
+              size: AppSizes.smallIconSize,
+              color: AppColors.pd,
+            ),
+            Expanded(
+              child: Text(
+                l10n.menuNameWithDuration(
+                  menu.name,
+                  l10n.menuDuration(menu.durationMinutes),
+                ),
+                style: const TextStyle(
+                  fontSize: AppSizes.selectedMenuFontSize,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
               ),
             ),
-          ),
-          Semantics(
-            link: true,
-            child: InkWell(
-              key: DatetimeSelectionKeys.changeMenu,
-              // メニュー選択はこの画面の下にある（ホームのメニューのカードから
-              // 来たときも、`go` で「メニュー選択 → 日時選択」と積まれている）。
-              onTap: () => Navigator.maybePop(context),
-              borderRadius: BorderRadius.circular(AppSizes.weekButtonRadius),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: AppSizes.tapTarget,
-                  minHeight: AppSizes.tapTarget,
-                ),
-                child: Center(
-                  child: Text(
-                    l10n.changeMenu,
-                    style: const TextStyle(
-                      fontSize: AppSizes.selectedMenuLinkFontSize,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.pd,
+            Semantics(
+              link: true,
+              child: InkWell(
+                key: DatetimeSelectionKeys.changeMenu,
+                // メニュー選択はこの画面の下にある（ホームのメニューのカードから
+                // 来たときも、`go` で「メニュー選択 → 日時選択」と積まれている）。
+                onTap: () => Navigator.maybePop(context),
+                borderRadius: BorderRadius.circular(AppSizes.weekButtonRadius),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: AppSizes.tapTarget,
+                    minHeight: AppSizes.tapTarget,
+                  ),
+                  child: Center(
+                    child: Text(
+                      l10n.changeMenu,
+                      style: const TextStyle(
+                        fontSize: AppSizes.selectedMenuLinkFontSize,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.pd,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -345,7 +348,7 @@ class _WeekNavigator extends StatelessWidget {
 }
 
 /// 前の週・次の週のボタン（44×44、白の地に line の枠線、角丸 12）。
-/// 押せないときは、アイコンを補足の色にする（デザイン案の「前の週」）。
+/// 押せないときは、アイコンを補足の色（sub）にする（デザイン案の「前の週」）。
 class _WeekButton extends StatelessWidget {
   const _WeekButton({
     required this.icon,
@@ -371,7 +374,7 @@ class _WeekButton extends StatelessWidget {
         backgroundColor: AppColors.surface,
         disabledBackgroundColor: AppColors.surface,
         foregroundColor: AppColors.ink,
-        disabledForegroundColor: AppColors.line,
+        disabledForegroundColor: AppColors.sub,
         side: const BorderSide(color: AppColors.line),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(

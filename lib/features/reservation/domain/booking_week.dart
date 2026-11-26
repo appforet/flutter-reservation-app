@@ -14,6 +14,10 @@ class BookingWeek {
   /// 最初の週（翌日から 7 日）。
   factory BookingWeek.first(BookingPeriod period) => BookingWeek._(period, 0);
 
+  /// 最後の週（期間の最後の日を含む週）。期間の外の日も含む。
+  factory BookingWeek.last(BookingPeriod period) =>
+      BookingWeek._(period, _lastIndex(period));
+
   /// [date] を含む週。期間の外の日なら、いちばん近い端の週にする。
   factory BookingWeek.containing(BookingPeriod period, JstDate date) {
     final offset = period.first.daysUntil(date);

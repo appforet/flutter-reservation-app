@@ -5,6 +5,7 @@ import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/booking_period.dart';
+import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/domain/closed_days.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -253,14 +254,17 @@ Stream<BusinessHours> businessHours(Ref ref) => ref
     .watch(storeSettingsRepositoryProvider)
     .watchBusinessHours(storeId: ref.watch(storeIdProvider));
 
-/// 予約できる期間 [period] の休業日。
+/// 予約できる期間 [period] の、日時選択の表に出す日の休業日。
+///
+/// 最後の週は期間（30 日）の外の日も表に出すので、最後の週の終わりまで読む
+/// （期間の外の臨時の休業日も「休」にして、定休日の曜日とそろえる）。
 @Riverpod(retry: noRetry)
 Stream<Set<JstDate>> closedDates(Ref ref, BookingPeriod period) => ref
     .watch(storeSettingsRepositoryProvider)
     .watchClosedDates(
       storeId: ref.watch(storeIdProvider),
       from: period.first,
-      to: period.last,
+      to: BookingWeek.last(period).dates.last,
     );
 
 /// [from]〜[to]（両端を含む）の休業日。お客さんのホームが読む。

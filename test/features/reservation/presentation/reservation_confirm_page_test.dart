@@ -138,6 +138,42 @@ void main() {
       expect(order, orderedEquals([...order]..sort()));
     });
 
+    testWidgets('予約日の年が今年と違うときは、日時に年を付ける（年をまたぐ予約）', (tester) async {
+      // 日本時間 2026-12-25 0:00。最初の週は 12-26〜2027-01-01。
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+        now: DateTime.utc(2026, 12, 24, 15),
+      );
+      await app.open('/reserve');
+      await app.tap(MenuSelectionKeys.card('zenshin-60'));
+      await app.tap(MenuSelectionKeys.next);
+
+      await app.tap(WeekTableKeys.cell(const JstDate(2026, 12, 29), _ten));
+      await app.tap(DatetimeSelectionKeys.next);
+      expect(
+        _text(tester, ReservationSummaryKeys.dateTime),
+        '12月29日（火）10:00〜11:00',
+        reason: '今年の予約には年を付けない',
+      );
+
+      await app.tap(AppTopBarKeys.back);
+      await app.tap(WeekTableKeys.cell(const JstDate(2027, 1, 1), _ten));
+      await app.tap(DatetimeSelectionKeys.next);
+      expect(
+        _text(tester, ReservationSummaryKeys.dateTime),
+        '2027年1月1日（金）10:00〜11:00',
+      );
+    });
+
+    testWidgets('予約の内容のカードは、読み上げで「予約の内容」のまとまりになる', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openConfirm(tester);
+
+      expect(find.bySemanticsLabel('予約の内容'), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('お名前がないときは、お名前の行を出さない', (tester) async {
       final app = await AppHarness.pump(
         tester,

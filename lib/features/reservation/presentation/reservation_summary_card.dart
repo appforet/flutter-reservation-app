@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -19,10 +21,12 @@ abstract final class ReservationSummaryKeys {
 ///
 /// 日時（「11月24日（火）12:00〜13:00」）とメニュー（「全身整体コース（60分）」）を
 /// 出し、内容の確認では料金とお名前も出す（[showPrice]・[customerName]）。
+/// 予約日の年が今年と違うとき（年をまたぐ予約）は、日時に年を付ける
+/// （「2027年1月5日（火）10:00〜11:00」）。
 ///
 /// デザイン案: docs/design/BookConfirm.dc.html の `section` と
 /// docs/design/BookDone.dc.html の予約の内容（`padding:4px 16px;border-radius:16px`）
-class ReservationSummaryCard extends StatelessWidget {
+class ReservationSummaryCard extends ConsumerWidget {
   const ReservationSummaryCard({
     required this.menu,
     required this.startAt,
@@ -43,15 +47,19 @@ class ReservationSummaryCard extends StatelessWidget {
   final String? customerName;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final name = customerName;
+    final date = JstDate.fromInstant(startAt);
+    final thisYear = JstDate.fromInstant(ref.watch(clockProvider).now()).year;
     final rows = [
       _Row(
         icon: AppIconGlyph.calendar,
         label: l10n.reservationDateTimeLabel,
         value: l10n.reservationDateTimeValue(
-          l10n.monthDayWeekdayOf(JstDate.fromInstant(startAt)),
+          date.year == thisYear
+              ? l10n.monthDayWeekdayOf(date)
+              : l10n.yearMonthDayWeekdayOf(date),
           l10n.timeRangeOf(startAt, menu.durationMinutes),
         ),
         valueKey: ReservationSummaryKeys.dateTime,
@@ -80,22 +88,27 @@ class ReservationSummaryCard extends StatelessWidget {
           valueKey: ReservationSummaryKeys.customerName,
         ),
     ];
-    return Container(
-      width: double.infinity,
-      padding: AppSizes.summaryCardPadding,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, row) in rows.indexed) ...[
-            if (index > 0) const Divider(height: 1, color: AppColors.line),
-            row,
+    // 読み上げでは「予約の内容」のまとまりとして、行をまとめて読む。
+    return Semantics(
+      container: true,
+      label: l10n.reservationContentLabel,
+      child: Container(
+        width: double.infinity,
+        padding: AppSizes.summaryCardPadding,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: Border.all(color: AppColors.line),
+          borderRadius: BorderRadius.circular(AppSizes.cardRadius),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, row) in rows.indexed) ...[
+              if (index > 0) const Divider(height: 1, color: AppColors.line),
+              row,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

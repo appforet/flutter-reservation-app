@@ -151,6 +151,22 @@ void main() {
     expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
   });
 
+  testWidgets('一覧を出したあとに読み込みに失敗したら、失敗の表示にし、下の欄（「日時を選ぶ」）も出さない', (
+    tester,
+  ) async {
+    final menus = FakeMenuRepository();
+    final app = await _openMenuSelection(tester, menus: menus);
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+    expect(find.byKey(MenuSelectionKeys.next), findsOneWidget);
+
+    menus.all.emitError(Exception('offline'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('読み込めませんでした'), findsOneWidget);
+    expect(find.byKey(MenuSelectionKeys.next), findsNothing);
+    expect(find.byKey(MenuSelectionKeys.selected), findsNothing);
+  });
+
   testWidgets('最初は何も選んでおらず、「日時を選ぶ」は押せない', (tester) async {
     await _openMenuSelection(tester);
 
