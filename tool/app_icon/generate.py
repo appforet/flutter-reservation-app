@@ -4,10 +4,9 @@
 「スプラッシュ」（docs/design/Main.dc.html）の寸法・色をそのまま写して、
 tool/app_icon/images/ に元画像を書く。各プラットフォームの画像は、この元画像から
 flutter_launcher_icons と flutter_native_splash（設定は pubspec.yaml の下）で作る。
+ふだんは、ここまでをまとめて行う `sh tool/app_icon/regenerate.sh` を実行する。
 
   python3 tool/app_icon/generate.py
-  fvm dart run flutter_launcher_icons
-  fvm dart run flutter_native_splash:create
 
 必要なもの: Python 3、Pillow（`python3 -m pip install pillow`）、
 rsvg-convert（`brew install librsvg`）。

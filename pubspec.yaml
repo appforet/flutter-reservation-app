@@ -27,8 +27,6 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.7.1
-  flutter_launcher_icons: ^0.14.4
-  flutter_native_splash: ^2.4.8
   flutter_test:
     sdk: flutter
   freezed: ^3.2.3
@@ -71,10 +69,9 @@ flutter:
           weight: 700
 
 # アプリのアイコン（要件 6）。デザイン案の「アプリアイコン・ロゴ」の A 案（メインカラー地）。
-# 元画像は tool/app_icon/generate.py で作る。作り直すときは `fvm dart run flutter_launcher_icons`。
-# このツールは、iOS の AppIcon.appiconset/Contents.json を 1 行に詰めて古い iPad 用のサイズ（50・57・72）を足し、
-# ios/Runner.xcodeproj/project.pbxproj の ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS を書き換える。
-# 実行したあとは、この 2 つのファイルを git で元に戻し、足された Icon-App-{50x50,57x57,72x72}@*.png を消す。
+# 作り直すときは `sh tool/app_icon/regenerate.sh`（元画像を作り、この設定で各プラットフォームの画像を作る）。
+# 生成ツールは、アプリの依存に入れると開発用の依存（cli_util・coverage）の版が下がるので、dev_dependencies には入れず、
+# tool/app_icon/pubspec.yaml で版を固定している。
 flutter_launcher_icons:
   image_path: tool/app_icon/images/icon.png
   ios: true
@@ -92,8 +89,7 @@ flutter_launcher_icons:
     theme_color: "#3D7A5A"
 
 # 起動画面（要件 6）。デザイン案の「スプラッシュ」（docs/design/Main.dc.html）。
-# 元画像は tool/app_icon/generate.py で作る。作り直すときは `fvm dart run flutter_native_splash:create`。
-# このツールは ios/Runner/Info.plist の字下げを書き直し、UIStatusBarHidden を足すので、実行したあとは git で元に戻す。
+# 作り直すときは、上のアイコンと同じく `sh tool/app_icon/regenerate.sh`。
 # Web は、このツールだと消すためにパッケージを実行時に読み込む必要があるので、web/index.html に手で書いてある。
 flutter_native_splash:
   color: "#3D7A5A"
