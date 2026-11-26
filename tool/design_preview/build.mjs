@@ -365,7 +365,7 @@ const SCREEN_FLOW = {
     'BookDone.dc.html': '完了',
     'MyPage.dc.html': 'マイページ（予約一覧）',
     'AdminReservations.dc.html': 'スタッフの予約一覧',
-    'AdminSchedule.dc.html': '営業時間・休業日',
+    'AdminSchedule.dc.html': '営業時間・予約枠',
     'AdminMenu.dc.html': 'メニュー一覧',
     'AdminMenuEdit.dc.html': 'メニューの編集',
   },
@@ -431,7 +431,7 @@ const SCREEN_FLOW = {
         next: [{ action: { button: 'スタッフとして試す' }, to: {
           screen: 'AdminReservations.dc.html',
           next: [
-            { action: { act: '「設定」から「営業時間」か「休業日」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
+            { action: { act: '「設定」から「営業時間・予約枠」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
             { action: { act: '「設定」から「メニュー」を押す' }, to: {
               screen: 'AdminMenu.dc.html',
               next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'AdminMenuEdit.dc.html' } }],

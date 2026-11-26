@@ -115,6 +115,44 @@ void main() {
       expect(AppSizes.stepCircleSize, 28);
       expect(AppSizes.stepLabelFontSize, 12);
     });
+
+    test('上部のバーの「管理者」の印と、欄の見出し・行のカードの値', () {
+      expect(AppSizes.topBarBadgeFontSize, 11);
+      expect(AppSizes.topBarBadgeRadius, 6);
+      expect(
+        AppSizes.topBarBadgePadding,
+        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      );
+      expect(AppSizes.topBarBadgeGap, 8);
+      expect(AppSizes.groupLabelFontSize, 13);
+      expect(AppSizes.groupGap, 8);
+      expect(AppSizes.groupSpacing, 24);
+      expect(AppSizes.listRowMinHeight, 56);
+      expect(
+        AppSizes.listRowPadding,
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      );
+      expect(AppSizes.listDividerIndent, 16);
+    });
+
+    test('営業時間・予約枠の値', () {
+      expect(
+        AppSizes.schedulePagePadding,
+        const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      );
+      expect(AppSizes.scheduleWeekdayWidth, 44);
+      expect(AppSizes.scheduleTimeRadius, 10);
+      expect(AppSizes.scheduleTimeFontSize, 14);
+      expect(AppSizes.scheduleTimeMenuMaxHeight, 320);
+      expect(AppSizes.scheduleCapacityRowMinHeight, 60);
+      expect(AppSizes.stepperButtonRadius, 12);
+      expect(AppSizes.stepperValueWidth, 40);
+      expect(AppSizes.stepperValueFontSize, 17);
+      expect(
+        AppSizes.closedDayRowPadding,
+        const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      );
+    });
   });
 
   group('フォント', () {
