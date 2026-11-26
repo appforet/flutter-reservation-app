@@ -54,6 +54,10 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   }
 
   void _signUp() {
+    // 公開デモのビルドでは登録しない（#87 要件 26）。「登録する」を押せなくして
+    // いるが、ボタンを通らない呼び出し（入力欄の完了キーなど）が増えても、本番の
+    // Firebase Auth にアカウントを作らないよう、ここでも止める。
+    if (!ref.read(appEnvironmentProvider).useEmulator) return;
     ref
         .read(signupControllerProvider.notifier)
         .signUp(
@@ -91,6 +95,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
       ..listen(loginControllerProvider, (_, next) {
         final error = next.error;
         if (error == null) return;
+        // 処理中に戻るを押して、この画面が閉じていく途中なら、前に戻った
+        // ログイン画面が出す（ログイン画面の listen と同じ条件で、2 回出さない）。
+        if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         showAppSnackBar(
           context,
           loginFailureMessage(l10n, error),

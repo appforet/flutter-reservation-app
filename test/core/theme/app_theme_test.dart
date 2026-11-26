@@ -127,7 +127,10 @@ void main() {
       expect(AppSizes.loginSectionGap, 26);
       expect(AppSizes.signupSectionGap, 22);
       expect(AppSizes.buttonGap, 10);
+      expect(AppSizes.buttonProgressSize, 20);
+      expect(AppSizes.buttonProgressStrokeWidth, 2);
       expect(AppSizes.dividerLabelFontSize, 13);
+      expect(AppSizes.dividerLabelGap, 12);
       expect(AppSizes.inlineLinkFontSize, 14);
       expect(AppSizes.inlineLinkGap, 4);
       expect(AppSizes.inputIconSize, 22);

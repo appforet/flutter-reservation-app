@@ -253,6 +253,9 @@ void main() {
 
       for (final key in [
         LoginPage.loginButtonKey,
+        LoginPage.signInWithAppleKey,
+        LoginPage.signInWithGoogleKey,
+        LoginPage.signupEntryKey,
         LoginPage.tryAsCustomerKey,
         LoginPage.tryAsStaffKey,
       ]) {

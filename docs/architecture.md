@@ -470,7 +470,7 @@ sequenceDiagram
     participant M as Firestore（メンバー）
 
     alt お試しのお客さん（匿名ログイン）
-        U->>App: ログイン画面で「お客さんとして試す」を押す
+        U->>App: ログイン画面（公開デモではアカウント登録の画面でも）で「お客さんとして試す」を押す
         App->>Auth: 匿名でログインする
         Auth-->>App: ログイン状態（匿名のアカウント）
         Note over App: 役割が分かるまで進行表示を出し、行き先を決めない
@@ -503,7 +503,7 @@ sequenceDiagram
 - ログインしていない人が URL を直接開いたときはログイン画面に移し、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
 
-関係するコード: [login_controller.dart](../lib/features/auth/presentation/login_controller.dart)（お試しのログイン）・[auth_repository.dart](../lib/features/auth/data/auth_repository.dart)（ログインとお名前の保存）・[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)（ログイン状態と役割）・[member_repository.dart](../lib/features/auth/data/member_repository.dart)（メンバーの読み込み）・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[app_router.dart](../lib/core/routing/app_router.dart)（振り分け）
+関係するコード: [login_controller.dart](../lib/features/auth/presentation/login_controller.dart)（お試しのログイン）・[signup_page.dart](../lib/features/auth/presentation/signup_page.dart)（公開デモのアカウント登録の画面の「お客さんとして試す」）・[auth_repository.dart](../lib/features/auth/data/auth_repository.dart)（ログインとお名前の保存）・[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)（ログイン状態と役割）・[member_repository.dart](../lib/features/auth/data/member_repository.dart)（メンバーの読み込み）・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[app_router.dart](../lib/core/routing/app_router.dart)（振り分け）
 
 ### 毎日のリセット
 
