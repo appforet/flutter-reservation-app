@@ -1100,11 +1100,11 @@
   },
   "cancelConfirmAction": "キャンセルする",
   "@cancelConfirmAction": {
-    "description": "キャンセルの確認のダイアログの、キャンセルする選択肢（要件 36）。文字はエラーの色。"
+    "description": "お客さんの予約のキャンセルの確認の、キャンセルするボタン（要件 36、D-01）。danger の地。"
   },
   "reservationCancelled": "キャンセルしました",
   "@reservationCancelled": {
-    "description": "キャンセルが成功したときに、画面下部に通常の色で出す（要件 62）。"
+    "description": "キャンセルが成功したときに、画面下部に成功の通知で出す（要件 62、T-02）。"
   },
   "staffNoReservations": "この日の予約はありません",
   "@staffNoReservations": {

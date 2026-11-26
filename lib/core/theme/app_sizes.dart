@@ -658,6 +658,13 @@ abstract final class AppSizes {
   /// ダイアログの幅。
   static const double dialogWidth = 300;
 
+  /// ダイアログの外の空き（デザイン案の 360 の枠に 300 のダイアログで、左右 30）。
+  /// 狭い画面でも幅 300 を保てるよう、Material の既定（左右 40）より狭くする。
+  static const EdgeInsets dialogInsetPadding = EdgeInsets.symmetric(
+    horizontal: 30,
+    vertical: 24,
+  );
+
   /// ダイアログの角丸。
   static const double dialogRadius = 20;
 

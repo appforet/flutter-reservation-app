@@ -92,6 +92,7 @@ class AppDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
+      insetPadding: AppSizes.dialogInsetPadding,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSizes.dialogWidth),
         child: DecoratedBox(

@@ -112,6 +112,23 @@ void main() {
     expect(find.text('全身整体コース'), findsOneWidget);
   });
 
+  testWidgets('幅 360 の画面でも、幅 300 を保つ', (tester) async {
+    await _pumpOpener(
+      tester,
+      dialog: _dialog(),
+      results: [],
+      size: const Size(360, 780),
+    );
+
+    final dialog = tester.getRect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(SingleChildScrollView),
+      ),
+    );
+    expect(dialog.width, AppSizes.dialogWidth);
+  });
+
   testWidgets('危険な操作は、主ボタンが danger の地、アイコンの丸が dangerSoft の地', (tester) async {
     await _pumpOpener(tester, dialog: _dialog(), results: []);
 
