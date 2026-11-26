@@ -299,6 +299,30 @@ void main() {
       );
     });
 
+    testWidgets('時刻の札は、読み上げでは「10:00 空きあり」のボタンになり、押せる', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openHome(tester);
+
+      expect(
+        tester.getSemantics(find.byKey(HomeKeys.todaySlot(_at(_today, 10)))),
+        matchesSemantics(
+          isButton: true,
+          hasTapAction: true,
+          label: '10:00 空きあり',
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('休業日は、お店の情報と同じ購読（今日〜30 日後）を使い、今日の分を別に読まない', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      await _openHome(tester, storeSettings: storeSettings);
+
+      expect(storeSettings.closed.listenCount, 1);
+    });
+
     testWidgets('今日が休業日なら「今日の空き時間はありません」', (tester) async {
       await _openHome(
         tester,
@@ -369,6 +393,39 @@ void main() {
 
       expect(_slotTimes(tester), hasLength(18));
       expect(_slotTimes(tester).first, '10:00');
+    });
+  });
+
+  group('前面に戻ったとき', () {
+    testWidgets('日付をまたいで前面に戻ると、前の日の記録で数えず、新しい今日の記録で数え直す（スリープ中はタイマーが進まない）', (
+      tester,
+    ) async {
+      final availability = FakeAvailabilityRepository();
+      final app = await _openHome(
+        tester,
+        now: _at(_today, 23, 50),
+        availability: availability,
+      );
+      expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
+
+      // タイマーは鳴らさずに、時計だけが翌日の 18:10 になり、その間に 18:30 が埋まった。
+      final tomorrow = _today.addDays(1);
+      app.clock.current = _at(tomorrow, 18, 10);
+      availability.book(_at(tomorrow, 18, 30), 30);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(
+        _slotTimes(tester),
+        isNot(contains('18:30')),
+        reason: '前の日の占有の記録で、新しい今日の予約枠を数えない',
+      );
+
+      await tester.pumpAndSettle();
+      expect(_slotTimes(tester), isEmpty);
+      expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
     });
   });
 

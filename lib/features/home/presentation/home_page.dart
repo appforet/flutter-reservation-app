@@ -147,16 +147,26 @@ class _HomePageState extends ConsumerState<HomePage>
             now: now,
           ).upcoming.firstOrNull,
         );
-    final openSlots = ref
-        .watch(todaySlotSourcesProvider(today))
-        .whenData(
-          (sources) => todayOpenSlotStarts(
-            clock: clock,
-            hours: sources.hours,
-            closedDates: sources.closedDates,
-            occupiedSlotStarts: sources.occupiedSlotStarts,
-          ),
-        );
+    // スリープ中は日付の変わり目のタイマーが進まないので、前面に戻ったとき
+    // （RefreshTimer の描き直し）に、読んである範囲の今日と時計の今日がずれていることが
+    // ある。そのときは前の日の記録で数えず、読み込み中にして範囲を求め直す。
+    final isStaleDay = JstDate.fromInstant(now) != today;
+    if (isStaleDay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.invalidate(homeClosedDaysRangeProvider);
+      });
+    }
+    final sources = ref.watch(todaySlotSourcesProvider(today));
+    final openSlots = isStaleDay
+        ? const AsyncLoading<List<DateTime>>()
+        : sources.whenData(
+            (sources) => todayOpenSlotStarts(
+              clock: clock,
+              hours: sources.hours,
+              closedDates: sources.closedDates,
+              occupiedSlotStarts: sources.occupiedSlotStarts,
+            ),
+          );
     // 開いたまま、次回のご予約や、いちばん早い空きの予約枠の開始時刻を過ぎたら
     // 描き直す（過ぎた予約・予約枠を出し続けない）。
     final deadlines = [
@@ -666,7 +676,10 @@ class _SlotChip extends StatelessWidget {
     return Semantics(
       button: true,
       label: l10n.homeTodaySlotLabel(time),
+      // 中の文字（時刻と「◎」）は読まず、1 つのボタンとして読む。中の InkWell の
+      // 押す操作も外れるので、ここで渡す。
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: AppColors.surface,
         shape: const RoundedRectangleBorder(
