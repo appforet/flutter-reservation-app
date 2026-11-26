@@ -576,6 +576,25 @@ void main() {
     expect(find.byType(SessionExpiredDialog), findsNothing);
   });
 
+  testWidgets('D-11 は、外を押しても閉じず、端末の戻るでログアウトしてログイン画面に戻る', (tester) async {
+    final reservations = FakeReservationRepository()
+      ..nextCreateError = const WriteSessionExpiredException();
+    final app = await _openConfirm(tester, reservations: reservations);
+    await _confirm(app);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(SessionExpiredDialog), findsOneWidget);
+    expect(app.auth.calls, isNot(contains('signOut')));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SessionExpiredDialog), findsNothing);
+    expect(app.auth.calls, contains('signOut'));
+    expect(app.location, '/login');
+  });
+
   testWidgets('内容の確認を開いたまま日本時間の 0:00 を過ぎ、選んだ日が当日になったときは、予約を作らない', (
     tester,
   ) async {
