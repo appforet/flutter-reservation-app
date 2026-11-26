@@ -17,6 +17,13 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!--
+    起動画面をスマートフォンの幅で出すため。Flutter が起動すると、この meta を消して同じ内容のものを足し直す
+    （Flutter が足す meta の内容と属性に合わせてある。flt-viewport の属性がないと、デバッグ版の Flutter が
+    「既存の viewport の meta を置き換える」という警告をコンソールに出す）。これがないと、Flutter が起動するまでのあいだ、
+    スマートフォンのブラウザは 980px の幅で描くので、起動画面が小さく出る。
+  -->
+  <meta flt-viewport name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Flutter project.">
 
@@ -31,8 +38,43 @@
 
   <title>reservation_app</title>
   <link rel="manifest" href="manifest.json">
+
+  <!--
+    起動画面（要件 6）。デザイン案の「スプラッシュ」（docs/design/Main.dc.html）。
+    画像は tool/app_icon/generate.py で作る。Flutter の最初のフレームが出たら消す。
+  -->
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    #splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #3D7A5A;
+    }
+
+    #splash img {
+      width: 300px;
+      height: auto;
+    }
+  </style>
 </head>
 <body>
+  <div id="splash" aria-hidden="true">
+    <img src="splash/splash-1x.png"
+         srcset="splash/splash-1x.png 1x, splash/splash-2x.png 2x, splash/splash-3x.png 3x, splash/splash-4x.png 4x"
+         alt="">
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      document.getElementById('splash')?.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
