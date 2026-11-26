@@ -38,13 +38,14 @@ void main() {
       expect(find.byKey(AppPageKeys.of('/home')), findsOneWidget);
     });
 
-    testWidgets('スタッフは /staff/reservations に進む', (tester) async {
+    testWidgets('スタッフは管理者のホーム（/staff/home）に進む', (tester) async {
       final app = await AppHarness.pump(
         tester,
         auth: FakeAuthRepository(signedInUser: _staff),
       );
 
-      expect(app.location, '/staff/reservations');
+      expect(app.location, '/staff/home');
+      expect(find.byKey(AppPageKeys.of('/staff/home')), findsOneWidget);
     });
 
     testWidgets('起動時の確認でアカウントがなくなっていたら、ログアウトしてようこそに移る', (
@@ -79,7 +80,7 @@ void main() {
     members.releaseRoles();
     await tester.pumpAndSettle();
     expect(find.byKey(SessionGateKeys.loading), findsNothing);
-    expect(app.location, '/staff/reservations');
+    expect(app.location, '/staff/home');
   });
 
   testWidgets('役割の読み込みに失敗したら「読み込めませんでした」と再試行を出し、再試行で読み直す', (
@@ -147,8 +148,8 @@ void main() {
       '/mypage/reservations/r1',
     ];
     const staffPaths = [
+      '/staff/home',
       '/staff/reservations',
-      '/staff/settings',
       '/staff/schedule',
       '/staff/menus',
       '/staff/menus/new',
@@ -156,6 +157,7 @@ void main() {
     ];
     // 古い URL と、置き換える新しい URL（技術的な決定 5）。
     const legacyPaths = {
+      '/staff/settings': '/staff/schedule',
       '/staff/settings/hours': '/staff/schedule',
       '/staff/settings/closed-days': '/staff/schedule',
       '/staff/settings/menus': '/staff/menus',
@@ -237,7 +239,7 @@ void main() {
         await app.openLogin();
         await app.tap(LoginPage.tryAsStaffKey);
 
-        expect(app.location, '/staff/reservations');
+        expect(app.location, '/staff/home');
       });
     });
 
@@ -353,34 +355,34 @@ void main() {
         ...unknownPaths,
         '/reservations',
       ]) {
-        testWidgets('$path を開くと /staff/reservations に移る', (tester) async {
+        testWidgets('$path を開くと管理者のホーム（/staff/home）に移る', (tester) async {
           final app = await AppHarness.pump(
             tester,
             auth: FakeAuthRepository(signedInUser: _staff),
             useEmulator: true,
           );
-          await app.open('/staff/settings');
+          await app.open('/staff/schedule');
 
           await app.open(path);
 
-          expect(app.location, '/staff/reservations');
+          expect(app.location, '/staff/home');
         });
       }
     });
   });
 
-  testWidgets('スタッフが /reserve?menuId=... を開くと /staff/reservations に移る', (
+  testWidgets('スタッフが /reserve?menuId=... を開くと /staff/home に移る', (
     tester,
   ) async {
     final app = await AppHarness.pump(
       tester,
       auth: FakeAuthRepository(signedInUser: _staff),
     );
-    await app.open('/staff/settings');
+    await app.open('/staff/schedule');
 
     await app.open('/reserve?menuId=zenshin-60');
 
-    expect(app.location, '/staff/reservations');
+    expect(app.location, '/staff/home');
   });
 
   group('認証の失効', () {
@@ -504,25 +506,35 @@ void main() {
       expect(app.location, '/home');
     });
 
-    testWidgets('スタッフは「予約一覧」「設定」で、それぞれの URL に移る', (tester) async {
+    testWidgets('スタッフは「ホーム」「予約」「メニュー」「店舗」で、それぞれの URL に移る（#87 要件 9・10）', (
+      tester,
+    ) async {
       final app = await AppHarness.pump(
         tester,
         auth: FakeAuthRepository(signedInUser: _staff),
       );
 
-      final labels = [
-        for (final key in [
-          AppTabKeys.staffReservations,
-          AppTabKeys.staffSettings,
-        ])
-          _tabLabel(tester, key),
+      const tabs = [
+        AppTabKeys.staffHome,
+        AppTabKeys.staffReservations,
+        AppTabKeys.staffMenus,
+        AppTabKeys.staffSchedule,
       ];
-      expect(labels, ['予約一覧', '設定']);
+      final labels = [for (final key in tabs) _tabLabel(tester, key)];
+      expect(labels, ['ホーム', '予約', 'メニュー', '店舗']);
+      final xs = [for (final key in tabs) tester.getCenter(find.byKey(key)).dx];
+      expect(xs, orderedEquals([...xs]..sort()));
+      expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).selectedIndex, 0);
 
-      await app.tap(AppTabKeys.staffSettings);
-      expect(app.location, '/staff/settings');
       await app.tap(AppTabKeys.staffReservations);
       expect(app.location, '/staff/reservations');
+      await app.tap(AppTabKeys.staffMenus);
+      expect(app.location, '/staff/menus');
+      // 店舗のタブは、お店情報の編集を作るまで、営業時間・予約枠を開く（要件 10）。
+      await app.tap(AppTabKeys.staffSchedule);
+      expect(app.location, '/staff/schedule');
+      await app.tap(AppTabKeys.staffHome);
+      expect(app.location, '/staff/home');
     });
 
     testWidgets('予約詳細でも下部タブを出し、「マイページ」を選んだ状態にする', (tester) async {
@@ -537,14 +549,14 @@ void main() {
       expect(bar.selectedIndex, 3);
     });
 
-    for (final path in [
-      '/staff/schedule',
-      '/staff/menus',
-      '/staff/menus/new',
+    for (final (path, index) in [
+      ('/staff/reservations', 1),
+      ('/staff/menus', 2),
+      ('/staff/menus/new', 2),
+      ('/staff/menus/m1', 2),
+      ('/staff/schedule', 3),
     ]) {
-      testWidgets('営業時間・予約枠とメニュー管理（$path）でも下部タブを出し、「設定」を選んだ状態にする', (
-        tester,
-      ) async {
+      testWidgets('$path では、下部タブの $index 番目を選んだ状態にする', (tester) async {
         final app = await AppHarness.pump(
           tester,
           auth: FakeAuthRepository(signedInUser: _staff),
@@ -552,10 +564,8 @@ void main() {
 
         await app.open(path);
 
-        final bar = tester.widget<AppTabBar>(
-          find.byType(AppTabBar),
-        );
-        expect(bar.selectedIndex, 1);
+        final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
+        expect(bar.selectedIndex, index);
       });
     }
   });

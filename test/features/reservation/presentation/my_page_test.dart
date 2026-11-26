@@ -7,7 +7,6 @@ import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
@@ -141,7 +140,7 @@ bool _isInHistory(WidgetTester tester, String id) =>
 
 void main() {
   group('表示', () {
-    testWidgets('上部のバーに「マイページ」、お名前のカードに「〜 様」が出て、右上のメニューは置かない', (
+    testWidgets('上部のバーに「マイページ」、お名前のカードに「〜 様」が出る', (
       tester,
     ) async {
       await _openMyPage(tester);
@@ -159,7 +158,6 @@ void main() {
         tester.widget<AppIcon>(find.byKey(MyPageKeys.avatarIcon)).glyph,
         AppIconGlyph.person,
       );
-      expect(find.byType(AccountMenuButton), findsNothing);
     });
 
     testWidgets('お名前（表示名）がないときは「お客様」と出す', (tester) async {

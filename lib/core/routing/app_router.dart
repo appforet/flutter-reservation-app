@@ -23,10 +23,10 @@ import 'package:reservation_app/features/reservation/presentation/reservation_co
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/staff_home/presentation/staff_home_page.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_page.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
-import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -38,8 +38,10 @@ abstract final class AppTabKeys {
   static const customerReserve = Key('tab.customer.reserve');
   static const customerShop = Key('tab.customer.shop');
   static const customerMypage = Key('tab.customer.mypage');
+  static const staffHome = Key('tab.staff.home');
   static const staffReservations = Key('tab.staff.reservations');
-  static const staffSettings = Key('tab.staff.settings');
+  static const staffMenus = Key('tab.staff.menus');
+  static const staffSchedule = Key('tab.staff.schedule');
 }
 
 /// 画面の Key。仮置きの画面を見分けるために使う。
@@ -206,15 +208,15 @@ GoRouter appRouter(Ref ref) {
   final staffRoutes = <RouteBase>[
     _tabShell(_staffTabs, [
       GoRoute(
+        path: AppRoutes.staffHome,
+        builder: (context, state) =>
+            StaffHomePage(key: AppPageKeys.of(AppRoutes.staffHome)),
+      ),
+      GoRoute(
         path: AppRoutes.staffReservations,
         builder: (context, state) => StaffReservationsPage(
           key: AppPageKeys.of(AppRoutes.staffReservations),
         ),
-      ),
-      GoRoute(
-        path: AppRoutes.staffSettings,
-        builder: (context, state) =>
-            SettingsPage(key: AppPageKeys.of(AppRoutes.staffSettings)),
       ),
       GoRoute(
         path: AppRoutes.staffMenus,
@@ -300,11 +302,8 @@ String _childPath(String location, String parent) =>
     location.substring(parent.length + 1);
 
 /// 下部タブの 1 つ分の定義。
-///
-/// `alsoSelectedAt` は、タブの URL の下にないが、そのタブを選んだ状態にする URL。
 typedef _TabDefinition = ({
   String location,
-  List<String> alsoSelectedAt,
   Key key,
   AppIconGlyph glyph,
   String Function(AppLocalizations l10n) label,
@@ -314,53 +313,56 @@ typedef _TabDefinition = ({
 final List<_TabDefinition> _customerTabs = [
   (
     location: AppRoutes.home,
-    alsoSelectedAt: const [],
     key: AppTabKeys.customerHome,
     glyph: AppIconGlyph.home,
     label: (l10n) => l10n.homeTitle,
   ),
   (
     location: AppRoutes.reserve,
-    alsoSelectedAt: const [],
     key: AppTabKeys.customerReserve,
     glyph: AppIconGlyph.calendar,
     label: (l10n) => l10n.reserveTitle,
   ),
   (
     location: AppRoutes.shop,
-    alsoSelectedAt: const [],
     key: AppTabKeys.customerShop,
     glyph: AppIconGlyph.shop,
     label: (l10n) => l10n.shopTitle,
   ),
   (
     location: AppRoutes.mypage,
-    alsoSelectedAt: const [],
     key: AppTabKeys.customerMypage,
     glyph: AppIconGlyph.person,
     label: (l10n) => l10n.mypageTitle,
   ),
 ];
 
-/// スタッフの下部タブ「予約一覧」「設定」。
+/// スタッフの下部タブ「ホーム」「予約」「メニュー」「店舗」（#87 要件 9・10、
+/// 技術的な決定 5）。「店舗」は、お店情報の編集を作るまでは営業時間・予約枠を開く。
 final List<_TabDefinition> _staffTabs = [
   (
-    location: AppRoutes.staffReservations,
-    alsoSelectedAt: const [],
-    key: AppTabKeys.staffReservations,
-    glyph: AppIconGlyph.calendar,
-    label: (l10n) => l10n.reservationsTitle,
+    location: AppRoutes.staffHome,
+    key: AppTabKeys.staffHome,
+    glyph: AppIconGlyph.home,
+    label: (l10n) => l10n.homeTitle,
   ),
   (
-    location: AppRoutes.staffSettings,
-    // 営業時間・予約枠は、設定の項目一覧から開く。
-    // 管理者のホームと「店舗」「メニュー」のタブ（#101）までは、設定から進む画面も
-    // 「設定」のタブを選んだ状態にする。
-    alsoSelectedAt: const [AppRoutes.staffSchedule, AppRoutes.staffMenus],
-    key: AppTabKeys.staffSettings,
-    // タブの中身を店舗に替えるまで（#101）は、デザイン案の「店舗」のアイコンを使う。
+    location: AppRoutes.staffReservations,
+    key: AppTabKeys.staffReservations,
+    glyph: AppIconGlyph.calendar,
+    label: (l10n) => l10n.staffTabReservations,
+  ),
+  (
+    location: AppRoutes.staffMenus,
+    key: AppTabKeys.staffMenus,
+    glyph: AppIconGlyph.list,
+    label: (l10n) => l10n.staffTabMenus,
+  ),
+  (
+    location: AppRoutes.staffSchedule,
+    key: AppTabKeys.staffSchedule,
     glyph: AppIconGlyph.shop,
-    label: (l10n) => l10n.settingsTitle,
+    label: (l10n) => l10n.staffTabSchedule,
   ),
 ];
 
@@ -401,9 +403,7 @@ class _TabShell extends StatelessWidget {
     // タブの URL か、その下の URL のときに、そのタブを選ぶ。
     bool isUnder(String parent) =>
         location == parent || location.startsWith('$parent/');
-    final selected = tabs.indexWhere(
-      (tab) => isUnder(tab.location) || tab.alsoSelectedAt.any(isUnder),
-    );
+    final selected = tabs.indexWhere((tab) => isUnder(tab.location));
     return AppTabScaffold(
       destinations: [
         for (final tab in tabs)

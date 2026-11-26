@@ -330,7 +330,7 @@ void main() {
     });
 
     testWidgets(
-      '「スタッフとして試す」で、入力なしでデモ用スタッフアカウントにログインし、/staff/reservations に進む',
+      '「スタッフとして試す」で、入力なしでデモ用スタッフアカウントにログインし、管理者のホーム（/staff/home）に進む',
       (
         tester,
       ) async {
@@ -340,7 +340,7 @@ void main() {
         await app.tap(LoginPage.tryAsStaffKey);
 
         expect(app.auth.calls, ['signIn:demo-staff@example.com']);
-        expect(app.location, '/staff/reservations');
+        expect(app.location, '/staff/home');
       },
     );
 
@@ -376,8 +376,9 @@ void main() {
       await app.tap(LoginPage.tryAsStaffKey);
 
       for (final path in [
+        '/staff/home',
         '/staff/reservations',
-        '/staff/settings',
+        '/staff/schedule',
         '/staff/menus/m1',
       ]) {
         await app.open(path);
@@ -415,7 +416,7 @@ void main() {
       await app.enterText(LoginPage.passwordFieldKey, 'password');
       await app.tap(LoginPage.loginButtonKey);
 
-      expect(app.location, '/staff/reservations');
+      expect(app.location, '/staff/home');
       expect(find.text(notice), findsNothing);
     });
 

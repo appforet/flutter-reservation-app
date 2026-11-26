@@ -3,6 +3,8 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_counts.dart';
 
+import '../../../support/fixed_clock.dart';
+
 Reservation _reservation(
   String id,
   String startAt, {
@@ -74,6 +76,103 @@ void main() {
         const JstDate(2027, 1, 2),
         const JstDate(2027, 1, 3),
       ]);
+    });
+  });
+
+  group('todayBookedReservationCount（#87 要件 29）', () {
+    test('日本時間の今日に開始する予約だけを数える', () {
+      // 今は日本時間 2026-11-20（金）0:30（UTC では前の日の 15:30）。
+      final clock = FixedClock(DateTime.parse('2026-11-20T00:30:00+09:00'));
+      expect(
+        todayBookedReservationCount(
+          clock: clock,
+          reservations: [
+            _reservation('yesterday-last', '2026-11-19T23:59:00+09:00'),
+            _reservation('today-first', '2026-11-20T00:00:00+09:00'),
+            _reservation('today-evening', '2026-11-20T18:00:00+09:00'),
+            _reservation('tomorrow-first', '2026-11-21T00:00:00+09:00'),
+          ],
+        ),
+        2,
+      );
+    });
+
+    test('開始時刻を過ぎた予約（来店済み）は数え、キャンセル済みは数えない', () {
+      final clock = FixedClock(DateTime.parse('2026-11-20T14:00:00+09:00'));
+      expect(
+        todayBookedReservationCount(
+          clock: clock,
+          reservations: [
+            _reservation('visited', '2026-11-20T10:00:00+09:00'),
+            _reservation('upcoming', '2026-11-20T15:00:00+09:00'),
+            _reservation(
+              'cancelled',
+              '2026-11-20T16:00:00+09:00',
+              status: ReservationStatus.cancelled,
+            ),
+          ],
+        ),
+        2,
+      );
+    });
+  });
+
+  group('thisWeekBookedReservationCount（#87 要件 29、L13）', () {
+    // 今は日本時間 2026-11-20（金）。その週は 11-16（月）0:00〜11-23（月）0:00。
+    final clock = FixedClock(DateTime.parse('2026-11-20T14:00:00+09:00'));
+
+    test('今日を含む週の月曜 0:00 から次の月曜 0:00 より前までに開始する予約を数える', () {
+      expect(
+        thisWeekBookedReservationCount(
+          clock: clock,
+          reservations: [
+            _reservation('last-sunday', '2026-11-15T23:59:00+09:00'),
+            _reservation('monday-first', '2026-11-16T00:00:00+09:00'),
+            _reservation('today', '2026-11-20T10:00:00+09:00'),
+            _reservation('sunday-last', '2026-11-22T23:59:00+09:00'),
+            _reservation('next-monday', '2026-11-23T00:00:00+09:00'),
+          ],
+        ),
+        3,
+      );
+    });
+
+    test('来店済みは数え、キャンセル済みは数えない', () {
+      expect(
+        thisWeekBookedReservationCount(
+          clock: clock,
+          reservations: [
+            _reservation('visited', '2026-11-17T10:00:00+09:00'),
+            _reservation('upcoming', '2026-11-21T10:00:00+09:00'),
+            _reservation(
+              'cancelled',
+              '2026-11-21T11:00:00+09:00',
+              status: ReservationStatus.cancelled,
+            ),
+          ],
+        ),
+        2,
+      );
+    });
+
+    test('今日が日曜 23:59 なら、その日までの週を数え、月曜 0:00 なら次の週を数える', () {
+      final reservations = [
+        _reservation('this-week', '2026-11-18T10:00:00+09:00'),
+        _reservation('next-week', '2026-11-24T10:00:00+09:00'),
+      ];
+      int countAt(String now) => thisWeekBookedReservationCount(
+        clock: FixedClock(DateTime.parse(now)),
+        reservations: reservations,
+      );
+      expect(countAt('2026-11-22T23:59:00+09:00'), 1);
+      expect(countAt('2026-11-23T00:00:00+09:00'), 1);
+      expect(
+        thisWeekBookedReservationCount(
+          clock: FixedClock(DateTime.parse('2026-11-23T00:00:00+09:00')),
+          reservations: [reservations.first],
+        ),
+        0,
+      );
     });
   });
 }

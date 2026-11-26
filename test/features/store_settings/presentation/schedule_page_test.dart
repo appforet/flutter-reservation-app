@@ -6,7 +6,6 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
@@ -37,7 +36,7 @@ Future<AppHarness> _openSchedule(
 
 void main() {
   group('表示', () {
-    testWidgets('上部バーに「営業時間・予約枠」と「管理者」の印を出し、アカウントのメニューは出さない', (
+    testWidgets('上部バーに「営業時間・予約枠」と「管理者」の印を出す', (
       tester,
     ) async {
       await _openSchedule(tester);
@@ -51,7 +50,6 @@ void main() {
         find.descendant(of: bar, matching: find.text('管理者')),
         findsOneWidget,
       );
-      expect(find.byType(AccountMenuButton), findsNothing);
     });
 
     testWidgets('上から「曜日ごとの営業時間」「予約枠の設定」「臨時休業」の欄が並ぶ', (tester) async {
@@ -92,12 +90,12 @@ void main() {
       }
     });
 
-    testWidgets('戻るを押すと、設定の項目一覧に戻る', (tester) async {
+    testWidgets('戻るを押すと、管理者のホームに戻る（デザイン案の戻るの行き先）', (tester) async {
       final app = await _openSchedule(tester);
 
       await app.tap(AppTopBarKeys.back);
 
-      expect(app.location, AppRoutes.staffSettings);
+      expect(app.location, AppRoutes.staffHome);
     });
 
     testWidgets('文字の大きさ 2.0 でも、はみ出さずに出せる', (tester) async {

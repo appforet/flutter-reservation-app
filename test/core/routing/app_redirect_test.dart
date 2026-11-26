@@ -70,8 +70,9 @@ void main() {
   });
 
   group('legacyRedirectFor', () {
-    test('古い営業時間・休業日の URL は /staff/schedule に置き換える（#87 の技術的な決定 5）', () {
+    test('古い設定・営業時間・休業日の URL は /staff/schedule に置き換える（#87 の技術的な決定 5）', () {
       for (final path in [
+        '/staff/settings',
         '/staff/settings/hours',
         '/staff/settings/closed-days',
       ]) {
@@ -112,7 +113,7 @@ void main() {
     test('古い URL でなければ置き換えない', () {
       for (final path in [
         '/staff/schedule',
-        '/staff/settings',
+        '/staff/home',
         '/staff/settings/hours/extra',
         '/staff/menus',
         '/staff/menus/new',
@@ -194,7 +195,7 @@ void main() {
       }
     });
 
-    test('スタッフは、スタッフの画面だけを開け、それ以外は /staff/reservations に移る', () {
+    test('スタッフは、スタッフの画面だけを開け、それ以外は管理者のホーム（/staff/home）に移る', () {
       expect(redirectFor(access: RouteAccess.staff, session: _staff), isNull);
       for (final access in [
         null,
@@ -203,7 +204,7 @@ void main() {
       ]) {
         expect(
           redirectFor(access: access, session: _staff),
-          '/staff/reservations',
+          '/staff/home',
         );
       }
     });
@@ -256,7 +257,7 @@ void main() {
           fullPath: '/reserve/datetime',
           reserveProgress: ReserveProgress.dateTime,
         ),
-        '/staff/reservations',
+        '/staff/home',
       );
     });
   });

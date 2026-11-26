@@ -7,7 +7,6 @@ import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
@@ -135,12 +134,11 @@ void main() {
       expect(ys, orderedEquals([...ys]..sort()));
     });
 
-    testWidgets('上部にお店の印と店名を出し、右上のアカウントのメニューは出さない', (tester) async {
+    testWidgets('上部にお店の印と店名を出す', (tester) async {
       await _openHome(tester);
 
       expect(find.byType(AppBrandMark), findsOneWidget);
       expect(find.text('ななかまど整体'), findsOneWidget);
-      expect(find.byKey(AccountMenuButton.buttonKey), findsNothing);
     });
 
     testWidgets('あいさつと、ログイン中のお客さんのお名前を出す', (tester) async {

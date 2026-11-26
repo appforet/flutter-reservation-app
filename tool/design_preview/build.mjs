@@ -368,6 +368,7 @@ const SCREEN_FLOW = {
     'ShopInfo.dc.html': 'お店',
     'MyPage.dc.html': 'マイページ',
     'ReservationDetail.dc.html': '予約詳細',
+    'AdminDashboard.dc.html': '管理者のホーム',
     'AdminReservations.dc.html': 'スタッフの予約一覧',
     'AdminSchedule.dc.html': '営業時間・予約枠',
     'AdminMenu.dc.html': 'メニュー一覧',
@@ -379,7 +380,6 @@ const SCREEN_FLOW = {
     'Notifications.dc.html': '今のアプリにはない画面のため',
     'ProfileEdit.dc.html': '今のアプリにはない画面のため',
     'Settings.dc.html': '今のアプリにはない画面のため',
-    'AdminDashboard.dc.html': '今のアプリにはない画面のため',
     'AdminShopEdit.dc.html': '今のアプリにはない画面のため',
     'AdminNotice.dc.html': '今のアプリにはない画面のため',
     'ColorPatterns.dc.html': '画面ではなく、配色の候補の一覧のため',
@@ -443,7 +443,10 @@ const SCREEN_FLOW = {
       id: 'staff',
       heading: 'スタッフの画面のつながり',
       notes: [
-        '下のタブ（「予約一覧」「設定」）で、いつでも行き来できます。',
+        'スタッフとしてログインすると、管理者のホームが開きます。本日・今週の予約の件数、本日の空きの枠数、本日のスケジュールを見られます。',
+        '下のタブ（「ホーム」「予約」「メニュー」「店舗」）で、いつでも行き来できます。「店舗」のタブでは、営業時間・予約枠が開きます。',
+        '営業時間・予約枠の「戻る」で、管理者のホームに戻ります。',
+        'ログアウトは、管理者のホームの右上にあります。ログアウトすると、ようこそに戻ります。',
         'スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。',
       ],
       flow: {
@@ -451,10 +454,11 @@ const SCREEN_FLOW = {
         next: [{ action: { button: 'ログイン' }, to: {
           screen: 'Login.dc.html',
           next: [{ action: { button: 'スタッフとして試す' }, to: {
-            screen: 'AdminReservations.dc.html',
+            screen: 'AdminDashboard.dc.html',
             next: [
-              { action: { act: '「設定」から「営業時間・予約枠」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
-              { action: { act: '「設定」から「メニュー」を押す' }, to: {
+              { action: { act: '「予約一覧」か、下のタブの「予約」を押す' }, to: { screen: 'AdminReservations.dc.html' } },
+              { action: { act: '「営業時間・予約枠」か、下のタブの「店舗」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
+              { action: { act: '「メニューを登録」か、下のタブの「メニュー」を押す' }, to: {
                 screen: 'AdminMenu.dc.html',
                 next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
               } },

@@ -129,8 +129,8 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
       appBar: AppTopBar(
         title: l10n.scheduleTitle,
         badge: l10n.staffBadge,
-        // 設定の項目一覧から開く（管理者のホームと「店舗」のタブは #101 で作る）。
-        onBack: () => context.go(AppRoutes.staffSettings),
+        // デザイン案の戻るは、管理者のホームに戻る。
+        onBack: () => context.go(AppRoutes.staffHome),
       ),
       // 下は、MediaQuery の下の余白（下のタブの中では 0）を空ける。「保存する」が
       // あるときは、Scaffold が本文からその余白を除くので、ここでは 0 になる。

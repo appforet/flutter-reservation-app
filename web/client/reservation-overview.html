@@ -387,10 +387,16 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   <section id="staff">
     <div class="sec-head">
       <h2>店舗側（スタッフ）の画面</h2>
-      <p class="lead">下のタブは「予約一覧」と「設定」の 2 つです。設定には「営業時間・予約枠」「メニュー」が並びます。</p>
+      <p class="lead">ログインすると、管理者のホームが開きます。下のタブは「ホーム」「予約」「メニュー」「店舗」の 4 つです（「店舗」では営業時間・予約枠が開きます）。</p>
       <p><a href="screen-flow.html#staff">スタッフの画面のつながりを図で見る（画面遷移図）</a></p>
     </div>
     <div class="phones">
+      <div class="step">
+        <div class="step-label">管理者のホーム</div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminDashboard.html" title="管理者のホームの画面例" width="390" height="1240" loading="lazy" tabindex="-1"></iframe></div>
+        <a class="zoom" href="design/screens/AdminDashboard.html">拡大して見る</a>
+        <p>本日・今週の予約の件数と、本日の空き（30 分の予約枠の数）、本日の予約の一覧が出ます。「予約一覧」「営業時間・予約枠」「メニューを登録」から、それぞれの画面に進みます。ログアウトは右上にあります。画面例の「お店情報の編集」「お知らせを配信」と左上のボタンは、アプリには置いていません。</p>
+      </div>
       <div class="step">
         <div class="step-label">予約一覧</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminReservations.html" title="スタッフの予約一覧の画面例" width="390" height="1120" loading="lazy" tabindex="-1"></iframe></div>

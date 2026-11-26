@@ -39,8 +39,10 @@ abstract final class AppRoutes {
   /// お店（お客さんのタブ。#87 の技術的な決定 5）。
   static const shop = '/shop';
 
+  /// 管理者のホーム（スタッフの最初の画面。#87 の技術的な決定 5）。
+  static const staffHome = '/staff/home';
+
   static const staffReservations = '/staff/reservations';
-  static const staffSettings = '/staff/settings';
 
   /// 営業時間・予約枠（#87 の技術的な決定 5）。
   static const staffSchedule = '/staff/schedule';
