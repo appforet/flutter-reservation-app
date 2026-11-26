@@ -307,6 +307,30 @@ void main() {
       );
     });
 
+    testWidgets('時刻の下に、当日の予約はお電話で受けることを出す（予約できるのは翌日から）', (tester) async {
+      await _openHome(tester);
+
+      expect(
+        _textIn(HomeKeys.todaySlotsSection, '当日のご予約は、お電話でお受けします'),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.byKey(HomeKeys.todaySlotsNote)).dy,
+        greaterThan(
+          tester
+              .getBottomLeft(find.byKey(HomeKeys.todaySlot(_at(_today, 10))))
+              .dy,
+        ),
+      );
+    });
+
+    testWidgets('空きの予約枠がないときは、当日の予約の一言を出さない', (tester) async {
+      await _openHome(tester, now: _at(_today, 18, 40));
+
+      expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
+      expect(find.byKey(HomeKeys.todaySlotsNote), findsNothing);
+    });
+
     testWidgets('時刻の札は、読み上げでは「10:00 空きあり」のボタンになり、押せる', (tester) async {
       final semantics = tester.ensureSemantics();
       await _openHome(tester);

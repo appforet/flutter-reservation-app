@@ -65,6 +65,9 @@ abstract final class HomeKeys {
   /// 今日の空き時間の「すべて見る」。
   static const todaySlotsSeeAll = Key('home.todaySlotsSeeAll');
 
+  /// 今日の空き時間の下の「当日のご予約は、お電話でお受けします」。
+  static const todaySlotsNote = Key('home.todaySlotsNote');
+
   /// 空きの予約枠がないときの「今日の空き時間はありません」。
   static const noTodaySlots = Key('home.noTodaySlots');
 
@@ -642,22 +645,40 @@ class _TodaySlotsSection extends StatelessWidget {
                       text: l10n.homeNoTodaySlots,
                     ),
                   )
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: HomeSizes.bodyHorizontalPadding,
-                    ),
-                    child: Row(
-                      spacing: HomeSizes.slotGap,
-                      children: [
-                        for (final startAt in slots)
-                          _SlotChip(
-                            key: HomeKeys.todaySlot(startAt),
-                            time: formatTime(JstTime.fromInstant(startAt)),
-                            onTap: onOpen,
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: HomeSizes.slotNoteGap,
+                    children: [
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: HomeSizes.bodyHorizontalPadding,
+                        ),
+                        child: Row(
+                          spacing: HomeSizes.slotGap,
+                          children: [
+                            for (final startAt in slots)
+                              _SlotChip(
+                                key: HomeKeys.todaySlot(startAt),
+                                time: formatTime(JstTime.fromInstant(startAt)),
+                                onTap: onOpen,
+                              ),
+                          ],
+                        ),
+                      ),
+                      // 予約できるのは翌日からなので、時刻を押しても今日の枠は選べない
+                      // （PR #120 のレビュー）。当日の予約の受け方を添える。
+                      _Padded(
+                        Text(
+                          l10n.homeTodaySlotsNote,
+                          key: HomeKeys.todaySlotsNote,
+                          style: const TextStyle(
+                            fontSize: HomeSizes.slotNoteFontSize,
+                            color: AppColors.sub,
                           ),
-                      ],
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ),

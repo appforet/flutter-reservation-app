@@ -135,6 +135,11 @@ abstract final class HomeSizes {
   static const double slotMarkFontSize = 16;
   static const double slotMarkLineHeight = 1;
 
+  /// 今日の空き時間の下の、当日の予約の一言の文字と、札との間隔（デザイン案にない。
+  /// 「予約する」の説明（13px sub）より控えめにする）。
+  static const double slotNoteFontSize = 12;
+  static const double slotNoteGap = 8;
+
   /// 空き時間・次回のご予約がないときの文字（`font-size:14px`、デザイン案にない状態）。
   static const double emptyFontSize = 14;
 
