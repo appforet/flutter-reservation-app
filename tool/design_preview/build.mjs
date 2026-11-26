@@ -31,6 +31,25 @@ const FLOW_FILE = path.join(ROOT, 'web/client/screen-flow.html');
 const GENERATED_NOTE =
   '<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ から作成。直接編集しないこと。 -->';
 
+/**
+ * 画面遷移図から画面を開くときに、URL の後ろに付ける印。
+ *
+ * デザイン案の画面は、縦に長い内容をそのままの高さ（例: ホームは 1320px）で描き、下のタブ
+ * （nav）や「確認画面へ」のボタンを、その一番下に置いている。上から 844px だけを切り出すと、
+ * それらが図に出ない（#102）。この印を付けて開いたときだけ、画面の外枠の高さを開いた枠
+ * （iframe）の高さにする。どの画面も「上のバー・中身（flex:1; overflow-y:auto; min-height:0）・
+ * 下のタブやボタン」の縦の並びなので、端末で開いたときと同じく、中身だけが縮んで切れる。
+ * 印のないとき（一覧・説明資料・「実物の大きさで開く」）は、今までどおり全体を描く。
+ */
+const PHONE_FRAME_HASH = '#phone';
+/**
+ * PHONE_FRAME_HASH に加えて、下のタブ（nav）を隠す印。デザイン案にはログインしていない人の
+ * お店の画面がなく、タブのあるお店（ShopInfo）を使い回すので、その図にだけ付ける（SCREEN_FLOW の hideTabs）。
+ */
+const PHONE_FRAME_NO_TABS_HASH = '#phone-notabs';
+const PHONE_FRAME_HEAD = `<style>html.phone body > :first-child { height: 100vh !important; } html.notabs body > :first-child > nav { display: none !important; }</style>
+<script>if (location.hash === '${PHONE_FRAME_HASH}' || location.hash === '${PHONE_FRAME_NO_TABS_HASH}') document.documentElement.classList.add('phone'); if (location.hash === '${PHONE_FRAME_NO_TABS_HASH}') document.documentElement.classList.add('notabs');</script>`;
+
 // ---------------------------------------------------------------------------
 // .dc.html を静的 HTML に描画する
 // ---------------------------------------------------------------------------
@@ -224,6 +243,7 @@ ${GENERATED_NOTE}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${title}</title>
+${PHONE_FRAME_HEAD}
 ${helmet}
 </head>
 <body>
@@ -354,6 +374,8 @@ ${sections}
  *               { button: 'X' }  画面のボタン「X」を押す
  *               { tab: 'X' }     下のタブの「X」を押す
  *               { act: '…' }     ボタン以外の操作（例: メニューを選ぶ）
+ *             画面に hideTabs: true を付けると、その図でだけ、デザイン案の下のタブを隠す
+ *             （タブのないアプリの画面に、タブのあるデザイン案を使い回すとき）。
  */
 const SCREEN_FLOW = {
   screens: {
@@ -371,8 +393,8 @@ const SCREEN_FLOW = {
     'AdminDashboard.dc.html': '管理者のホーム',
     'AdminReservations.dc.html': 'スタッフの予約一覧',
     'AdminSchedule.dc.html': '営業時間・予約枠',
-    'AdminMenu.dc.html': 'メニュー一覧',
-    'AdminMenuEdit.dc.html': 'メニューの編集',
+    'AdminMenu.dc.html': 'メニュー管理',
+    'AdminMenuEdit.dc.html': 'メニュー登録',
   },
   excluded: {
     'Main.dc.html': '起動中に一瞬だけ出る画面で、ボタンで移る先ではないため',
@@ -491,6 +513,7 @@ const SCREEN_FLOW = {
           } },
           { action: { button: '登録せずにお店の情報を見る' }, to: {
             screen: 'ShopInfo.dc.html',
+            hideTabs: true, // ログインしていない人のお店には下のタブがない
             next: [{ action: { button: '予約する' }, to: { screen: 'Login.dc.html' } }],
           } },
         ],
@@ -512,7 +535,11 @@ const FLOW_SIZE = {
   pad: 8, // 図のまわりの余白（キーボードで移動したときの枠が切れないようにする）
 };
 
-/** 画面遷移図で、縮小して見せる画面の範囲（px）。これより下は切れる。 */
+/**
+ * 画面遷移図で、縮小して見せる画面の大きさ（px）。スマホ 1 台の画面の大きさにする。
+ * 縦に長い画面は、この高さの端末で開いたときと同じく、上のバーと下のタブ・ボタンを残して、
+ * 間の中身だけが切れる（PHONE_FRAME_HEAD）。
+ */
 const FLOW_VIEWPORT = { width: 390, height: 844 };
 
 const arrowText = (action) =>
@@ -573,13 +600,13 @@ function flowWidth(node) {
   return FLOW_SIZE.screen + (next.length > 1 ? FLOW_SIZE.fork : 0) + rest;
 }
 
-function flowNode(file, screens, indent) {
+function flowNode(file, screens, indent, hideTabs = false) {
   const name = SCREEN_FLOW.screens[file];
   const page = `design/screens/${file.replace(/\.dc\.html$/, '.html')}`;
   const screen = screens.get(file);
   return `${indent}<figure class="node">
 ${indent}  <figcaption>${escapeHtml(name)}</figcaption>
-${indent}  <div class="shot" style="--w: ${screen.width}"><iframe src="${page}" title="${escapeHtml(name)}の画面" width="${screen.width}" height="${screen.height}" loading="lazy" tabindex="-1" inert></iframe></div>
+${indent}  <div class="shot" style="--w: ${screen.width}"><iframe src="${page}${hideTabs ? PHONE_FRAME_NO_TABS_HASH : PHONE_FRAME_HASH}" title="${escapeHtml(name)}の画面" width="${FLOW_VIEWPORT.width}" height="${FLOW_VIEWPORT.height}" loading="lazy" tabindex="-1" inert></iframe></div>
 ${indent}  <a class="open" href="${page}" aria-label="${escapeHtml(name)}の画面を実物の大きさで開く"></a>
 ${indent}</figure>`;
 }
@@ -591,7 +618,7 @@ function flowArrow(action, indent) {
 /** 画面と、そこから出る矢印・その先を 1 行に並べる。枝分かれは縦に並べる。 */
 function flowRow(node, screens, indent) {
   const next = node.next ?? [];
-  const parts = [flowNode(node.screen, screens, `${indent}  `)];
+  const parts = [flowNode(node.screen, screens, `${indent}  `, node.hideTabs)];
   if (next.length === 1) {
     parts.push(flowArrow(next[0].action, `${indent}  `));
     parts.push(flowRow(next[0].to, screens, `${indent}  `));
@@ -617,7 +644,7 @@ function flowSteps(node) {
 
 function buildScreenFlow(screens) {
   const s = FLOW_SIZE;
-  // 縦に長い画面もあるので、どの画面も最初に見える部分（FLOW_VIEWPORT）だけを切り出して並べる。
+  // 縦に長い画面もあるので、どの画面も FLOW_VIEWPORT の高さの端末で開いたときの見た目にして並べる（PHONE_FRAME_HEAD）。
   // 幅がそろっていないと縮小の倍率が変わるので、幅は FLOW_VIEWPORT と同じであることを確かめる。
   const widths = Object.keys(SCREEN_FLOW.screens).filter(
     (file) => screens.get(file).width !== FLOW_VIEWPORT.width,
