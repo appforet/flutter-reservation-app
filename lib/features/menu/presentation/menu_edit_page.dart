@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
@@ -77,6 +78,11 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   /// 一覧が届いても、「読み込めませんでした」に切り替えない。
   bool _deleting = false;
 
+  /// 削除が失敗と出たか（認証の失効を除く）。時間切れで失敗と出ても、実はサーバーに
+  /// 届いていることがある。そのあとメニューの消えた一覧が届いたら、削除できたものとして
+  /// メニュー管理に戻す。
+  bool _deleteFailed = false;
+
   /// 画面で入力している内容。編集の画面では、最初の読み込みまでは `null`。
   MenuDraft? _draft;
 
@@ -122,7 +128,10 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   /// 編集の途中なら、入力した内容を消さない。
   void _receive(List<Menu> menus) {
     final menu = _findMenu(menus);
-    if (menu == null) return;
+    if (menu == null) {
+      if (_deleteFailed) _leaveAfterDeleted();
+      return;
+    }
     final saved = MenuDraft.fromMenu(menu);
     if (_draft == null || _draft == _saved) _show(saved);
     _saved = saved;
@@ -170,22 +179,71 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   }
 
   /// 確認のあと、メニューを削除する。成功したらメニュー管理に戻り、「削除しました」と
-  /// 出す。失敗の表示は、削除の状態の変化を受けて出す（[build]）。
+  /// 出す。失敗したら画面に残り、失敗を知らせる（認証の失効ならログアウトする）。
+  ///
+  /// 処理中も、上部バーの戻る・下のタブで画面を離れられる。離れたあとに終わったときは、
+  /// メニュー管理には連れ戻さず、結果の通知だけを出す（#99 のレビュー）。
   Future<void> _delete() async {
     final confirmed = await showDeleteMenuDialog(context);
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
-    setState(() => _deleting = true);
-    final succeeded = await ref
+    // 画面を離れたあとでも失敗を知らせられるよう、先に取り出しておく。
+    final onFailure = WriteFailureHandler.of(
+      context,
+      ref,
+      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+      failedMessage: l10n.deleteFailed,
+    );
+    setState(() {
+      _deleting = true;
+      _deleteFailed = false;
+    });
+    final result = await ref
         .read(menuDeleterProvider.notifier)
         .delete(menuId: _menuId);
-    if (!succeeded) {
-      if (mounted) setState(() => _deleting = false);
-      return;
+    switch (result) {
+      case null:
+        return;
+      case AsyncError(:final error):
+        final expired = error is WriteSessionExpiredException;
+        if (mounted) {
+          setState(() {
+            _deleting = false;
+            _deleteFailed = !expired;
+          });
+          // 失敗と出たが、メニューがもう一覧にないなら、削除は届いていた。
+          if (!expired && _alreadyGone()) {
+            _leaveAfterDeleted();
+            return;
+          }
+        }
+        await onFailure(error);
+      case AsyncData():
+        if (mounted) GoRouter.of(context).go(AppRoutes.staffMenus);
+        _showDeleted(messenger, l10n);
+      case AsyncLoading():
+        break;
     }
-    router.go(AppRoutes.staffMenus);
+  }
+
+  /// 今ある一覧に、このメニューがないか（一覧をまだ読めていなければ `false`）。
+  bool _alreadyGone() {
+    final menus = ref.read(staffMenusProvider).value;
+    return menus != null && _findMenu(menus) == null;
+  }
+
+  /// 失敗と出た削除が、実はサーバーに届いていたので、メニュー管理に戻す。
+  void _leaveAfterDeleted() {
+    _deleteFailed = false;
+    _deleting = true;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    GoRouter.of(context).go(AppRoutes.staffMenus);
+    _showDeleted(messenger, l10n);
+  }
+
+  void _showDeleted(ScaffoldMessengerState messenger, AppLocalizations l10n) {
     showAppSnackBarOn(
       messenger,
       l10n.menuDeleted,
@@ -200,34 +258,19 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     final busy = saving || ref.watch(menuDeleterProvider).isLoading;
     final signOut = ref.read(authServiceProvider).signOutAfterSessionExpired;
 
-    ref
-      ..listen(menuSaverProvider, (previous, next) {
-        if (previous?.isLoading != true || next.isLoading) return;
-        switch (next) {
-          case AsyncError(:final error):
-            unawaited(
-              handleWriteFailure(context, ref, error, signOut: signOut),
-            );
-          case AsyncData():
-            showWriteSucceeded(context, l10n.saved);
-          case AsyncLoading():
-            break;
-        }
-      })
-      ..listen(menuDeleterProvider, (previous, next) {
-        if (previous?.isLoading != true) return;
-        if (next case AsyncError(:final error) when !next.isLoading) {
+    ref.listen(menuSaverProvider, (previous, next) {
+      if (previous?.isLoading != true || next.isLoading) return;
+      switch (next) {
+        case AsyncError(:final error):
           unawaited(
-            handleWriteFailure(
-              context,
-              ref,
-              error,
-              signOut: signOut,
-              failedMessage: l10n.deleteFailed,
-            ),
+            handleWriteFailure(context, ref, error, signOut: signOut),
           );
-        }
-      });
+        case AsyncData():
+          showWriteSucceeded(context, l10n.saved);
+        case AsyncLoading():
+          break;
+      }
+    });
 
     final menus = widget.menuId == null ? null : ref.watch(staffMenusProvider);
     // 入力の欄と「保存する」を出すか。追加なら出す。編集なら、メニューの一覧を

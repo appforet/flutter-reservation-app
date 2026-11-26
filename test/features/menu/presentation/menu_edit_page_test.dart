@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
@@ -685,6 +686,96 @@ void main() {
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('失敗と出ても、メニューが一覧から消えていたら（実はサーバーに届いていたら）、削除できたものとしてメニュー管理に戻す', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()
+        ..nextWriteErrorAfterApplied = const WriteNetworkException();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.delete);
+      await app.tap(DeleteMenuDialog.confirmKey);
+
+      expect(app.location, AppRoutes.staffMenus);
+      expect(_textIn(WriteFeedbackKeys.succeeded, '削除しました'), findsOneWidget);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsNothing);
+      expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
+    });
+
+    testWidgets('失敗と出たあとに、メニューの消えた一覧が届いたら、削除できたものとしてメニュー管理に戻す', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await app.tap(MenuEditKeys.delete);
+      await app.tap(DeleteMenuDialog.confirmKey);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+
+      // サーバーには届いていて、あとから消えた一覧が届いた。
+      menus.all.emit(seedMenus.skip(1).toList());
+      await tester.pumpAndSettle();
+
+      expect(app.location, AppRoutes.staffMenus);
+      expect(_textIn(WriteFeedbackKeys.succeeded, '削除しました'), findsOneWidget);
+      expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
+    });
+
+    group('処理中に画面を離れたとき', () {
+      /// 削除を始め、終わる前に下のタブで「予約一覧」に移る。
+      Future<(AppHarness, FakeMenuRepository)> leaveWhileDeleting(
+        WidgetTester tester, {
+        Exception? error,
+      }) async {
+        final menus = FakeMenuRepository()..writeGate = Completer<void>();
+        final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+        await app.tap(MenuEditKeys.delete);
+        await app.tap(DeleteMenuDialog.confirmKey);
+        await app.tap(AppTabKeys.staffReservations);
+        expect(app.location, AppRoutes.staffReservations);
+        menus.nextWriteError = error;
+        menus.writeGate!.complete();
+        await tester.pumpAndSettle();
+        return (app, menus);
+      }
+
+      testWidgets('削除が終わっても、メニュー管理に連れ戻さず、「削除しました」だけを出す', (tester) async {
+        final (app, menus) = await leaveWhileDeleting(tester);
+
+        expect(menus.writes, ['deleteMenu:zenshin-60']);
+        expect(app.location, AppRoutes.staffReservations);
+        expect(_textIn(WriteFeedbackKeys.succeeded, '削除しました'), findsOneWidget);
+      });
+
+      testWidgets('削除に失敗したら、移った先の画面で「削除できませんでした。…」を出す', (tester) async {
+        final (app, menus) = await leaveWhileDeleting(
+          tester,
+          error: const WriteNetworkException(),
+        );
+
+        expect(menus.all.value, seedMenus);
+        expect(app.location, AppRoutes.staffReservations);
+        expect(
+          _textIn(
+            WriteFeedbackKeys.failed,
+            '削除できませんでした。通信状況を確認して、もう一度お試しください',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('認証の失効で削除できなかったら、ログアウトしてログイン画面に戻す', (tester) async {
+        final (app, _) = await leaveWhileDeleting(
+          tester,
+          error: const WriteSessionExpiredException(),
+        );
+
+        expect(app.auth.calls, contains('signOut'));
+        expect(app.location, AppRoutes.login);
+      });
     });
 
     testWidgets('追加の画面では、保存したあとに「このメニューを削除」が出て、追加したメニューを削除できる', (

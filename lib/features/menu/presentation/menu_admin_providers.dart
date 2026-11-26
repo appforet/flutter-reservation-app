@@ -58,11 +58,13 @@ class MenuDeleter extends _$MenuDeleter {
   @override
   FutureOr<void> build() {}
 
-  /// [menuId] のメニューを削除し、成功したら `true` を返す。
+  /// [menuId] のメニューを削除し、その結果を返す（成功は [AsyncData]、失敗は
+  /// [WriteException] の [AsyncError]）。処理中の二度目は、何もせず `null` を返す。
   ///
-  /// 失敗したとき（状態は [AsyncError]）と、処理中の二度目（何もしない）は `false`。
-  Future<bool> delete({required String menuId}) async {
-    if (state.isLoading) return false;
+  /// 削除の間に画面を離れると、この provider は破棄されて状態は残らない。そのため、
+  /// 失敗の表示は、呼び出し元が返した結果で行う。
+  Future<AsyncValue<void>?> delete({required String menuId}) async {
+    if (state.isLoading) return null;
     state = const AsyncLoading();
     // 書き込みの間に画面が閉じて、provider が破棄されることがあるので、先に取り出しておく。
     final repository = ref.read(menuRepositoryProvider);
@@ -73,6 +75,6 @@ class MenuDeleter extends _$MenuDeleter {
       write: () => repository.deleteMenu(storeId: storeId, menuId: menuId),
     );
     if (ref.mounted) state = result;
-    return result is AsyncData;
+    return result;
   }
 }

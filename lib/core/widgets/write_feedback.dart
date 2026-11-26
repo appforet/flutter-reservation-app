@@ -51,21 +51,61 @@ Future<void> handleWriteFailure(
   Object error, {
   required Future<void> Function() signOut,
   String? failedMessage,
-}) async {
-  if (error is! WriteSessionExpiredException) {
-    showWriteFailed(context, message: failedMessage);
-    return;
+}) => WriteFailureHandler.of(
+  context,
+  ref,
+  signOut: signOut,
+  failedMessage: failedMessage,
+)(error);
+
+/// [handleWriteFailure] を、書き込みの前に必要なもの（通知の出し先・文・色・記録）を
+/// 取り出しておいて行うもの。書き込みの間に画面を離れても、失敗を知らせ、認証の失効なら
+/// ログアウトできる（#99）。
+final class WriteFailureHandler {
+  /// [context] と [ref] から、失敗の表示に要るものを今のうちに取り出す。
+  WriteFailureHandler.of(
+    BuildContext context,
+    WidgetRef ref, {
+    required Future<void> Function() signOut,
+    String? failedMessage,
+  }) : _messenger = ScaffoldMessenger.of(context),
+       _message = failedMessage ?? AppLocalizations.of(context).saveFailed,
+       _errorColor = Theme.of(context).colorScheme.error,
+       _logger = ref.read(appLoggerProvider),
+       _signOut = signOut;
+
+  final ScaffoldMessengerState _messenger;
+  final String _message;
+  final Color _errorColor;
+  final AppLogger _logger;
+  final Future<void> Function() _signOut;
+
+  /// 失敗 [error] を、種類ごとの画面の動きにする（[handleWriteFailure]）。
+  Future<void> call(Object error) async {
+    if (error is! WriteSessionExpiredException) {
+      _showFailed();
+      return;
+    }
+    try {
+      await _signOut();
+    } on Object catch (signOutError, stackTrace) {
+      _logger.error(
+        '認証の失効のあと、ログアウトできませんでした',
+        error: signOutError,
+        stackTrace: stackTrace,
+      );
+      // ログイン画面に戻せなかったので、少なくとも保存できなかったことは知らせる。
+      _showFailed();
+    }
   }
-  final logger = ref.read(appLoggerProvider);
-  try {
-    await signOut();
-  } on Object catch (signOutError, stackTrace) {
-    logger.error(
-      '認証の失効のあと、ログアウトできませんでした',
-      error: signOutError,
-      stackTrace: stackTrace,
+
+  void _showFailed() {
+    if (!_messenger.mounted) return;
+    showAppSnackBarOn(
+      _messenger,
+      _message,
+      errorColor: _errorColor,
+      messageKey: WriteFeedbackKeys.failed,
     );
-    // ログイン画面に戻せなかったので、少なくとも保存できなかったことは知らせる。
-    if (context.mounted) showWriteFailed(context, message: failedMessage);
   }
 }
