@@ -32,6 +32,7 @@ import 'package:reservation_app/features/reservation/domain/new_reservation.dart
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/today_open_slots.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// ホームの Key（文言の変更で壊れないもの）。
@@ -82,7 +83,10 @@ abstract final class HomeKeys {
   /// お店の情報・アクセスのカード。
   static const shopInfo = Key('home.shopInfo');
 
-  /// お店の情報のカードの営業時間・定休日の部分。「再試行」は、この中の
+  /// お店の情報のカードの営業時間・定休日の要約。
+  static const hoursSummary = Key('home.hoursSummary');
+
+  /// 営業時間の読み込み中・失敗の表示（お店の情報のカードの下）。「再試行」は、この中の
   /// `AsyncSectionKeys.retry`。
   static const hoursSection = Key('home.hoursSection');
 }
@@ -813,43 +817,48 @@ class _MenuCard extends StatelessWidget {
     const radius = BorderRadius.all(
       Radius.circular(HomeSizes.menuImageRadius),
     );
+    // InkWell の波紋は、包む Material に描かれる。包まないと、下の Scaffold に描かれ、
+    // 画像の枠に隠れて見えない。
     return Semantics(
       button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: SizedBox(
-          width: HomeSizes.menuCardWidth,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HomeSizes.menuCardInnerGap,
-            children: [
-              const MenuImagePlaceholder(
-                width: HomeSizes.menuCardWidth,
-                height: HomeSizes.menuImageHeight,
-                borderRadius: radius,
-                size: MenuImagePlaceholderSize.large,
-              ),
-              Text(
-                menu.name,
-                style: const TextStyle(
-                  fontSize: HomeSizes.menuNameFontSize,
-                  height: HomeSizes.menuNameLineHeight,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: SizedBox(
+            width: HomeSizes.menuCardWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HomeSizes.menuCardInnerGap,
+              children: [
+                const MenuImagePlaceholder(
+                  width: HomeSizes.menuCardWidth,
+                  height: HomeSizes.menuImageHeight,
+                  borderRadius: radius,
+                  size: MenuImagePlaceholderSize.large,
                 ),
-              ),
-              Text(
-                l10n.menuOptionSummary(
-                  l10n.menuDuration(menu.durationMinutes),
-                  menu.priceYen,
+                Text(
+                  menu.name,
+                  style: const TextStyle(
+                    fontSize: HomeSizes.menuNameFontSize,
+                    height: HomeSizes.menuNameLineHeight,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
                 ),
-                style: const TextStyle(
-                  fontSize: HomeSizes.menuSummaryFontSize,
-                  color: AppColors.sub,
+                Text(
+                  l10n.menuOptionSummary(
+                    l10n.menuDuration(menu.durationMinutes),
+                    menu.priceYen,
+                  ),
+                  style: const TextStyle(
+                    fontSize: HomeSizes.menuSummaryFontSize,
+                    color: AppColors.sub,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -868,7 +877,10 @@ class _ShopInfoCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     const radius = BorderRadius.all(Radius.circular(HomeSizes.shopCardRadius));
-    return Semantics(
+    // 要約に要るのは毎週の営業時間だけなので、休業日は待たない。
+    final hours = ref.watch(businessHoursProvider);
+    final showsHours = AsyncSection.showsData(hours);
+    final card = Semantics(
       button: true,
       child: Material(
         color: AppColors.surface,
@@ -898,21 +910,19 @@ class _ShopInfoCard extends ConsumerWidget {
                           color: AppColors.ink,
                         ),
                       ),
-                      KeyedSubtree(
-                        key: HomeKeys.hoursSection,
-                        child: AsyncSection(
-                          value: ref.watch(homeHoursProvider),
-                          onRetry: () => retryHomeHours(ref),
-                          data: (data) => Text(
-                            _hoursSummary(l10n, WeeklyHours.of(data.hours)),
-                            style: const TextStyle(
-                              fontSize: HomeSizes.shopCardDetailFontSize,
-                              height: HomeSizes.shopCardDetailLineHeight,
-                              color: AppColors.sub,
-                            ),
+                      if (showsHours)
+                        Text(
+                          _hoursSummary(
+                            l10n,
+                            WeeklyHours.of(hours.requireValue),
+                          ),
+                          key: HomeKeys.hoursSummary,
+                          style: const TextStyle(
+                            fontSize: HomeSizes.shopCardDetailFontSize,
+                            height: HomeSizes.shopCardDetailLineHeight,
+                            color: AppColors.sub,
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -926,6 +936,23 @@ class _ShopInfoCard extends ConsumerWidget {
           ),
         ),
       ),
+    );
+    if (showsHours) return card;
+    // 読み込み中・失敗の表示（「再試行」のボタン）は、押すとお店の画面に進むカードの
+    // 中に入れず、カードの下に出す（ボタンの中にボタンを置かない）。
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        KeyedSubtree(
+          key: HomeKeys.hoursSection,
+          child: AsyncSection(
+            value: hours,
+            onRetry: () => ref.invalidate(businessHoursProvider),
+            data: (_) => const SizedBox.shrink(),
+          ),
+        ),
+      ],
     );
   }
 

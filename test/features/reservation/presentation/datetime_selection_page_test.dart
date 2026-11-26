@@ -673,6 +673,7 @@ void main() {
       final availability = FakeAvailabilityRepository();
       await _openDatetime(tester, availability: availability);
       expect(find.byType(WeekTable), findsOneWidget);
+      final watchedBefore = availability.watchedStaffMemberIds.length;
 
       availability.occupied.hold = true;
       availability.staff.emit(
@@ -683,13 +684,11 @@ void main() {
 
       expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
       expect(find.byType(WeekTable), findsNothing);
-      // ホーム（今日の空き時間）も同じ担当者の記録を読むので、新しい担当者の
-      // 記録を読み始めたことだけを確かめる。
-      expect(availability.watchedStaffMemberIds.last, 'fukuincho');
-      expect(availability.watchedStaffMemberIds.toSet(), {
-        'incho',
+      // 担当者が替わってから読み始めた記録（最初に開いたホームも今日の分を読むので、
+      // 開いたあとの分だけを比べる。ホームは見えていない間は読み直さない）。
+      expect(availability.watchedStaffMemberIds.sublist(watchedBefore), [
         'fukuincho',
-      });
+      ]);
 
       availability.occupied.release();
       await tester.pumpAndSettle();

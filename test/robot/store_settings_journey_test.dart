@@ -130,12 +130,9 @@ void main() {
     await app.tap(LoginPage.tryAsCustomerKey);
 
     // ホームのお店の情報の定休日にも水曜が出る。
-    final hours = find.byKey(HomeKeys.hoursSection);
+    final hours = find.byKey(HomeKeys.hoursSummary);
     await tester.ensureVisible(hours);
-    expect(
-      find.descendant(of: hours, matching: find.textContaining('水曜日')),
-      findsOneWidget,
-    );
+    expect(tester.widget<Text>(hours).data, contains('水曜日'));
 
     await app.tap(AppTabKeys.customerReserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));

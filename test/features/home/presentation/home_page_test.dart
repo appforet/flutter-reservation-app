@@ -241,9 +241,17 @@ void main() {
 
       expect(_textIn(HomeKeys.shopInfo, 'お店の情報・アクセス'), findsOneWidget);
       expect(
-        _textIn(HomeKeys.hoursSection, '火・水・木・金・土・日　10:00〜19:00\n定休日：月曜日'),
+        tester.widget<Text>(find.byKey(HomeKeys.hoursSummary)).data,
+        '火・水・木・金・土・日　10:00〜19:00\n定休日：月曜日',
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(HomeKeys.shopInfo),
+          matching: find.byKey(HomeKeys.hoursSummary),
+        ),
         findsOneWidget,
       );
+      expect(find.byKey(HomeKeys.hoursSection), findsNothing);
     });
 
     testWidgets('お知らせのベル・お知らせの欄・お店の写真を出さない', (tester) async {
@@ -563,10 +571,23 @@ void main() {
         findsOneWidget,
       );
       expect(_textIn(HomeKeys.shopInfo, 'お店の情報・アクセス'), findsOneWidget);
+      expect(find.byKey(HomeKeys.hoursSummary), findsNothing);
 
       storeSettings.businessHours.release();
       await tester.pumpAndSettle();
       expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
+      expect(find.byKey(HomeKeys.hoursSummary), findsOneWidget);
+    });
+
+    testWidgets('休業日の読み込みに失敗しても、お店の情報には営業時間と定休日を出す（要約は休業日を使わない）', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.closed.error = Exception('offline');
+      await _openHome(tester, storeSettings: storeSettings);
+
+      expect(find.byKey(HomeKeys.hoursSummary), findsOneWidget);
+      expect(find.byKey(HomeKeys.hoursSection), findsNothing);
     });
 
     testWidgets('営業時間の読み込みに失敗したら、お店の情報に「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
@@ -577,17 +598,26 @@ void main() {
       final app = await _openHome(tester, storeSettings: storeSettings);
 
       expect(_textIn(HomeKeys.hoursSection, '読み込めませんでした'), findsOneWidget);
-
-      storeSettings.businessHours.error = null;
       final retry = _inSection(
         HomeKeys.hoursSection,
         find.byKey(AsyncSectionKeys.retry),
       );
+      expect(
+        find.descendant(
+          of: find.byKey(HomeKeys.shopInfo),
+          matching: find.byKey(AsyncSectionKeys.retry),
+        ),
+        findsNothing,
+        reason: '「再試行」は、お店の画面に進むカードの中に入れない',
+      );
+
+      storeSettings.businessHours.error = null;
       await tester.ensureVisible(retry);
       await tester.tap(retry);
       await tester.pumpAndSettle();
 
-      expect(_textIn(HomeKeys.hoursSection, '読み込めませんでした'), findsNothing);
+      expect(find.byKey(HomeKeys.hoursSection), findsNothing);
+      expect(find.byKey(HomeKeys.hoursSummary), findsOneWidget);
       expect(app.location, '/home', reason: '再試行はお店の画面に進まない');
     });
 

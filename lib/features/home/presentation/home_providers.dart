@@ -18,11 +18,12 @@ part 'home_providers.g.dart';
 UpcomingClosedDays homeClosedDaysRange(Ref ref) =>
     UpcomingClosedDays.at(ref.watch(clockProvider).now());
 
-/// ホームの営業時間の部分に出すもの。
+/// お店の画面の営業時間・臨時休業の部分に出すもの。
 typedef HomeHours = ({BusinessHours hours, List<JstDate> closedDays});
 
-/// ホームの営業時間の部分（曜日ごとの営業時間と、今日〜今日の 30 日後の休業日を
-/// 早い順に並べたもの）。
+/// お店の画面の営業時間・臨時休業の部分（曜日ごとの営業時間と、今日〜今日の 30 日後の
+/// 休業日を早い順に並べたもの）。ホームのお店の情報は、毎週の営業時間だけを使うので、
+/// これを使わない（休業日の読み込みを待たない）。
 ///
 /// 2 つを 1 つの部分として、まとめて読み込み中・失敗にする（#33 要件 15）。
 /// どちらかが更新されると、表示も変わる（#33 要件 13）。
@@ -45,7 +46,7 @@ AsyncValue<HomeHours> homeHours(Ref ref) {
   );
 }
 
-/// ホームの営業時間の部分を読み直す（「再試行」）。
+/// お店の画面の営業時間・臨時休業の部分を読み直す（「再試行」）。
 void retryHomeHours(WidgetRef ref) {
   final range = ref.read(homeClosedDaysRangeProvider);
   ref
