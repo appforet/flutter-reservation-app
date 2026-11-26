@@ -95,8 +95,8 @@ flowchart LR
 | ホーム（`home`） | お客さんのホーム（`/home`）。自分の `data` は持たず、メニューは `menu` の、営業時間・休業日は `store_settings` の `data` の読み込みを使う。メニューのカードを押すと、予約の流れの状態はさわらず、`/reserve?menuId=<メニューの ID>` に移る（技術的な決定 25） | [lib/features/home/](../lib/features/home/) |
 | 予約（`reservation`） | メニュー選択・日時選択・内容の確認・完了（`/reserve` の下）、お客さんの予約一覧（`/reservations`）。メニュー選択は、ほかの画面から入ってきたときに予約の流れを最初からやり直し、`?menuId=` を受け取ったときは、その ID の公開中のメニューを選んで日時選択に置き換えて進む（見つからない・非公開のときはメニュー選択のまま。要件 66） | [lib/features/reservation/](../lib/features/reservation/) |
 | スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを、キャンセルは `reservation` の `application` の予約のサービスを使う。`reservation` の `presentation` からは、画面の部品（確認のダイアログ・状態の表示）だけを使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
-| 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）・営業時間（`/staff/settings/hours`）・休業日（`/staff/settings/closed-days`） | [lib/features/store_settings/](../lib/features/store_settings/) |
-| メニュー（`menu`） | スタッフのメニュー管理（`/staff/menus`）と、メニュー登録（追加・編集・削除。`/staff/menus/new`・`/staff/menus/:menuId`） | [lib/features/menu/](../lib/features/menu/) |
+| 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）と、営業時間・休業日を 1 画面で直す営業時間・予約枠（`/staff/schedule`。古い `/staff/settings/hours`・`/staff/settings/closed-days` はここに移す） | [lib/features/store_settings/](../lib/features/store_settings/) |
+| メニュー（`menu`） | スタッフのメニュー管理（`/staff/menus`）と、メニュー登録（追加・編集・削除。`/staff/menus/new`・`/staff/menus/:menuId`。古い `/staff/settings/menus` の下はここに移す） | [lib/features/menu/](../lib/features/menu/) |
 
 - 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。あわせてルーティングは、行き先の判定（予約の流れの進み具合）と、ログアウト・別の人のログイン・「予約する」タブでの予約の流れのやり直しのために、`reservation` の予約の流れの状態（`reservationFlowProvider`）と確定のコントローラー（`reservationConfirmControllerProvider`）も参照します（技術的な決定 24 の例外。[app_router.dart](../lib/core/routing/app_router.dart)）。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
 - ホームは、お客さんの最初の画面として #33 で足した機能です（技術的な決定 24）。
@@ -301,7 +301,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 #### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: [store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart)。読み書き）
 
-曜日ごとの営業時間を、1 つのドキュメントに持ちます。ドキュメントがないとき、または曜日の項目がないときは、アプリはその曜日を定休日として扱います。スタッフの営業時間の画面は、月〜日のすべて（定休日の曜日も時刻を持つ）を、1 回のトランザクションでまとめて書きます（技術的な決定 9）。
+曜日ごとの営業時間を、1 つのドキュメントに持ちます。ドキュメントがないとき、または曜日の項目がないときは、アプリはその曜日を定休日として扱います。スタッフの営業時間・予約枠の画面は、「保存する」で月〜日のすべて（定休日の曜日も時刻を持つ）を、1 回のトランザクションでまとめて書きます（技術的な決定 9）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -316,7 +316,7 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 #### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: [store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart)。読み書き）
 
-ID は日本時間の日付です。日時選択は予約できる期間（翌日〜今日の 30 日後）の分を、お客さんのホームは今日〜今日の 30 日後の分を、スタッフの休業日の画面は今日以降の分を、`date` の範囲で購読します。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。スタッフの休業日の画面は、1 日ずつ 1 回のトランザクションで追加・削除します。過去の日付（日本時間の今日より前）を追加できないことは、アプリとルールの両方で確かめます。ルールは、端末の時計とサーバーの時刻のずれで拒否しないよう、1 時間前の時刻の日付を「今日」とします（日本時間の 0:00〜1:00 は前日も追加できます）。
+ID は日本時間の日付です。日時選択は予約できる期間（翌日〜今日の 30 日後）の分を、お客さんのホームは今日〜今日の 30 日後の分を、スタッフの営業時間・予約枠の画面は今日以降の分を、`date` の範囲で購読します。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。スタッフの営業時間・予約枠の画面は、休業日を 1 日ずつ、押したときに 1 回のトランザクションで追加・削除します。過去の日付（日本時間の今日より前）を追加できないことは、アプリとルールの両方で確かめます。ルールは、端末の時計とサーバーの時刻のずれで拒否しないよう、1 時間前の時刻の日付を「今日」とします（日本時間の 0:00〜1:00 は前日も追加できます）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -502,9 +502,9 @@ sequenceDiagram
 
 - メンバーのドキュメントは、サーバーから読んだ結果だけで役割を決めます。オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で、スタッフをお客さんと決めてしまわないためです。15 秒で読めなければ読み込みの失敗にします（技術的な決定 10・28・52）。
 - 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の要件 66 の表と、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面は、#33 要件 7 でお客さんのホームになりました）。
+- 古い URL は、役割による振り分けの前に新しい URL に置き換えます。`/staff/settings/hours`・`/staff/settings/closed-days` は `/staff/schedule` に、`/staff/settings/menus` の下は `/staff/menus` の下にします（問い合わせの引数は残す）。置き換えたあとの URL で、上の振り分けを行います（#87 技術的な決定 5、[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
 - ログインしていない人が URL を直接開いたときはログイン画面に移し、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
-- 古い URL（例: `/staff/settings/menus` の下）は、役割での振り分けの前に新しい URL（`/staff/menus` の下）に置き換えます。置き換えたあとの URL で、上の振り分けを行います（#87 技術的な決定 5、[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyLocationOf`）。
 
 関係するコード: [login_controller.dart](../lib/features/auth/presentation/login_controller.dart)（お試しのログイン）・[auth_repository.dart](../lib/features/auth/data/auth_repository.dart)（ログインとお名前の保存）・[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)（ログイン状態と役割）・[member_repository.dart](../lib/features/auth/data/member_repository.dart)（メンバーの読み込み）・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[app_router.dart](../lib/core/routing/app_router.dart)（振り分け）
 

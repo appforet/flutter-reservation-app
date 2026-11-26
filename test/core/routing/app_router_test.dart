@@ -143,14 +143,15 @@ void main() {
     const staffPaths = [
       '/staff/reservations',
       '/staff/settings',
-      '/staff/settings/hours',
-      '/staff/settings/closed-days',
+      '/staff/schedule',
       '/staff/menus',
       '/staff/menus/new',
       '/staff/menus/m1',
     ];
     // 古い URL と、置き換える新しい URL（技術的な決定 5）。
     const legacyPaths = {
+      '/staff/settings/hours': '/staff/schedule',
+      '/staff/settings/closed-days': '/staff/schedule',
       '/staff/settings/menus': '/staff/menus',
       '/staff/settings/menus/new': '/staff/menus/new',
       '/staff/settings/menus/m1': '/staff/menus/m1',
@@ -408,11 +409,11 @@ void main() {
     });
 
     for (final path in [
-      '/staff/settings/hours',
+      '/staff/schedule',
       '/staff/menus',
       '/staff/menus/new',
     ]) {
-      testWidgets('設定の下の画面と、メニュー管理（$path）でも下部タブを出し、「設定」を選んだ状態にする', (
+      testWidgets('営業時間・予約枠とメニュー管理（$path）でも下部タブを出し、「設定」を選んだ状態にする', (
         tester,
       ) async {
         final app = await AppHarness.pump(

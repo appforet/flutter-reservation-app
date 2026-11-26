@@ -282,7 +282,7 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     return Scaffold(
       appBar: AppTopBar(
         title: l10n.menuEditorTitle,
-        titleBadge: l10n.adminBadge,
+        badge: l10n.adminBadge,
         onBack: () => context.go(AppRoutes.staffMenus),
       ),
       body: menus == null
@@ -313,7 +313,8 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     final save = AppPrimaryButton(
       key: MenuEditKeys.save,
       label: l10n.saveButton,
-      loading: saving,
+      busy: saving,
+      busyKey: MenuEditKeys.saving,
       onPressed: input == null || busy
           ? null
           : () => unawaited(_save(draft, input)),
@@ -346,11 +347,7 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
           enabled: enabled,
         ),
         const SizedBox(height: AppSizes.menuEditSectionGap),
-        // 処理中の進行表示の Key は、処理中だけ付ける。
-        if (saving)
-          KeyedSubtree(key: MenuEditKeys.saving, child: save)
-        else
-          save,
+        save,
         if (_exists) ...[
           const SizedBox(height: AppSizes.textButtonGap),
           _DeleteButton(onPressed: busy ? null : () => unawaited(_delete())),

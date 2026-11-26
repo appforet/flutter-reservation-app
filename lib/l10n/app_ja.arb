@@ -6,7 +6,7 @@
   },
   "placeholderMessage": "準備中です",
   "@placeholderMessage": {
-    "description": "仮の画面に表示する文言。各画面は後の作業項目で作る。"
+    "description": "仮の画面に表示する文言と、準備中の部品（#87 の L3。同時に受け付ける人数など）を押したときに画面下部に出す文言。"
   },
   "storeName": "ななかまど整体",
   "@storeName": {
@@ -116,13 +116,46 @@
   "@settingsTitle": {
     "description": "スタッフの下部タブと、設定の上部バーの見出し。"
   },
-  "businessHoursTitle": "営業時間",
-  "@businessHoursTitle": {
-    "description": "営業時間の画面の上部バーの見出し。"
+  "scheduleTitle": "営業時間・予約枠",
+  "@scheduleTitle": {
+    "description": "営業時間・予約枠の画面（/staff/schedule）の上部バーの見出しと、設定の項目一覧の行。デザイン案 AdminSchedule の言葉。"
   },
-  "closedDaysTitle": "休業日",
-  "@closedDaysTitle": {
-    "description": "休業日の画面の上部バーの見出し。"
+  "staffBadge": "管理者",
+  "@staffBadge": {
+    "description": "スタッフの画面の上部バーの見出しの横に付ける印。用語集のスタッフの画面での表示。"
+  },
+  "scheduleBusinessHoursHeading": "曜日ごとの営業時間",
+  "@scheduleBusinessHoursHeading": {
+    "description": "営業時間・予約枠の画面の、曜日ごとの営業時間の欄の見出し。"
+  },
+  "scheduleSlotsHeading": "予約枠の設定",
+  "@scheduleSlotsHeading": {
+    "description": "営業時間・予約枠の画面の、予約枠の設定の欄の見出し。"
+  },
+  "scheduleCapacityLabel": "同時に受け付ける人数",
+  "@scheduleCapacityLabel": {
+    "description": "営業時間・予約枠の画面の、同時に受け付ける人数の行の名前（準備中。#87 の L3）。"
+  },
+  "scheduleCapacityValue": "{count}名",
+  "@scheduleCapacityValue": {
+    "description": "同時に受け付ける人数の値。例: 1名",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scheduleCapacityDecrease": "減らす",
+  "@scheduleCapacityDecrease": {
+    "description": "同時に受け付ける人数を減らすボタンの読み上げ用の名前。"
+  },
+  "scheduleCapacityIncrease": "増やす",
+  "@scheduleCapacityIncrease": {
+    "description": "同時に受け付ける人数を増やすボタンの読み上げ用の名前。"
+  },
+  "scheduleClosedDaysHeading": "臨時休業",
+  "@scheduleClosedDaysHeading": {
+    "description": "営業時間・予約枠の画面の、休業日の欄の見出し。用語集の休業日の画面での表示。"
   },
   "menusTitle": "メニュー管理",
   "@menusTitle": {
@@ -442,9 +475,9 @@
   "@closeTimeLabel": {
     "description": "営業時間の画面の、終了時刻の選択の読み上げ用の名前。"
   },
-  "businessHoursOpenSwitch": "{weekday}曜日に営業する",
+  "businessHoursOpenSwitch": "{weekday}曜日を営業日にする",
   "@businessHoursOpenSwitch": {
-    "description": "営業時間の画面の、曜日ごとのスイッチの読み上げ用の名前。例: 月曜日に営業する",
+    "description": "営業時間の画面の、曜日ごとのスイッチの読み上げ用の名前。例: 月曜日を営業日にする",
     "placeholders": {
       "weekday": {
         "type": "String"
@@ -453,11 +486,11 @@
   },
   "addClosedDay": "休業日を追加",
   "@addClosedDay": {
-    "description": "休業日の画面の、日付を選んで休業日を追加するボタン。"
+    "description": "営業時間・予約枠の画面の、日付を選んで休業日を追加するボタン。"
   },
   "yearMonthDayWeekday": "{year}年{month}月{day}日（{weekday}）",
   "@yearMonthDayWeekday": {
-    "description": "年・日付と曜日。休業日の一覧と、内容の確認・完了の日時に使う。例: 2026年11月25日（水）",
+    "description": "年・日付と曜日。内容の確認・完了の日時に使う。例: 2026年11月25日（水）",
     "placeholders": {
       "year": {
         "type": "int"
@@ -473,9 +506,42 @@
       }
     }
   },
+  "yearMonthDaySlashWeekday": "{year}/{month}/{day}（{weekday}）",
+  "@yearMonthDaySlashWeekday": {
+    "description": "年/月/日と曜日。営業時間・予約枠の画面の休業日の一覧で、今年でない日に使う（来年の同じ月日と見分けるため）。例: 2027/1/5（火）",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "monthDaySlashWeekday": "{month}/{day}（{weekday}）",
+  "@monthDaySlashWeekday": {
+    "description": "月/日と曜日。営業時間・予約枠の画面の休業日の一覧で、今年の日に使う（デザイン案 AdminSchedule の形）。例: 11/25（水）",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
   "removeClosedDay": "{date}を削除",
   "@removeClosedDay": {
-    "description": "休業日の一覧の、行ごとの削除のボタンの読み上げ用の名前。例: 2026年11月25日（水）を削除",
+    "description": "休業日の一覧の、行ごとの削除のボタンの読み上げ用の名前。例: 11/25（水）を削除",
     "placeholders": {
       "date": {
         "type": "String"
@@ -484,7 +550,7 @@
   },
   "businessHoursSeparator": "〜",
   "@businessHoursSeparator": {
-    "description": "スタッフの営業時間の画面の、開始時刻と終了時刻の選択の間に置く記号。"
+    "description": "営業時間・予約枠の画面の、開始時刻と終了時刻の選択の間に置く記号。"
   },
   "confirmHeading": "予約の内容を確認してください",
   "@confirmHeading": {
@@ -545,14 +611,6 @@
   "menuChanged": "メニューの内容が変わりました。もう一度お選びください",
   "@menuChanged": {
     "description": "確定の時点で、選んだメニューの名前・所要時間・料金が変わっていた、または非公開になっていたときに、メニュー選択に戻して画面下部に出す（PR #48 のレビューで決めたこと）。"
-  },
-  "settingsHoursItem": "営業時間",
-  "@settingsHoursItem": {
-    "description": "設定の項目一覧の行。営業時間の画面に進む。"
-  },
-  "settingsClosedDaysItem": "休業日",
-  "@settingsClosedDaysItem": {
-    "description": "設定の項目一覧の行。休業日の画面に進む。"
   },
   "settingsMenusItem": "メニュー",
   "@settingsMenusItem": {

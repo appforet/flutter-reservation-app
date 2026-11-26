@@ -20,8 +20,7 @@ import 'package:reservation_app/features/reservation/presentation/reservation_co
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_page.dart';
-import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
-import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -161,21 +160,6 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.staffSettings,
         builder: (context, state) =>
             SettingsPage(key: AppPageKeys.of(AppRoutes.staffSettings)),
-        routes: [
-          GoRoute(
-            path: _childPath(AppRoutes.staffHours, AppRoutes.staffSettings),
-            builder: (context, state) =>
-                BusinessHoursPage(key: AppPageKeys.of(AppRoutes.staffHours)),
-          ),
-          GoRoute(
-            path: _childPath(
-              AppRoutes.staffClosedDays,
-              AppRoutes.staffSettings,
-            ),
-            builder: (context, state) =>
-                ClosedDaysPage(key: AppPageKeys.of(AppRoutes.staffClosedDays)),
-          ),
-        ],
       ),
       GoRoute(
         path: AppRoutes.staffMenus,
@@ -202,6 +186,11 @@ GoRouter appRouter(Ref ref) {
           ),
         ],
       ),
+      GoRoute(
+        path: AppRoutes.staffSchedule,
+        builder: (context, state) =>
+            SchedulePage(key: AppPageKeys.of(AppRoutes.staffSchedule)),
+      ),
     ]),
   ];
   final access = routeAccessOf({
@@ -213,10 +202,9 @@ GoRouter appRouter(Ref ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.login,
     refreshListenable: session,
-    // 古い URL は、役割での振り分けの前に新しい URL に置き換える（技術的な決定 5）。
-    // 置き換えたあとの URL で、もう一度ここを通って振り分ける。
+    // 古い URL は、役割での振り分けの前に新しい URL に置き換える（#87 の技術的な決定 5）。
     redirect: (context, state) =>
-        legacyLocationOf(state.uri.path) ??
+        legacyRedirectFor(state.uri) ??
         redirectFor(
           access: access[state.fullPath],
           session: session.value,
@@ -256,11 +244,10 @@ String _childPath(String location, String parent) =>
 
 /// 下部タブの 1 つ分の定義。
 ///
-/// `alsoSelectedUnder` は、`location` のほかに、そのタブを選んだ状態で出す URL
-/// （その URL か、その下の URL のとき）。
+/// `alsoSelectedAt` は、タブの URL の下にないが、そのタブを選んだ状態にする URL。
 typedef _TabDefinition = ({
   String location,
-  List<String> alsoSelectedUnder,
+  List<String> alsoSelectedAt,
   Key key,
   IconData icon,
   String Function(AppLocalizations l10n) label,
@@ -270,21 +257,21 @@ typedef _TabDefinition = ({
 final List<_TabDefinition> _customerTabs = [
   (
     location: AppRoutes.home,
-    alsoSelectedUnder: [],
+    alsoSelectedAt: const [],
     key: AppTabKeys.customerHome,
     icon: Icons.home_outlined,
     label: (l10n) => l10n.homeTitle,
   ),
   (
     location: AppRoutes.reserve,
-    alsoSelectedUnder: [],
+    alsoSelectedAt: const [],
     key: AppTabKeys.customerReserve,
     icon: Icons.edit_calendar_outlined,
     label: (l10n) => l10n.reserveTitle,
   ),
   (
     location: AppRoutes.reservations,
-    alsoSelectedUnder: [],
+    alsoSelectedAt: const [],
     key: AppTabKeys.customerReservations,
     icon: Icons.list,
     label: (l10n) => l10n.reservationsTitle,
@@ -295,15 +282,17 @@ final List<_TabDefinition> _customerTabs = [
 final List<_TabDefinition> _staffTabs = [
   (
     location: AppRoutes.staffReservations,
-    alsoSelectedUnder: [],
+    alsoSelectedAt: const [],
     key: AppTabKeys.staffReservations,
     icon: Icons.list,
     label: (l10n) => l10n.reservationsTitle,
   ),
   (
     location: AppRoutes.staffSettings,
-    // 「メニュー」のタブ（#101）ができるまでは、メニュー管理は設定から進む。
-    alsoSelectedUnder: [AppRoutes.staffMenus],
+    // 営業時間・予約枠は、設定の項目一覧から開く。
+    // 管理者のホームと「店舗」「メニュー」のタブ（#101）までは、設定から進む画面も
+    // 「設定」のタブを選んだ状態にする。
+    alsoSelectedAt: const [AppRoutes.staffSchedule, AppRoutes.staffMenus],
     key: AppTabKeys.staffSettings,
     icon: Icons.tune,
     label: (l10n) => l10n.settingsTitle,
@@ -348,7 +337,7 @@ class _TabShell extends StatelessWidget {
     bool isUnder(String parent) =>
         location == parent || location.startsWith('$parent/');
     final selected = tabs.indexWhere(
-      (tab) => [tab.location, ...tab.alsoSelectedUnder].any(isUnder),
+      (tab) => isUnder(tab.location) || tab.alsoSelectedAt.any(isUnder),
     );
     return AppTabScaffold(
       destinations: [

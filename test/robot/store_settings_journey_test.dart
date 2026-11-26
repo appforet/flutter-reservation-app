@@ -1,4 +1,4 @@
-// ロボットテスト 2（テスト方針 5）: スタッフが休業日を追加 → お客さんの日時選択の
+// ロボットテスト 2（テスト方針 5）: スタッフが営業時間・予約枠の画面で休業日を追加 → お客さんの日時選択の
 // 週の表で、その日の列がすべて「-」になる。あわせて、営業時間の保存も同じように
 // お客さんの週の表に届くことと、どちらもお客さんのホームに出ることを確かめる。
 //
@@ -15,8 +15,8 @@ import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
-import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
-import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
+import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_page.dart';
 
 import '../support/app_harness.dart';
@@ -55,12 +55,12 @@ void main() {
   ) async {
     final app = await AppHarness.pump(tester);
 
-    // スタッフとしてログインし、休業日の画面で 11 月 18 日を追加する。
+    // スタッフとしてログインし、営業時間・予約枠の画面の臨時休業の欄で 11 月 18 日を追加する。
     await app.tap(LoginPage.tryAsStaffKey);
     expect(app.location, AppRoutes.staffReservations);
     await app.tap(AppTabKeys.staffSettings);
-    await app.tap(SettingsKeys.closedDays);
-    expect(app.location, AppRoutes.staffClosedDays);
+    await app.tap(SettingsKeys.schedule);
+    expect(app.location, AppRoutes.staffSchedule);
     await app.tap(ClosedDaysKeys.add);
     await tester.tap(
       find.descendant(
@@ -73,7 +73,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ClosedDaysKeys.row(_closedDay)), findsOneWidget);
 
-    // ログアウトして、お客さんとして試す。
+    // ログアウトして、お客さんとして試す（ログアウトは設定の項目一覧の右上のメニューから）。
+    await app.tap(AppTabKeys.staffSettings);
     await app.tap(AccountMenuButton.buttonKey);
     await app.tap(AccountMenuButton.logoutItemKey);
     expect(app.location, AppRoutes.login);
@@ -109,7 +110,7 @@ void main() {
     final app = await AppHarness.pump(tester);
 
     await app.tap(LoginPage.tryAsStaffKey);
-    await app.open(AppRoutes.staffHours);
+    await app.open(AppRoutes.staffSchedule);
     await app.tap(BusinessHoursKeys.openSwitch(DateTime.wednesday));
     await app.tap(BusinessHoursKeys.save);
     expect(
@@ -117,6 +118,7 @@ void main() {
       findsOneWidget,
     );
 
+    await app.tap(AppTabKeys.staffSettings);
     await app.tap(AccountMenuButton.buttonKey);
     await app.tap(AccountMenuButton.logoutItemKey);
     await app.tap(LoginPage.tryAsCustomerKey);

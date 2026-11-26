@@ -7,10 +7,11 @@ import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 
 import '../../../support/app_harness.dart';
@@ -25,7 +26,7 @@ const _today = JstDate(2026, 11, 12);
 const _nov25 = JstDate(2026, 11, 25);
 const _dec30 = JstDate(2026, 12, 30);
 
-/// スタッフでログインして、休業日の画面を開く。
+/// スタッフでログインして、営業時間・予約枠の画面（臨時休業の欄がある）を開く。
 Future<AppHarness> _openClosedDays(
   WidgetTester tester, {
   FakeStoreSettingsRepository? storeSettings,
@@ -36,7 +37,7 @@ Future<AppHarness> _openClosedDays(
     auth: FakeAuthRepository(signedInUser: _staff),
     storeSettings: storeSettings,
   );
-  app.router.go(AppRoutes.staffClosedDays);
+  app.router.go(AppRoutes.staffSchedule);
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -50,10 +51,15 @@ bool _enabled(WidgetTester tester, Key key) {
   final widget = tester.widget(find.byKey(key));
   return switch (widget) {
     ButtonStyleButton(:final onPressed) => onPressed != null,
+    AppOutlinedButton(:final onPressed, :final busy) =>
+      onPressed != null && !busy,
     IconButton(:final onPressed) => onPressed != null,
     _ => throw StateError('ボタンではありません: $widget'),
   };
 }
+
+/// 画面のスクロール（一覧は、営業時間・予約枠の画面の中にある）。
+final Finder _page = find.byType(SingleChildScrollView);
 
 /// 一覧の行の文言を、上から順に並べる。
 List<String> _rowLabels(WidgetTester tester) => tester
@@ -95,7 +101,7 @@ Future<bool> _neverConfirm(int count) => throw StateError('予約がないので
 
 void main() {
   group('表示', () {
-    testWidgets('見出し「休業日」と「休業日を追加」、今日以降の休業日を早い順に出す', (tester) async {
+    testWidgets('欄の見出し「臨時休業」と「休業日を追加」、今日以降の休業日を早い順に出す', (tester) async {
       await _openClosedDays(
         tester,
         storeSettings: FakeStoreSettingsRepository(
@@ -103,7 +109,7 @@ void main() {
         ),
       );
 
-      expect(find.widgetWithText(AppBar, '休業日'), findsOneWidget);
+      expect(find.text('臨時休業'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(ClosedDaysKeys.add),
@@ -113,9 +119,9 @@ void main() {
       );
       // 過ぎた休業日（昨日）は出さない。
       expect(_rowLabels(tester), [
-        '2026年11月12日（木）',
-        '2026年11月25日（水）',
-        '2026年12月30日（水）',
+        '11/12（木）',
+        '11/25（水）',
+        '12/30（水）',
       ]);
       expect(find.byKey(ClosedDaysKeys.remove(_nov25)), findsOneWidget);
     });
@@ -126,7 +132,20 @@ void main() {
         storeSettings: FakeStoreSettingsRepository(closedDates: {_nov25}),
       );
 
-      expect(find.byTooltip('2026年11月25日（水）を削除'), findsOneWidget);
+      expect(find.byTooltip('11/25（水）を削除'), findsOneWidget);
+    });
+
+    testWidgets('今年でない休業日には年を付ける（来年の同じ月日と見分けられる、#106）', (tester) async {
+      const nextYearNov12 = JstDate(2027, 11, 12);
+      await _openClosedDays(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_nov25, nextYearNov12},
+        ),
+      );
+
+      expect(_rowLabels(tester), ['11/25（水）', '2027/11/12（金）']);
+      expect(find.byTooltip('2027/11/12（金）を削除'), findsOneWidget);
     });
 
     testWidgets('休業日がない（空）ときは、一覧に何も出さず、追加できる', (tester) async {
@@ -163,7 +182,7 @@ void main() {
       storeSettings.closed.error = null;
       await app.tap(AsyncSectionKeys.retry);
 
-      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+      expect(_rowLabels(tester), ['11/25（水）']);
     });
   });
 
@@ -176,7 +195,7 @@ void main() {
       await _pickDay(tester, 25);
 
       expect(storeSettings.writes, ['addClosedDate:2026-11-25']);
-      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+      expect(_rowLabels(tester), ['11/25（水）']);
       expect(
         find.descendant(
           of: find.byKey(WriteFeedbackKeys.succeeded),
@@ -185,7 +204,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(app.location, AppRoutes.staffClosedDays);
+      expect(app.location, AppRoutes.staffSchedule);
     });
 
     testWidgets('日付の選択は今日から始まり、過去の日付は選べない', (tester) async {
@@ -225,15 +244,15 @@ void main() {
         // 日本時間 2026-11-12 23:50。
         now: DateTime.utc(2026, 11, 12, 14, 50),
       );
-      await app.open(AppRoutes.staffClosedDays);
-      expect(_rowLabels(tester), ['2026年11月12日（木）', '2026年11月25日（水）']);
+      await app.open(AppRoutes.staffSchedule);
+      expect(_rowLabels(tester), ['11/12（木）', '11/25（水）']);
 
       // 日本時間 2026-11-13 0:00 を過ぎる。
       app.clock.current = DateTime.utc(2026, 11, 12, 15, 0, 1);
       await tester.pump(const Duration(minutes: 10));
       await tester.pumpAndSettle();
 
-      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+      expect(_rowLabels(tester), ['11/25（水）']);
       await app.tap(ClosedDaysKeys.add);
       expect(
         tester
@@ -275,8 +294,8 @@ void main() {
         find.text('保存できませんでした。通信状況を確認して、もう一度お試しください'),
         findsOneWidget,
       );
-      expect(_rowLabels(tester), ['2026年12月30日（水）']);
-      expect(app.location, AppRoutes.staffClosedDays);
+      expect(_rowLabels(tester), ['12/30（水）']);
+      expect(app.location, AppRoutes.staffSchedule);
       expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
     });
   });
@@ -291,7 +310,7 @@ void main() {
       await app.tap(ClosedDaysKeys.remove(_nov25));
 
       expect(storeSettings.writes, ['removeClosedDate:2026-11-25']);
-      expect(_rowLabels(tester), ['2026年12月30日（水）']);
+      expect(_rowLabels(tester), ['12/30（水）']);
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
@@ -303,7 +322,7 @@ void main() {
       await app.tap(ClosedDaysKeys.remove(_nov25));
 
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
-      expect(_rowLabels(tester), ['2026年11月25日（水）']);
+      expect(_rowLabels(tester), ['11/25（水）']);
     });
 
     testWidgets('失敗の表示が出ている間も、一覧のいちばん下の行の削除をすぐに押し直せる（#56）', (
@@ -318,16 +337,13 @@ void main() {
         ..nextWriteError = const WriteNetworkException();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
-      await tester.drag(
-        find.byKey(ClosedDaysKeys.list),
-        const Offset(0, -2000),
-      );
+      await tester.drag(_page, const Offset(0, -2000));
       await tester.pumpAndSettle();
       await app.tap(ClosedDaysKeys.remove(last));
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
 
       // 表示が消えるのを待たずに、一覧を最後までスクロールして押し直す。
-      await tester.drag(find.byKey(ClosedDaysKeys.list), const Offset(0, -500));
+      await tester.drag(_page, const Offset(0, -500));
       await tester.pumpAndSettle();
       final failed = tester.getRect(find.byType(SnackBar));
       final remove = tester.getRect(find.byKey(ClosedDaysKeys.remove(last)));
@@ -352,7 +368,7 @@ void main() {
       final storeSettings = FakeStoreSettingsRepository(closedDates: dates)
         ..nextWriteError = const WriteNetworkException();
       await _openClosedDays(tester, storeSettings: storeSettings);
-      final list = find.byKey(ClosedDaysKeys.list);
+      final list = _page;
       final remove = find.byKey(ClosedDaysKeys.remove(last));
 
       await tester.drag(list, const Offset(0, -2000));
@@ -398,7 +414,7 @@ void main() {
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
       expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
       expect(_enabled(tester, ClosedDaysKeys.remove(_nov25)), isTrue);
-      expect(app.location, AppRoutes.staffClosedDays);
+      expect(app.location, AppRoutes.staffSchedule);
     });
 
     testWidgets('認証の失効で書けなかったら、ログアウトしてログイン画面に戻す', (tester) async {

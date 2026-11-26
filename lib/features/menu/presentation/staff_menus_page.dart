@@ -43,7 +43,7 @@ class StaffMenusPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppTopBar(title: l10n.menusTitle, titleBadge: l10n.adminBadge),
+      appBar: AppTopBar(title: l10n.menusTitle, badge: l10n.adminBadge),
       body: ListView(
         // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を足す。
         padding: AppSizes.pagePadding.add(

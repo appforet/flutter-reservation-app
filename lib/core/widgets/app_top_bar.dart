@@ -15,7 +15,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.onBack,
     this.trailing,
-    this.titleBadge,
+    this.badge,
     this.backKey = AppTopBarKeys.back,
     super.key,
   });
@@ -28,12 +28,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// 右に置く部品（44×44 以上にする）。
   final Widget? trailing;
 
-  /// 題名の横に付ける印の文字（管理者の画面の「管理者」）。`null` なら付けない。
+  /// 題名の右に付ける印（スタッフの画面の「管理者」）。`null` なら付けない。
   ///
-  /// デザイン案: 管理者の画面の h1 の中の
-  /// `font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;`
-  /// `background:ink;color:surface`（題名との間は `gap:8px`）
-  final String? titleBadge;
+  /// デザイン案: docs/design/AdminSchedule.dc.html などの管理者の画面の h1 の中の印
+  final String? badge;
 
   /// 戻るの Key。
   final Key backKey;
@@ -83,7 +81,31 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 // 1.34 倍までしか大きくしない（それより大きいと、バーからはみ出す）。
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: AppTopBar.maxTitleTextScale,
-                  child: _title(),
+                  child: Semantics(
+                    header: true,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: AppSizes.topBarBadgeGap,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: AppFonts.heading,
+                              fontFamilyFallback: AppFonts.headingFallback,
+                              fontSize: AppSizes.topBarTitleFontSize,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        if (badge case final badge?) _TopBarBadge(badge),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               trailing ?? slot,
@@ -93,63 +115,39 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
+}
 
-  /// 題名（[titleBadge] があれば、その印も横に付ける）。
-  Widget _title() {
-    final text = Text(
-      title,
-      textAlign: TextAlign.center,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        fontFamily: AppFonts.heading,
-        fontFamilyFallback: AppFonts.headingFallback,
-        fontSize: AppSizes.topBarTitleFontSize,
-        fontWeight: FontWeight.w700,
-        color: AppColors.ink,
+/// 題名の右の印。ink の地に surface の文字。
+class _TopBarBadge extends StatelessWidget {
+  const _TopBarBadge(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: AppColors.ink,
+      borderRadius: BorderRadius.all(
+        Radius.circular(AppSizes.topBarBadgeRadius),
       ),
-    );
-    final badge = titleBadge;
-    if (badge == null) return Semantics(header: true, child: text);
-    // 題名と印を 1 つの見出しとして読む。
-    return Semantics(
-      header: true,
-      label: '$title $badge',
-      child: ExcludeSemantics(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: AppSizes.topBarTitleBadgeGap,
-          children: [
-            Flexible(child: text),
-            Container(
-              key: AppTopBarKeys.titleBadge,
-              padding: AppSizes.topBarBadgePadding,
-              decoration: const BoxDecoration(
-                color: AppColors.ink,
-                borderRadius: BorderRadius.all(
-                  Radius.circular(AppSizes.topBarBadgeRadius),
-                ),
-              ),
-              child: Text(
-                badge,
-                maxLines: 1,
-                style: const TextStyle(
-                  fontFamily: AppFonts.body,
-                  fontSize: AppSizes.topBarBadgeFontSize,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.surface,
-                ),
-              ),
-            ),
-          ],
+    ),
+    child: Padding(
+      padding: AppSizes.topBarBadgePadding,
+      child: Text(
+        label,
+        maxLines: 1,
+        style: const TextStyle(
+          fontFamily: AppFonts.body,
+          fontSize: AppSizes.topBarBadgeFontSize,
+          fontWeight: FontWeight.w700,
+          color: AppColors.surface,
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// [AppTopBar] の部品の Key（テストで使う）。
 abstract final class AppTopBarKeys {
   static const back = Key('appTopBar.back');
-  static const titleBadge = Key('appTopBar.titleBadge');
 }
