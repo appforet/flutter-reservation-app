@@ -69,6 +69,42 @@ void main() {
     });
   });
 
+  group('legacyRedirectFor', () {
+    test('古い営業時間・休業日の URL は /staff/schedule に置き換える（#87 の技術的な決定 5）', () {
+      for (final path in [
+        '/staff/settings/hours',
+        '/staff/settings/closed-days',
+      ]) {
+        expect(legacyRedirectFor(Uri.parse(path)), '/staff/schedule');
+      }
+    });
+
+    test('/reservations は /mypage に置き換える（#87 の技術的な決定 5）', () {
+      expect(legacyRedirectFor(Uri.parse('/reservations')), '/mypage');
+    });
+
+    test('問い合わせの引数は残す', () {
+      expect(
+        legacyRedirectFor(Uri.parse('/staff/settings/hours?from=x')),
+        '/staff/schedule?from=x',
+      );
+    });
+
+    test('古い URL でなければ置き換えない', () {
+      for (final path in [
+        '/staff/schedule',
+        '/staff/settings',
+        '/staff/settings/hours/extra',
+        '/mypage',
+        '/reservations/r1',
+        '/home',
+        '/login',
+      ]) {
+        expect(legacyRedirectFor(Uri.parse(path)), isNull, reason: path);
+      }
+    });
+  });
+
   group('redirectFor', () {
     test('役割の読み込みが終わるまでは、どの URL でも行き先を決めない', () {
       for (final access in [null, ...RouteAccess.values]) {
@@ -174,18 +210,6 @@ void main() {
         ),
         '/staff/reservations',
       );
-    });
-  });
-
-  group('legacyLocationOf（技術的な決定 5 の古い URL の移し先）', () {
-    test('/reservations は /mypage に置き換える', () {
-      expect(legacyLocationOf('/reservations'), '/mypage');
-    });
-
-    test('古い URL でなければ置き換えない', () {
-      for (final path in ['/mypage', '/home', '/reservations/r1', '/']) {
-        expect(legacyLocationOf(path), isNull, reason: path);
-      }
     });
   });
 }

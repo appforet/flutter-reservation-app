@@ -7,14 +7,14 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 設定の項目一覧の Key（文言の変更で壊れないもの）。
 abstract final class SettingsKeys {
-  static const hours = Key('settings.hours');
-  static const closedDays = Key('settings.closedDays');
+  /// 営業時間・予約枠の行。
+  static const schedule = Key('settings.schedule');
   static const menus = Key('settings.menus');
 }
 
 /// 設定の項目一覧（`/staff/settings`、要件 43）。
 ///
-/// 「営業時間」「休業日」「メニュー」の 3 行を並べ、それぞれの設定の画面に進む。
+/// 「営業時間・予約枠」「メニュー」の 2 行を並べ、それぞれの設定の画面に進む。
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
@@ -34,16 +34,10 @@ class SettingsPage extends StatelessWidget {
         ),
         children: [
           _SettingsItem(
-            key: SettingsKeys.hours,
+            key: SettingsKeys.schedule,
             icon: Icons.schedule,
-            label: l10n.settingsHoursItem,
-            location: AppRoutes.staffHours,
-          ),
-          _SettingsItem(
-            key: SettingsKeys.closedDays,
-            icon: Icons.event_busy_outlined,
-            label: l10n.settingsClosedDaysItem,
-            location: AppRoutes.staffClosedDays,
+            label: l10n.scheduleTitle,
+            location: AppRoutes.staffSchedule,
           ),
           _SettingsItem(
             key: SettingsKeys.menus,

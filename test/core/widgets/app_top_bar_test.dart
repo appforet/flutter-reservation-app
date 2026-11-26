@@ -64,6 +64,33 @@ void main() {
     expect(find.byIcon(Icons.notifications_none), findsOneWidget);
   });
 
+  testWidgets('印を渡すと、題名の右に ink の地・surface の文字の 11px 太字で出し、まとめて真ん中に置く', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      const SizedBox(),
+      appBar: AppTopBar(title: '営業時間・予約枠', badge: '管理者', onBack: () {}),
+    );
+
+    final badge = tester.widget<Text>(find.text('管理者'));
+    expect(badge.style?.fontSize, AppSizes.topBarBadgeFontSize);
+    expect(badge.style?.fontWeight, FontWeight.w700);
+    expect(badge.style?.color, AppColors.surface);
+    final box = tester.widget<DecoratedBox>(
+      find
+          .ancestor(of: find.text('管理者'), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    expect((box.decoration as BoxDecoration).color, AppColors.ink);
+    final title = tester.getRect(find.text('営業時間・予約枠'));
+    final badgeRect = tester.getRect(find.text('管理者'));
+    expect(badgeRect.left, greaterThan(title.right));
+    final bar = tester.getRect(find.byType(AppTopBar));
+    final center = (title.left + badgeRect.right) / 2;
+    expect(center, moreOrLessEquals(bar.center.dx, epsilon: 8));
+  });
+
   testWidgets('題名は見出しとして読む', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpComponent(
