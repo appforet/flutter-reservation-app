@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
@@ -86,12 +88,35 @@ final class WriteFailureHandler {
   final AppLogger _logger;
   final Future<void> Function() _signOut;
 
+  /// 出している最中の D-11 とログアウト（アプリの Navigator ごとに 1 つ）。結果は
+  /// ログアウトできたか。
+  static final _expiring = Expando<Future<bool>>(
+    'WriteFailureHandler._expiring',
+  );
+
   /// 失敗 [error] を、種類ごとの画面の動きにする（[handleWriteFailure]）。
+  ///
+  /// 認証の失効が 2 つの書き込みで同時に分かったときは、ダイアログを重ねず、
+  /// ログアウトも 1 回だけにする。あとから分かったものは、先のものが終わるのを待つ。
   Future<void> call(Object error) async {
     if (error is! WriteSessionExpiredException) {
       _showFailed();
       return;
     }
+    var expiring = _expiring[_navigator];
+    if (expiring == null) {
+      expiring = _expire();
+      _expiring[_navigator] = expiring;
+      unawaited(expiring.whenComplete(() => _expiring[_navigator] = null));
+    }
+    if (!await expiring) {
+      // ログイン画面に戻せなかったので、少なくとも保存できなかったことは知らせる。
+      _showFailed();
+    }
+  }
+
+  /// D-11 を出し、閉じたらログアウトする。ログアウトできたら `true`。
+  Future<bool> _expire() async {
     // ボタンでも端末の戻るでも、閉じたらログアウトする（外を押しても閉じない）。
     // 出し先がもうないときは、すぐログアウトする。
     if (_navigator.mounted) {
@@ -103,14 +128,14 @@ final class WriteFailureHandler {
     }
     try {
       await _signOut();
+      return true;
     } on Object catch (signOutError, stackTrace) {
       _logger.error(
         '認証の失効のあと、ログアウトできませんでした',
         error: signOutError,
         stackTrace: stackTrace,
       );
-      // ログイン画面に戻せなかったので、少なくとも保存できなかったことは知らせる。
-      _showFailed();
+      return false;
     }
   }
 

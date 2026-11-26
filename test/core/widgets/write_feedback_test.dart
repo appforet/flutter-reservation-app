@@ -186,6 +186,86 @@ void main() {
       expect(signOutCalls, 1);
     });
 
+    testWidgets('2 つの書き込みで同時に失効が分かっても、ダイアログは 1 枚、ログアウトは 1 回', (
+      tester,
+    ) async {
+      final page = await _pump(tester, RecordingLogger());
+      var signOutCalls = 0;
+      Future<void> signOut() async => signOutCalls++;
+      final first = WriteFailureHandler.of(
+        page.context,
+        page.ref,
+        signOut: signOut,
+      );
+      final second = WriteFailureHandler.of(
+        page.context,
+        page.ref,
+        signOut: signOut,
+      );
+
+      final firstDone = first(const WriteSessionExpiredException());
+      await tester.pumpAndSettle();
+      final secondDone = second(const WriteSessionExpiredException());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SessionExpiredDialog), findsOneWidget);
+      expect(find.byType(ModalBarrier), findsNWidgets(2)); // 画面の分と D-11 の幕 1 枚
+      expect(signOutCalls, 0);
+
+      await tester.tap(find.byKey(SessionExpiredDialog.confirmKey));
+      await tester.pumpAndSettle();
+      await firstDone;
+      await secondDone;
+      expect(find.byType(SessionExpiredDialog), findsNothing);
+      expect(signOutCalls, 1);
+
+      // 終わったあとにまた失効が分かれば、もう一度出す。
+      final thirdDone = second(const WriteSessionExpiredException());
+      await tester.pumpAndSettle();
+      expect(find.byType(SessionExpiredDialog), findsOneWidget);
+      await tester.tap(find.byKey(SessionExpiredDialog.confirmKey));
+      await tester.pumpAndSettle();
+      await thirdDone;
+      expect(signOutCalls, 2);
+    });
+
+    testWidgets('同時に分かったあとでログアウトできなかったときも、ログアウトと記録は 1 回で、失敗を出す', (
+      tester,
+    ) async {
+      final logger = RecordingLogger();
+      final page = await _pump(tester, logger);
+      var signOutCalls = 0;
+      Future<void> signOut() async {
+        signOutCalls++;
+        throw StateError('ログアウトできない');
+      }
+
+      final first = WriteFailureHandler.of(
+        page.context,
+        page.ref,
+        signOut: signOut,
+      );
+      final second = WriteFailureHandler.of(
+        page.context,
+        page.ref,
+        signOut: signOut,
+        failedMessage: '削除できませんでした',
+      );
+      final firstDone = first(const WriteSessionExpiredException());
+      final secondDone = second(const WriteSessionExpiredException());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SessionExpiredDialog.confirmKey));
+      await tester.pumpAndSettle();
+      await firstDone;
+      await secondDone;
+      await tester.pump();
+
+      expect(signOutCalls, 1);
+      expect(logger.errors, hasLength(1));
+      // 通知は後のものに置き換わる（画面下部には 1 つずつ出る）。
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+    });
+
     testWidgets('ログアウトできなかったときは、記録して失敗を出す', (tester) async {
       final logger = RecordingLogger();
       final page = await _pump(tester, logger);
