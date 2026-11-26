@@ -1,4 +1,4 @@
-// ロボットテスト 1（テスト方針 5）: お客さんがログイン → ホーム → 浮いた「予約する」→
+// ロボットテスト 1（テスト方針 5）: お客さんがログイン → ホーム → 下のタブの「予約する」→
 // メニュー選択 → 週の表の ○ → 内容の確認 → 予約 → マイページ → 予約詳細で確認 → キャンセル。
 // もう 1 つは、ホーム → メニューのカード → 日時選択 → 戻る（要件 66、#33 要件 11）。
 //
@@ -53,8 +53,8 @@ void main() {
     await app.tap(LoginPage.tryAsCustomerKey);
     expect(app.location, AppRoutes.home);
 
-    // 浮いた「予約する」から、メニュー選択 → 日時選択の週の表へ。
-    await app.tap(HomeKeys.reserveButton);
+    // 下のタブの「予約する」から、メニュー選択 → 日時選択の週の表へ。
+    await app.tap(AppTabKeys.customerReserve);
     expect(app.location, AppRoutes.reserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));
     expect(app.location, AppRoutes.reserveDatetime);

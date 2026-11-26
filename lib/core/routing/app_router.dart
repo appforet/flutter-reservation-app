@@ -175,31 +175,29 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.staffSettings,
         builder: (context, state) =>
             SettingsPage(key: AppPageKeys.of(AppRoutes.staffSettings)),
+      ),
+      GoRoute(
+        path: AppRoutes.staffMenus,
+        builder: (context, state) =>
+            StaffMenusPage(key: AppPageKeys.of(AppRoutes.staffMenus)),
         routes: [
+          // `new` を `:menuId` より先に書く（`new` をメニューの ID として読まない）。
           GoRoute(
-            path: _childPath(AppRoutes.staffMenus, AppRoutes.staffSettings),
-            builder: (context, state) =>
-                StaffMenusPage(key: AppPageKeys.of(AppRoutes.staffMenus)),
-            routes: [
-              // `new` を `:menuId` より先に書く（`new` をメニューの ID として読まない）。
-              GoRoute(
-                path: _childPath(AppRoutes.staffMenuNew, AppRoutes.staffMenus),
-                builder: (context, state) => MenuEditPage(
-                  key: AppPageKeys.of(AppRoutes.staffMenuNew),
-                  menuId: null,
-                ),
-              ),
-              GoRoute(
-                path: ':menuId',
-                builder: (context, state) {
-                  final menuId = state.pathParameters['menuId']!;
-                  return MenuEditPage(
-                    key: AppPageKeys.of(AppRoutes.staffMenuEdit(menuId)),
-                    menuId: menuId,
-                  );
-                },
-              ),
-            ],
+            path: _childPath(AppRoutes.staffMenuNew, AppRoutes.staffMenus),
+            builder: (context, state) => MenuEditPage(
+              key: AppPageKeys.of(AppRoutes.staffMenuNew),
+              menuId: null,
+            ),
+          ),
+          GoRoute(
+            path: ':menuId',
+            builder: (context, state) {
+              final menuId = state.pathParameters['menuId']!;
+              return MenuEditPage(
+                key: AppPageKeys.of(AppRoutes.staffMenuEdit(menuId)),
+                menuId: menuId,
+              );
+            },
           ),
         ],
       ),
@@ -308,7 +306,9 @@ final List<_TabDefinition> _staffTabs = [
   (
     location: AppRoutes.staffSettings,
     // 営業時間・予約枠は、設定の項目一覧から開く。
-    alsoSelectedAt: const [AppRoutes.staffSchedule],
+    // 管理者のホームと「店舗」「メニュー」のタブ（#101）までは、設定から進む画面も
+    // 「設定」のタブを選んだ状態にする。
+    alsoSelectedAt: const [AppRoutes.staffSchedule, AppRoutes.staffMenus],
     key: AppTabKeys.staffSettings,
     icon: Icons.tune,
     label: (l10n) => l10n.settingsTitle,

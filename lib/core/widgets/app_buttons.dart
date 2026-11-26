@@ -15,6 +15,8 @@ class AppPrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.busy = false,
+    this.busyKey,
     super.key,
   });
 
@@ -25,6 +27,12 @@ class AppPrimaryButton extends StatelessWidget {
 
   /// 文字の前に置くアイコン。
   final IconData? icon;
+
+  /// 処理中か。処理中は押せず、アイコンの場所に進行表示を出す。
+  final bool busy;
+
+  /// 処理中の進行表示の Key。
+  final Key? busyKey;
 
   @override
   Widget build(BuildContext context) {
@@ -50,8 +58,13 @@ class AppPrimaryButton extends StatelessWidget {
             fontWeight: AppSizes.buttonFontWeight,
           ),
         ),
-        onPressed: onPressed,
-        child: _ButtonContent(label: label, icon: icon),
+        onPressed: busy ? null : onPressed,
+        child: _ButtonContent(
+          label: label,
+          icon: icon,
+          busy: busy,
+          busyKey: busyKey,
+        ),
       ),
     );
   }

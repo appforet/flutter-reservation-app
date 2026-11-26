@@ -49,6 +49,30 @@ void main() {
       );
     });
 
+    testWidgets('処理中は押せず、アイコンの場所に進行表示を出す', (tester) async {
+      var taps = 0;
+      const busyKey = Key('busy');
+      await pumpComponent(
+        tester,
+        AppPrimaryButton(
+          label: '保存する',
+          busy: true,
+          busyKey: busyKey,
+          onPressed: () => taps++,
+        ),
+      );
+
+      expect(find.byKey(busyKey), findsOneWidget);
+      expect(find.text('保存する'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
+        isFalse,
+      );
+      expect(tester.getSize(find.byType(FilledButton)).height, 54);
+      await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+      expect(taps, 0);
+    });
+
     testWidgets('アイコンを文字の前に出せる', (tester) async {
       await pumpComponent(
         tester,

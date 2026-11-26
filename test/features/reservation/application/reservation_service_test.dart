@@ -143,6 +143,13 @@ void main() {
       expect(reservations.createCalls, 0);
     });
 
+    test('選んだあとにメニューが削除されたら、予約を作らない（#99）', () async {
+      menus.fetchOverrides[_menu.id] = null;
+
+      await expectLater(confirm(), throwsA(isA<MenuChangedRejection>()));
+      expect(reservations.createCalls, 0);
+    });
+
     test('これからの予約が 3 件あれば、予約を作らない', () async {
       reservations = FakeReservationRepository(
         reservations: [

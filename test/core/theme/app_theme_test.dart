@@ -153,6 +153,38 @@ void main() {
         const EdgeInsets.fromLTRB(16, 10, 8, 10),
       );
     });
+
+    test('メニュー管理・メニュー登録の値（AdminMenu・AdminMenuEdit）', () {
+      expect(AppSizes.pagePadding, const EdgeInsets.fromLTRB(16, 8, 16, 32));
+      expect(AppSizes.formGap, 18);
+      expect(AppSizes.menuListGap, 14);
+      expect(AppSizes.menuRowGap, 10);
+      expect(AppSizes.menuThumbnailSize, 56);
+      expect(AppSizes.menuThumbnailRadius, 10);
+      expect(AppSizes.menuRowNameFontSize, 15);
+      expect(AppSizes.menuRowDetailFontSize, 12);
+      expect(AppSizes.menuEditSectionGap, 20);
+      expect(AppSizes.segmentedPadding, 4);
+      expect(AppSizes.segmentedRadius, 12);
+      expect(AppSizes.segmentRadius, 10);
+      expect(AppSizes.segmentFontSize, 14);
+      expect(AppSizes.textButtonGap, 6);
+      expect(AppSizes.textButtonHeight, 48);
+      expect(AppSizes.textButtonFontSize, 15);
+      expect(AppSizes.inputSuffixFontSize, 15);
+      expect(AppSizes.imageUploadHeight, 180);
+      expect(AppSizes.imageUploadRadius, 16);
+      expect(AppSizes.imageUploadBorderWidth, 2);
+      expect(AppSizes.imageUploadGap, 8);
+      expect(AppSizes.imageUploadIconSize, 30);
+      expect(AppSizes.imageUploadLabelFontSize, 14);
+      expect(AppSizes.imageUploadNoteFontSize, 12);
+      expect(AppSizes.placeholderIconSize, 20);
+      expect(AppSizes.placeholderLabelFontSize, 10);
+      expect(AppSizes.placeholderLargeIconSize, 26);
+      expect(AppSizes.placeholderLargeLabelFontSize, 12);
+      expect(AppSizes.placeholderGap, 6);
+    });
   });
 
   group('フォント', () {
