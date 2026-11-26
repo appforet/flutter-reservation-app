@@ -79,6 +79,10 @@ void main() {
       }
     });
 
+    test('/reservations は /mypage に置き換える（#87 の技術的な決定 5）', () {
+      expect(legacyRedirectFor(Uri.parse('/reservations')), '/mypage');
+    });
+
     test('問い合わせの引数は残す', () {
       expect(
         legacyRedirectFor(Uri.parse('/staff/settings/hours?from=x')),
@@ -91,6 +95,8 @@ void main() {
         '/staff/schedule',
         '/staff/settings',
         '/staff/settings/hours/extra',
+        '/mypage',
+        '/reservations/r1',
         '/home',
         '/login',
       ]) {

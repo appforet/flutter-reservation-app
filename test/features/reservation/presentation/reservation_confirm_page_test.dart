@@ -205,7 +205,7 @@ void main() {
       expect(find.text('確認'), findsNothing);
 
       await app.tap(ReservationCompleteKeys.viewReservations);
-      expect(app.location, '/reservations');
+      expect(app.location, '/mypage');
     });
 
     testWidgets('完了画面の「戻る」はメニュー選択に戻り、内容の確認に戻って再度確定できない（要件 28）', (
@@ -459,8 +459,8 @@ void main() {
 
       await tester.tap(find.byKey(ReservationConfirmKeys.confirmButton));
       await tester.pump();
-      await app.tap(AppTabKeys.customerReservations);
-      expect(app.location, '/reservations');
+      await app.tap(AppTabKeys.customerMypage);
+      expect(app.location, '/mypage');
 
       reservations.createGate!.complete();
       await tester.pumpAndSettle();

@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
-import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
-import 'package:reservation_app/features/reservation/presentation/customer_reservations_page.dart';
+import 'package:reservation_app/features/reservation/presentation/my_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -22,13 +23,13 @@ const _customer = AuthUser(
   displayName: 'ゲスト-A1B2',
 );
 
-/// 日本時間 2026-11-12（木）14:00（構成案の予約一覧と同じ想定）。
+/// 日本時間 2026-11-12（木）14:00。
 final DateTime _now = DateTime.parse('2026-11-12T14:00:00+09:00');
 
 Reservation _reservation(
   String id,
   String startAt, {
-  String menuName = '全身整体 60分',
+  String menuName = '全身整体',
   int durationMinutes = 60,
   int priceYen = 6000,
   ReservationStatus status = ReservationStatus.booked,
@@ -49,7 +50,7 @@ List<Reservation> _sampleReservations() => [
   _reservation(
     'today',
     '2026-11-12T18:00:00+09:00',
-    menuName: '肩・首集中ケア 30分',
+    menuName: '肩・首集中ケア',
     durationMinutes: 30,
     priceYen: 3500,
   ),
@@ -57,7 +58,6 @@ List<Reservation> _sampleReservations() => [
   _reservation(
     'later',
     '2026-11-20T15:00:00+09:00',
-    menuName: '全身整体 90分',
     durationMinutes: 90,
     priceYen: 8500,
   ),
@@ -70,7 +70,7 @@ List<Reservation> _sampleReservations() => [
   _reservation(
     'past-booked',
     '2026-11-03T16:00:00+09:00',
-    menuName: '肩・首集中ケア 30分',
+    menuName: '肩・首集中ケア',
     durationMinutes: 30,
     priceYen: 3500,
   ),
@@ -83,26 +83,24 @@ List<Reservation> _sampleReservations() => [
   ),
 ];
 
-/// すべての行を一度に出せる、縦に長い画面。
-const _tallScreen = Size(390, 2000);
-
-/// お客さんでログインして、予約一覧を開く。
-Future<AppHarness> _openReservations(
-  WidgetTester tester, {
+/// お客さんでログインして、[id] の予約の予約詳細を開く。
+Future<AppHarness> _openDetail(
+  WidgetTester tester,
+  String id, {
   FakeReservationRepository? reservations,
+  DateTime? now,
   bool settle = true,
-  Size size = const Size(390, 844),
 }) async {
   final app = await AppHarness.pump(
     tester,
-    size: size,
+    size: const Size(390, 1200),
     auth: FakeAuthRepository(signedInUser: _customer),
     reservations:
         reservations ??
         FakeReservationRepository(reservations: _sampleReservations()),
-    now: _now,
+    now: now ?? _now,
   );
-  app.router.go(AppRoutes.reservations);
+  app.router.go(AppRoutes.reservationDetail(id));
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -112,193 +110,182 @@ Future<AppHarness> _openReservations(
   return app;
 }
 
-Finder _textIn(Key key, String text) =>
-    find.descendant(of: find.byKey(key), matching: find.text(text));
+Finder _textIn(Key key, String text) => find.descendant(
+  of: find.byKey(key),
+  matching: find.text(text),
+  matchRoot: true,
+);
 
-/// [key] の部品の上の端の位置。
-double _top(WidgetTester tester, Key key) =>
-    tester.getTopLeft(find.byKey(key)).dy;
-
-/// [ids] の行を、上から順に並べたもの。
-List<String> _rowOrder(WidgetTester tester, List<String> ids) => [...ids]
-  ..sort(
-    (a, b) => _top(
-      tester,
-      CustomerReservationsKeys.row(a),
-    ).compareTo(_top(tester, CustomerReservationsKeys.row(b))),
-  );
-
-/// [id] の行が、「過去の予約・キャンセル済み」の見出しより下にあるか。
-bool _isInPast(WidgetTester tester, String id) =>
-    _top(tester, CustomerReservationsKeys.row(id)) >
-    _top(tester, CustomerReservationsKeys.pastHeading);
-
-/// [id] の行の「キャンセル」を押して、確認のダイアログを出す。
+/// 「予約をキャンセルする」を押して、確認のダイアログを出す。
 Future<void> _tapCancel(AppHarness app, String id) =>
-    app.tap(CustomerReservationsKeys.cancel(id));
+    app.tap(ReservationDetailKeys.cancel(id));
+
+/// [id] の予約の「予約をキャンセルする」のボタン。
+TextButton _cancelButton(WidgetTester tester, String id) =>
+    tester.widget<TextButton>(find.byKey(ReservationDetailKeys.cancel(id)));
 
 void main() {
   group('表示', () {
-    testWidgets('見出し「予約一覧」の下に、これからの予約（近い順）と過去の予約・キャンセル済み（新しい順）が分かれて出る', (
+    testWidgets('これからの予約は、「予約確定」・日時・メニュー・料金・お店・期限の案内・「予約をキャンセルする」が出る', (
       tester,
     ) async {
-      // 縦に長い画面にして、すべての行を一度に出す。
-      await _openReservations(tester, size: _tallScreen);
-
-      expect(find.widgetWithText(AppBar, '予約一覧'), findsOneWidget);
-      expect(
-        _textIn(CustomerReservationsKeys.upcomingHeading, 'これからの予約'),
-        findsOneWidget,
-      );
-      expect(
-        _textIn(CustomerReservationsKeys.pastHeading, '過去の予約・キャンセル済み'),
-        findsOneWidget,
-      );
-
-      const upcoming = ['today', 'tomorrow', 'later'];
-      const past = [
-        'cancelled-by-staff',
-        'started',
-        'cancelled-by-customer',
-        'past-booked',
-      ];
-      expect(_rowOrder(tester, [...upcoming, ...past]), [
-        ...upcoming,
-        ...past,
-      ]);
-      for (final id in upcoming) {
-        expect(_isInPast(tester, id), isFalse, reason: id);
-      }
-      for (final id in past) {
-        expect(_isInPast(tester, id), isTrue, reason: id);
-      }
-    });
-
-    testWidgets('各行に日時（開始〜終了）・メニュー名・料金・状態の印が出る', (tester) async {
-      await _openReservations(tester, size: _tallScreen);
-
-      final tomorrow = CustomerReservationsKeys.row('tomorrow');
-      expect(_textIn(tomorrow, '11月13日（金）10:00〜11:00'), findsOneWidget);
-      expect(_textIn(tomorrow, '全身整体 60分'), findsOneWidget);
-      expect(_textIn(tomorrow, '6,000円'), findsOneWidget);
-      expect(
-        _textIn(CustomerReservationsKeys.status('tomorrow'), '予約済み'),
-        findsOneWidget,
-      );
-
-      final later = CustomerReservationsKeys.row('later');
-      expect(_textIn(later, '11月20日（金）15:00〜16:30'), findsOneWidget);
-      expect(_textIn(later, '8,500円'), findsOneWidget);
-    });
-
-    testWidgets('キャンセル済みの予約には、誰がキャンセルしたか（お客さん／スタッフ）の印が出る', (
-      tester,
-    ) async {
-      await _openReservations(tester, size: _tallScreen);
+      await _openDetail(tester, 'tomorrow');
 
       expect(
-        _textIn(
-          CustomerReservationsKeys.status('cancelled-by-customer'),
-          'キャンセル済み（お客さん）',
+        find.descendant(
+          of: find.byType(AppTopBar),
+          matching: find.text('予約詳細'),
         ),
         findsOneWidget,
       );
       expect(
-        _textIn(
-          CustomerReservationsKeys.status('cancelled-by-staff'),
-          'キャンセル済み（スタッフ）',
+        _textIn(ReservationDetailKeys.status('tomorrow'), '予約確定'),
+        findsOneWidget,
+      );
+      expect(find.text('11月13日（金）'), findsOneWidget);
+      expect(find.text('10:00 〜 11:00'), findsOneWidget);
+      expect(find.text('全身整体（60分）'), findsOneWidget);
+      expect(find.text('¥6,000（税込）・お支払いは店頭にて'), findsOneWidget);
+      expect(
+        find.text('ななかまど整体\n東京都架空区みどり町 1-2-3 さくらビル 2F'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(ReservationDetailKeys.deadlineNotice),
+          matching: find.text(
+            '変更・キャンセルは前日 23:59 までアプリから行えます。それ以降はお電話でご連絡ください。',
+            findRichText: true,
+          ),
         ),
         findsOneWidget,
       );
-      // 開始時刻を過ぎた予約済みの予約は、過去の予約に「予約済み」のまま出る。
       expect(
-        _textIn(CustomerReservationsKeys.status('started'), '予約済み'),
+        _textIn(ReservationDetailKeys.cancel('tomorrow'), '予約をキャンセルする'),
         findsOneWidget,
       );
-      // 過去の予約・キャンセル済みには「キャンセル」を出さない。
-      for (final id in ['cancelled-by-customer', 'started', 'past-booked']) {
-        expect(find.byKey(CustomerReservationsKeys.cancel(id)), findsNothing);
+    });
+
+    testWidgets('予約番号・ご要望・カレンダーに追加・日時を変更するは置かない', (tester) async {
+      await _openDetail(tester, 'tomorrow');
+
+      for (final text in ['予約番号', 'ご要望', 'カレンダーに追加', '日時を変更する']) {
+        expect(find.textContaining(text), findsNothing, reason: text);
       }
     });
 
-    testWidgets('前日までの予約には「キャンセル」、当日の予約には「当日のキャンセルは店舗へお電話ください」が出る', (
+    testWidgets('予約日の当日は、「予約をキャンセルする」の代わりに「当日のキャンセルは、お店へお電話ください」が出る', (
       tester,
     ) async {
-      await _openReservations(tester);
+      await _openDetail(tester, 'today');
 
       expect(
-        find.byKey(CustomerReservationsKeys.cancel('tomorrow')),
+        _textIn(ReservationDetailKeys.status('today'), '予約確定'),
         findsOneWidget,
       );
-      expect(
-        find.byKey(CustomerReservationsKeys.sameDayNotice('tomorrow')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(CustomerReservationsKeys.cancel('today')),
-        findsNothing,
-      );
+      expect(find.byKey(ReservationDetailKeys.cancel('today')), findsNothing);
       expect(
         _textIn(
-          CustomerReservationsKeys.row('today'),
-          '当日のキャンセルは店舗へお電話ください',
+          ReservationDetailKeys.sameDayNotice('today'),
+          '当日のキャンセルは、お店へお電話ください',
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('浮いた「予約する」ボタンとメニューの画像を置かない（#33 要件 4・24）', (tester) async {
-      await _openReservations(tester);
+    for (final (id, label) in [
+      ('started', '来店済み'),
+      ('past-booked', '来店済み'),
+      ('cancelled-by-customer', 'キャンセル'),
+      ('cancelled-by-staff', 'キャンセル'),
+    ]) {
+      testWidgets('$id は「$label」と出て、期限の案内とキャンセルの操作は出さない', (tester) async {
+        await _openDetail(tester, id);
 
-      expect(find.byType(FloatingActionButton), findsNothing);
-      expect(find.byType(Image), findsNothing);
+        expect(
+          _textIn(ReservationDetailKeys.status(id), label),
+          findsOneWidget,
+        );
+        expect(find.byKey(ReservationDetailKeys.deadlineNotice), findsNothing);
+        expect(find.byKey(ReservationDetailKeys.cancel(id)), findsNothing);
+        expect(
+          find.byKey(ReservationDetailKeys.sameDayNotice(id)),
+          findsNothing,
+        );
+      });
+    }
+
+    testWidgets('状態の印の Key は、下に残っているマイページの予約履歴の印と重ならない', (tester) async {
+      final app = await _openDetail(tester, 'cancelled-by-staff');
+      app.router.go(AppRoutes.mypage);
+      await tester.pumpAndSettle();
+      await app.tap(MyPageKeys.row('cancelled-by-staff'));
+
+      // マイページから開くと、予約詳細の下に、予約履歴を出したマイページが残っている。
+      expect(
+        find.byKey(
+          MyPageKeys.status('cancelled-by-staff'),
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          ReservationDetailKeys.status('cancelled-by-staff'),
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('予約が 1 件もないとき「予約はまだありません」と「予約する」が出て、「予約する」でメニュー選択に移る', (
-      tester,
-    ) async {
-      final app = await _openReservations(
+    for (final (name, id) in [
+      ('ない ID', 'nowhere'),
+      // 他の人の予約は、ログイン中のお客さんの予約の購読に入らない。
+      ('他の人の予約の ID', 'someone-else'),
+    ]) {
+      testWidgets('$nameを開くと「予約が見つかりません」と「マイページに戻る」が出て、押すとマイページに戻る', (
         tester,
-        reservations: FakeReservationRepository(),
-      );
+      ) async {
+        final app = await _openDetail(tester, id);
 
-      expect(
-        _textIn(CustomerReservationsKeys.empty, '予約はまだありません'),
-        findsOneWidget,
-      );
-      expect(
-        _textIn(CustomerReservationsKeys.reserveButton, '予約する'),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(CustomerReservationsKeys.upcomingHeading),
-        findsNothing,
-      );
+        expect(
+          _textIn(ReservationDetailKeys.notFound, '予約が見つかりません'),
+          findsOneWidget,
+        );
+        expect(
+          _textIn(ReservationDetailKeys.backToMypage, 'マイページに戻る'),
+          findsOneWidget,
+        );
 
-      await app.tap(CustomerReservationsKeys.reserveButton);
+        await app.tap(ReservationDetailKeys.backToMypage);
 
-      expect(app.location, AppRoutes.reserve);
-    });
+        expect(app.location, AppRoutes.mypage);
+      });
+    }
 
-    testWidgets('読み込み中は進行表示を出す', (tester) async {
+    testWidgets('読み込み中は進行表示を出し、「予約が見つかりません」は出さない', (tester) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       );
       reservations.watched.hold = true;
-      await _openReservations(
+      await _openDetail(
         tester,
+        'tomorrow',
         reservations: reservations,
         settle: false,
       );
 
       expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
-      expect(find.byKey(CustomerReservationsKeys.list), findsNothing);
+      expect(find.byKey(ReservationDetailKeys.notFound), findsNothing);
 
       reservations.watched.release();
       await tester.pumpAndSettle();
 
       expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
-      expect(find.byKey(CustomerReservationsKeys.list), findsOneWidget);
+      expect(
+        find.byKey(ReservationDetailKeys.status('tomorrow')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('読み込みに失敗すると「読み込めませんでした」と「再試行」が出て、再試行で読み直す', (
@@ -308,85 +295,55 @@ void main() {
         reservations: _sampleReservations(),
       );
       reservations.watched.error = Exception('unavailable');
-      final app = await _openReservations(tester, reservations: reservations);
+      final app = await _openDetail(
+        tester,
+        'tomorrow',
+        reservations: reservations,
+      );
 
       expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
-      expect(find.text('読み込めませんでした'), findsOneWidget);
-      expect(find.byKey(CustomerReservationsKeys.list), findsNothing);
+      expect(find.byKey(ReservationDetailKeys.notFound), findsNothing);
 
       reservations.watched.error = null;
       await app.tap(AsyncSectionKeys.retry);
 
-      expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
-      expect(find.byKey(CustomerReservationsKeys.list), findsOneWidget);
+      expect(
+        find.byKey(ReservationDetailKeys.status('tomorrow')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('ログイン中のお客さんの予約を購読する', (tester) async {
-      final reservations = FakeReservationRepository();
-      await _openReservations(tester, reservations: reservations);
+    testWidgets('上部のバーの戻るで、マイページに戻る', (tester) async {
+      final app = await _openDetail(tester, 'tomorrow');
 
-      expect(reservations.watchedCustomerUids, contains(_customer.uid));
+      await app.tap(AppTopBarKeys.back);
+
+      expect(app.location, AppRoutes.mypage);
     });
 
-    testWidgets('開いたまま開始時刻を過ぎると、その予約は過去の予約に移る', (tester) async {
-      final app = await _openReservations(tester);
-      expect(find.byKey(CustomerReservationsKeys.pastHeading), findsOneWidget);
-      expect(_isInPast(tester, 'today'), isFalse);
+    testWidgets('開いたまま開始時刻になると、「予約確定」が「来店済み」に替わる', (tester) async {
+      final app = await _openDetail(tester, 'today');
 
-      // 今日 18:00 の予約の開始時刻になる。
       app.clock.current = DateTime.parse('2026-11-12T18:00:00+09:00');
       await tester.pump(const Duration(hours: 4));
       await tester.pumpAndSettle();
 
-      expect(_isInPast(tester, 'today'), isTrue);
-    });
-
-    testWidgets('タイマーが時計より少し早く鳴っても、仕掛け直して、開始時刻に過去の予約へ移す', (
-      tester,
-    ) async {
-      final app = await _openReservations(tester);
-
-      // 時計がまだ 18:00 の 1 ミリ秒前のときに、18:00 のタイマーが鳴る。
-      app.clock.current = DateTime.parse(
-        '2026-11-12T18:00:00+09:00',
-      ).subtract(const Duration(milliseconds: 1));
-      await tester.pump(const Duration(hours: 4));
-      expect(_isInPast(tester, 'today'), isFalse);
-
-      app.clock.current = DateTime.parse('2026-11-12T18:00:00+09:00');
-      await tester.pump(const Duration(milliseconds: 1));
-      await tester.pumpAndSettle();
-
-      expect(_isInPast(tester, 'today'), isTrue);
-    });
-
-    testWidgets('アプリが前面に戻ると、その時点の時刻で分け直す（スリープ中はタイマーが進まない）', (
-      tester,
-    ) async {
-      final app = await _openReservations(tester);
-
-      // タイマーは鳴らさずに、時計だけが 18:00 を過ぎる。
-      app.clock.current = DateTime.parse('2026-11-12T18:30:00+09:00');
-      tester.binding
-        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-
-      expect(_isInPast(tester, 'today'), isTrue);
-    });
-
-    testWidgets('開いたまま予約日の 0:00 になると、「キャンセル」が「当日のキャンセルは店舗へお電話ください」に替わる', (
-      tester,
-    ) async {
-      // 今日の予約がない状態（次に描き直すのは 0:00）。
-      final app = await _openReservations(
-        tester,
-        reservations: FakeReservationRepository(
-          reservations: [_reservation('tomorrow', '2026-11-13T10:00:00+09:00')],
-        ),
+      expect(
+        _textIn(ReservationDetailKeys.status('today'), '来店済み'),
+        findsOneWidget,
       );
       expect(
-        find.byKey(CustomerReservationsKeys.cancel('tomorrow')),
+        find.byKey(ReservationDetailKeys.sameDayNotice('today')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('開いたまま予約日の 0:00 になると、「予約をキャンセルする」が当日の案内に替わる', (
+      tester,
+    ) async {
+      final app = await _openDetail(tester, 'tomorrow');
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
         findsOneWidget,
       );
 
@@ -395,22 +352,45 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byKey(CustomerReservationsKeys.cancel('tomorrow')),
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
         findsNothing,
       );
       expect(
-        find.byKey(CustomerReservationsKeys.sameDayNotice('tomorrow')),
+        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('アプリが前面に戻ると、その時点の時刻で描き直す（スリープ中はタイマーが進まない）', (
+      tester,
+    ) async {
+      final app = await _openDetail(tester, 'tomorrow');
+
+      app.clock.current = DateTime.parse('2026-11-13T00:30:00+09:00');
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(
+        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
         findsOneWidget,
       );
     });
   });
 
   group('キャンセル', () {
-    testWidgets('「キャンセル」で確認のダイアログが出て、「戻る」では何も変わらない', (tester) async {
+    testWidgets('「予約をキャンセルする」で確認のダイアログが出て、「戻る」では何も変わらない', (
+      tester,
+    ) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       );
-      final app = await _openReservations(tester, reservations: reservations);
+      final app = await _openDetail(
+        tester,
+        'tomorrow',
+        reservations: reservations,
+      );
 
       await _tapCancel(app, 'tomorrow');
 
@@ -427,7 +407,7 @@ void main() {
       expect(find.byType(CancelReservationDialog), findsNothing);
       expect(reservations.cancelCalls, isEmpty);
       expect(
-        find.byKey(CustomerReservationsKeys.cancel('tomorrow')),
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
         findsOneWidget,
       );
       expect(find.byType(SnackBar), findsNothing);
@@ -439,7 +419,11 @@ void main() {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       );
-      final app = await _openReservations(tester, reservations: reservations);
+      final app = await _openDetail(
+        tester,
+        'tomorrow',
+        reservations: reservations,
+      );
 
       await _tapCancel(app, 'tomorrow');
       await app.tap(CancelReservationDialog.confirmKey);
@@ -447,28 +431,30 @@ void main() {
       expect(reservations.cancelCalls, [
         (reservationId: 'tomorrow', cancelledBy: CancelledBy.customer),
       ]);
-      expect(app.location, AppRoutes.reservations);
+      expect(app.location, AppRoutes.reservationDetail('tomorrow'));
       expect(find.text('キャンセルしました'), findsOneWidget);
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
-      // キャンセルした予約は、過去の予約・キャンセル済みに「キャンセル済み（お客さん）」で移る。
-      await tester.ensureVisible(
-        find.byKey(CustomerReservationsKeys.row('tomorrow')),
-      );
-      expect(_isInPast(tester, 'tomorrow'), isTrue);
+      // キャンセルした予約は「キャンセル」になり、キャンセルの操作と期限の案内は消える。
       expect(
-        _textIn(
-          CustomerReservationsKeys.status('tomorrow'),
-          'キャンセル済み（お客さん）',
-        ),
+        _textIn(ReservationDetailKeys.status('tomorrow'), 'キャンセル'),
         findsOneWidget,
       );
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
+        findsNothing,
+      );
+      expect(find.byKey(ReservationDetailKeys.deadlineNotice), findsNothing);
     });
 
-    testWidgets('処理中は「キャンセル」を押せず、進行表示を出す', (tester) async {
+    testWidgets('処理中は「予約をキャンセルする」を押せず、進行表示を出す', (tester) async {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       )..cancelGate = Completer<void>();
-      final app = await _openReservations(tester, reservations: reservations);
+      final app = await _openDetail(
+        tester,
+        'tomorrow',
+        reservations: reservations,
+      );
 
       await _tapCancel(app, 'tomorrow');
       // 進行表示が回り続けるので、pumpAndSettle は使わない。
@@ -477,27 +463,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(
-        find.byKey(CustomerReservationsKeys.cancelling('tomorrow')),
+        find.byKey(ReservationDetailKeys.cancelling('tomorrow')),
         findsOneWidget,
       );
-      for (final id in ['tomorrow', 'later']) {
-        await tester.ensureVisible(
-          find.byKey(CustomerReservationsKeys.cancel(id)),
-        );
-        expect(
-          tester
-              .widget<OutlinedButton>(
-                find.byKey(CustomerReservationsKeys.cancel(id)),
-              )
-              .onPressed,
-          isNull,
-          reason: id,
-        );
-      }
+      expect(_cancelButton(tester, 'tomorrow').onPressed, isNull);
 
       // 処理中に押しても、ダイアログは出ず、もう一度キャンセルしない。
       await tester.tap(
-        find.byKey(CustomerReservationsKeys.cancel('later')),
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
         warnIfMissed: false,
       );
       await tester.pump();
@@ -508,7 +481,7 @@ void main() {
 
       expect(reservations.cancelCalls, hasLength(1));
       expect(
-        find.byKey(CustomerReservationsKeys.cancelling('tomorrow')),
+        find.byKey(ReservationDetailKeys.cancelling('tomorrow')),
         findsNothing,
       );
       expect(find.text('キャンセルしました'), findsOneWidget);
@@ -524,28 +497,28 @@ void main() {
         final reservations = FakeReservationRepository(
           reservations: _sampleReservations(),
         )..nextCancelError = error;
-        final app = await _openReservations(tester, reservations: reservations);
+        final app = await _openDetail(
+          tester,
+          'tomorrow',
+          reservations: reservations,
+        );
 
         await _tapCancel(app, 'tomorrow');
         await app.tap(CancelReservationDialog.confirmKey);
 
-        expect(app.location, AppRoutes.reservations);
+        expect(app.location, AppRoutes.reservationDetail('tomorrow'));
         expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
         expect(
           find.text('保存できませんでした。通信状況を確認して、もう一度お試しください'),
           findsOneWidget,
         );
         expect(find.text('キャンセルしました'), findsNothing);
-        expect(_isInPast(tester, 'tomorrow'), isFalse);
-        // もう一度押せる。
         expect(
-          tester
-              .widget<OutlinedButton>(
-                find.byKey(CustomerReservationsKeys.cancel('tomorrow')),
-              )
-              .onPressed,
-          isNotNull,
+          _textIn(ReservationDetailKeys.status('tomorrow'), '予約確定'),
+          findsOneWidget,
         );
+        // もう一度押せる。
+        expect(_cancelButton(tester, 'tomorrow').onPressed, isNotNull);
         expect(app.logger.errors, isNotEmpty);
       });
     }
@@ -553,12 +526,12 @@ void main() {
     // いまの Flutter では、Navigator がダイアログを開くときに次の描画まで入力を
     // 受け付けないので、画面のガード（_cancelInProgress）がなくても通る。ガードは
     // 念のためのもので、このテストは、ダイアログが 1 つだけ開くことを確かめる。
-    testWidgets('「キャンセル」をダイアログが出る前に二度押しても、確認のダイアログは 1 つだけ', (
+    testWidgets('「予約をキャンセルする」をダイアログが出る前に二度押しても、確認のダイアログは 1 つだけ', (
       tester,
     ) async {
-      final app = await _openReservations(tester);
+      final app = await _openDetail(tester, 'tomorrow');
 
-      final cancel = find.byKey(CustomerReservationsKeys.cancel('tomorrow'));
+      final cancel = find.byKey(ReservationDetailKeys.cancel('tomorrow'));
       await tester.tap(cancel);
       await tester.tap(cancel, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -577,18 +550,18 @@ void main() {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       )..nextCancelError = const WriteNetworkException();
-      final app = await _openReservations(
+      final app = await _openDetail(
         tester,
+        'later',
         reservations: reservations,
-        size: _tallScreen,
       );
 
-      await _tapCancel(app, 'tomorrow');
+      await _tapCancel(app, 'later');
       await app.tap(CancelReservationDialog.confirmKey);
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
       // 失敗の表示が消えるのを待つ。
       ScaffoldMessenger.of(
-        tester.element(find.byKey(CustomerReservationsKeys.list)),
+        tester.element(find.byType(ReservationDetailPage)),
       ).hideCurrentSnackBar();
       await tester.pumpAndSettle();
       expect(find.byKey(WriteFeedbackKeys.failed), findsNothing);
@@ -601,7 +574,7 @@ void main() {
       expect(reservations.cancelCalls, hasLength(1));
       expect(find.byType(SnackBar), findsNothing);
       expect(
-        find.byKey(CustomerReservationsKeys.sameDayNotice('later')),
+        find.byKey(ReservationDetailKeys.sameDayNotice('later')),
         findsOneWidget,
       );
     });
@@ -612,10 +585,10 @@ void main() {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       );
-      final app = await _openReservations(
+      final app = await _openDetail(
         tester,
+        'tomorrow',
         reservations: reservations,
-        size: _tallScreen,
       );
 
       await _tapCancel(app, 'tomorrow');
@@ -633,10 +606,7 @@ void main() {
       expect(find.text('キャンセルしました'), findsNothing);
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
       expect(
-        _textIn(
-          CustomerReservationsKeys.status('tomorrow'),
-          'キャンセル済み（スタッフ）',
-        ),
+        _textIn(ReservationDetailKeys.status('tomorrow'), 'キャンセル'),
         findsOneWidget,
       );
     });
@@ -647,20 +617,18 @@ void main() {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       )..nextCancelError = const WriteSessionExpiredException();
-      final app = await AppHarness.pump(
+      final app = await _openDetail(
         tester,
-        auth: FakeAuthRepository(signedInUser: _customer),
+        'tomorrow',
         reservations: reservations,
         // 明日 10:00 の予約の期限（明日の 0:00）の 30 秒前。
         now: DateTime.parse('2026-11-12T23:59:30+09:00'),
       );
-      app.router.go(AppRoutes.reservations);
-      await tester.pumpAndSettle();
 
       await _tapCancel(app, 'tomorrow');
       await app.tap(CancelReservationDialog.confirmKey);
 
-      expect(app.location, AppRoutes.reservations);
+      expect(app.location, AppRoutes.reservationDetail('tomorrow'));
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
       expect(app.auth.currentUser, isNotNull);
     });
@@ -669,7 +637,11 @@ void main() {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       )..nextCancelError = const WriteSessionExpiredException();
-      final app = await _openReservations(tester, reservations: reservations);
+      final app = await _openDetail(
+        tester,
+        'tomorrow',
+        reservations: reservations,
+      );
 
       await _tapCancel(app, 'tomorrow');
       await app.tap(CancelReservationDialog.confirmKey);
@@ -683,11 +655,10 @@ void main() {
       final reservations = FakeReservationRepository(
         reservations: _sampleReservations(),
       );
-      // 今日の予約が過去の予約に移って行がずれても、すべての行が見えるようにする。
-      final app = await _openReservations(
+      final app = await _openDetail(
         tester,
+        'tomorrow',
         reservations: reservations,
-        size: _tallScreen,
       );
 
       await _tapCancel(app, 'tomorrow');
@@ -697,25 +668,9 @@ void main() {
       expect(reservations.cancelCalls, isEmpty);
       expect(find.byType(SnackBar), findsNothing);
       expect(
-        find.byKey(CustomerReservationsKeys.sameDayNotice('tomorrow')),
+        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
         findsOneWidget,
       );
     });
-  });
-
-  testWidgets('下部タブの「予約一覧」から開ける', (tester) async {
-    final app = await AppHarness.pump(
-      tester,
-      auth: FakeAuthRepository(signedInUser: _customer),
-      reservations: FakeReservationRepository(
-        reservations: _sampleReservations(),
-      ),
-      now: _now,
-    );
-
-    await app.tap(AppTabKeys.customerReservations);
-
-    expect(app.location, AppRoutes.reservations);
-    expect(find.byKey(CustomerReservationsKeys.list), findsOneWidget);
   });
 }
