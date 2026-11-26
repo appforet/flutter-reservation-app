@@ -207,6 +207,27 @@
    "w": 1320,
    "h": 1040,
    "title": "アプリアイコン・ロゴ"
+  },
+  "DialogsUser.dc.html": {
+   "x": 0,
+   "y": 9340,
+   "w": 1688,
+   "h": 2200,
+   "title": "ダイアログ集（お客様用）"
+  },
+  "DialogsAdmin.dc.html": {
+   "x": 1768,
+   "y": 9340,
+   "w": 1688,
+   "h": 1760,
+   "title": "ダイアログ集（管理者用）"
+  },
+  "SheetsToasts.dc.html": {
+   "x": 3536,
+   "y": 9340,
+   "w": 1688,
+   "h": 1680,
+   "title": "ボトムシート・トースト"
   }
  },
  "order": [
@@ -234,7 +255,10 @@
   "AdminShopEdit.dc.html",
   "AdminNotice.dc.html",
   "ColorPatterns.dc.html",
-  "AppIcon.dc.html"
+  "AppIcon.dc.html",
+  "DialogsUser.dc.html",
+  "DialogsAdmin.dc.html",
+  "SheetsToasts.dc.html"
  ],
  "notes": {
   "rowA": {
@@ -271,6 +295,13 @@
    "text": "カラーパターン・アイコン",
    "kind": "title1",
    "maxW": 3256
+  },
+  "rowF": {
+   "x": 0,
+   "y": 9080,
+   "text": "ダイアログ・ボトムシート・トースト",
+   "kind": "title1",
+   "maxW": 5224
   }
  },
  "designSystems": []

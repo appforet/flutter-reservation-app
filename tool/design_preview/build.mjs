@@ -384,6 +384,9 @@ const SCREEN_FLOW = {
     'AdminNotice.dc.html': '今のアプリにはない画面のため',
     'ColorPatterns.dc.html': '画面ではなく、配色の候補の一覧のため',
     'AppIcon.dc.html': '画面ではなく、アプリのアイコンとロゴの案のため',
+    'DialogsUser.dc.html': '画面ではなく、お客様の画面で出すダイアログの一覧のため',
+    'DialogsAdmin.dc.html': '画面ではなく、管理者の画面で出すダイアログの一覧のため',
+    'SheetsToasts.dc.html': '画面ではなく、ボトムシート・トースト・バナーの一覧のため',
   },
   diagrams: [
     {
