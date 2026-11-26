@@ -97,6 +97,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 @container flow-customer (max-width: 1035px) { .flow-customer .hint { display: block; } }
 .flow-staff { container: flow-staff / inline-size; }
 @container flow-staff (max-width: 585px) { .flow-staff .hint { display: block; } }
+.flow-signup { container: flow-signup / inline-size; }
+@container flow-signup (max-width: 419px) { .flow-signup .hint { display: block; } }
 </style>
 </head>
 <body>
@@ -130,7 +132,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
               </figure>
               <div class="branches">
                 <div class="branch">
-                  <div class="arrow"><span class="label">右下の「予約する」を押す</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="arrow"><span class="label">下のタブの「予約する」を押す</span><span class="line" aria-hidden="true"></span></div>
                   <div class="row">
                     <figure class="node">
                       <figcaption>メニュー選択</figcaption>
@@ -182,13 +184,21 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                   </div>
                 </div>
                 <div class="branch">
-                  <div class="arrow"><span class="label">下のタブの「予約一覧」を押す</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="arrow"><span class="label">下のタブの「マイページ」を押す</span><span class="line" aria-hidden="true"></span></div>
                   <div class="row">
                     <figure class="node">
-                      <figcaption>マイページ（予約一覧）</figcaption>
-                      <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html" title="マイページ（予約一覧）の画面" width="390" height="1180" loading="lazy" tabindex="-1" inert></iframe></div>
-                      <a class="open" href="design/screens/MyPage.html" aria-label="マイページ（予約一覧）の画面を実物の大きさで開く"></a>
+                      <figcaption>マイページ</figcaption>
+                      <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html" title="マイページの画面" width="390" height="1180" loading="lazy" tabindex="-1" inert></iframe></div>
+                      <a class="open" href="design/screens/MyPage.html" aria-label="マイページの画面を実物の大きさで開く"></a>
                     </figure>
+                    <div class="arrow"><span class="label">予約を押す</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="row">
+                      <figure class="node">
+                        <figcaption>予約詳細</figcaption>
+                        <div class="shot" style="--w: 390"><iframe src="design/screens/ReservationDetail.html" title="予約詳細の画面" width="390" height="1040" loading="lazy" tabindex="-1" inert></iframe></div>
+                        <a class="open" href="design/screens/ReservationDetail.html" aria-label="予約詳細の画面を実物の大きさで開く"></a>
+                      </figure>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -201,21 +211,23 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <h3>手順で見る</h3>
       <ol class="steps">
         <li>ログインの画面で、「お客さんとして試す」を押す → ホーム</li>
-        <li>ホームの画面で、右下の「予約する」を押す → メニュー選択</li>
+        <li>ホームの画面で、下のタブの「予約する」を押す → メニュー選択</li>
         <li>メニュー選択の画面で、メニューを選んで「日時を選ぶ」を押す → 日時選択</li>
         <li>日時選択の画面で、空いている時間（◎）を選んで「確認画面へ」を押す → 内容の確認</li>
         <li>内容の確認の画面で、「予約を確定する」を押す → 完了</li>
         <li>完了の画面で、「ホームに戻る」を押す → ホーム</li>
         <li>ホームの画面で、メニューのカードを押す → 日時選択</li>
-        <li>ホームの画面で、下のタブの「予約一覧」を押す → マイページ（予約一覧）</li>
+        <li>ホームの画面で、下のタブの「マイページ」を押す → マイページ</li>
+        <li>マイページの画面で、予約を押す → 予約詳細</li>
       </ol>
     </div>
     <ul class="notes">
       <li>ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。</li>
       <li>完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。</li>
-      <li>下のタブ（「ホーム」「予約する」「予約一覧」）で、いつでも行き来できます。</li>
+      <li>下のタブ（「ホーム」「予約する」「マイページ」）で、いつでも行き来できます。</li>
       <li>お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。</li>
-      <li>予約一覧で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
+      <li>マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
+      <li>ログアウトは、マイページの下にあります。</li>
     </ul>
   </section>
   <section id="staff" aria-labelledby="staff-heading">
@@ -241,12 +253,12 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
               </figure>
               <div class="branches">
                 <div class="branch">
-                  <div class="arrow"><span class="label">「設定」から「営業時間」か「休業日」を押す</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="arrow"><span class="label">「設定」から「営業時間・予約枠」を押す</span><span class="line" aria-hidden="true"></span></div>
                   <div class="row">
                     <figure class="node">
-                      <figcaption>営業時間・休業日</figcaption>
-                      <div class="shot" style="--w: 390"><iframe src="design/screens/AdminSchedule.html" title="営業時間・休業日の画面" width="390" height="1500" loading="lazy" tabindex="-1" inert></iframe></div>
-                      <a class="open" href="design/screens/AdminSchedule.html" aria-label="営業時間・休業日の画面を実物の大きさで開く"></a>
+                      <figcaption>営業時間・予約枠</figcaption>
+                      <div class="shot" style="--w: 390"><iframe src="design/screens/AdminSchedule.html" title="営業時間・予約枠の画面" width="390" height="1500" loading="lazy" tabindex="-1" inert></iframe></div>
+                      <a class="open" href="design/screens/AdminSchedule.html" aria-label="営業時間・予約枠の画面を実物の大きさで開く"></a>
                     </figure>
                   </div>
                 </div>
@@ -278,7 +290,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <h3>手順で見る</h3>
       <ol class="steps">
         <li>ログインの画面で、「スタッフとして試す」を押す → スタッフの予約一覧</li>
-        <li>スタッフの予約一覧の画面で、「設定」から「営業時間」か「休業日」を押す → 営業時間・休業日</li>
+        <li>スタッフの予約一覧の画面で、「設定」から「営業時間・予約枠」を押す → 営業時間・予約枠</li>
         <li>スタッフの予約一覧の画面で、「設定」から「メニュー」を押す → メニュー一覧</li>
         <li>メニュー一覧の画面で、メニューを選ぶ → メニューの編集</li>
       </ol>
@@ -286,6 +298,53 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <ul class="notes">
       <li>下のタブ（「予約一覧」「設定」）で、いつでも行き来できます。</li>
       <li>スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。</li>
+    </ul>
+  </section>
+  <section id="signup" aria-labelledby="signup-heading">
+    <div class="sec-head">
+      <h2 id="signup-heading">アカウント登録の画面のつながり</h2>
+    </div>
+    <div class="flow flow-signup">
+      <p class="hint">横に動かして見られます</p>
+      <div class="flow-scroll">
+        <div class="diagram">
+          <div class="row">
+            <figure class="node">
+              <figcaption>ログイン</figcaption>
+              <div class="shot" style="--w: 390"><iframe src="design/screens/Login.html" title="ログインの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+              <a class="open" href="design/screens/Login.html" aria-label="ログインの画面を実物の大きさで開く"></a>
+            </figure>
+            <div class="arrow"><span class="label">「新規登録」</span><span class="line" aria-hidden="true"></span></div>
+            <div class="row">
+              <figure class="node">
+                <figcaption>アカウント登録</figcaption>
+                <div class="shot" style="--w: 390"><iframe src="design/screens/SignUp.html" title="アカウント登録の画面" width="390" height="1080" loading="lazy" tabindex="-1" inert></iframe></div>
+                <a class="open" href="design/screens/SignUp.html" aria-label="アカウント登録の画面を実物の大きさで開く"></a>
+              </figure>
+              <div class="arrow"><span class="label">「お客さんとして試す」</span><span class="line" aria-hidden="true"></span></div>
+              <div class="row">
+                <figure class="node">
+                  <figcaption>ホーム</figcaption>
+                  <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html" title="ホームの画面" width="390" height="1320" loading="lazy" tabindex="-1" inert></iframe></div>
+                  <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
+                </figure>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>手順で見る</h3>
+      <ol class="steps">
+        <li>ログインの画面で、「新規登録」を押す → アカウント登録</li>
+        <li>アカウント登録の画面で、「お客さんとして試す」を押す → ホーム</li>
+      </ol>
+    </div>
+    <ul class="notes">
+      <li>公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。</li>
+      <li>開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。</li>
+      <li>ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。</li>
     </ul>
   </section>
 

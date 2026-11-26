@@ -39,7 +39,7 @@ void main() {
     await AppHarness.pump(tester);
 
     final l10n = AppLocalizations.of(tester.element(_page));
-    expect(find.text(l10n.storeName), findsOneWidget);
+    expect(find.text(l10n.loginLead), findsOneWidget);
     expect(find.text(l10n.tryAsCustomer), findsOneWidget);
   });
 

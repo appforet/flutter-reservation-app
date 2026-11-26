@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
-import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニュー選択のカード。画像の置き場・名前・所要時間と料金・選択の印を並べ、押すと
@@ -53,7 +53,14 @@ class MenuOptionCard extends StatelessWidget {
             child: Row(
               spacing: AppSizes.menuOptionContentGap,
               children: [
-                const _ImagePlaceholder(),
+                // 画像は持たないので、デザイン案と同じ「画像」の枠を出す（#99）。
+                const MenuImagePlaceholder(
+                  width: AppSizes.menuOptionImageSize,
+                  height: AppSizes.menuOptionImageSize,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppSizes.menuOptionImageRadius),
+                  ),
+                ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,50 +91,6 @@ class MenuOptionCard extends StatelessWidget {
                 _Radio(selected: selected),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// メニューの画像の置き場（72×72、薄い緑の地に画像のアイコンと「画像」）。
-///
-/// デザイン案のとおり、画像はまだ出さず、置き場だけを出す。
-class _ImagePlaceholder extends StatelessWidget {
-  const _ImagePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Container(
-      width: AppSizes.menuOptionImageSize,
-      height: AppSizes.menuOptionImageSize,
-      decoration: BoxDecoration(
-        color: AppColors.soft,
-        borderRadius: BorderRadius.circular(AppSizes.menuOptionImageRadius),
-      ),
-      // 置き場の大きさは決まっているので、文字は大きくしない。
-      child: ExcludeSemantics(
-        child: MediaQuery.withNoTextScaling(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: AppSizes.menuImagePlaceholderGap,
-            children: [
-              const AppIcon(
-                AppIconGlyph.image,
-                size: AppSizes.smallIconSize,
-                color: AppColors.pd,
-              ),
-              Text(
-                l10n.menuImagePlaceholder,
-                style: const TextStyle(
-                  fontSize: AppSizes.menuImagePlaceholderFontSize,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.pd,
-                ),
-              ),
-            ],
           ),
         ),
       ),

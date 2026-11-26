@@ -8,8 +8,7 @@ import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
@@ -128,17 +127,23 @@ void main() {
       expect(ys, orderedEquals([...ys]..sort()));
     });
 
-    testWidgets('見出しの写真・店舗名・ひとことの紹介・紹介文を出す', (tester) async {
+    testWidgets('見出しに、写真の代わりの「お店の画像」の枠と、店舗名・ひとことの紹介・紹介文を出す（#99）', (
+      tester,
+    ) async {
       await _openHome(tester);
 
-      final photo = tester.widget<Image>(
-        _inSection(HomeKeys.intro, find.byType(Image)),
+      final placeholder = _inSection(
+        HomeKeys.intro,
+        find.byType(MenuImagePlaceholder),
       );
+      expect(placeholder, findsOneWidget);
       expect(
-        (photo.image as AssetImage).assetName,
-        'assets/images/home/store.webp',
+        find.descendant(of: placeholder, matching: find.text('お店の画像')),
+        findsOneWidget,
       );
-      expect(find.bySemanticsLabel('施術室の写真'), findsOneWidget);
+      final size = tester.getSize(placeholder);
+      expect(size.width / size.height, closeTo(358 / 196, 0.01));
+      expect(_inSection(HomeKeys.intro, find.byType(Image)), findsNothing);
       for (final text in [
         'ななかまど整体',
         'からだの不調に、ていねいに向き合う整体院です',
@@ -165,16 +170,18 @@ void main() {
           findsOneWidget,
         );
       }
-      MenuImage imageOf(String menuId) => tester
-          .widget<MenuImageView>(
-            find.descendant(
-              of: find.byKey(HomeKeys.menuCard(menuId)),
-              matching: find.byType(MenuImageView),
-            ),
-          )
-          .image;
-      expect(imageOf('zenshin-60'), MenuImage.fullBody);
-      expect(imageOf('kata-kubi-30'), MenuImage.shoulderNeck);
+      // 画像は持たないので、デザイン案と同じ「メニュー画像」の枠を出す（#99）。
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.byType(MenuImagePlaceholder),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('メニュー画像')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('営業時間を月〜日の表で出し、営業しない曜日は「定休日」', (tester) async {
@@ -291,7 +298,7 @@ void main() {
       expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
     });
 
-    testWidgets('営業時間の読み込み中は、営業時間の部分だけに進行表示を出す（写真・紹介・アクセスは出す）', (
+    testWidgets('営業時間の読み込み中は、営業時間の部分だけに進行表示を出す（画像の枠・紹介・アクセスは出す）', (
       tester,
     ) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25});
@@ -308,7 +315,10 @@ void main() {
       );
       expect(find.byKey(HomeKeys.hoursRow(DateTime.monday)), findsNothing);
       expect(find.byKey(HomeKeys.closedDays), findsNothing);
-      expect(find.bySemanticsLabel('施術室の写真'), findsOneWidget);
+      expect(
+        _inSection(HomeKeys.intro, find.byType(MenuImagePlaceholder)),
+        findsOneWidget,
+      );
       expect(_textIn(HomeKeys.intro, 'ななかまど整体'), findsOneWidget);
       expect(find.byKey(HomeKeys.menuCard('zenshin-60')), findsOneWidget);
       expect(find.byKey(HomeKeys.phoneLink), findsOneWidget);
@@ -462,7 +472,6 @@ void main() {
           durationMinutes: 60,
           priceYen: 6000,
           isPublished: true,
-          imageKey: 'lower_back',
         ),
       ]);
       await tester.pumpAndSettle();
@@ -509,34 +518,12 @@ void main() {
   });
 
   group('画面の移動', () {
-    testWidgets('浮いた「予約する」ボタンで、「予約する」タブのメニュー選択に進む', (tester) async {
-      final app = await _openHome(tester);
-
-      await app.tap(HomeKeys.reserveButton);
-
-      expect(app.location, '/reserve');
-      expect(find.byType(MenuSelectionPage), findsOneWidget);
-      expect(find.byType(HomePage), findsNothing);
-      final bar = tester.widget<AppGlassTabBar>(find.byType(AppGlassTabBar));
-      expect(bar.selectedIndex, 1, reason: '「予約する」タブを選んだ状態');
-      expect(
-        find.byKey(HomeKeys.reserveButton),
-        findsNothing,
-        reason: 'ホームだけに置く',
-      );
-    });
-
-    testWidgets('浮いた「予約する」ボタンでは、前に選んでいたメニューを外し、メニュー選択からやり直す', (
+    testWidgets('浮いた「予約する」ボタンは出さない（#99。予約は下のタブかメニューのカードから始める）', (
       tester,
     ) async {
-      final app = await _openHome(tester);
-      app.container
-          .read(reservationFlowProvider.notifier)
-          .selectMenu(seedMenus.first);
+      await _openHome(tester);
 
-      await app.tap(HomeKeys.reserveButton);
-
-      expect(app.container.read(reservationFlowProvider).menu, isNull);
+      expect(find.byType(FloatingActionButton), findsNothing);
     });
 
     testWidgets('メニューのカードを押すと、そのメニューを選んだ状態で「予約する」タブの日時選択が開き、「戻る」でメニュー選択に戻る', (
@@ -601,24 +588,14 @@ void main() {
     });
   });
 
-  group('浮いた「予約する」ボタンの位置', () {
-    testWidgets('タブバーと重ならず、中身を最後の行までスクロールして見られる', (tester) async {
+  group('いちばん下', () {
+    testWidgets('最後の行（電話番号）までスクロールすると、タブバーに隠れずに見られる', (tester) async {
       await _openHome(tester);
-
-      final button = tester.getRect(find.byKey(HomeKeys.reserveButton));
-      final tabBar = tester.getRect(find.byType(AppGlassTabBar));
-      expect(button.bottom, lessThanOrEqualTo(tabBar.top));
-      expect(button.right, lessThan(390), reason: '右下に置く');
-      expect(button.center.dx, greaterThan(195));
 
       await _scrollToEnd(tester);
       final phone = tester.getRect(find.byKey(HomeKeys.phoneLink));
-      expect(phone.bottom, lessThanOrEqualTo(button.top), reason: '最後の行が隠れない');
-      expect(
-        button.top - phone.bottom,
-        lessThan(56),
-        reason: 'ホームの余白と外枠が渡す余白が二重になって、下に大きな空きができない',
-      );
+      final tabBar = tester.getRect(find.byType(AppGlassTabBar));
+      expect(phone.bottom, lessThanOrEqualTo(tabBar.top));
     });
   });
 }

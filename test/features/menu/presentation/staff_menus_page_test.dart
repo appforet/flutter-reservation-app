@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
 
 import '../../../support/app_harness.dart';
@@ -47,16 +47,6 @@ Future<AppHarness> _openMenus(
 Finder _textIn(Key key, String text) =>
     find.descendant(of: find.byKey(key), matching: find.text(text));
 
-/// [menuId] の行に出ている画像の種類。
-MenuImage _imageOf(WidgetTester tester, String menuId) => tester
-    .widget<MenuImageView>(
-      find.descendant(
-        of: find.byKey(StaffMenusKeys.row(menuId)),
-        matching: find.byType(MenuImageView),
-      ),
-    )
-    .image;
-
 /// 行の Key の、上から順の並び。
 List<String> _rowOrder(WidgetTester tester, List<String> ids) {
   final sorted = [...ids]
@@ -70,12 +60,17 @@ List<String> _rowOrder(WidgetTester tester, List<String> ids) {
 }
 
 void main() {
-  testWidgets('見出し「メニュー」と、追加した順のメニュー（名前・所要時間・料金）と「メニューを追加」が出る', (
+  testWidgets('見出し「メニュー管理」「管理者」と、「新しいメニューを登録」、追加した順のメニュー（名前・所要時間・料金）が出る', (
     tester,
   ) async {
     await _openMenus(tester);
 
-    expect(find.widgetWithText(AppBar, 'メニュー'), findsOneWidget);
+    for (final text in ['メニュー管理', '管理者']) {
+      expect(
+        find.descendant(of: find.byType(AppTopBar), matching: find.text(text)),
+        findsOneWidget,
+      );
+    }
     final ids = [for (final menu in seedMenus) menu.id];
     expect(_rowOrder(tester, ids), ids);
     expect(
@@ -83,14 +78,30 @@ void main() {
       findsOneWidget,
     );
     expect(
-      _textIn(StaffMenusKeys.row('zenshin-60'), '60分　6,000円'),
+      _textIn(StaffMenusKeys.row('zenshin-60'), '60分・¥6,000'),
       findsOneWidget,
     );
     expect(
-      _textIn(StaffMenusKeys.row('kata-kubi-30'), '30分　3,500円'),
+      _textIn(StaffMenusKeys.row('kata-kubi-30'), '30分・¥3,500'),
       findsOneWidget,
     );
-    expect(_textIn(StaffMenusKeys.add, 'メニューを追加'), findsOneWidget);
+    expect(_textIn(StaffMenusKeys.add, '新しいメニューを登録'), findsOneWidget);
+    // 「新しいメニューを登録」は一覧の上に置く。
+    expect(
+      tester.getRect(find.byKey(StaffMenusKeys.add)).bottom,
+      lessThan(
+        tester.getRect(find.byKey(StaffMenusKeys.row('zenshin-60'))).top,
+      ),
+    );
+  });
+
+  testWidgets('公開の切り替え・並び替え・「初回」の印は出さない', (tester) async {
+    await _openMenus(tester);
+
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text('左のつまみをドラッグして並び替え'), findsNothing);
+    expect(find.text('公開'), findsNothing);
+    expect(find.text('初回'), findsNothing);
   });
 
   testWidgets('非公開のメニューも、「非公開」と付けて追加した順に並ぶ', (tester) async {
@@ -111,22 +122,24 @@ void main() {
     );
   });
 
-  testWidgets('各行にメニューの画像が出る。imageKey なし・知らない値は既定の画像', (tester) async {
+  testWidgets('各行に、画像の代わりに 56×56 の「画像」の枠が出る（#99）', (tester) async {
     await _openMenus(
       tester,
-      menus: FakeMenuRepository(
-        menus: [
-          ...seedMenus,
-          _hidden,
-          _hidden.copyWith(id: 'unknown', imageKey: 'neck'),
-        ],
-      ),
+      menus: FakeMenuRepository(menus: [...seedMenus, _hidden]),
     );
 
-    expect(_imageOf(tester, 'zenshin-60'), MenuImage.fullBody);
-    expect(_imageOf(tester, 'kata-kubi-30'), MenuImage.shoulderNeck);
-    expect(_imageOf(tester, _hidden.id), MenuImage.fallback);
-    expect(_imageOf(tester, 'unknown'), MenuImage.fallback);
+    for (final id in [...seedMenus.map((menu) => menu.id), _hidden.id]) {
+      final placeholder = find.descendant(
+        of: find.byKey(StaffMenusKeys.row(id)),
+        matching: find.byType(MenuImagePlaceholder),
+      );
+      expect(tester.getSize(placeholder), const Size.square(56), reason: id);
+      expect(
+        find.descendant(of: placeholder, matching: find.text('画像')),
+        findsOneWidget,
+      );
+    }
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('読み込み中は進行表示を出す', (tester) async {
@@ -153,12 +166,12 @@ void main() {
     expect(find.byKey(StaffMenusKeys.row('zenshin-60')), findsOneWidget);
   });
 
-  testWidgets('メニューが 1 つもないときは、行を出さず「メニューを追加」だけを出す', (tester) async {
+  testWidgets('メニューが 1 つもないときは、行を出さず「新しいメニューを登録」だけを出す', (tester) async {
     await _openMenus(tester, menus: FakeMenuRepository(menus: const []));
 
     expect(find.byKey(StaffMenusKeys.list), findsOneWidget);
     expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
-    expect(find.byType(MenuImageView), findsNothing);
+    expect(find.byType(MenuImagePlaceholder), findsNothing);
     expect(find.byKey(StaffMenusKeys.add), findsOneWidget);
   });
 
@@ -172,21 +185,20 @@ void main() {
     expect(find.byKey(StaffMenusKeys.row(_hidden.id)), findsOneWidget);
   });
 
-  testWidgets('行を押すとメニューの編集に、「メニューを追加」でメニューの追加に進む', (tester) async {
+  testWidgets('行を押すとメニュー登録（編集）に、「新しいメニューを登録」でメニュー登録（追加）に進む', (tester) async {
     final app = await _openMenus(tester);
 
     await app.tap(StaffMenusKeys.row('kata-kubi-30'));
     expect(app.location, AppRoutes.staffMenuEdit('kata-kubi-30'));
 
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
+    await app.tap(AppTopBarKeys.back);
     expect(app.location, AppRoutes.staffMenus);
 
     await app.tap(StaffMenusKeys.add);
     expect(app.location, AppRoutes.staffMenuNew);
   });
 
-  testWidgets('メニューの編集から戻って通知が出ている間も、いちばん下の行を通知と「メニューを追加」の上に出して押せる（#56）', (
+  testWidgets('メニューの編集から戻って通知が出ている間も、いちばん下の行を通知の上に出して押せる（#56）', (
     tester,
   ) async {
     final app = await _openMenus(
@@ -217,10 +229,6 @@ void main() {
     expect(
       tester.getRect(last).bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(SnackBar)).top),
-    );
-    expect(
-      tester.getRect(last).bottom,
-      lessThanOrEqualTo(tester.getRect(find.byKey(StaffMenusKeys.add)).top),
     );
     await tester.tap(last);
     await tester.pumpAndSettle();

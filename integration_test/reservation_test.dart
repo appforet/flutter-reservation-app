@@ -36,11 +36,12 @@ import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/slot_minutes.dart';
-import 'package:reservation_app/features/reservation/presentation/customer_reservations_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/my_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 
 /// 予約するメニュー（初期データの「全身整体」60 分。tool/firebase/src/seed_data.ts）。
@@ -81,11 +82,11 @@ void main() {
 
     // お客さんとして試す（匿名ログイン）と、ホームが開く。
     await _tap(tester, find.byKey(LoginPage.tryAsCustomerKey));
-    await _pumpUntilFound(tester, find.byKey(HomeKeys.reserveButton));
+    await _pumpUntilFound(tester, find.byKey(HomeKeys.intro));
     expect(location(), AppRoutes.home);
 
-    // 浮いた「予約する」→ メニュー選択（カード →「日時を選ぶ」）→ 日時選択の週の表。
-    await _tap(tester, find.byKey(HomeKeys.reserveButton));
+    // 下のタブの「予約する」→ メニュー選択（カード →「日時を選ぶ」）→ 日時選択の週の表。
+    await _tap(tester, find.byKey(AppTabKeys.customerReserve));
     await _tap(tester, find.byKey(MenuSelectionKeys.card(_menuId)));
     await _tap(tester, find.byKey(MenuSelectionKeys.next));
     expect(location(), AppRoutes.reserveDatetime);
@@ -99,13 +100,13 @@ void main() {
     await _tap(tester, find.byKey(WeekTableKeys.cell(date, time)));
     await _tap(tester, find.byKey(DatetimeSelectionKeys.next));
 
-    // 内容の確認 → 確定 → 完了画面の「ホームに戻る」→ 予約一覧のタブ。
+    // 内容の確認 → 確定 → 完了画面の「ホームに戻る」→ 下のタブの「マイページ」。
     expect(location(), AppRoutes.reserveConfirm);
     await _tap(tester, find.byKey(ReservationConfirmKeys.confirmButton));
     await _tap(tester, find.byKey(ReservationCompleteKeys.backToHome));
     expect(location(), AppRoutes.home);
-    await _tap(tester, find.byKey(AppTabKeys.customerReservations));
-    expect(location(), AppRoutes.reservations);
+    await _tap(tester, find.byKey(AppTabKeys.customerMypage));
+    expect(location(), AppRoutes.mypage);
 
     // 作った予約を、本物のリポジトリでエミュレータから読む。新しい匿名のお客さんなので 1 件だけ。
     final customerUid = container.read(authRepositoryProvider).currentUser!.uid;
@@ -120,18 +121,23 @@ void main() {
     expect(reservation.menuName, '全身整体');
     expect(reservation.status, ReservationStatus.booked);
 
-    // その予約が、予約一覧に「予約済み」で表示される。
-    final row = find.byKey(CustomerReservationsKeys.row(reservation.id));
+    // その予約が、マイページの「ご予約中」に出て、予約詳細では「予約確定」と出る。
+    final row = find.byKey(MyPageKeys.row(reservation.id));
     await _pumpUntilFound(tester, row);
-    expect(_textIn(row, '全身整体'), findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.textContaining('全身整体')),
+      findsOneWidget,
+    );
     expect(
       find.descendant(of: row, matching: find.textContaining(formatTime(time))),
       findsOneWidget,
     );
+    await _tap(tester, row);
+    expect(location(), AppRoutes.reservationDetail(reservation.id));
     expect(
       _textIn(
-        find.byKey(CustomerReservationsKeys.status(reservation.id)),
-        '予約済み',
+        find.byKey(ReservationDetailKeys.status(reservation.id)),
+        '予約確定',
       ),
       findsOneWidget,
     );

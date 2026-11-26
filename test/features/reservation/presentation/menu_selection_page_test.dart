@@ -3,13 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/widgets/app_glass_tab_bar.dart';
-import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
@@ -88,21 +87,20 @@ void main() {
         findsOneWidget,
       );
     }
-    // 画像は出さず、デザイン案と同じ置き場（画像のアイコンと「画像」）を出す。
+    // 画像は持たないので、どのカードにも「画像」の枠を出す（#99、デザイン案と同じ置き場）。
+    for (final menu in seedMenus) {
+      expect(
+        find.descendant(
+          of: find.byKey(MenuSelectionKeys.card(menu.id)),
+          matching: find.byType(MenuImagePlaceholder),
+        ),
+        findsOneWidget,
+      );
+    }
     expect(
       find.descendant(of: first, matching: find.text('画像')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: first,
-        matching: find.byWidgetPredicate(
-          (widget) => widget is AppIcon && widget.glyph == AppIconGlyph.image,
-        ),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byType(MenuImageView), findsNothing);
   });
 
   testWidgets('公開中のメニューが 1 つもないときは「現在予約できるメニューはありません」', (tester) async {
@@ -289,7 +287,6 @@ void main() {
           durationMinutes: 60,
           priceYen: 6000,
           isPublished: true,
-          imageKey: 'full_body',
         ),
     ];
     await _openMenuSelection(tester, menus: FakeMenuRepository(menus: many));

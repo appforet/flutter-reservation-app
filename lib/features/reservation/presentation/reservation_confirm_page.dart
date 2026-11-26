@@ -131,7 +131,7 @@ class ReservationConfirmPage extends ConsumerWidget {
                   key: ReservationConfirmKeys.confirmButton,
                   label: l10n.confirmButton,
                   busy: busy,
-                  progressKey: ReservationConfirmKeys.progress,
+                  busyKey: ReservationConfirmKeys.progress,
                   onPressed: () =>
                       unawaited(ref.read(controller.notifier).confirm()),
                 ),

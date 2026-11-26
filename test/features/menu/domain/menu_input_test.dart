@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
 
 void main() {
@@ -123,7 +122,6 @@ void main() {
       durationMinutes: 60,
       priceText: '6000',
       isPublished: true,
-      image: MenuImage.fullBody,
     );
 
     test('すべて正しければ、保存する値になる', () {
@@ -134,7 +132,6 @@ void main() {
           durationMinutes: 60,
           priceYen: 6000,
           isPublished: true,
-          image: MenuImage.fullBody,
         ),
       );
     });
@@ -163,20 +160,13 @@ void main() {
       }
     });
 
-    test('新しいメニューは、名前・所要時間・料金が空で、公開中・画像なし', () {
+    test('新しいメニューは、名前・所要時間・料金が空で、公開中', () {
       const empty = MenuDraft.empty;
       expect(empty.name, isEmpty);
       expect(empty.durationMinutes, isNull);
       expect(empty.priceText, isEmpty);
       expect(empty.isPublished, isTrue);
-      expect(empty.image, isNull);
       expect(empty.toInput(), isNull);
-    });
-
-    test('画像を選ばなくても保存できる（imageKey を持たないメニューになる）', () {
-      final input = valid.copyWith(image: null).toInput();
-      expect(input, isNotNull);
-      expect(input!.image, isNull);
     });
 
     group('fromMenu', () {
@@ -186,7 +176,6 @@ void main() {
         durationMinutes: 30,
         priceYen: 3500,
         isPublished: false,
-        imageKey: 'shoulder_neck',
       );
 
       test('保存済みのメニューの値を、入力欄の値にする', () {
@@ -197,42 +186,8 @@ void main() {
             durationMinutes: 30,
             priceText: '3500',
             isPublished: false,
-            image: MenuImage.shoulderNeck,
-            requiresImage: true,
           ),
         );
-      });
-
-      test('画像を持つメニューは、画像を外して保存できない（#33 要件 21）', () {
-        final draft = MenuDraft.fromMenu(menu);
-        expect(draft.toInput(), isNotNull);
-        expect(draft.copyWith(image: null).toInput(), isNull);
-      });
-
-      test('imageKey を持たないメニューは、画像を選ばずに保存できる', () {
-        final draft = MenuDraft.fromMenu(menu.copyWith(imageKey: null));
-        expect(draft.image, isNull);
-        expect(draft.requiresImage, isFalse);
-        expect(draft.toInput(), isNotNull);
-      });
-
-      test('imageKey の項目が文字列でない・null のメニューも、5 種類から選び直すまで保存できない', () {
-        // 画像を選ばずに保存すると、壊れた値が残ってルールに拒否される（消すこともできない）。
-        final draft = MenuDraft.fromMenu(
-          menu.copyWith(imageKey: null, hasStoredImageKey: true),
-        );
-        expect(draft.image, isNull);
-        expect(draft.requiresImage, isTrue);
-        expect(draft.toInput(), isNull);
-        expect(draft.copyWith(image: MenuImage.legs).toInput(), isNotNull);
-      });
-
-      test('アプリが知らない imageKey のメニューは、5 種類から選び直すまで保存できない', () {
-        // 知らない値のまま書くと、ルールに拒否される（値は 5 つに限る）。
-        final draft = MenuDraft.fromMenu(menu.copyWith(imageKey: 'neck'));
-        expect(draft.image, isNull);
-        expect(draft.toInput(), isNull);
-        expect(draft.copyWith(image: MenuImage.legs).toInput(), isNotNull);
       });
     });
   });
@@ -244,7 +199,6 @@ void main() {
         durationMinutes: 60,
         priceText: '６０００',
         isPublished: false,
-        image: MenuImage.legs,
       );
       final input = draft.toInput()!;
       final saved = Menu(
@@ -253,18 +207,14 @@ void main() {
         durationMinutes: input.durationMinutes,
         priceYen: input.priceYen,
         isPublished: input.isPublished,
-        imageKey: input.image?.imageKey,
-        hasStoredImageKey: input.image != null,
       );
 
       expect(draft.asSaved, MenuDraft.fromMenu(saved));
       expect(draft.asSaved.name, '全身整体');
       expect(draft.asSaved.priceText, '6000');
-      // 画像を付けたので、これからは画像を外して保存できない。
-      expect(draft.asSaved.requiresImage, isTrue);
     });
 
-    test('画像を選ばずに保存したときは、画像なしのまま', () {
+    test('すでに保存した値の形なら、そのまま', () {
       const draft = MenuDraft(
         name: '全身整体',
         durationMinutes: 60,

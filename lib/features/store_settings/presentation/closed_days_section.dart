@@ -4,19 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/day_change_timer.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_trash_icon.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
-import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/auth/presentation/account_menu_button.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/presentation/schedule_list_card.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
 import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
-/// 休業日の画面の Key（文言の変更で壊れないもの）。
+/// 臨時休業（休業日）の欄の Key（文言の変更で壊れないもの）。
 abstract final class ClosedDaysKeys {
   static const add = Key('closedDays.add');
   static const adding = Key('closedDays.adding');
@@ -36,18 +39,20 @@ abstract final class ClosedDaysKeys {
 /// 休業日は予約できる期間（30 日先まで）より先にも入れられるよう、1 年先まで選べるようにする。
 const closedDaysSelectableDays = 365;
 
-/// 休業日（`/staff/settings/closed-days`、要件 50）。
+/// 臨時休業（休業日）の欄（要件 50）。
 ///
-/// 「休業日を追加」（押すと日付を選ぶ）と、今日以降の休業日の一覧
-/// （「2026年11月25日（水）」の形。行ごとに削除のボタン）を出す。
-class ClosedDaysPage extends ConsumerStatefulWidget {
-  const ClosedDaysPage({super.key});
+/// 今日以降の休業日の一覧（「11/25（水）」の形。行ごとに削除のボタン）と、
+/// 「休業日を追加」（押すと日付を選ぶ）を出す。追加・削除は、押したときにすぐ保存する。
+///
+/// デザイン案: docs/design/AdminSchedule.dc.html の「臨時休業・受付停止」
+class ClosedDaysSection extends ConsumerStatefulWidget {
+  const ClosedDaysSection({super.key});
 
   @override
-  ConsumerState<ClosedDaysPage> createState() => _ClosedDaysPageState();
+  ConsumerState<ClosedDaysSection> createState() => _ClosedDaysSectionState();
 }
 
-class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
+class _ClosedDaysSectionState extends ConsumerState<ClosedDaysSection>
     with DayChangeTimer {
   Future<void> _pickAndAdd() async {
     // 押した時点の時計から今日を求める（開いたまま 0 時をまたいでも、前日を選ばせない）。
@@ -110,100 +115,100 @@ class _ClosedDaysPageState extends ConsumerState<ClosedDaysPage>
       }
     });
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.closedDaysTitle),
-        actions: const [AccountMenuButton()],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(
-                key: ClosedDaysKeys.add,
-                onPressed: busy ? null : () => unawaited(_pickAndAdd()),
-                icon: busy
-                    ? const SizedBox.square(
-                        key: ClosedDaysKeys.adding,
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.add),
-                label: Text(l10n.addClosedDay),
-              ),
-            ),
-          ),
-          Expanded(
-            child: AsyncSection(
-              value: ref.watch(upcomingClosedDatesProvider(today)),
-              onRetry: () => ref.invalidate(upcomingClosedDatesProvider(today)),
-              data: (dates) => ListView(
-                key: ClosedDaysKeys.list,
-                // 下は、浮いたタブバーのぶんの余白（外枠が渡す）を空ける。
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  0,
-                  16,
-                  MediaQuery.paddingOf(context).bottom,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSizes.groupGap,
+      children: [
+        AsyncSection(
+          value: ref.watch(upcomingClosedDatesProvider(today)),
+          onRetry: () => ref.invalidate(upcomingClosedDatesProvider(today)),
+          // 休業日がないときは、一覧のカードを出さない。
+          data: (dates) => dates.isEmpty
+              ? const SizedBox.shrink(key: ClosedDaysKeys.list)
+              : ScheduleListCard(
+                  key: ClosedDaysKeys.list,
+                  dividers: false,
+                  children: [
+                    for (final date in dates)
+                      _ClosedDayRow(
+                        date: date,
+                        today: today,
+                        onRemove: busy
+                            ? null
+                            : () => unawaited(
+                                ref
+                                    .read(closedDaysEditorProvider.notifier)
+                                    .remove(date),
+                              ),
+                      ),
+                  ],
                 ),
-                children: [
-                  for (final date in dates)
-                    _ClosedDayRow(
-                      date: date,
-                      onRemove: busy
-                          ? null
-                          : () => unawaited(
-                              ref
-                                  .read(closedDaysEditorProvider.notifier)
-                                  .remove(date),
-                            ),
-                    ),
-                  // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
-                  const SnackBarInsetSpacer(),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+        AppOutlinedButton(
+          key: ClosedDaysKeys.add,
+          label: l10n.addClosedDay,
+          icon: Icons.add_rounded,
+          busy: busy,
+          busyKey: ClosedDaysKeys.adding,
+          onPressed: () => unawaited(_pickAndAdd()),
+        ),
+      ],
     );
   }
 }
 
 class _ClosedDayRow extends StatelessWidget {
-  const _ClosedDayRow({required this.date, required this.onRemove});
+  const _ClosedDayRow({
+    required this.date,
+    required this.today,
+    required this.onRemove,
+  });
 
   final JstDate date;
+
+  /// 今日。今年でない日は、来年の同じ月日と見分けられるように年を付ける。
+  final JstDate today;
   final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    final label = l10n.yearMonthDayWeekday(
-      date.year,
-      date.month,
-      date.day,
-      l10n.weekdayOf(date),
-    );
-    return Container(
+    final weekday = l10n.weekdayOf(date);
+    final label = date.year == today.year
+        ? l10n.monthDaySlashWeekday(date.month, date.day, weekday)
+        : l10n.yearMonthDaySlashWeekday(
+            date.year,
+            date.month,
+            date.day,
+            weekday,
+          );
+    return Padding(
       key: ClosedDaysKeys.row(date),
-      constraints: const BoxConstraints(minHeight: 56),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
-      ),
+      padding: AppSizes.closedDayRowPadding,
       child: Row(
+        spacing: AppSizes.closedDayRowGap,
         children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: AppSizes.listRowFontSize,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
           IconButton(
             key: ClosedDaysKeys.remove(date),
             tooltip: l10n.removeClosedDay(label),
-            color: colors.onSurfaceVariant,
+            color: AppColors.sub,
+            iconSize: AppSizes.closedDayRemoveIconSize,
+            style: IconButton.styleFrom(
+              minimumSize: const Size.square(AppSizes.tapTarget),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             onPressed: onRemove,
-            icon: const Icon(Icons.delete_outline),
+            icon: const AppTrashIcon(),
           ),
         ],
       ),

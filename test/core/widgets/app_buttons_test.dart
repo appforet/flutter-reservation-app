@@ -49,25 +49,27 @@ void main() {
       );
     });
 
-    testWidgets('処理中は押せず、文字の前に進行表示を出す', (tester) async {
+    testWidgets('処理中は押せず、アイコンの場所に進行表示を出す', (tester) async {
       var taps = 0;
-      const progressKey = Key('progress');
+      const busyKey = Key('busy');
       await pumpComponent(
         tester,
         AppPrimaryButton(
-          label: '予約を確定する',
-          onPressed: () => taps++,
+          label: '保存する',
           busy: true,
-          progressKey: progressKey,
+          busyKey: busyKey,
+          onPressed: () => taps++,
         ),
       );
 
-      final button = find.byType(FilledButton);
-      expect(tester.widget<FilledButton>(button).onPressed, isNull);
-      expect(find.byKey(progressKey), findsOneWidget);
-      expect(find.text('予約を確定する'), findsOneWidget);
-      expect(tester.getSize(button).height, 54);
-      await tester.tap(button);
+      expect(find.byKey(busyKey), findsOneWidget);
+      expect(find.text('保存する'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
+        isFalse,
+      );
+      expect(tester.getSize(find.byType(FilledButton)).height, 54);
+      await tester.tap(find.byType(FilledButton), warnIfMissed: false);
       expect(taps, 0);
     });
 
@@ -99,6 +101,31 @@ void main() {
   });
 
   group('枠線のボタン', () {
+    testWidgets('処理中は押せず、アイコンの代わりに進行表示を出す', (tester) async {
+      var taps = 0;
+      const busyKey = Key('busy');
+      await pumpComponent(
+        tester,
+        AppOutlinedButton(
+          label: '休業日を追加',
+          icon: Icons.add,
+          busy: true,
+          busyKey: busyKey,
+          onPressed: () => taps++,
+        ),
+      );
+
+      expect(find.byKey(busyKey), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.text('休業日を追加'), findsOneWidget);
+      expect(
+        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).enabled,
+        isFalse,
+      );
+      await tester.tap(find.byType(OutlinedButton), warnIfMissed: false);
+      expect(taps, 0);
+    });
+
     testWidgets('メインの色の枠線（1.5）と濃い緑の 16px 太字で、高さ 52', (tester) async {
       var taps = 0;
       await pumpComponent(

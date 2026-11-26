@@ -235,8 +235,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <div class="step" style="align-content:center">
         <div class="card">
           <h3>ホームでわかること</h3>
-          <p>店舗の写真と紹介、メニュー（画像・所要時間・料金）、曜日ごとの営業時間とこれからのお休み、住所・道のり・電話番号を 1 画面で確かめられます。電話番号は押すと電話をかけられます。</p>
-          <p>予約は、右下の「予約する」ボタンか、下のタブの「予約する」から始めます。ホームでメニューを押すと、そのメニューを選んだ状態で日時選択が開きます。</p>
+          <p>店舗の紹介、メニュー（所要時間・料金）、曜日ごとの営業時間とこれからのお休み、住所・道のり・電話番号を 1 画面で確かめられます。電話番号は押すと電話をかけられます。</p>
+          <p>予約は、下のタブの「予約する」から始めます。ホームでメニューを押すと、そのメニューを選んだ状態で日時選択が開きます。</p>
           <p>メニュー・営業時間・お休みは、スタッフが設定で変えた内容がそのまま出ます。</p>
         </div>
       </div>
@@ -246,7 +246,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <div class="step-label"><span class="n">1</span>メニューを選ぶ</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/BookMenu.html" title="メニュー選択の画面例" width="390" height="1120" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/BookMenu.html">拡大して見る</a>
-        <p>公開中のメニューを、画像・名前・所要時間・料金のカードで見比べて 1 つ選びます。</p>
+        <p>公開中のメニューを、名前・所要時間・料金のカードで見比べて 1 つ選びます。</p>
       </div>
       <div class="step">
         <div class="step-label"><span class="n">2</span>日時を選ぶ</div>
@@ -258,7 +258,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <div class="step-label"><span class="n">3</span>内容を確かめる</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/BookConfirm.html" title="内容の確認の画面例" width="390" height="1180" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/BookConfirm.html">拡大して見る</a>
-        <p>メニューの画像と名前の下に、日時と料金がまとまっています。確定ボタンは処理中は押せなくなるので、二度押ししても予約は 1 件だけです。</p>
+        <p>メニューの名前の下に、日時と料金がまとまっています。確定ボタンは処理中は押せなくなるので、二度押ししても予約は 1 件だけです。</p>
       </div>
       <div class="step">
         <div class="step-label"><span class="n">4</span>完了</div>
@@ -387,7 +387,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   <section id="staff">
     <div class="sec-head">
       <h2>店舗側（スタッフ）の画面</h2>
-      <p class="lead">下のタブは「予約一覧」と「設定」の 2 つです。設定には「営業時間」「休業日」「メニュー」が並びます。</p>
+      <p class="lead">下のタブは「予約一覧」と「設定」の 2 つです。設定には「営業時間・予約枠」「メニュー」が並びます。</p>
       <p><a href="screen-flow.html#staff">スタッフの画面のつながりを図で見る（画面遷移図）</a></p>
     </div>
     <div class="phones">
@@ -398,17 +398,17 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <p>日付を選ぶと、その日の予約が開始時刻順に並びます。最初は今日の日付です。まだ始まっていない予約は、当日でもキャンセルできます。</p>
       </div>
       <div class="step">
-        <div class="step-label">営業時間と休業日</div>
-        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminSchedule.html" title="営業時間と休業日の設定の画面例" width="390" height="1500" loading="lazy" tabindex="-1"></iframe></div>
+        <div class="step-label">営業時間・予約枠</div>
+        <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminSchedule.html" title="営業時間・予約枠の画面例" width="390" height="1500" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/AdminSchedule.html">拡大して見る</a>
-        <p>曜日ごとに「営業する／定休日」と開始・終了時刻を 30 分単位で決めます。昼休みなどの中抜けはありません。</p>
+        <p>1 つの画面で、曜日ごとに「営業日にする／定休日」と開始・終了時刻を 30 分単位で決め（「保存する」で保存）、臨時休業の日を追加・削除します（押したときに保存）。昼休みなどの中抜けはありません。「同時に受け付ける人数」は 1 名で固定です。</p>
         <p>休業日の追加や営業時間の短縮が、入っている予約にかかるときは、保存前に「この変更の対象に予約済みの予約が 2 件あります。予約は自動ではキャンセルされません」のように件数をお知らせします。予約が勝手に消えることはありません。</p>
       </div>
       <div class="step">
         <div class="step-label">メニュー</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminMenu.html" title="メニュー一覧の画面例" width="390" height="1000" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/AdminMenu.html">拡大して見る</a>
-        <p>名前（30 文字まで）、所要時間（30・60・90・120 分）、税込の料金を設定します。削除の代わりに非公開にすると、新しい予約を受けなくなります。</p>
+        <p>名前（30 文字まで）、所要時間（30・60・90・120 分）、税込の料金を設定します。いらなくなったメニューは削除できます。削除しても、入っている予約の内容は変わりません。</p>
       </div>
     </div>
   </section>
@@ -461,7 +461,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
           <li>「来店済み」「無断キャンセル」の記録</li>
           <li>Google などでのログイン、パスワードの再設定</li>
           <li>昼休みなどの中抜け、特定の日だけ営業時間を変える設定</li>
-          <li>メニューの削除・並べ替え・説明文・写真</li>
+          <li>メニューの並べ替え・説明文・画像のアップロード<small>画像の場所には、いまは「画像」の枠を出しています</small></li>
           <li>英語などほかの言語、ダークモード、パソコン専用の画面</li>
           <li>App Store・Google Play での公開</li>
         </ul>

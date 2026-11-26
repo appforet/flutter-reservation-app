@@ -5,7 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'customer_reservation_cancel_controller.g.dart';
 
-/// お客さんの予約一覧のキャンセルの状態（技術的な決定 26）。処理中は [AsyncLoading]、
+/// 予約詳細のキャンセルの状態（技術的な決定 26）。処理中は [AsyncLoading]、
 /// 失敗は [WriteException] の [AsyncError]。一度に 1 件だけキャンセルする。
 /// 期限の確かめと書き込みは [ReservationService] が行う。
 @riverpod

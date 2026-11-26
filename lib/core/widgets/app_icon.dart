@@ -31,8 +31,17 @@ enum AppIconGlyph {
   /// 円の記号（料金）。`M6 4l6 8 6-8M12 12v8M8 13h8M8 17h8`
   yen,
 
-  /// 人（お名前）。`<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`
+  /// 人（お名前・マイページのお名前のカード）。
+  /// `<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`
   person,
+
+  /// 目（パスワードの入力欄の「パスワードを表示」）。docs/design/Login.dc.html の
+  /// `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`
+  eye,
+
+  /// 斜めの線を足した目（パスワードを見せている間の「パスワードを隠す」）。
+  /// デザイン案には描かれていない状態なので、[eye] に同じ線で斜めの線を足す。
+  eyeOff,
 }
 
 /// デザイン案のアイコン（[AppIconGlyph]）を、線で描く部品。
@@ -179,6 +188,18 @@ Path pathOf(AppIconGlyph glyph) {
         ..moveTo(4, 21)
         ..cubicTo(4, 17, 7.6, 14, 12, 14)
         ..cubicTo(16.4, 14, 20, 17, 20, 21);
+    case AppIconGlyph.eye || AppIconGlyph.eyeOff:
+      // `M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z`（s の 1 つ目の制御点は、
+      // 前の制御点の折り返し）
+      path
+        ..moveTo(2, 12)
+        ..cubicTo(2, 12, 5.5, 5, 12, 5)
+        ..cubicTo(18.5, 5, 22, 12, 22, 12)
+        ..cubicTo(22, 12, 18.5, 19, 12, 19)
+        ..cubicTo(5.5, 19, 2, 12, 2, 12)
+        ..close();
+      circle(12, 12, 3);
+      if (glyph == AppIconGlyph.eyeOff) polyline([(3, 3), (21, 21)]);
   }
   return path;
 }

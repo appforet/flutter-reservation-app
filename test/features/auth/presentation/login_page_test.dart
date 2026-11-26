@@ -2,70 +2,132 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/demo_staff_notice.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/password_field.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/sequence_random.dart';
 
-const _signupClosed = 'このデモでは新規登録を受け付けていません。下のボタンからお試しください';
-
 void main() {
-  testWidgets('上から順に、店舗名・入力欄とログイン・「デモ」・案内文・お試しのボタンを並べる', (
-    tester,
-  ) async {
-    await AppHarness.pump(tester);
+  testWidgets(
+    '上から順に、見出し・入力欄とログイン・「または」・Apple と Google・新規登録の入口・「デモ」・お試しのボタンを並べる',
+    (tester) async {
+      await AppHarness.pump(tester);
 
-    final order = [
-      find.text('ななかまど整体'),
-      find.byKey(LoginPage.emailFieldKey),
-      find.byKey(LoginPage.passwordFieldKey),
-      find.byKey(LoginPage.loginButtonKey),
-      find.text('デモ'),
-      find.text(_signupClosed),
-      find.byKey(LoginPage.tryAsCustomerKey),
-      find.byKey(LoginPage.tryAsStaffKey),
-    ];
-    final ys = [for (final finder in order) tester.getCenter(finder).dy];
-    expect(ys, orderedEquals([...ys]..sort()));
-    expect(find.text('メールアドレス'), findsOneWidget);
-    expect(find.text('パスワード'), findsOneWidget);
-    expect(find.text('ログイン'), findsOneWidget);
-    expect(find.text('お客さんとして試す'), findsOneWidget);
-    expect(find.text('スタッフとして試す'), findsOneWidget);
-    // ログイン画面には上部バーを置かない。
-    expect(find.byType(AppBar), findsNothing);
+      final order = [
+        find.text('登録したメールアドレスとパスワードを入力してください。'),
+        find.byKey(LoginPage.emailFieldKey),
+        find.byKey(LoginPage.passwordFieldKey),
+        find.byKey(LoginPage.loginButtonKey),
+        find.text('または'),
+        find.byKey(LoginPage.signInWithAppleKey),
+        find.byKey(LoginPage.signInWithGoogleKey),
+        find.byKey(LoginPage.signupEntryKey),
+        find.text('デモ'),
+        find.byKey(LoginPage.tryAsCustomerKey),
+        find.byKey(LoginPage.tryAsStaffKey),
+      ];
+      final ys = [for (final finder in order) tester.getCenter(finder).dy];
+      expect(ys, orderedEquals([...ys]..sort()));
+      expect(
+        find.descendant(
+          of: find.byKey(LoginPage.loginButtonKey),
+          matching: find.text('ログイン'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('メールアドレス'), findsOneWidget);
+      expect(find.text('パスワード'), findsOneWidget);
+      expect(find.text('Appleでサインイン'), findsOneWidget);
+      expect(find.text('Googleでログイン'), findsOneWidget);
+      expect(find.text('アカウントをお持ちでない方は'), findsOneWidget);
+      expect(find.text('新規登録'), findsOneWidget);
+      expect(find.text('お客さんとして試す'), findsOneWidget);
+      expect(find.text('スタッフとして試す'), findsOneWidget);
+      // 戻る（ようこそ画面は #97）と「パスワードをお忘れの方」は置かない。
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byKey(AppTopBarKeys.back), findsNothing);
+      expect(find.text('パスワードをお忘れの方'), findsNothing);
+    },
+  );
+
+  testWidgets('目のボタンで、パスワードを見せたり隠したりできる', (tester) async {
+    final app = await AppHarness.pump(tester);
+    await app.enterText(LoginPage.passwordFieldKey, 'secret');
+
+    bool obscured() => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byKey(LoginPage.passwordFieldKey),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .obscureText;
+
+    bool slashed() =>
+        tester.widget<AppIcon>(find.byKey(PasswordFieldKeys.eyeIcon)).glyph ==
+        AppIconGlyph.eyeOff;
+
+    expect(obscured(), isTrue);
+    expect(find.byTooltip('パスワードを表示'), findsOneWidget);
+    // デザイン案と同じ目のアイコン（22px）。見せている間は斜めの線を足す。
+    expect(
+      tester.getSize(find.byKey(PasswordFieldKeys.eyeIcon)),
+      const Size(22, 22),
+    );
+    expect(slashed(), isFalse);
+    await app.tap(LoginPage.passwordVisibilityKey);
+    expect(obscured(), isFalse);
+    expect(find.byTooltip('パスワードを隠す'), findsOneWidget);
+    expect(slashed(), isTrue);
+    await app.tap(LoginPage.passwordVisibilityKey);
+    expect(obscured(), isTrue);
+  });
+
+  group('準備中のボタン', () {
+    for (final (name, key) in [
+      ('Appleでサインイン', LoginPage.signInWithAppleKey),
+      ('Googleでログイン', LoginPage.signInWithGoogleKey),
+    ]) {
+      testWidgets('「$name」を押すと「準備中です」を出し、ログインも保存もしない', (tester) async {
+        final app = await AppHarness.pump(tester);
+
+        await app.tap(key);
+
+        expect(
+          find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.text('準備中です'),
+          ),
+          findsOneWidget,
+        );
+        expect(app.auth.calls, isEmpty);
+        expect(app.auth.currentUser, isNull);
+        expect(app.location, '/login');
+      });
+    }
   });
 
   group('新規登録の入口', () {
-    testWidgets('USE_EMULATOR が false のときは入口がなく、案内文を出す', (tester) async {
-      await AppHarness.pump(tester);
+    for (final useEmulator in [true, false]) {
+      testWidgets(
+        '${useEmulator ? 'エミュレータ' : '公開デモ'}のビルドでも、「新規登録」で /signup に進む',
+        (tester) async {
+          final app = await AppHarness.pump(tester, useEmulator: useEmulator);
 
-      expect(find.byKey(LoginPage.signupEntryKey), findsNothing);
-      expect(find.text(_signupClosed), findsOneWidget);
-    });
+          await app.tap(LoginPage.signupEntryKey);
 
-    testWidgets('USE_EMULATOR が true のときは入口を出し、案内文を出さない', (tester) async {
-      final app = await AppHarness.pump(tester, useEmulator: true);
-
-      expect(find.text(_signupClosed), findsNothing);
-      await app.tap(LoginPage.signupEntryKey);
-      expect(app.location, '/signup');
-      expect(find.byType(SignupPage), findsOneWidget);
-    });
-
-    testWidgets('USE_EMULATOR が false のときは /signup を開いてもログイン画面に移る', (
-      tester,
-    ) async {
-      final app = await AppHarness.pump(tester);
-
-      await app.open('/signup');
-
-      expect(app.location, '/login');
-    });
+          expect(app.location, '/signup');
+          expect(find.byType(SignupPage), findsOneWidget);
+        },
+      );
+    }
   });
 
   group('メールアドレスとパスワードのログイン', () {
@@ -189,6 +251,9 @@ void main() {
 
       for (final key in [
         LoginPage.loginButtonKey,
+        LoginPage.signInWithAppleKey,
+        LoginPage.signInWithGoogleKey,
+        LoginPage.signupEntryKey,
         LoginPage.tryAsCustomerKey,
         LoginPage.tryAsStaffKey,
       ]) {
@@ -272,14 +337,23 @@ void main() {
       for (final path in [
         '/staff/reservations',
         '/staff/settings',
-        '/staff/settings/menus/m1',
+        '/staff/menus/m1',
       ]) {
         await app.open(path);
         expect(find.text(notice), findsOneWidget);
         final band = find.byKey(DemoStaffNoticeFrame.noticeKey);
         expect(
           tester.getBottomLeft(band).dy,
-          lessThanOrEqualTo(tester.getTopLeft(find.byType(AppBar).last).dy),
+          lessThanOrEqualTo(
+            tester
+                .getTopLeft(
+                  // 作り直した画面は AppTopBar、まだの画面は AppBar を使う。
+                  find
+                      .byWidgetPredicate((w) => w is AppBar || w is AppTopBar)
+                      .last,
+                )
+                .dy,
+          ),
         );
         final context = tester.element(band);
         expect(

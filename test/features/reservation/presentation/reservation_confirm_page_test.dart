@@ -554,8 +554,8 @@ void main() {
 
       await tester.tap(find.byKey(ReservationConfirmKeys.confirmButton));
       await tester.pump();
-      await app.tap(AppTabKeys.customerReservations);
-      expect(app.location, '/reservations');
+      await app.tap(AppTabKeys.customerMypage);
+      expect(app.location, '/mypage');
 
       reservations.createGate!.complete();
       await tester.pumpAndSettle();

@@ -17,6 +17,8 @@ void main() {
       AppIconGlyph.calendar: const Rect.fromLTRB(3, 3, 21, 21),
       AppIconGlyph.yen: const Rect.fromLTRB(6, 4, 18, 20),
       AppIconGlyph.person: const Rect.fromLTRB(4, 4, 20, 21),
+      AppIconGlyph.eye: const Rect.fromLTRB(2, 5, 22, 19),
+      AppIconGlyph.eyeOff: const Rect.fromLTRB(2, 3, 22, 21),
     };
     for (final glyph in AppIconGlyph.values) {
       test(glyph.name, () {

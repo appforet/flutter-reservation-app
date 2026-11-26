@@ -19,21 +19,19 @@ import 'package:reservation_app/features/home/presentation/home_providers.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_card.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// ホームの Key（文言の変更で壊れないもの）。
 abstract final class HomeKeys {
-  /// 浮いた「予約する」ボタン。
-  static const reserveButton = Key('home.reserveButton');
-
   /// メニューのカード。
   static Key menuCard(String menuId) => ValueKey('home.menuCard:$menuId');
 
   /// 電話番号のリンク。
   static const phoneLink = Key('home.phoneLink');
 
-  /// 店舗の紹介（写真・店舗名・ひとことの紹介・紹介文）の部分。
+  /// 店舗の紹介（画像の枠・店舗名・ひとことの紹介・紹介文）の部分。
   static const intro = Key('home.intro');
 
   /// メニューの部分。「再試行」は、この中の `AsyncSectionKeys.retry`。
@@ -57,14 +55,11 @@ abstract final class HomeKeys {
 
 /// お客さんのホーム（`/home`、#33 要件 10〜17）。
 ///
-/// 上から、店舗の紹介・メニュー・営業時間・アクセスを並べ、右下に浮いた
-/// 「予約する」ボタンを置く。メニューと営業時間だけを Firestore から読み、
-/// ほかは ARB と同梱の画像で持つ。
+/// 上から、店舗の紹介・メニュー・営業時間・アクセスを並べる。予約は、メニューのカードか
+/// 下のタブの「予約する」から始める（浮いた「予約する」ボタンは #99 でやめた）。
+/// メニューと営業時間だけを Firestore から読み、ほかは ARB で持つ。
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
-
-  /// 見出しの写真（出どころは `assets/images/README.md`）。
-  static const storePhotoAsset = 'assets/images/home/store.webp';
 
   @override
   ConsumerState<HomePage> createState() => _HomePageState();
@@ -72,10 +67,6 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage>
     with SingleNavigation, DayChangeTimer {
-  /// 「予約する」タブのメニュー選択に進む（#33 要件 4）。予約の流れは、メニュー選択が
-  /// 最初からやり直す（要件 29）。
-  void _startReservation() => navigateOnce(() => context.go(AppRoutes.reserve));
-
   /// [menu] を選んだ状態で、「予約する」タブの日時選択を開く（#33 要件 11）。
   ///
   /// ホームは予約の流れの状態をさわらず、メニューの ID を URL で渡す。予約の機能が
@@ -99,14 +90,12 @@ class _HomePageState extends ConsumerState<HomePage>
         actions: const [AccountMenuButton()],
       ),
       body: SingleChildScrollView(
-        // 最後の行（電話番号）も、浮いた「予約する」ボタンに隠れずに見られるよう、
-        // ボタンの高さ（56）と余白のぶんを下に空ける（#33 要件 50）。浮いた
-        // タブバーのぶんは、外枠が渡す下の余白を足す（ボタンはその上に置かれる）。
+        // 浮いたタブバーのぶんは、外枠が渡す下の余白を足す。
         padding: EdgeInsets.fromLTRB(
           16,
           0,
           16,
-          104 + MediaQuery.paddingOf(context).bottom,
+          24 + MediaQuery.paddingOf(context).bottom,
         ),
         child: Column(
           // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
@@ -125,17 +114,6 @@ class _HomePageState extends ConsumerState<HomePage>
             ),
             const SnackBarInsetSpacer(),
           ],
-        ),
-      ),
-      // 外枠の下部タブの上（このページの Scaffold の本文の右下）に置くので、
-      // タブバーとは重ならない。
-      floatingActionButton: FloatingActionButton.extended(
-        key: HomeKeys.reserveButton,
-        onPressed: _startReservation,
-        icon: const Icon(Icons.edit_calendar_outlined),
-        label: Text(
-          l10n.reserveTitle,
-          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -158,7 +136,7 @@ class _SectionHeading extends StatelessWidget {
   );
 }
 
-/// 見出しの写真・店舗名・ひとことの紹介・紹介文。読み込みを待たずに出す。
+/// 見出しの画像の枠・店舗名・ひとことの紹介・紹介文。読み込みを待たずに出す。
 class _Intro extends StatelessWidget {
   const _Intro();
 
@@ -171,21 +149,15 @@ class _Intro extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
-        Semantics(
-          image: true,
-          label: l10n.storePhotoLabel,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: AspectRatio(
-              aspectRatio: 358 / 196,
-              child: Image.asset(
-                HomePage.storePhotoAsset,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-                errorBuilder: (context, error, stackTrace) =>
-                    ColoredBox(color: colors.surfaceContainer),
-              ),
-            ),
+        // 写真の代わりの枠（同梱の写真は #99 でやめた）。AspectRatio が決めた大きさに広げる。
+        AspectRatio(
+          aspectRatio: 358 / 196,
+          child: MenuImagePlaceholder(
+            width: double.infinity,
+            height: double.infinity,
+            borderRadius: const BorderRadius.all(Radius.circular(20)),
+            size: MenuImagePlaceholderSize.large,
+            label: l10n.storeImagePlaceholder,
           ),
         ),
         Column(
