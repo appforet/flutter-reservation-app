@@ -52,7 +52,7 @@ abstract final class DatetimeSelectionKeys {
   /// 「確認画面へ」。
   static const next = Key('datetime.next');
 
-  /// 本文全体のスクロール（縦が足りないときだけ動く、#60）。
+  /// 本文全体のスクロール（表もこの中で一緒に動く）。
   static const body = Key('datetime.body');
 }
 
@@ -183,94 +183,47 @@ class _Body extends ConsumerWidget {
       slotAvailabilityProvider(menu.durationMinutes),
     );
     final selected = _bookableSelection(ref, menu);
-    // 縦が足りるときは、表が残りの高さいっぱいに広がり、表の中だけをスクロールする。
-    // 足りないとき（横向きのスマホなど、#60）は、表を見出しと 3 行ぶんの高さに
-    // 保ったまま、本文全体（帯・週の切り替え・表・凡例・当日の案内）をスクロールする。
-    // SliverFillRemaining は、中身の高さ（表は最低の高さで数える）が表示域より
-    // 低ければ表示域の高さに、高ければ中身の高さにする。
-    return CustomScrollView(
+    // 表は営業時間のすべての行を並べ、表の中ではスクロールしない。本文全体
+    // （帯・週の切り替え・凡例・表・当日の案内）を 1 つにスクロールする。
+    return SingleChildScrollView(
       key: DatetimeSelectionKeys.body,
-      // iOS でステータスバーを押したときに戻るのは、これまでどおり表の中にする。
-      primary: false,
-      slivers: [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Padding(
-            // 下の欄が下のタブのぶんの余白を受け持つ。通知の高さの余白は、
-            // 末尾の SnackBarInsetSpacer が足す。
-            padding: AppSizes.bookingBodyPadding.copyWith(
-              bottom: AppSizes.bookingDateGap,
+      // 下の欄が下のタブのぶんの余白を受け持つ。通知の高さの余白は、
+      // 末尾の SnackBarInsetSpacer が足す。
+      padding: AppSizes.bookingBodyPadding.copyWith(
+        bottom: AppSizes.bookingDateGap,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.bookingDateGap,
+        children: [
+          _SelectedMenu(menu: menu),
+          _WeekNavigator(week: week, onChanged: onWeekChanged),
+          const _Legend(),
+          // 読み込み中・失敗の表示でも、表の部分の高さを空けておく。
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: WeekTable.minHeightOf(context),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSizes.bookingDateGap,
-              children: [
-                _SelectedMenu(menu: menu),
-                _WeekNavigator(week: week, onChanged: onWeekChanged),
-                const _Legend(),
-                Expanded(
-                  // 高さは Expanded が決める。最低の高さは、本文全体の高さを
-                  // 求めるときに、表を見出しと 3 行ぶんで数えるためのもの
-                  // （読み込み中・失敗の表示でも、同じ高さを空けておく）。
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: WeekTable.minHeightOf(context),
-                    ),
-                    child: Builder(
-                      builder: (context) =>
-                          NotificationListener<OverscrollNotification>(
-                            onNotification: (notification) =>
-                                _passOverscrollToBody(context, notification),
-                            child: AsyncSection(
-                              value: availability,
-                              onRetry: () => _retrySlotAvailability(ref),
-                              data: (availability) => _Table(
-                                week: week,
-                                availability: availability,
-                                selected: selected,
-                                onSelect: onSelect,
-                              ),
-                            ),
-                          ),
-                    ),
-                  ),
-                ),
-                // 通知が出ている間も、当日の案内（電話番号）まで通知の上に出せる
-                // （#56）。縦が足りるときは、表が通知の高さだけ縮む。余白の前に
-                // 列の間隔が入らないよう、当日の案内とまとめる。
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [_SameDayNotice(), SnackBarInsetSpacer()],
-                ),
-              ],
+            child: AsyncSection(
+              value: availability,
+              onRetry: () => _retrySlotAvailability(ref),
+              data: (availability) => _Table(
+                week: week,
+                availability: availability,
+                selected: selected,
+                onSelect: onSelect,
+              ),
             ),
           ),
-        ),
-      ],
+          // 通知が出ている間も、当日の案内（電話番号）まで通知の上に出せる
+          // （#56）。余白の前に列の間隔が入らないよう、当日の案内とまとめる。
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [_SameDayNotice(), SnackBarInsetSpacer()],
+          ),
+        ],
+      ),
     );
-  }
-
-  /// 表の中を端までスクロールしたあとのドラッグを、本文全体のスクロールに渡す
-  /// （縦が足りないとき、表の上をなぞっても電話番号まで下ろせる、#60）。
-  ///
-  /// [context] は本文全体のスクロールの内側のもの。縦が足りるときは本文全体が
-  /// 動かないので、何もしない。マウスのホイールは、表が動けないときは Flutter が
-  /// 本文全体に渡すので、ここではドラッグだけを扱う。
-  static bool _passOverscrollToBody(
-    BuildContext context,
-    OverscrollNotification notification,
-  ) {
-    if (notification.depth != 0 || notification.dragDetails == null) {
-      return false;
-    }
-    final body = Scrollable.maybeOf(context)?.position;
-    if (body == null) return false;
-    final target = (body.pixels + notification.overscroll).clamp(
-      body.minScrollExtent,
-      body.maxScrollExtent,
-    );
-    if (target != body.pixels) body.jumpTo(target);
-    return false;
   }
 }
 
@@ -470,19 +423,7 @@ class _Table extends StatelessWidget {
               color: AppColors.sub,
             ),
           ),
-        Expanded(
-          // 高さは Expanded が決める。SizedBox は、本文全体の高さを求めるときに、
-          // 表を（全部の行ではなく）見出しと 3 行ぶんで数えるためのもの。案内が
-          // 出ても、そのぶんを足して数えるので、表はこの高さを保つ。
-          child: SizedBox(
-            height: WeekTable.minHeightOf(context),
-            child: WeekTable(
-              grid: grid,
-              selected: selected,
-              onSelect: onSelect,
-            ),
-          ),
-        ),
+        WeekTable(grid: grid, selected: selected, onSelect: onSelect),
       ],
     );
   }

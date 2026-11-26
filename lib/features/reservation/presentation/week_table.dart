@@ -20,7 +20,7 @@ abstract final class WeekTableKeys {
   static Key header(JstDate date) =>
       ValueKey('slotHeader:${date.toIsoString()}');
 
-  /// 縦にスクロールする部分（ます目の行）。
+  /// ます目の行の部分（表の中ではスクロールしない）。
   static const body = Key('slotTable.body');
 }
 
@@ -30,9 +30,8 @@ abstract final class WeekTableKeys {
 /// 「−」は営業時間外・予約できる期間の外。◎ を押すと [onSelect] を呼ぶ。
 /// 選んでいる枠（[selected]）はメインの色の地にし、その日の見出しを薄い地にする。
 ///
-/// 横には並べきり（横スクロールなし）、縦は行の部分だけをスクロールする。
-/// 日付の見出しの行はスクロールの外に置くので、縦にスクロールしても画面に残る。
-/// 時刻の列は各行の左端にあり、横にはスクロールしないので、常に画面に残る。
+/// 横には並べきり（横スクロールなし）、縦は営業時間のすべての行を並べる。表の中では
+/// スクロールせず、画面の本文全体のスクロールで見る（高さの制約のない場所に置く）。
 ///
 /// デザイン案: docs/design/BookDate.dc.html の `role="table"`
 class WeekTable extends StatelessWidget {
@@ -54,10 +53,9 @@ class WeekTable extends StatelessWidget {
   /// 見出しの行の、文字の行の高さ（文字の大きさに対する倍率）。
   static const _headerLineHeight = 1.2;
 
-  /// 縦が足りないときにも保つ、表の高さ（見出しの行と 3 行ぶん）。
+  /// 表の部分に空けておく最低の高さ（見出しの行と 3 行ぶん）。
   ///
-  /// 本文全体をスクロールする画面（日時選択、#60）が、表をこれより低くしない
-  /// ために使う。
+  /// 読み込み中・失敗の表示のとき、表の部分が縮みすぎないように使う。
   static double minHeightOf(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     const padding = AppSizes.weekTablePadding;
@@ -110,6 +108,7 @@ class WeekTable extends StatelessWidget {
         child: Padding(
           padding: AppSizes.weekTablePadding,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
                 padding: const EdgeInsets.only(
@@ -122,61 +121,50 @@ class WeekTable extends StatelessWidget {
                   height: _headerHeightOf(scaler),
                 ),
               ),
-              Expanded(
-                child: SingleChildScrollView(
-                  key: WeekTableKeys.body,
-                  // 端で跳ね返らずに、行き過ぎた分を知らせる（OverscrollNotification）。
-                  // 本文全体をスクロールする画面が、それを受けて本文を動かす（#60）。
-                  physics: const ClampingScrollPhysics(),
-                  child: Column(
-                    children: [
-                      for (var row = 0; row < grid.times.length; row++)
-                        CustomPaint(
-                          // 毎時 0 分の行の上は実線、30 分の行の上は点線。
-                          foregroundPainter: _RowLinePainter(
-                            dashed: grid.times[row].minute != 0,
-                          ),
-                          child: SizedBox(
-                            height: rowHeight,
-                            child: Row(
-                              children: [
-                                _TimeCell(
-                                  time: grid.times[row],
-                                  width: timeColumnWidth,
-                                ),
-                                for (
-                                  var col = 0;
-                                  col < grid.dates.length;
-                                  col++
-                                )
-                                  Expanded(
-                                    child: _MarkCell(
-                                      key: WeekTableKeys.cell(
-                                        grid.dates[col],
-                                        grid.times[row],
-                                      ),
-                                      mark: grid.marks[row][col],
-                                      closedDay: grid.closedDays[col],
-                                      selected:
-                                          grid.dates[col] == selectedDate &&
-                                          grid.times[row] == selectedTime,
-                                      label: l10n.monthDayWeekdayOf(
-                                        grid.dates[col],
-                                      ),
-                                      time: grid.times[row],
-                                      onTap: () => onSelect(
-                                        grid.dates[col],
-                                        grid.times[row],
-                                      ),
-                                    ),
-                                  ),
-                              ],
+              Column(
+                key: WeekTableKeys.body,
+                children: [
+                  for (var row = 0; row < grid.times.length; row++)
+                    CustomPaint(
+                      // 毎時 0 分の行の上は実線、30 分の行の上は点線。
+                      foregroundPainter: _RowLinePainter(
+                        dashed: grid.times[row].minute != 0,
+                      ),
+                      child: SizedBox(
+                        height: rowHeight,
+                        child: Row(
+                          children: [
+                            _TimeCell(
+                              time: grid.times[row],
+                              width: timeColumnWidth,
                             ),
-                          ),
+                            for (var col = 0; col < grid.dates.length; col++)
+                              Expanded(
+                                child: _MarkCell(
+                                  key: WeekTableKeys.cell(
+                                    grid.dates[col],
+                                    grid.times[row],
+                                  ),
+                                  mark: grid.marks[row][col],
+                                  closedDay: grid.closedDays[col],
+                                  selected:
+                                      grid.dates[col] == selectedDate &&
+                                      grid.times[row] == selectedTime,
+                                  label: l10n.monthDayWeekdayOf(
+                                    grid.dates[col],
+                                  ),
+                                  time: grid.times[row],
+                                  onTap: () => onSelect(
+                                    grid.dates[col],
+                                    grid.times[row],
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
-                ),
+                      ),
+                    ),
+                ],
               ),
             ],
           ),

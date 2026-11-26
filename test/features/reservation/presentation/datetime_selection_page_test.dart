@@ -33,10 +33,6 @@ const _sunday = JstDate(2026, 11, 15);
 const _monday = JstDate(2026, 11, 16);
 const _ten = JstTime(10, 0);
 
-/// 縦が足りる画面。下の欄（「確認画面へ」）と通知が出ても、表が見出しと 3 行ぶんの
-/// 高さを保てる。
-const _tallPhone = Size(390, 932);
-
 /// 縦の短い画面で、表のます目の部分を本文の見えている所に出す（下の欄と浮いた
 /// タブバーで、最初は表が隠れていることがある）。
 Future<void> _revealTableBody(WidgetTester tester) async {
@@ -135,14 +131,15 @@ ScrollPosition _bodyPosition(WidgetTester tester) => tester
     )
     .position;
 
-/// 表が、見出しの行と 3 行ぶん以上の高さを保っている。
-void _expectTableKeepsMinRows(WidgetTester tester) {
+/// 表が、縦の短い画面でも縮まず、営業時間の 18 行（10:00〜18:30）をすべて並べた
+/// 高さになっている（表の中ではスクロールしない）。
+void _expectTableShowsAllRows(WidgetTester tester) {
   final table = tester.getRect(find.byType(WeekTable));
   final header = tester.getRect(_header(_friday));
   final rowHeight = tester.getRect(_cell(_friday, _ten)).height;
   expect(
     table.height,
-    greaterThanOrEqualTo(header.height + rowHeight * 3 - 0.01),
+    greaterThanOrEqualTo(header.height + rowHeight * 18 - 0.01),
   );
 }
 
@@ -728,41 +725,55 @@ void main() {
       }
     });
 
-    testWidgets('縦にスクロールしても、日付の見出しの行と時刻の列は画面に残る', (tester) async {
+    testWidgets('表は営業時間のすべての行を出し、表の中ではスクロールせず、本文全体のスクロールで最後の行まで出せる', (
+      tester,
+    ) async {
       await _openDatetime(tester);
-      final headerBefore = tester.getRect(_header(_friday));
-      final rowBefore = tester.getRect(_cell(_friday, const JstTime(14, 0)));
+      // 10:00〜18:30 の 30 分ごとの 18 行が、すべて表にある。
+      for (var minutes = 10 * 60; minutes <= 18 * 60 + 30; minutes += 30) {
+        expect(
+          _cell(_friday, JstTime(minutes ~/ 60, minutes % 60)),
+          findsOneWidget,
+        );
+      }
+      expect(
+        find.descendant(
+          of: find.byType(WeekTable),
+          matching: find.byType(Scrollable),
+        ),
+        findsNothing,
+        reason: '表の中だけのスクロールはない',
+      );
 
+      final headerBefore = tester.getRect(_header(_friday));
       await tester.drag(
-        find.byKey(WeekTableKeys.body),
-        const Offset(0, -150),
+        find.byKey(DatetimeSelectionKeys.body),
+        const Offset(0, -3000),
       );
       await tester.pumpAndSettle();
 
-      expect(tester.getRect(_header(_friday)), headerBefore);
-      final rowAfter = tester.getRect(_cell(_friday, const JstTime(14, 0)));
-      expect(rowAfter.top, lessThan(rowBefore.top));
-      // 同じ行の時刻の列は、ます目と同じ高さで、表の左端に出たまま。
-      final time = tester.getRect(find.text('14:00'));
-      expect(time.center.dy, closeTo(rowAfter.center.dy, 1));
-      expect(time.left, lessThan(rowAfter.left));
+      final body = _bodyPosition(tester);
+      expect(body.pixels, body.maxScrollExtent);
       expect(
-        time.left,
-        greaterThanOrEqualTo(tester.getRect(find.byType(WeekTable)).left),
+        tester.getRect(_header(_friday)).top,
+        lessThan(headerBefore.top),
+        reason: '見出しの行も本文と一緒に動く',
       );
+      final last = _cell(_friday, const JstTime(18, 30));
+      expect(
+        tester.getRect(last).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(BookingActionBar)).top),
+      );
+      // 同じ行の時刻の列は、ます目と同じ高さで、表の左端に出る。
+      final time = tester.getRect(find.text('18:30'));
+      expect(time.center.dy, closeTo(tester.getRect(last).center.dy, 1));
+      expect(time.left, lessThan(tester.getRect(last).left));
     });
     testWidgets('通知が出ている間も、表のいちばん下の行と、表の下の電話番号を通知の上に出して押せる（#56）', (
       tester,
     ) async {
       // 枠の競合で予約できなかったときは、通知を出して日時の表に戻る（要件 31）。
-      // 縦が足りる画面（下の欄と通知が出ても、表が見出しと 3 行ぶんを保てる）で見る。
-      final app = await _openDatetime(tester, size: _tallPhone);
-      // 通知がないときは、電話番号の下は下の欄の上まで 14 だけ空く。
-      expect(
-        tester.getRect(find.byType(BookingActionBar)).top -
-            tester.getRect(find.byKey(DatetimeSelectionKeys.phoneLink)).bottom,
-        14,
-      );
+      final app = await _openDatetime(tester);
       showAppSnackBar(
         tester.element(find.byType(WeekTable)),
         'この時間は他の予約が入りました。別の時間をお選びください',
@@ -777,21 +788,20 @@ void main() {
         reason: '通知は下の欄（「確認画面へ」）の上に出る（#53）',
       );
 
-      // 表の下の当日の案内の電話番号は、通知に隠れない。
+      // 本文を最後までスクロールすると、表のいちばん下の行と電話番号も通知の
+      // 上に出て押せる。
+      await tester.drag(
+        find.byKey(DatetimeSelectionKeys.body),
+        const Offset(0, -3000),
+      );
+      await tester.pumpAndSettle();
       final phone = find.byKey(DatetimeSelectionKeys.phoneLink);
       expect(tester.getRect(phone).bottom, lessThanOrEqualTo(snackBarTop));
       expect(
         snackBarTop - tester.getRect(phone).bottom,
-        14,
+        closeTo(14, 0.01),
         reason: '下の欄のぶんと通知の高さの余白が二重にならず、本文の下の余白 14 だけ空く',
       );
-
-      // 表を最後までスクロールすると、いちばん下の行も通知の上に出て押せる。
-      await tester.drag(
-        find.byKey(WeekTableKeys.body),
-        const Offset(0, -3000),
-      );
-      await tester.pumpAndSettle();
       final last = _cell(_friday, const JstTime(18, 0));
       expect(tester.getRect(last).bottom, lessThanOrEqualTo(snackBarTop));
       await tester.tap(last);
@@ -801,21 +811,6 @@ void main() {
         app.container.read(reservationFlowProvider).startAt,
         _friday.at(const JstTime(18, 0)),
       );
-    });
-
-    testWidgets('縦が足りるときは、本文全体はスクロールせず、表の中だけがスクロールする（#60）', (
-      tester,
-    ) async {
-      await _openDatetime(tester, size: _tallPhone);
-      expect(_bodyPosition(tester).maxScrollExtent, 0);
-
-      showAppSnackBar(
-        tester.element(find.byType(WeekTable)),
-        'この時間は他の予約が入りました。別の時間をお選びください',
-        error: true,
-      );
-      await tester.pumpAndSettle();
-      expect(_bodyPosition(tester).maxScrollExtent, 0, reason: '通知が出ても');
     });
 
     for (final (size, textScale) in const [
@@ -835,9 +830,9 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           expect(_bodyPosition(tester).maxScrollExtent, greaterThan(0));
-          _expectTableKeepsMinRows(tester);
+          _expectTableShowsAllRows(tester);
 
-          // 表の上をなぞると、表を下まで動かしたあと、本文全体が動く。
+          // 表の上をなぞると、本文全体が動く（表の中だけは動かない）。
           await _revealTableBody(tester);
           await tester.dragFrom(
             _visibleCenter(tester, find.byKey(WeekTableKeys.body)),
@@ -857,7 +852,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(app.urlOpener.opened, hasLength(1));
 
-          // 上になぞると、表を上まで戻したあと、本文全体もいちばん上に戻る。
+          // 上になぞると、本文全体がいちばん上に戻る。
           await _revealTableBody(tester);
           await tester.dragFrom(
             _visibleCenter(tester, find.byKey(WeekTableKeys.body)),
@@ -884,7 +879,7 @@ void main() {
       );
     }
 
-    testWidgets('縦の短い画面で、表の上でマウスのホイールを回すと、表の端のあとは本文全体が動く（#60）', (
+    testWidgets('縦の短い画面で、表の上でマウスのホイールを回すと、本文全体が動く（#60）', (
       tester,
     ) async {
       await _openDatetime(tester, size: const Size(844, 390));
@@ -916,7 +911,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        _expectTableKeepsMinRows(tester);
+        _expectTableShowsAllRows(tester);
 
         await tester.dragFrom(
           _visibleCenter(tester, find.byKey(DatetimeSelectionKeys.body)),
@@ -929,7 +924,7 @@ void main() {
       });
     }
 
-    testWidgets('縦の短い画面で、空きなしの案内が出ても、表は見出しと 3 行ぶんの高さを保つ（#60）', (
+    testWidgets('縦の短い画面で、空きなしの案内が出ても、表はすべての行を並べる', (
       tester,
     ) async {
       final availability = FakeAvailabilityRepository();
@@ -944,7 +939,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('この週は空きがありません'), findsOneWidget);
-      _expectTableKeepsMinRows(tester);
+      _expectTableShowsAllRows(tester);
     });
 
     testWidgets('縦の短い画面で、読み込み中・失敗の表示でもはみ出さず、電話番号まで出せる（#60）', (
