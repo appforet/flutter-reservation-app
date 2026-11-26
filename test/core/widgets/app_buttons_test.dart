@@ -49,13 +49,13 @@ void main() {
       );
     });
 
-    testWidgets('処理中は押せず、文字の前に進行表示を出す', (tester) async {
+    testWidgets('処理中は押せず、アイコンの場所に進行表示を出す', (tester) async {
       var taps = 0;
       const busyKey = Key('busy');
       await pumpComponent(
         tester,
         AppPrimaryButton(
-          label: 'ログイン',
+          label: '保存する',
           busy: true,
           busyKey: busyKey,
           onPressed: () => taps++,
@@ -63,7 +63,7 @@ void main() {
       );
 
       expect(find.byKey(busyKey), findsOneWidget);
-      expect(find.text('ログイン'), findsOneWidget);
+      expect(find.text('保存する'), findsOneWidget);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
         isFalse,

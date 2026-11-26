@@ -81,11 +81,11 @@ void main() {
 
     // お客さんとして試す（匿名ログイン）と、ホームが開く。
     await _tap(tester, find.byKey(LoginPage.tryAsCustomerKey));
-    await _pumpUntilFound(tester, find.byKey(HomeKeys.reserveButton));
+    await _pumpUntilFound(tester, find.byKey(HomeKeys.intro));
     expect(location(), AppRoutes.home);
 
-    // 浮いた「予約する」→ メニュー選択 → 日時選択の週の表。
-    await _tap(tester, find.byKey(HomeKeys.reserveButton));
+    // 下のタブの「予約する」→ メニュー選択 → 日時選択の週の表。
+    await _tap(tester, find.byKey(AppTabKeys.customerReserve));
     await _tap(tester, find.byKey(MenuSelectionKeys.card(_menuId)));
     expect(location(), AppRoutes.reserveDatetime);
 

@@ -339,14 +339,23 @@ void main() {
       for (final path in [
         '/staff/reservations',
         '/staff/settings',
-        '/staff/settings/menus/m1',
+        '/staff/menus/m1',
       ]) {
         await app.open(path);
         expect(find.text(notice), findsOneWidget);
         final band = find.byKey(DemoStaffNoticeFrame.noticeKey);
         expect(
           tester.getBottomLeft(band).dy,
-          lessThanOrEqualTo(tester.getTopLeft(find.byType(AppBar).last).dy),
+          lessThanOrEqualTo(
+            tester
+                .getTopLeft(
+                  // 作り直した画面は AppTopBar、まだの画面は AppBar を使う。
+                  find
+                      .byWidgetPredicate((w) => w is AppBar || w is AppTopBar)
+                      .last,
+                )
+                .dy,
+          ),
         );
         final context = tester.element(band);
         expect(

@@ -6,7 +6,7 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
@@ -97,13 +97,13 @@ Color _errorColor(WidgetTester tester) =>
 
 void main() {
   group('内容の確認', () {
-    testWidgets('上にメニューの画像と名前・所要時間、その下に日時と料金、画面下部に「予約を確定する」が出る', (
+    testWidgets('上にメニューの画像の枠と名前・所要時間、その下に日時と料金、画面下部に「予約を確定する」が出る', (
       tester,
     ) async {
       await _openConfirm(tester);
 
       expect(find.text('予約の内容を確認してください'), findsOneWidget);
-      expect(find.byType(MenuImageView), findsOneWidget);
+      expect(find.byType(MenuImagePlaceholder), findsOneWidget);
       expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体');
       expect(_text(tester, ReservationSummaryKeys.duration), '60分');
       expect(_text(tester, ReservationSummaryKeys.date), '2026年11月13日（金）');
@@ -196,7 +196,7 @@ void main() {
 
       expect(app.location, '/reserve/complete');
       expect(find.text('予約が完了しました'), findsOneWidget);
-      expect(find.byType(MenuImageView), findsOneWidget);
+      expect(find.byType(MenuImagePlaceholder), findsOneWidget);
       expect(_text(tester, ReservationSummaryKeys.menuName), '全身整体');
       expect(_text(tester, ReservationSummaryKeys.date), '2026年11月13日（金）');
       expect(_text(tester, ReservationSummaryKeys.timeRange), '10:00〜11:00');

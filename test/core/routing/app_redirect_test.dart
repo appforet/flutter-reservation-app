@@ -79,6 +79,21 @@ void main() {
       }
     });
 
+    test('古いメニューの URL は、/staff/menus の下の URL に置き換える（#99）', () {
+      expect(
+        legacyRedirectFor(Uri.parse('/staff/settings/menus')),
+        '/staff/menus',
+      );
+      expect(
+        legacyRedirectFor(Uri.parse('/staff/settings/menus/new')),
+        '/staff/menus/new',
+      );
+      expect(
+        legacyRedirectFor(Uri.parse('/staff/settings/menus/zenshin-60')),
+        '/staff/menus/zenshin-60',
+      );
+    });
+
     test('/reservations は /mypage に置き換える（#87 の技術的な決定 5）', () {
       expect(legacyRedirectFor(Uri.parse('/reservations')), '/mypage');
     });
@@ -88,6 +103,10 @@ void main() {
         legacyRedirectFor(Uri.parse('/staff/settings/hours?from=x')),
         '/staff/schedule?from=x',
       );
+      expect(
+        legacyRedirectFor(Uri.parse('/staff/settings/menus/zenshin-60?from=x')),
+        '/staff/menus/zenshin-60?from=x',
+      );
     });
 
     test('古い URL でなければ置き換えない', () {
@@ -95,6 +114,11 @@ void main() {
         '/staff/schedule',
         '/staff/settings',
         '/staff/settings/hours/extra',
+        '/staff/menus',
+        '/staff/menus/new',
+        '/staff/menus/zenshin-60',
+        '/staff/settings/menus/m1/extra',
+        '/staff/settings/menusx',
         '/mypage',
         '/reservations/r1',
         '/home',

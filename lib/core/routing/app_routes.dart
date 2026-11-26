@@ -35,7 +35,9 @@ abstract final class AppRoutes {
 
   /// 営業時間・予約枠（#87 の技術的な決定 5）。
   static const staffSchedule = '/staff/schedule';
-  static const staffMenus = '/staff/settings/menus';
-  static const staffMenuNew = '/staff/settings/menus/new';
+
+  /// メニュー管理（#87 の技術的な決定 5、#99）。
+  static const staffMenus = '/staff/menus';
+  static const staffMenuNew = '/staff/menus/new';
   static String staffMenuEdit(String menuId) => '$staffMenus/$menuId';
 }

@@ -15,7 +15,6 @@ const seedMenus = [
     durationMinutes: 60,
     priceYen: 6000,
     isPublished: true,
-    imageKey: 'full_body',
   ),
   Menu(
     id: 'zenshin-90',
@@ -23,7 +22,6 @@ const seedMenus = [
     durationMinutes: 90,
     priceYen: 8500,
     isPublished: true,
-    imageKey: 'full_body',
   ),
   Menu(
     id: 'kata-kubi-30',
@@ -31,7 +29,6 @@ const seedMenus = [
     durationMinutes: 30,
     priceYen: 3500,
     isPublished: true,
-    imageKey: 'shoulder_neck',
   ),
 ];
 
@@ -51,7 +48,7 @@ class FakeMenuRepository implements MenuRepository {
   /// （非公開にした・消したなど。値が `null` ならないものとする）。
   final fetchOverrides = <String, Menu?>{};
 
-  /// 呼ばれた書き込みの記録（`addMenu:<id>`・`updateMenu:<id>`）。
+  /// 呼ばれた書き込みの記録（`addMenu:<id>`・`updateMenu:<id>`・`deleteMenu:<id>`）。
   final writes = <String>[];
 
   /// 次の書き込みで投げるエラー（ふつうは `WriteException`）。投げたときは、値を変えない。
@@ -94,7 +91,7 @@ class FakeMenuRepository implements MenuRepository {
     await _write('addMenu:$menuId', () {
       // 本物と同じく、すでにあれば（前の保存が届いていれば）書き換える。
       if (!_replace(menuId, menu)) {
-        all.emit([...all.value, _toMenu(menuId, menu, stored: null)]);
+        all.emit([...all.value, _toMenu(menuId, menu)]);
       }
     });
   }
@@ -110,11 +107,25 @@ class FakeMenuRepository implements MenuRepository {
     });
   }
 
+  @override
+  Future<void> deleteMenu({
+    required String storeId,
+    required String menuId,
+  }) async {
+    await _write('deleteMenu:$menuId', () {
+      // 本物と同じく、すでになくても成功にする。
+      all.emit([
+        for (final menu in all.value)
+          if (menu.id != menuId) menu,
+      ]);
+    });
+  }
+
   /// [menuId] のメニューがあれば [menu] の内容に書き換えて `true` を返す。
   bool _replace(String menuId, MenuInput menu) {
     final index = all.value.indexWhere((saved) => saved.id == menuId);
     if (index < 0) return false;
-    final updated = _toMenu(menuId, menu, stored: all.value[index]);
+    final updated = _toMenu(menuId, menu);
     all.emit([...all.value]..[index] = updated);
     return true;
   }
@@ -135,17 +146,11 @@ class FakeMenuRepository implements MenuRepository {
     }
   }
 
-  /// 本物と同じく、画像を選んでいなければ、保存済みの imageKey（文字列のとき）を残す。
-  static Menu _toMenu(String id, MenuInput menu, {required Menu? stored}) {
-    final imageKey = menu.image?.imageKey ?? stored?.imageKey;
-    return Menu(
-      id: id,
-      name: menu.name,
-      durationMinutes: menu.durationMinutes,
-      priceYen: menu.priceYen,
-      isPublished: menu.isPublished,
-      imageKey: imageKey,
-      hasStoredImageKey: imageKey != null,
-    );
-  }
+  static Menu _toMenu(String id, MenuInput menu) => Menu(
+    id: id,
+    name: menu.name,
+    durationMinutes: menu.durationMinutes,
+    priceYen: menu.priceYen,
+    isPublished: menu.isPublished,
+  );
 }

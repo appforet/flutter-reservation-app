@@ -3,7 +3,7 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約の内容のカードの Key（文言の変更で壊れないもの）。
@@ -53,10 +53,9 @@ class ReservationSummaryCard extends StatelessWidget {
               child: Row(
                 spacing: 14,
                 children: [
-                  MenuImageView(
-                    image: menu.image,
+                  const MenuImagePlaceholder(
                     width: 96,
-                    borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    borderRadius: BorderRadius.all(Radius.circular(14)),
                   ),
                   Expanded(
                     child: Column(

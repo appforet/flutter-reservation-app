@@ -96,7 +96,7 @@ flowchart LR
 | 予約（`reservation`） | メニュー選択・日時選択・内容の確認・完了（`/reserve` の下）、マイページ（`/mypage`。お名前・ご予約中・予約履歴・ログアウト）と予約詳細（`/mypage/reservations/:reservationId`。キャンセルはここで行う）。予約済みで開始時刻が今と同じか今より前の予約を「来店済み」と表示する判定は `domain` の [reservation_display_status.dart](../lib/features/reservation/domain/reservation_display_status.dart) にあり、画面は時刻を比べない（技術的な決定 6）。メニュー選択は、ほかの画面から入ってきたときに予約の流れを最初からやり直し、`?menuId=` を受け取ったときは、その ID の公開中のメニューを選んで日時選択に置き換えて進む（見つからない・非公開のときはメニュー選択のまま。要件 66） | [lib/features/reservation/](../lib/features/reservation/) |
 | スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを、キャンセルは `reservation` の `application` の予約のサービスを使う。`reservation` の `presentation` からは、画面の部品（確認のダイアログ・状態の表示）だけを使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
 | 店舗の設定（`store_settings`） | スタッフの設定（`/staff/settings`）と、営業時間・休業日を 1 画面で直す営業時間・予約枠（`/staff/schedule`。古い `/staff/settings/hours`・`/staff/settings/closed-days` はここに移す） | [lib/features/store_settings/](../lib/features/store_settings/) |
-| メニュー（`menu`） | スタッフのメニュー一覧・追加・編集（`/staff/settings/menus` の下） | [lib/features/menu/](../lib/features/menu/) |
+| メニュー（`menu`） | スタッフのメニュー管理（`/staff/menus`）と、メニュー登録（追加・編集・削除。`/staff/menus/new`・`/staff/menus/:menuId`。古い `/staff/settings/menus` の下はここに移す） | [lib/features/menu/](../lib/features/menu/) |
 
 - 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。あわせてルーティングは、行き先の判定（予約の流れの進み具合）と、ログアウト・別の人のログイン・「予約する」タブでの予約の流れのやり直しのために、`reservation` の予約の流れの状態（`reservationFlowProvider`）と確定のコントローラー（`reservationConfirmControllerProvider`）も参照します（技術的な決定 24 の例外。[app_router.dart](../lib/core/routing/app_router.dart)）。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
 - ホームは、お客さんの最初の画面として #33 で足した機能です（技術的な決定 24）。
@@ -282,7 +282,9 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 
 アプリは `createdAt` の順に全件を読み、`isPublished` が true のものだけをお客さんに出します（`where` と `orderBy` を別の項目にかけると複合インデックスが要るため、絞り込みは読んだあとに行います）。スタッフのメニュー一覧には、非公開のものも含めてすべてを出します。
 
-スタッフのメニューの追加・編集は、1 回のトランザクションで、メニューを読んでから書きます（技術的な決定 9）。追加の画面は、開いたときに ID を 1 回だけ決め（自動で振られる ID と同じ形）、保存のやり直しでも同じ ID に書きます。時間切れで失敗と出たのに実は届いていたときに、同じメニューが 2 つできないようにするためです。メニューがなければ `createdAt` をサーバーの時刻にして作り、あれば `createdAt` を読んだ値のまま、ドキュメントを丸ごと書き換えます（ルールが許さない項目は消えます）。画像を選んでいないときは、保存済みの `imageKey` を残します。メニューの削除はありません（要件 55）。
+スタッフのメニューの追加・編集は、1 回のトランザクションで、メニューを読んでから書きます（技術的な決定 9）。追加の画面は、開いたときに ID を 1 回だけ決め（自動で振られる ID と同じ形）、保存のやり直しでも同じ ID に書きます。時間切れで失敗と出たのに実は届いていたときに、同じメニューが 2 つできないようにするためです。メニューがなければ `createdAt` をサーバーの時刻にして作り、あれば `createdAt` を読んだ値のまま、ドキュメントを丸ごと書き換えます（ルールが許さない項目と、前の版の `imageKey` は消えます）。
+
+スタッフはメニューを削除できます（#99）。予約はメニューの名前・所要時間・料金を写して持つので、メニューを消しても、これまでの予約の表示は変わりません。予約の確定の直前にメニューを読み直すので、選んでいたメニューが消えていたときは、メニューが変わったものとして扱います。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
@@ -291,11 +293,11 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 | `priceYen` | number | 料金（円、税込） |
 | `isPublished` | boolean | 公開中か。非公開のメニューはお客さんに表示しない |
 | `createdAt` | timestamp | 追加した日時。並び順に使う |
-| `imageKey` | string（任意） | メニューの画像の種類。`full_body`・`shoulder_neck`・`lower_back`・`legs`・`stretch` のどれか。ない、またはアプリが知らない値のときは既定の画像を出す。画像との対応はアプリの `MenuImage`（[lib/features/menu/domain/menu_image.dart](../lib/features/menu/domain/menu_image.dart)）が持つ。ルールで 5 つの値に限り、一度付けたら消せない（既定の画像に戻せない。#33 要件 21） |
+| `imageKey` | string（任意） | 前の版の同梱の画像の種類（`full_body`・`shoulder_neck`・`lower_back`・`legs`・`stretch`）。同梱の画像は #99 でやめ、アプリは読まず、書かない（保存すると消える。毎日のリセットでも消える）。画面には、デザイン案と同じ「画像」の枠を出す。前の版のアプリが残っていても書き込みを拒まないよう、ルールはこの 5 つの値だけを受け付ける |
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| ログイン済みの人（非公開のメニューも読める。画面に出さないのはアプリの側で行う） | 作成: その店舗のスタッフ。ID が英数字・`_`・`-` の 40 文字まで（自動で振られる ID が収まる形）で、`createdAt` がサーバーの時刻のもの<br>変更: その店舗のスタッフ。`createdAt` を変えず、`imageKey` を持つメニューから `imageKey` を消さないもの<br>どちらも、項目は上の表のものだけで、`name` は空でない 30 文字まで、`durationMinutes` は 30・60・90・120 のどれか、`priceYen` は 0 以上の整数、`imageKey` は 5 つの値のどれか<br>削除: できない |
+| ログイン済みの人（非公開のメニューも読める。画面に出さないのはアプリの側で行う） | 作成: その店舗のスタッフ。ID が英数字・`_`・`-` の 40 文字まで（自動で振られる ID が収まる形）で、`createdAt` がサーバーの時刻のもの<br>変更: その店舗のスタッフ。`createdAt` を変えないもの<br>どちらも、項目は上の表のものだけで、`name` は空でない 30 文字まで、`durationMinutes` は 30・60・90・120 のどれか、`priceYen` は 0 以上の整数、`imageKey`（前の版のアプリが書くもの）は 5 つの値のどれか<br>削除: その店舗のスタッフ |
 
 #### 営業時間 `stores/{storeId}/settings/businessHours`（アプリでの実装: [store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart)。読み書き）
 
@@ -500,7 +502,7 @@ sequenceDiagram
 
 - メンバーのドキュメントは、サーバーから読んだ結果だけで役割を決めます。オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で、スタッフをお客さんと決めてしまわないためです。15 秒で読めなければ読み込みの失敗にします（技術的な決定 10・28・52）。
 - 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の要件 66 の表と、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面は、#33 要件 7 でお客さんのホームになりました）。
-- 古い URL（`/staff/settings/hours`・`/staff/settings/closed-days`）は、役割による振り分けの前に `/staff/schedule` に置き換えます（[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
+- 古い URL は、役割による振り分けの前に新しい URL に置き換えます。`/staff/settings/hours`・`/staff/settings/closed-days` は `/staff/schedule` に、`/staff/settings/menus` の下は `/staff/menus` の下にします（問い合わせの引数は残す）。置き換えたあとの URL で、上の振り分けを行います（#87 技術的な決定 5、[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
 - ログインしていない人が URL を直接開いたときはログイン画面に移し、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
 - 前の URL（`/reservations`）は、役割での振り分けの前に新しい URL（`/mypage`）に置き換えます。ログインしていない人やスタッフが開いたときは、置き換えたあとの URL で、上の振り分けのとおりに移ります（[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`、技術的な決定 5）。

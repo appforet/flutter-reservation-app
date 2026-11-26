@@ -86,4 +86,27 @@ void main() {
     expect(signOutCalls, 0);
     expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
   });
+
+  testWidgets('失敗の文は、既定の「保存できませんでした。…」を、渡した文に替えられる', (tester) async {
+    final logger = RecordingLogger();
+    final page = await _pump(tester, logger);
+
+    await handleWriteFailure(
+      page.context,
+      page.ref,
+      const WriteNetworkException(),
+      signOut: () async {},
+      failedMessage: '削除できませんでした',
+    );
+    await tester.pump();
+
+    expect(
+      find.descendant(
+        of: find.byKey(WriteFeedbackKeys.failed),
+        matching: find.text('削除できませんでした'),
+        matchRoot: true,
+      ),
+      findsOneWidget,
+    );
+  });
 }

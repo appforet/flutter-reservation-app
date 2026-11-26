@@ -73,6 +73,9 @@ abstract final class AppSizes {
   /// ラベル・入力欄・補足の文の間隔。
   static const double fieldGap = 6;
 
+  /// 入力欄の右の単位（料金の「円」）の文字の大きさ（sub の色。`font-size:15px`）。
+  static const double inputSuffixFontSize = 15;
+
   /// 入力欄の下の補足の文の文字の大きさ。
   static const double helperFontSize = 12;
 
@@ -224,6 +227,108 @@ abstract final class AppSizes {
 
   /// 入力欄の右のアイコン（パスワードの表示の切り替え）の大きさ。
   static const double inputIconSize = 22;
+
+  // メニュー管理（docs/design/AdminMenu.dc.html）
+
+  /// 「新しいメニューを登録」と一覧のカードの間隔（`gap:14px`）。
+  static const double menuListGap = 14;
+
+  /// メニューの行の余白（`padding:12px`。並び替えのつまみは置かない）。
+  static const EdgeInsets menuRowPadding = EdgeInsets.all(12);
+
+  /// メニューの行の、画像・文字・右端の間隔（`gap:10px`）。
+  static const double menuRowGap = 10;
+
+  /// メニューの行の区切りの線の、左の空き（画像の左端にそろえる）。
+  static const double menuRowDividerIndent = 12;
+
+  /// メニューの行の画像の大きさ（56×56）。
+  static const double menuThumbnailSize = 56;
+
+  /// メニューの行の画像の角丸。
+  static const double menuThumbnailRadius = 10;
+
+  /// メニューの行の名前の文字の大きさ（700）。
+  static const double menuRowNameFontSize = 15;
+
+  /// メニューの行の所要時間と料金の文字の大きさ（sub の色）。
+  static const double menuRowDetailFontSize = 12;
+
+  /// メニューの行の、名前と所要時間・料金の間隔（`gap:4px`）。
+  static const double menuRowTextGap = 4;
+
+  /// メニューの行の、名前と印（「非公開」）の間隔（`gap:6px`）。
+  static const double menuRowBadgeGap = 6;
+
+  // メニュー登録（docs/design/AdminMenuEdit.dc.html）
+
+  /// メニュー登録の、画像・入力欄・ボタンのまとまりの間隔（`gap:20px`）。
+  static const double menuEditSectionGap = 20;
+
+  /// 切り替えボタン（所要時間）の外枠の余白と、ボタンどうしの間隔（`padding:4px;gap:4px`）。
+  static const double segmentedPadding = 4;
+
+  /// 切り替えボタンの外枠の角丸。
+  static const double segmentedRadius = 12;
+
+  /// 切り替えボタンの 1 つの角丸。
+  static const double segmentRadius = 10;
+
+  /// 切り替えボタンの文字の大きさ（700）。
+  static const double segmentFontSize = 14;
+
+  /// 主ボタンと、その下の文字だけのボタン（「このメニューを削除」）の間隔（`gap:6px`）。
+  static const double textButtonGap = 6;
+
+  /// 文字だけのボタンの最小の高さ。
+  static const double textButtonHeight = 48;
+
+  /// 文字だけのボタンの文字の大きさ（700）。
+  static const double textButtonFontSize = 15;
+
+  /// メニュー登録の、画像を追加する枠の高さ（`height:180px`）。
+  static const double imageUploadHeight = 180;
+
+  /// 画像を追加する枠の角丸。
+  static const double imageUploadRadius = 16;
+
+  /// 画像を追加する枠の破線の太さ（`border:2px dashed line`）。
+  static const double imageUploadBorderWidth = 2;
+
+  /// 画像を追加する枠の破線の、線の長さと間の長さ。
+  static const double imageUploadDash = 6;
+
+  /// 画像を追加する枠の中の、アイコン・文字の間隔（`gap:8px`）。
+  static const double imageUploadGap = 8;
+
+  /// 画像を追加する枠のカメラのアイコンの大きさ。
+  static const double imageUploadIconSize = 30;
+
+  /// 画像を追加する枠の「メニュー画像を追加」の文字の大きさ（700）。
+  static const double imageUploadLabelFontSize = 14;
+
+  /// 画像を追加する枠の「推奨サイズ …」の文字の大きさ（sub の色）。
+  static const double imageUploadNoteFontSize = 12;
+
+  // メニューの画像の枠（プレースホルダ。`background:soft;gap:6px`）
+
+  /// 小さい枠のアイコンの大きさ。
+  static const double placeholderIconSize = 20;
+
+  /// 小さい枠の文字（「画像」）の大きさ（500）。
+  static const double placeholderLabelFontSize = 10;
+
+  /// 大きい枠のアイコンの大きさ。
+  static const double placeholderLargeIconSize = 26;
+
+  /// 大きい枠の文字（「メニュー画像」）の大きさ（500）。
+  static const double placeholderLargeLabelFontSize = 12;
+
+  /// 枠の中の、アイコンと文字の間隔。
+  static const double placeholderGap = 6;
+
+  /// 枠の中の余白（狭い枠で、文字が縁に付かないように）。
+  static const double placeholderPadding = 4;
 
   // 欄の見出しと、行を並べたカード（docs/design/AdminSchedule.dc.html の
   // h2 `margin:0 4px;font-size:13px;font-weight:700;color:sub`、欄の間は `gap:24px`、

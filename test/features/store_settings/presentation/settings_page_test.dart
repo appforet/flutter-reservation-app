@@ -41,22 +41,34 @@ void main() {
     expect(tops, orderedEquals([...tops]..sort()));
   });
 
-  for (final (key, location, back) in [
-    (SettingsKeys.schedule, AppRoutes.staffSchedule, AppTopBarKeys.back),
-    (SettingsKeys.menus, AppRoutes.staffMenus, null),
-  ]) {
-    testWidgets('行を押すと $location に進み、戻ると設定に戻る', (tester) async {
-      final app = await _openSettings(tester);
+  testWidgets('「営業時間・予約枠」を押すと /staff/schedule に進み、戻ると設定に戻る', (
+    tester,
+  ) async {
+    final app = await _openSettings(tester);
 
-      await app.tap(key);
-      expect(app.location, location);
-      expect(find.byKey(AppPageKeys.of(location)), findsOneWidget);
+    await app.tap(SettingsKeys.schedule);
+    expect(app.location, AppRoutes.staffSchedule);
+    expect(
+      find.byKey(AppPageKeys.of(AppRoutes.staffSchedule)),
+      findsOneWidget,
+    );
 
-      await tester.tap(
-        back == null ? find.byType(BackButton) : find.byKey(back),
-      );
-      await tester.pumpAndSettle();
-      expect(app.location, AppRoutes.staffSettings);
-    });
-  }
+    await app.tap(AppTopBarKeys.back);
+    expect(app.location, AppRoutes.staffSettings);
+  });
+
+  testWidgets('「メニュー」を押すとメニュー管理（/staff/menus）に進み、下部タブの「設定」で設定に戻る', (
+    tester,
+  ) async {
+    final app = await _openSettings(tester);
+
+    await app.tap(SettingsKeys.menus);
+    expect(app.location, AppRoutes.staffMenus);
+    expect(find.byKey(AppPageKeys.of(AppRoutes.staffMenus)), findsOneWidget);
+    // メニュー管理は「メニュー」のタブ（#101）の最初の画面になるので、戻るは置かない。
+    expect(find.byType(BackButton), findsNothing);
+
+    await app.tap(AppTabKeys.staffSettings);
+    expect(app.location, AppRoutes.staffSettings);
+  });
 }

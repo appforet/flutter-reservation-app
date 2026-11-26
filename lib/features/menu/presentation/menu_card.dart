@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
-/// メニューのカード。画像・名前・所要時間・料金（「6,000円（税込）」の形）を並べ、
+/// メニューのカード。画像の枠・名前・所要時間・料金（「6,000円（税込）」の形）を並べ、
 /// 押すと [onTap] を呼ぶ。メニュー選択とホームで使う（#33 要件 10・25）。
 ///
 /// 押す対象の Key は、各画面が [key] に渡す（カード全体が押せる）。
@@ -19,7 +19,7 @@ class MenuCard extends StatelessWidget {
   final Menu menu;
   final VoidCallback onTap;
 
-  /// 画像の幅（縦は横 4: 縦 3 で決まる）。
+  /// 画像の枠の幅（縦は横 4: 縦 3 で決まる）。
   final double imageWidth;
 
   @override
@@ -41,10 +41,10 @@ class MenuCard extends StatelessWidget {
           child: Row(
             spacing: 14,
             children: [
-              MenuImageView(
-                image: menu.image,
+              MenuImagePlaceholder(
                 width: imageWidth,
                 borderRadius: const BorderRadius.all(Radius.circular(14)),
+                size: MenuImagePlaceholderSize.large,
               ),
               Expanded(
                 child: Column(
