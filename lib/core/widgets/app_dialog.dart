@@ -109,11 +109,11 @@ class AppDialog extends StatelessWidget {
               ),
             ],
           ),
+          // 画面の名前は、題名の Text が持つ（Material の AlertDialog と同じ形）。
+          // ここで label を付けると、題名が 2 回読まれる。
           child: Semantics(
             scopesRoute: true,
-            namesRoute: true,
             explicitChildNodes: true,
-            label: title,
             child: SingleChildScrollView(
               padding: AppSizes.dialogPadding,
               child: Column(
@@ -125,16 +125,20 @@ class AppDialog extends StatelessWidget {
                     Center(
                       child: _IconCircle(icon: icon, danger: danger),
                     ),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: AppFonts.heading,
-                      fontFamilyFallback: AppFonts.headingFallback,
-                      fontSize: AppSizes.dialogTitleFontSize,
-                      fontWeight: FontWeight.w700,
-                      height: AppSizes.dialogTitleLineHeight,
-                      color: AppColors.ink,
+                  Semantics(
+                    namesRoute: true,
+                    container: true,
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontFamilyFallback: AppFonts.headingFallback,
+                        fontSize: AppSizes.dialogTitleFontSize,
+                        fontWeight: FontWeight.w700,
+                        height: AppSizes.dialogTitleLineHeight,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ),
                   if (message != null)

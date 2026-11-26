@@ -192,6 +192,19 @@ void main() {
     expect(results, [true, false, false, false]);
   });
 
+  testWidgets('読み上げでは、題名を 1 回だけ読み、画面の名前にする', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pumpOpener(tester, dialog: _dialog(), results: []);
+
+    final title = find.bySemanticsLabel('この予約をキャンセルしますか？');
+    expect(title, findsOneWidget);
+    expect(
+      tester.getSemantics(title).flagsCollection.namesRoute,
+      isTrue,
+    );
+    semantics.dispose();
+  });
+
   testWidgets('後ろの幕はデザイン案の色', (tester) async {
     await _pumpOpener(tester, dialog: _dialog(), results: []);
 
