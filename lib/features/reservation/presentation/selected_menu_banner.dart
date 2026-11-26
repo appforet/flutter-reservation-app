@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_image_view.dart';
+import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 選んだメニューの帯（画像・名前・所要時間・料金、#33 要件 29）。
@@ -25,15 +25,10 @@ class SelectedMenuBanner extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            // 幅を決めておく。画像を読み込む前に帯の高さを問い合わせられても
-            // （日時選択の本文全体の高さを求めるとき、#60）、画像のぶんを数える。
-            SizedBox(
+            // 幅を決めておく（日時選択の本文全体の高さを求めるとき、#60）。
+            const SizedBox(
               width: 64,
-              child: MenuImageView(
-                image: menu.image,
-                width: 64,
-                borderRadius: const BorderRadius.all(Radius.circular(10)),
-              ),
+              child: MenuImagePlaceholder(width: 64),
             ),
             Expanded(
               child: Column(

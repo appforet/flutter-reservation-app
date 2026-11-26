@@ -1,6 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
 
 part 'menu_input.freezed.dart';
 
@@ -18,9 +17,6 @@ abstract class MenuInput with _$MenuInput {
     required int durationMinutes,
     required int priceYen,
     required bool isPublished,
-
-    /// 選んだ画像。`null` なら `imageKey` を書かない（既定の画像で表示する）。
-    MenuImage? image,
   }) = _MenuInput;
 }
 
@@ -36,32 +32,16 @@ abstract class MenuDraft with _$MenuDraft {
 
     /// 料金の入力欄の文字列。
     @Default('') String priceText,
-
-    /// 選んだ画像（5 種類のどれか）。選んでいなければ `null`。
-    MenuImage? image,
-
-    /// 画像を選ばずには保存できないか。すでに `imageKey` を持つメニューは、
-    /// 既定の画像（`imageKey` なし）に戻せない（#33 要件 21）。
-    @Default(false) bool requiresImage,
   }) = _MenuDraft;
   const MenuDraft._();
 
   /// 保存済みのメニュー [menu] を編集するときの、最初の入力。
-  ///
-  /// アプリが知らない `imageKey` のときは、画像を選んでいない状態にする
-  /// （知らない値のままでは保存できないので、5 種類から選び直してもらう）。
-  factory MenuDraft.fromMenu(Menu menu) {
-    final image = MenuImage.fromImageKey(menu.imageKey);
-    return MenuDraft(
-      name: menu.name,
-      durationMinutes: menu.durationMinutes,
-      priceText: '${menu.priceYen}',
-      isPublished: menu.isPublished,
-      image: image == MenuImage.fallback ? null : image,
-      // 項目があれば、値が壊れていても（文字列でない・null）、選び直すまで保存させない。
-      requiresImage: menu.hasStoredImageKey || menu.imageKey != null,
-    );
-  }
+  factory MenuDraft.fromMenu(Menu menu) => MenuDraft(
+    name: menu.name,
+    durationMinutes: menu.durationMinutes,
+    priceText: '${menu.priceYen}',
+    isPublished: menu.isPublished,
+  );
 
   /// 新しいメニューの最初の入力。公開中で、ほかは空。
   static const empty = MenuDraft(isPublished: true);
@@ -71,7 +51,7 @@ abstract class MenuDraft with _$MenuDraft {
 
   /// 保存したあとの入力。保存した値を、保存済みのメニューから作る入力
   /// （[MenuDraft.fromMenu]）と同じ形にしたもの（名前の前後の空白を除き、料金を
-  /// 半角の数字にし、画像を付けたなら外せないようにする）。
+  /// 半角の数字にしたもの）。
   ///
   /// 画面が「編集中か」を、保存済みの内容と比べて決めるために使う。保存できる入力
   /// （[toInput] が `null` でない）のときだけ呼ぶ。
@@ -80,7 +60,6 @@ abstract class MenuDraft with _$MenuDraft {
     return copyWith(
       name: input.name,
       priceText: '${input.priceYen}',
-      requiresImage: requiresImage || input.image != null,
     );
   }
 
@@ -88,12 +67,10 @@ abstract class MenuDraft with _$MenuDraft {
   MenuInput? toInput() {
     final priceYen = parseMenuPrice(priceText);
     final durationMinutes = this.durationMinutes;
-    final image = this.image;
     if (validateMenuName(trimmedName) != null ||
         priceYen == null ||
         durationMinutes == null ||
-        !menuDurationOptions.contains(durationMinutes) ||
-        (requiresImage && image == null)) {
+        !menuDurationOptions.contains(durationMinutes)) {
       return null;
     }
     return MenuInput(
@@ -101,7 +78,6 @@ abstract class MenuDraft with _$MenuDraft {
       durationMinutes: durationMinutes,
       priceYen: priceYen,
       isPublished: isPublished,
-      image: image,
     );
   }
 }

@@ -358,25 +358,25 @@ ${sections}
 const SCREEN_FLOW = {
   screens: {
     'Login.dc.html': 'ログイン',
+    'SignUp.dc.html': 'アカウント登録',
     'Home.dc.html': 'ホーム',
     'BookMenu.dc.html': 'メニュー選択',
     'BookDate.dc.html': '日時選択',
     'BookConfirm.dc.html': '内容の確認',
     'BookDone.dc.html': '完了',
-    'MyPage.dc.html': 'マイページ（予約一覧）',
+    'MyPage.dc.html': 'マイページ',
+    'ReservationDetail.dc.html': '予約詳細',
     'AdminReservations.dc.html': 'スタッフの予約一覧',
-    'AdminSchedule.dc.html': '営業時間・休業日',
+    'AdminSchedule.dc.html': '営業時間・予約枠',
     'AdminMenu.dc.html': 'メニュー一覧',
     'AdminMenuEdit.dc.html': 'メニューの編集',
   },
   excluded: {
     'Main.dc.html': '起動中に一瞬だけ出る画面で、ボタンで移る先ではないため',
     'Welcome.dc.html': '今のアプリにはない画面のため',
-    'SignUp.dc.html': '開発環境だけの画面のため',
     'PasswordReset.dc.html': '今のアプリにはない画面のため',
     'ShopInfo.dc.html': '今のアプリにはない画面のため',
     'Notifications.dc.html': '今のアプリにはない画面のため',
-    'ReservationDetail.dc.html': '今のアプリにはない画面のため',
     'ProfileEdit.dc.html': '今のアプリにはない画面のため',
     'Settings.dc.html': '今のアプリにはない画面のため',
     'AdminDashboard.dc.html': '今のアプリにはない画面のため',
@@ -391,17 +391,18 @@ const SCREEN_FLOW = {
       heading: 'お客さんの画面のつながり',
       notes: [
         'ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
-        '完了の画面からは、予約一覧に進むことも、下のタブの「予約する」から続けて次の予約をすることもできます。',
-        '下のタブ（「ホーム」「予約する」「予約一覧」）で、いつでも行き来できます。',
+        '完了の画面からは、マイページに進むことも、下のタブの「予約する」から続けて次の予約をすることもできます。',
+        '下のタブ（「ホーム」「予約する」「マイページ」）で、いつでも行き来できます。',
         'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
-        '予約一覧で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
+        'マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
+        'ログアウトは、マイページの下にあります。',
       ],
       flow: {
         screen: 'Login.dc.html',
         next: [{ action: { button: 'お客さんとして試す' }, to: {
           screen: 'Home.dc.html',
           next: [
-            { action: { act: '右下の「予約する」を押す' }, to: {
+            { action: { act: '下のタブの「予約する」を押す' }, to: {
               screen: 'BookMenu.dc.html',
               next: [{ action: { act: 'メニューを選ぶ' }, to: {
                 screen: 'BookDate.dc.html',
@@ -409,7 +410,10 @@ const SCREEN_FLOW = {
                   screen: 'BookConfirm.dc.html',
                   next: [{ action: { button: '予約を確定する' }, to: {
                     screen: 'BookDone.dc.html',
-                    next: [{ action: { button: '予約一覧を見る' }, to: { screen: 'MyPage.dc.html' } }],
+                    next: [{ action: { button: '予約一覧を見る' }, to: {
+                      screen: 'MyPage.dc.html',
+                      next: [{ action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } }],
+                    } }],
                   } }],
                 } }],
               } }],
@@ -431,7 +435,7 @@ const SCREEN_FLOW = {
         next: [{ action: { button: 'スタッフとして試す' }, to: {
           screen: 'AdminReservations.dc.html',
           next: [
-            { action: { act: '「設定」から「営業時間」か「休業日」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
+            { action: { act: '「設定」から「営業時間・予約枠」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
             { action: { act: '「設定」から「メニュー」を押す' }, to: {
               screen: 'AdminMenu.dc.html',
               next: [{ action: { act: 'メニューを選ぶ' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
@@ -440,12 +444,29 @@ const SCREEN_FLOW = {
         } }],
       },
     },
+    {
+      id: 'signup',
+      heading: 'アカウント登録の画面のつながり',
+      notes: [
+        '公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。',
+        '開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。',
+        'ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。',
+      ],
+      flow: {
+        screen: 'Login.dc.html',
+        next: [{ action: { button: '新規登録' }, to: {
+          screen: 'SignUp.dc.html',
+          next: [{ action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } }],
+        } }],
+      },
+    },
   ],
 };
 
 /**
- * 図の寸法（px）。お客さん用の横 1 列（7 枚・矢印 6 本・枝分かれ 1 か所）が、
- * 説明資料の本文の幅（1040px）に収まるように決めている。
+ * 図の寸法（px）。お客さん用の横 1 列が 7 枚（矢印 6 本・枝分かれ 1 か所）のときに、
+ * 説明資料の本文の幅（1040px）に収まるように決めた。予約詳細を足して 8 枚になったので、
+ * いまは本文の幅を超え、図は横にスクロールする（狭いときと同じく、ヒントを出す）。
  */
 const FLOW_SIZE = {
   screen: 104, // 縮小した画面の幅（実物 390px の約 27%。ホームを足して 7 枚になったので、128px から小さくした）

@@ -16,7 +16,7 @@ enum RouteAccess {
 }
 
 /// 経路の木から、URL の形（`GoRouterState.fullPath`、例:
-/// `/staff/settings/menus/:menuId`）ごとの開ける人を求める。
+/// `/staff/menus/:menuId`）ごとの開ける人を求める。
 ///
 /// 開ける人は経路の定義の置き場所で決まるので、経路を足すと自動で表に入る。
 /// 同じ形の URL が 2 か所にあるときは、定義の誤りなので [StateError] を投げる。
@@ -44,6 +44,44 @@ Map<String, RouteAccess> routeAccessOf(
     visit(routes, '', access);
   }
   return result;
+}
+
+/// 古い URL と、置き換える新しい URL（#87 の技術的な決定 5 の表）。
+///
+/// 画面を作り直す作業項目が、古い URL をなくすときに、ここに足す。
+const Map<String, String> _legacyLocations = {
+  '/reservations': AppRoutes.mypage,
+  '/staff/settings/hours': AppRoutes.staffSchedule,
+  '/staff/settings/closed-days': AppRoutes.staffSchedule,
+  '/staff/settings/menus': AppRoutes.staffMenus,
+  '/staff/settings/menus/new': AppRoutes.staffMenuNew,
+};
+
+/// 古いメニューの編集の URL（`/staff/settings/menus/:menuId`、#99）の、`:menuId` の前まで。
+const _legacyMenuEditPrefix = '/staff/settings/menus/';
+
+/// [uri] が古い URL なら、置き換える新しい URL（問い合わせの引数は残す）。
+/// 古い URL でなければ `null`。
+///
+/// 役割での振り分け（[redirectFor]）より前に行う。置き換えたあとの URL で、
+/// もう一度振り分けが行われる（ログインしていない人はログイン画面に移る）。
+String? legacyRedirectFor(Uri uri) {
+  final location = _legacyLocationOf(uri.path);
+  if (location == null) return null;
+  return uri.replace(path: location).toString();
+}
+
+/// 古い URL の道筋 [path] を置き換える、新しい URL の道筋。古い URL でなければ `null`。
+String? _legacyLocationOf(String path) {
+  final location = _legacyLocations[path];
+  if (location != null) return location;
+  if (path.startsWith(_legacyMenuEditPrefix)) {
+    final menuId = path.substring(_legacyMenuEditPrefix.length);
+    if (menuId.isNotEmpty && !menuId.contains('/')) {
+      return AppRoutes.staffMenuEdit(menuId);
+    }
+  }
+  return null;
 }
 
 /// 予約の流れで、どこまで進んだか。予約の流れの 2〜4 の画面を開けるかを決める。

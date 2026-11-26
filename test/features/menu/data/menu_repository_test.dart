@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
 
 Map<String, Object?> _menu(
@@ -29,22 +28,13 @@ void main() {
     expect([for (final menu in publishedMenusOf(menus)) menu.id], ['a', 'c']);
   });
 
-  test('imageKey がない・知らない値・文字列でないメニューは、既定の画像になる', () {
+  test('前の版の imageKey（文字列でないものも）が付いていても、読める（#99 で読まなくなった）', () {
     final menus = menusFromFirestore([
       (id: 'known', data: _menu('A', imageKey: 'legs')),
-      (id: 'none', data: _menu('B')),
-      (id: 'unknown', data: _menu('C', imageKey: 'neck_v2')),
-      (id: 'number', data: _menu('D', imageKey: 3)),
+      (id: 'number', data: _menu('B', imageKey: 3)),
+      (id: 'none', data: _menu('C')),
     ]);
-    expect(
-      [for (final menu in menus) menu.image],
-      [
-        MenuImage.legs,
-        MenuImage.fallback,
-        MenuImage.fallback,
-        MenuImage.fallback,
-      ],
-    );
+    expect([for (final menu in menus) menu.id], ['known', 'number', 'none']);
   });
 
   test('項目を Menu に写す', () {
@@ -87,7 +77,6 @@ void main() {
       durationMinutes: 90,
       priceYen: 8500,
       isPublished: false,
-      image: MenuImage.lowerBack,
     );
 
     test('ルールが許す項目だけを書く（createdAt は作成のときだけ足す）', () {
@@ -96,27 +85,8 @@ void main() {
         'durationMinutes': 90,
         'priceYen': 8500,
         'isPublished': false,
-        'imageKey': 'lower_back',
       });
     });
-
-    test('画像を選んでいなければ、imageKey を書かない（#33 要件 21）', () {
-      final data = menuToFirestore(input.copyWith(image: null));
-      expect(data.containsKey('imageKey'), isFalse);
-    });
-  });
-
-  test('imageKey の項目があるかを、値が文字列でない・null のときも含めて写す', () {
-    final menus = menusFromFirestore([
-      (id: 'string', data: _menu('A', imageKey: 'legs')),
-      (id: 'number', data: _menu('B', imageKey: 3)),
-      (id: 'null', data: {..._menu('C'), 'imageKey': null}),
-      (id: 'none', data: _menu('D')),
-    ]);
-    expect(
-      [for (final menu in menus) menu.hasStoredImageKey],
-      [true, true, true, false],
-    );
   });
 
   group('menuToFirestoreReplacing（保存済みのメニューを丸ごと書き換える）', () {
@@ -143,20 +113,12 @@ void main() {
       });
     });
 
-    test('画像を選んでいなければ、保存済みの imageKey（文字列）を残す', () {
+    test('前の版の imageKey は書かない（保存すると消える。#99）', () {
       final data = menuToFirestoreReplacing(input, {
         ..._menu('A', imageKey: 'legs'),
         'createdAt': createdAt,
       });
-      expect(data['imageKey'], 'legs');
-    });
-
-    test('画像を選んだら、その imageKey を書く', () {
-      final data = menuToFirestoreReplacing(
-        input.copyWith(image: MenuImage.stretch),
-        {..._menu('A', imageKey: 'legs'), 'createdAt': createdAt},
-      );
-      expect(data['imageKey'], 'stretch');
+      expect(data.containsKey('imageKey'), isFalse);
     });
 
     test('createdAt が日時でなければ、書き込む前に失敗にする（ログアウトさせない）', () {

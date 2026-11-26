@@ -115,6 +115,95 @@ void main() {
       expect(AppSizes.stepCircleSize, 28);
       expect(AppSizes.stepLabelFontSize, 12);
     });
+
+    test('画面の本文・ログインと新規登録の見出し・入力欄の並びの値', () {
+      expect(AppSizes.pagePadding, const EdgeInsets.fromLTRB(16, 8, 16, 32));
+      expect(AppSizes.topBarHeight, 60);
+      expect(AppSizes.pageTitleFontSize, 26);
+      expect(AppSizes.pageTitleGap, 8);
+      expect(AppSizes.leadFontSize, 14);
+      expect(AppSizes.leadLineHeight, 1.7);
+      expect(AppSizes.formGap, 18);
+      expect(AppSizes.loginSectionGap, 26);
+      expect(AppSizes.signupSectionGap, 22);
+      expect(AppSizes.buttonGap, 10);
+      expect(AppSizes.buttonProgressStrokeWidth, 2);
+      expect(AppSizes.dividerLabelFontSize, 13);
+      expect(AppSizes.dividerLabelGap, 12);
+      expect(AppSizes.inlineLinkFontSize, 14);
+      expect(AppSizes.inlineLinkGap, 4);
+      expect(AppSizes.inputIconSize, 22);
+    });
+
+    test('上部のバーの「管理者」の印と、欄の見出し・行のカードの値', () {
+      expect(AppSizes.topBarBadgeFontSize, 11);
+      expect(AppSizes.topBarBadgeRadius, 6);
+      expect(
+        AppSizes.topBarBadgePadding,
+        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      );
+      expect(AppSizes.topBarBadgeGap, 8);
+      expect(AppSizes.groupLabelFontSize, 13);
+      expect(AppSizes.groupGap, 8);
+      expect(AppSizes.groupSpacing, 24);
+      expect(AppSizes.listRowMinHeight, 56);
+      expect(
+        AppSizes.listRowPadding,
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      );
+      expect(AppSizes.listDividerIndent, 16);
+    });
+
+    test('営業時間・予約枠の値', () {
+      expect(
+        AppSizes.schedulePagePadding,
+        const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      );
+      expect(AppSizes.scheduleWeekdayWidth, 44);
+      expect(AppSizes.scheduleTimeRadius, 10);
+      expect(AppSizes.scheduleTimeFontSize, 14);
+      expect(AppSizes.scheduleTimeMenuMaxHeight, 320);
+      expect(AppSizes.scheduleCapacityRowMinHeight, 60);
+      expect(AppSizes.stepperButtonRadius, 12);
+      expect(AppSizes.stepperValueWidth, 40);
+      expect(AppSizes.stepperValueFontSize, 17);
+      expect(
+        AppSizes.closedDayRowPadding,
+        const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      );
+    });
+
+    test('メニュー管理・メニュー登録の値（AdminMenu・AdminMenuEdit）', () {
+      expect(AppSizes.pagePadding, const EdgeInsets.fromLTRB(16, 8, 16, 32));
+      expect(AppSizes.formGap, 18);
+      expect(AppSizes.menuListGap, 14);
+      expect(AppSizes.menuRowGap, 10);
+      expect(AppSizes.menuThumbnailSize, 56);
+      expect(AppSizes.menuThumbnailRadius, 10);
+      expect(AppSizes.menuRowNameFontSize, 15);
+      expect(AppSizes.menuRowDetailFontSize, 12);
+      expect(AppSizes.menuEditSectionGap, 20);
+      expect(AppSizes.segmentedPadding, 4);
+      expect(AppSizes.segmentedRadius, 12);
+      expect(AppSizes.segmentRadius, 10);
+      expect(AppSizes.segmentFontSize, 14);
+      expect(AppSizes.textButtonGap, 6);
+      expect(AppSizes.textButtonHeight, 48);
+      expect(AppSizes.textButtonFontSize, 15);
+      expect(AppSizes.inputSuffixFontSize, 15);
+      expect(AppSizes.imageUploadHeight, 180);
+      expect(AppSizes.imageUploadRadius, 16);
+      expect(AppSizes.imageUploadBorderWidth, 2);
+      expect(AppSizes.imageUploadGap, 8);
+      expect(AppSizes.imageUploadIconSize, 30);
+      expect(AppSizes.imageUploadLabelFontSize, 14);
+      expect(AppSizes.imageUploadNoteFontSize, 12);
+      expect(AppSizes.placeholderIconSize, 20);
+      expect(AppSizes.placeholderLabelFontSize, 10);
+      expect(AppSizes.placeholderLargeIconSize, 26);
+      expect(AppSizes.placeholderLargeLabelFontSize, 12);
+      expect(AppSizes.placeholderGap, 6);
+    });
   });
 
   group('フォント', () {

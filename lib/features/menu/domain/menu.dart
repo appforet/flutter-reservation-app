@@ -1,9 +1,11 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:reservation_app/features/menu/domain/menu_image.dart';
 
 part 'menu.freezed.dart';
 
 /// メニュー（`stores/{storeId}/menus/{menuId}`）。
+///
+/// 画像は持たない。画面には、デザイン案と同じ「画像」の枠（プレースホルダ）を出す
+/// （同梱の画像は #99 でやめた。画像のアップロードは後続の作業で足す）。
 @freezed
 abstract class Menu with _$Menu {
   const factory Menu({
@@ -21,20 +23,7 @@ abstract class Menu with _$Menu {
 
     /// 公開中か。非公開のメニューはお客さんに表示しない。
     required bool isPublished,
-
-    /// 画像の種類（#33 要件 19）。ない、またはアプリが知らない値なら既定の画像。
-    /// 保存されている値が文字列でないときも `null`。
-    String? imageKey,
-
-    /// 保存されているデータに `imageKey` の項目があるか（値が文字列でない・`null` の
-    /// ときも `true`）。ルールは `imageKey` を持つメニューから `imageKey` を消すことを
-    /// 許さないので、編集ではこれが `true` なら画像を選ばずに保存できない（#33 要件 21）。
-    @Default(false) bool hasStoredImageKey,
   }) = _Menu;
-  const Menu._();
-
-  /// 表示する画像。
-  MenuImage get image => MenuImage.fromImageKey(imageKey);
 }
 
 /// [menus] のうち公開中のものだけを、順を保って残す。お客さんに出すメニュー（要件 55）。

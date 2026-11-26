@@ -9,12 +9,13 @@ import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
-import 'package:reservation_app/features/store_settings/presentation/business_hours_page.dart';
-import 'package:reservation_app/features/store_settings/presentation/closed_days_page.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
+import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
 import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -91,8 +92,9 @@ bool _switchValue(WidgetTester tester, int weekday) => tester
     .widget<Switch>(find.byKey(BusinessHoursKeys.openSwitch(weekday)))
     .value;
 
-/// 休業日の画面で「休業日を追加」を押し、[day] 日を選んで「OK」を押す。
+/// 臨時休業の欄で「休業日を追加」を押し、[day] 日を選んで「OK」を押す。
 Future<void> _addClosedDay(WidgetTester tester, int day) async {
+  await tester.ensureVisible(find.byKey(ClosedDaysKeys.add));
   await tester.tap(find.byKey(ClosedDaysKeys.add));
   await tester.pumpAndSettle();
   await tester.tap(
@@ -148,7 +150,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffHours,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -169,7 +171,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffHours,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -187,7 +189,7 @@ void main() {
       expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOneWidget);
       expect(reservations.reservations, _reservations());
       expect(reservations.createCalls, 0);
-      expect(app.location, AppRoutes.staffHours);
+      expect(app.location, AppRoutes.staffSchedule);
     });
 
     testWidgets('「戻る」で保存されず、入力した内容が残っている', (tester) async {
@@ -197,7 +199,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffHours,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -209,7 +211,7 @@ void main() {
       expect(find.byType(SettingsImpactDialog), findsNothing);
       expect(storeSettings.writes, isEmpty);
       expect(find.byType(SnackBar), findsNothing);
-      expect(app.location, AppRoutes.staffHours);
+      expect(app.location, AppRoutes.staffSchedule);
       // 金曜を定休日にした入力が残っていて、もう一度保存できる。
       expect(_switchValue(tester, _friday), isFalse);
       expect(
@@ -228,7 +230,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffHours,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -249,7 +251,7 @@ void main() {
         ..fetchBookedGate = Completer<void>();
       final app = await _open(
         tester,
-        AppRoutes.staffHours,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -265,7 +267,7 @@ void main() {
       reservations.fetchBookedGate!.complete();
       await tester.pumpAndSettle();
       expect(storeSettings.writes, ['saveBusinessHours']);
-      expect(app.location, AppRoutes.staffHours);
+      expect(app.location, AppRoutes.staffSchedule);
     });
 
     testWidgets('件数の数え上げが失敗したら、保存せず書き込みの失敗の表示を出し、入力を残す', (tester) async {
@@ -275,7 +277,7 @@ void main() {
       )..nextFetchBookedError = const WriteNetworkException();
       final app = await _open(
         tester,
-        AppRoutes.staffHours,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -292,7 +294,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(app.location, AppRoutes.staffHours);
+      expect(app.location, AppRoutes.staffSchedule);
       expect(_switchValue(tester, _friday), isFalse);
       expect(app.logger.errors, isNotEmpty);
     });
@@ -306,7 +308,7 @@ void main() {
       );
       await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -324,7 +326,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -336,7 +338,7 @@ void main() {
       expect(find.byKey(ClosedDaysKeys.row(_nov13)), findsOneWidget);
       expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOneWidget);
       expect(reservations.reservations, _reservations());
-      expect(app.location, AppRoutes.staffClosedDays);
+      expect(app.location, AppRoutes.staffSchedule);
     });
 
     testWidgets('「戻る」で追加されず、元の画面に戻る', (tester) async {
@@ -346,7 +348,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -358,11 +360,16 @@ void main() {
       expect(storeSettings.writes, isEmpty);
       expect(find.byKey(ClosedDaysKeys.row(_nov13)), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
-      expect(app.location, AppRoutes.staffClosedDays);
+      expect(app.location, AppRoutes.staffSchedule);
       // また追加できる。
       expect(
         tester
-            .widget<ButtonStyleButton>(find.byKey(ClosedDaysKeys.add))
+            .widget<OutlinedButton>(
+              find.descendant(
+                of: find.byKey(ClosedDaysKeys.add),
+                matching: find.byType(OutlinedButton),
+              ),
+            )
             .onPressed,
         isNotNull,
       );
@@ -375,7 +382,7 @@ void main() {
       );
       await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -394,7 +401,7 @@ void main() {
       )..nextFetchBookedError = const WriteNetworkException();
       final app = await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -404,7 +411,7 @@ void main() {
       expect(find.byType(SettingsImpactDialog), findsNothing);
       expect(storeSettings.writes, isEmpty);
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
-      expect(app.location, AppRoutes.staffClosedDays);
+      expect(app.location, AppRoutes.staffSchedule);
     });
 
     testWidgets('休業日の削除では、予約を数えず確認も出さない', (tester) async {
@@ -414,7 +421,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -436,7 +443,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffHours,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -470,7 +477,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -507,11 +514,12 @@ void main() {
         ..fetchBookedGate = Completer<void>();
       final app = await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
 
+      await tester.ensureVisible(find.byKey(ClosedDaysKeys.add));
       await tester.tap(find.byKey(ClosedDaysKeys.add));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -527,10 +535,8 @@ void main() {
 
       expect(find.byKey(ClosedDaysKeys.adding), findsOneWidget);
       expect(
-        tester
-            .widget<ButtonStyleButton>(find.byKey(ClosedDaysKeys.add))
-            .onPressed,
-        isNull,
+        tester.widget<AppOutlinedButton>(find.byKey(ClosedDaysKeys.add)).busy,
+        isTrue,
       );
       expect(
         tester
@@ -546,7 +552,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(storeSettings.writes, ['addClosedDate:2026-11-25']);
       expect(find.byKey(ClosedDaysKeys.adding), findsNothing);
-      expect(app.location, AppRoutes.staffClosedDays);
+      expect(app.location, AppRoutes.staffSchedule);
     });
   });
 
@@ -560,7 +566,7 @@ void main() {
       );
       final app = await _open(
         tester,
-        AppRoutes.staffHours,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -581,7 +587,7 @@ void main() {
       );
       await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: storeSettings,
         reservations: reservations,
       );
@@ -598,7 +604,7 @@ void main() {
       final reservations = FakeReservationRepository();
       await _open(
         tester,
-        AppRoutes.staffClosedDays,
+        AppRoutes.staffSchedule,
         storeSettings: FakeStoreSettingsRepository(),
         reservations: reservations,
       );

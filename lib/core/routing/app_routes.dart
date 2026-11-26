@@ -18,13 +18,26 @@ abstract final class AppRoutes {
   static const reserveDatetime = '/reserve/datetime';
   static const reserveConfirm = '/reserve/confirm';
   static const reserveComplete = '/reserve/complete';
-  static const reservations = '/reservations';
+
+  /// マイページ（技術的な決定 5）。
+  static const mypage = '/mypage';
+
+  /// [reservationId] の予約詳細（`/mypage/reservations/:reservationId`）。
+  static String reservationDetail(String reservationId) =>
+      '$mypage/reservations/$reservationId';
+
+  /// 予約詳細の URL の形（経路の定義と、[reservationDetail] の引数の名前）。
+  static const reservationDetailPath = 'reservations/:reservationId';
+  static const reservationIdParameter = 'reservationId';
 
   static const staffReservations = '/staff/reservations';
   static const staffSettings = '/staff/settings';
-  static const staffHours = '/staff/settings/hours';
-  static const staffClosedDays = '/staff/settings/closed-days';
-  static const staffMenus = '/staff/settings/menus';
-  static const staffMenuNew = '/staff/settings/menus/new';
+
+  /// 営業時間・予約枠（#87 の技術的な決定 5）。
+  static const staffSchedule = '/staff/schedule';
+
+  /// メニュー管理（#87 の技術的な決定 5、#99）。
+  static const staffMenus = '/staff/menus';
+  static const staffMenuNew = '/staff/menus/new';
   static String staffMenuEdit(String menuId) => '$staffMenus/$menuId';
 }

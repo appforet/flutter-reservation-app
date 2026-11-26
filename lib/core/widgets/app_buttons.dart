@@ -15,6 +15,8 @@ class AppPrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.busy = false,
+    this.busyKey,
     super.key,
   });
 
@@ -25,6 +27,12 @@ class AppPrimaryButton extends StatelessWidget {
 
   /// 文字の前に置くアイコン。
   final IconData? icon;
+
+  /// 処理中か。処理中は押せず、アイコンの場所に進行表示を出す。
+  final bool busy;
+
+  /// 処理中の進行表示の Key。
+  final Key? busyKey;
 
   @override
   Widget build(BuildContext context) {
@@ -50,8 +58,13 @@ class AppPrimaryButton extends StatelessWidget {
             fontWeight: AppSizes.buttonFontWeight,
           ),
         ),
-        onPressed: onPressed,
-        child: _ButtonContent(label: label, icon: icon),
+        onPressed: busy ? null : onPressed,
+        child: _ButtonContent(
+          label: label,
+          icon: icon,
+          busy: busy,
+          busyKey: busyKey,
+        ),
       ),
     );
   }
@@ -78,6 +91,8 @@ class AppOutlinedButton extends StatelessWidget {
     required this.onPressed,
     this.tone = AppOutlinedButtonTone.primary,
     this.icon,
+    this.busy = false,
+    this.busyKey,
     super.key,
   });
 
@@ -90,6 +105,12 @@ class AppOutlinedButton extends StatelessWidget {
 
   /// 文字の前に置くアイコン。
   final IconData? icon;
+
+  /// 処理中か。処理中は押せず、アイコンの場所に進行表示を出す。
+  final bool busy;
+
+  /// 処理中の進行表示の Key。
+  final Key? busyKey;
 
   @override
   Widget build(BuildContext context) {
@@ -138,28 +159,49 @@ class AppOutlinedButton extends StatelessWidget {
             fontWeight: fontWeight,
           ),
         ),
-        onPressed: onPressed,
-        child: _ButtonContent(label: label, icon: icon),
+        onPressed: busy ? null : onPressed,
+        child: _ButtonContent(
+          label: label,
+          icon: icon,
+          busy: busy,
+          busyKey: busyKey,
+        ),
       ),
     );
   }
 }
 
 class _ButtonContent extends StatelessWidget {
-  const _ButtonContent({required this.label, required this.icon});
+  const _ButtonContent({
+    required this.label,
+    required this.icon,
+    this.busy = false,
+    this.busyKey,
+  });
 
   final String label;
   final IconData? icon;
+  final bool busy;
+  final Key? busyKey;
 
   @override
   Widget build(BuildContext context) {
     final text = Text(label, textAlign: TextAlign.center);
-    if (icon == null) return text;
+    if (icon == null && !busy) return text;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: 8,
+      spacing: AppSizes.buttonIconGap,
       children: [
-        Icon(icon, size: 20),
+        if (busy)
+          SizedBox.square(
+            key: busyKey,
+            dimension: AppSizes.buttonIconSize,
+            child: const CircularProgressIndicator(
+              strokeWidth: AppSizes.buttonProgressStrokeWidth,
+            ),
+          )
+        else
+          Icon(icon, size: AppSizes.buttonIconSize),
         Flexible(child: text),
       ],
     );

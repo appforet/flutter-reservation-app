@@ -27,21 +27,6 @@ export interface DayHours {
 /** `stores/{storeId}/settings/businessHours` */
 export type BusinessHours = Readonly<Record<Weekday, DayHours>>;
 
-/**
- * メニューの画像の種類（#33 要件 19）。アプリ（`lib/features/menu/domain/menu_image.dart` の
- * `MenuImage`）と、セキュリティルール（`firestore.rules` の `isMenuImageKey`）でも同じ綴りを
- * 使うので、変えない（test/unit/constants.test.ts で確かめている）。
- */
-export const MENU_IMAGE_KEYS = [
-  'full_body',
-  'shoulder_neck',
-  'lower_back',
-  'legs',
-  'stretch',
-] as const;
-
-export type MenuImageKey = (typeof MENU_IMAGE_KEYS)[number];
-
 /** `stores/{storeId}/menus/{menuId}`（`isPublished`・`createdAt` は書き込むときに足す） */
 export interface SeedMenu {
   readonly id: string;
@@ -49,8 +34,6 @@ export interface SeedMenu {
   /** 30 分の単位（SLOT_MINUTES）の倍数。テストで確かめている（constants.test.ts）。 */
   readonly durationMinutes: number;
   readonly priceYen: number;
-  /** メニューの画像（#33 要件 23）。Firestore では任意の項目だが、初期データでは必ず入れる。 */
-  readonly imageKey: MenuImageKey;
 }
 
 /** `stores/{storeId}/staffMembers/{staffMemberId}` */
@@ -107,21 +90,18 @@ const ZENSHIN_60: SeedMenu = {
   name: '全身整体',
   durationMinutes: 60,
   priceYen: 6000,
-  imageKey: 'full_body',
 };
 const ZENSHIN_90: SeedMenu = {
   id: 'zenshin-90',
   name: '全身整体',
   durationMinutes: 90,
   priceYen: 8500,
-  imageKey: 'full_body',
 };
 const KATA_KUBI_30: SeedMenu = {
   id: 'kata-kubi-30',
   name: '肩・首集中ケア',
   durationMinutes: 30,
   priceYen: 3500,
-  imageKey: 'shoulder_neck',
 };
 
 /** メニュー。並び順（追加した順）はこの配列の順。 */
