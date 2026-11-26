@@ -9,13 +9,18 @@ import 'package:reservation_app/core/widgets/app_icon.dart';
 ///
 /// 上のボタン（[AppDialog.confirmLabel]）なら `true`、下のボタンやダイアログの外を
 /// 押して閉じたとき、端末の戻るで閉じたときは `false` を返す。
+///
+/// [barrierDismissible] が `false` なら、ダイアログの外を押しても閉じない
+/// （ログインの有効期限切れ D-11）。
 Future<bool> showAppDialog(
   BuildContext context, {
   required WidgetBuilder builder,
+  bool barrierDismissible = true,
 }) async =>
     await showDialog<bool>(
       context: context,
       barrierColor: AppColors.scrim,
+      barrierDismissible: barrierDismissible,
       builder: builder,
     ) ??
     false;

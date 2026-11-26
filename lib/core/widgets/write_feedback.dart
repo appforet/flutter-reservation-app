@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
-import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
@@ -96,13 +95,10 @@ final class WriteFailureHandler {
     // ボタンでも端末の戻るでも、閉じたらログアウトする（外を押しても閉じない）。
     // 出し先がもうないときは、すぐログアウトする。
     if (_navigator.mounted) {
-      await _navigator.push<void>(
-        DialogRoute(
-          context: _navigator.context,
-          barrierColor: AppColors.scrim,
-          barrierDismissible: false,
-          builder: (_) => const SessionExpiredDialog(),
-        ),
+      await showAppDialog(
+        _navigator.context,
+        barrierDismissible: false,
+        builder: (_) => const SessionExpiredDialog(),
       );
     }
     try {
