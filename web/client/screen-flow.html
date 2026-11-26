@@ -97,6 +97,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 @container flow-customer (max-width: 1185px) { .flow-customer .hint { display: block; } }
 .flow-staff { container: flow-staff / inline-size; }
 @container flow-staff (max-width: 585px) { .flow-staff .hint { display: block; } }
+.flow-signup { container: flow-signup / inline-size; }
+@container flow-signup (max-width: 419px) { .flow-signup .hint { display: block; } }
 </style>
 </head>
 <body>
@@ -285,6 +287,53 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <ul class="notes">
       <li>下のタブ（「予約一覧」「設定」）で、いつでも行き来できます。</li>
       <li>スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。</li>
+    </ul>
+  </section>
+  <section id="signup" aria-labelledby="signup-heading">
+    <div class="sec-head">
+      <h2 id="signup-heading">アカウント登録の画面のつながり</h2>
+    </div>
+    <div class="flow flow-signup">
+      <p class="hint">横に動かして見られます</p>
+      <div class="flow-scroll">
+        <div class="diagram">
+          <div class="row">
+            <figure class="node">
+              <figcaption>ログイン</figcaption>
+              <div class="shot" style="--w: 390"><iframe src="design/screens/Login.html" title="ログインの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+              <a class="open" href="design/screens/Login.html" aria-label="ログインの画面を実物の大きさで開く"></a>
+            </figure>
+            <div class="arrow"><span class="label">「新規登録」</span><span class="line" aria-hidden="true"></span></div>
+            <div class="row">
+              <figure class="node">
+                <figcaption>アカウント登録</figcaption>
+                <div class="shot" style="--w: 390"><iframe src="design/screens/SignUp.html" title="アカウント登録の画面" width="390" height="1080" loading="lazy" tabindex="-1" inert></iframe></div>
+                <a class="open" href="design/screens/SignUp.html" aria-label="アカウント登録の画面を実物の大きさで開く"></a>
+              </figure>
+              <div class="arrow"><span class="label">「お客さんとして試す」</span><span class="line" aria-hidden="true"></span></div>
+              <div class="row">
+                <figure class="node">
+                  <figcaption>ホーム</figcaption>
+                  <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html" title="ホームの画面" width="390" height="1320" loading="lazy" tabindex="-1" inert></iframe></div>
+                  <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
+                </figure>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>手順で見る</h3>
+      <ol class="steps">
+        <li>ログインの画面で、「新規登録」を押す → アカウント登録</li>
+        <li>アカウント登録の画面で、「お客さんとして試す」を押す → ホーム</li>
+      </ol>
+    </div>
+    <ul class="notes">
+      <li>公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。</li>
+      <li>開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。</li>
+      <li>ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。</li>
     </ul>
   </section>
 

@@ -169,14 +169,22 @@ void main() {
     ];
 
     group('ログインしていない人は', () {
-      for (final path in ['/login', '/signup']) {
-        testWidgets('$path を開ける（新規登録はエミュレータ接続時）', (tester) async {
-          final app = await AppHarness.pump(tester, useEmulator: true);
+      for (final useEmulator in [true, false]) {
+        for (final path in ['/login', '/signup']) {
+          testWidgets(
+            '$path を開ける（${useEmulator ? 'エミュレータのビルド' : '公開デモのビルド'}）',
+            (tester) async {
+              final app = await AppHarness.pump(
+                tester,
+                useEmulator: useEmulator,
+              );
 
-          await app.open(path);
+              await app.open(path);
 
-          expect(app.location, path);
-        });
+              expect(app.location, path);
+            },
+          );
+        }
       }
 
       for (final path in [...customerPaths, ...staffPaths, ...unknownPaths]) {

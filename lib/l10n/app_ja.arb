@@ -6,11 +6,11 @@
   },
   "placeholderMessage": "準備中です",
   "@placeholderMessage": {
-    "description": "仮の画面に表示する文言と、準備中の部品（#87 の L3。同時に受け付ける人数など）を押したときに画面下部に出す文言。"
+    "description": "仮の画面に表示する文言と、準備中の部品（#87 の L3。ログイン画面の Apple・Google のボタン、同時に受け付ける人数など）を押したときに画面下部に出す文言。"
   },
   "storeName": "ななかまど整体",
   "@storeName": {
-    "description": "店舗名。ログイン画面とホームに出す。ログイン前は店舗のドキュメントを読めないので ARB で持つ（店舗名を変えるときは、初期データ（tool/firebase/src/seed_data.ts の STORE）も同じ名前に直す）。"
+    "description": "店舗名。ホームに出す。ログイン前は店舗のドキュメントを読めないので ARB で持つ（店舗名を変えるときは、初期データ（tool/firebase/src/seed_data.ts の STORE）も同じ名前に直す）。"
   },
   "emailLabel": "メールアドレス",
   "@emailLabel": {
@@ -24,9 +24,53 @@
   "@nameLabel": {
     "description": "新規登録の入力欄の名前。"
   },
+  "emailHint": "example@mail.com",
+  "@emailHint": {
+    "description": "ログイン・新規登録の、メールアドレスの入力欄の中の例。"
+  },
+  "nameHint": "山田花子",
+  "@nameHint": {
+    "description": "新規登録の、お名前の入力欄の中の例。"
+  },
+  "showPassword": "パスワードを表示",
+  "@showPassword": {
+    "description": "パスワードの入力欄の右の、入力した文字を見せるボタン（読み上げ・ツールチップ）。"
+  },
+  "hidePassword": "パスワードを隠す",
+  "@hidePassword": {
+    "description": "パスワードの入力欄の右の、入力した文字を隠すボタン（読み上げ・ツールチップ）。"
+  },
+  "loginTitle": "ログイン",
+  "@loginTitle": {
+    "description": "ログイン画面の見出し。"
+  },
+  "loginLead": "登録したメールアドレスとパスワードを入力してください。",
+  "@loginLead": {
+    "description": "ログイン画面の見出しの下の説明。"
+  },
   "loginButton": "ログイン",
   "@loginButton": {
     "description": "ログイン画面のボタン。"
+  },
+  "loginOrDivider": "または",
+  "@loginOrDivider": {
+    "description": "ログイン画面の、ログインのボタンと Apple・Google のボタンの間の区切り。"
+  },
+  "signInWithApple": "Appleでサインイン",
+  "@signInWithApple": {
+    "description": "ログイン画面のボタン。準備中で、押すと「準備中です」を出す（#87 要件 12）。"
+  },
+  "signInWithGoogle": "Googleでログイン",
+  "@signInWithGoogle": {
+    "description": "ログイン画面のボタン。準備中で、押すと「準備中です」を出す（#87 要件 12）。"
+  },
+  "signupPrompt": "アカウントをお持ちでない方は",
+  "@signupPrompt": {
+    "description": "ログイン画面の、新規登録の入口の前の文。"
+  },
+  "signupLink": "新規登録",
+  "@signupLink": {
+    "description": "ログイン画面の、新規登録の画面に進むリンク。"
   },
   "loginFailed": "メールアドレスまたはパスワードが違います",
   "@loginFailed": {
@@ -38,23 +82,27 @@
   },
   "signupClosedNotice": "このデモでは新規登録を受け付けていません。下のボタンからお試しください",
   "@signupClosedNotice": {
-    "description": "公開デモ用のビルドで、ログイン画面に出す案内（要件 12）。"
+    "description": "公開デモ用のビルドで、新規登録画面の「登録する」の下に出す案内（#87 要件 26）。"
   },
   "tryAsCustomer": "お客さんとして試す",
   "@tryAsCustomer": {
-    "description": "ログイン画面のお試しのボタン。匿名アカウントでログインする（要件 8）。"
+    "description": "ログイン画面と、公開デモのビルドの新規登録画面のお試しのボタン。匿名アカウントでログインする（要件 8）。"
   },
   "tryAsStaff": "スタッフとして試す",
   "@tryAsStaff": {
     "description": "ログイン画面のお試しのボタン。デモ用スタッフアカウントでログインする（要件 8）。"
   },
-  "signupTitle": "新規登録",
+  "signupTitle": "アカウント登録",
   "@signupTitle": {
-    "description": "新規登録画面の上部バーの見出しと、ログイン画面の新規登録の入口（エミュレータ接続時のみ）。"
+    "description": "新規登録画面の上部バーの見出し。"
+  },
+  "signupLead": "ご予約に必要な情報を登録してください。",
+  "@signupLead": {
+    "description": "新規登録画面の上の説明。"
   },
   "signupNameNote": "お名前は、予約したときにスタッフの予約一覧に表示されます。",
   "@signupNameNote": {
-    "description": "新規登録画面の、お名前の説明。"
+    "description": "新規登録画面の、お名前の入力欄の下の補足の文。"
   },
   "signupButton": "登録する",
   "@signupButton": {

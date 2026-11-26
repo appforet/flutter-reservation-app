@@ -1,29 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/app_colors.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_labeled_text_field.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/presentation/login_controller.dart';
+import 'package:reservation_app/features/auth/presentation/password_field.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
-/// ログイン画面（`/login`）。上部バーは置かない（画面に共通の決まり 7）。
+/// ログイン画面（`/login`）。
+///
+/// デザイン案の左上の戻る（ようこそ画面へ）と「パスワードをお忘れの方」は置かない
+/// （ようこそ画面は #97、パスワードの再設定はアカウントの Spec で足す）。
+/// 「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」を出す
+/// （#87 要件 12）。デザイン案にない「お客さんとして試す」「スタッフとして試す」は、
+/// いちばん下の「デモ」の区切りの下に置く（#87 要件 11）。
+///
+/// デザイン案: docs/design/Login.dc.html
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   static const emailFieldKey = Key('login.email');
   static const passwordFieldKey = Key('login.password');
+  static const passwordVisibilityKey = Key('login.passwordVisibility');
   static const loginButtonKey = Key('login.submit');
+  static const signInWithAppleKey = Key('login.signInWithApple');
+  static const signInWithGoogleKey = Key('login.signInWithGoogle');
   static const signupEntryKey = Key('login.signupEntry');
-  static const signupClosedNoticeKey = Key('login.signupClosedNotice');
   static const tryAsCustomerKey = Key('login.tryAsCustomer');
   static const tryAsStaffKey = Key('login.tryAsStaff');
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
 }
+
+/// ログイン画面の操作（メールアドレスのログイン・お試しのボタン）の失敗を、
+/// 画面下部に出す文言。新規登録画面の「お客さんとして試す」でも使う。
+String loginFailureMessage(AppLocalizations l10n, AuthException error) =>
+    switch (error) {
+      InvalidCredentialException() => l10n.loginFailed,
+      TooManyRequestsException() => l10n.tooManyRequests,
+      _ => l10n.saveFailed,
+    };
 
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _email = TextEditingController();
@@ -44,31 +68,40 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         .ignore();
   }
 
+  /// 準備中の部品を押したとき。何も保存せず、ログインもしない（#87 要件 12）。
+  void _showPreparing() {
+    showAppSnackBar(
+      context,
+      AppLocalizations.of(context).placeholderMessage,
+      error: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final state = ref.watch(loginControllerProvider);
-    final signupEnabled = ref.watch(appEnvironmentProvider).useEmulator;
     final controller = ref.read(loginControllerProvider.notifier);
     final busy = state.running != null;
 
     ref.listen(loginControllerProvider, (_, next) {
       final error = next.error;
       if (error == null || next.showsInvalidCredential) return;
+      // 新規登録画面が上にあるときは、その画面の「お客さんとして試す」の失敗なので、
+      // 新規登録画面が出す。前に出ている画面だけが出すことにして、同じ通知を 2 回
+      // 出さない（新規登録画面の listen も同じ条件）。
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
       // 入力欄の下に出せない失敗は、画面下部に出す。
-      final message = switch (error) {
-        InvalidCredentialException() => l10n.loginFailed,
-        TooManyRequestsException() => l10n.tooManyRequests,
-        _ => l10n.saveFailed,
-      };
-      showAppSnackBar(context, message, error: true);
+      showAppSnackBar(context, loginFailureMessage(l10n, error), error: true);
     });
 
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 72, 24, 32),
+          // 上部のバーの高さを空けて、見出しをデザイン案と同じ高さに置く。
+          padding: AppSizes.pagePadding.copyWith(
+            top: AppSizes.topBarHeight + AppSizes.pagePadding.top,
+          ),
           child: Column(
             // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
             // spacing の間隔を空けないよう、余白は外側の Column に置く。
@@ -76,79 +109,83 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 32,
+                spacing: AppSizes.loginSectionGap,
                 children: [
-                  const _StoreHeader(),
+                  _Heading(title: l10n.loginTitle, lead: l10n.loginLead),
                   AutofillGroup(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 20,
+                      spacing: AppSizes.formGap,
                       children: [
-                        TextField(
-                          key: LoginPage.emailFieldKey,
+                        AppLabeledTextField(
+                          label: l10n.emailLabel,
+                          fieldKey: LoginPage.emailFieldKey,
                           controller: _email,
+                          hintText: l10n.emailHint,
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
                           textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            labelText: l10n.emailLabel,
-                          ),
                         ),
-                        TextField(
-                          key: LoginPage.passwordFieldKey,
+                        PasswordField(
+                          fieldKey: LoginPage.passwordFieldKey,
+                          visibilityKey: LoginPage.passwordVisibilityKey,
                           controller: _password,
-                          obscureText: true,
                           autofillHints: const [AutofillHints.password],
                           textInputAction: TextInputAction.done,
-                          onSubmitted: busy ? null : (_) => _signIn(),
-                          decoration: InputDecoration(
-                            labelText: l10n.passwordLabel,
-                            errorText: state.showsInvalidCredential
-                                ? l10n.loginFailed
-                                : null,
-                          ),
+                          onFieldSubmitted: busy ? null : (_) => _signIn(),
+                          errorText: state.showsInvalidCredential
+                              ? l10n.loginFailed
+                              : null,
                         ),
-                        _ProgressButton.filled(
+                        AppPrimaryButton(
                           key: LoginPage.loginButtonKey,
                           label: l10n.loginButton,
-                          running: state.running == LoginAction.email,
+                          busy: state.running == LoginAction.email,
                           onPressed: busy ? null : _signIn,
                         ),
                       ],
                     ),
                   ),
+                  _TextDivider(label: l10n.loginOrDivider),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
+                    spacing: AppSizes.buttonGap,
                     children: [
-                      _DemoDivider(label: l10n.demoDivider),
-                      if (signupEnabled)
-                        TextButton(
-                          key: LoginPage.signupEntryKey,
-                          onPressed: busy
-                              ? null
-                              : () => context.push(AppRoutes.signup),
-                          child: Text(l10n.signupTitle),
-                        )
-                      else
-                        Text(
-                          l10n.signupClosedNotice,
-                          key: LoginPage.signupClosedNoticeKey,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            height: 1.7,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      _ProgressButton.tonal(
+                      AppOutlinedButton(
+                        key: LoginPage.signInWithAppleKey,
+                        label: l10n.signInWithApple,
+                        tone: AppOutlinedButtonTone.neutral,
+                        onPressed: busy ? null : _showPreparing,
+                      ),
+                      AppOutlinedButton(
+                        key: LoginPage.signInWithGoogleKey,
+                        label: l10n.signInWithGoogle,
+                        tone: AppOutlinedButtonTone.neutral,
+                        onPressed: busy ? null : _showPreparing,
+                      ),
+                    ],
+                  ),
+                  _SignupPrompt(
+                    onPressed: busy
+                        ? null
+                        : () => context.push(AppRoutes.signup),
+                  ),
+                  _TextDivider(label: l10n.demoDivider),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSizes.buttonGap,
+                    children: [
+                      AppOutlinedButton(
                         key: LoginPage.tryAsCustomerKey,
                         label: l10n.tryAsCustomer,
-                        running: state.running == LoginAction.tryAsCustomer,
+                        busy: state.running == LoginAction.tryAsCustomer,
                         onPressed: busy ? null : controller.tryAsCustomer,
                       ),
-                      _ProgressButton.outlined(
+                      AppOutlinedButton(
                         key: LoginPage.tryAsStaffKey,
                         label: l10n.tryAsStaff,
-                        running: state.running == LoginAction.tryAsStaff,
+                        tone: AppOutlinedButtonTone.neutral,
+                        busy: state.running == LoginAction.tryAsStaff,
                         onPressed: busy ? null : controller.tryAsStaff,
                       ),
                     ],
@@ -164,123 +201,114 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 }
 
-/// アイコンと店舗名。
-class _StoreHeader extends StatelessWidget {
-  const _StoreHeader();
+/// 大見出し（「ログイン」）と、その下の説明。
+class _Heading extends StatelessWidget {
+  const _Heading({required this.title, required this.lead});
+
+  final String title;
+  final String lead;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      spacing: 16,
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: SizedBox.square(
-            dimension: 72,
-            child: Icon(
-              Icons.event_available_outlined,
-              size: 36,
-              color: theme.colorScheme.onPrimaryContainer,
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSizes.pageTitleGap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.pageTitleGap,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontFamily: AppFonts.heading,
+                fontFamilyFallback: AppFonts.headingFallback,
+                fontSize: AppSizes.pageTitleFontSize,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
             ),
           ),
-        ),
-        Text(
-          AppLocalizations.of(context).storeName,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+          Text(
+            lead,
+            style: const TextStyle(
+              fontSize: AppSizes.leadFontSize,
+              height: AppSizes.leadLineHeight,
+              color: AppColors.sub,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// 区切りの「デモ」。
-class _DemoDivider extends StatelessWidget {
-  const _DemoDivider({required this.label});
+/// 文字の入った区切りの線（「または」「デモ」）。
+class _TextDivider extends StatelessWidget {
+  const _TextDivider({required this.label});
 
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    const line = Expanded(
+      child: Divider(height: 1, thickness: 1, color: AppColors.line),
+    );
     return Row(
-      spacing: 12,
+      spacing: AppSizes.dividerLabelGap,
       children: [
-        const Expanded(child: Divider()),
+        line,
         Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          style: const TextStyle(
+            fontSize: AppSizes.dividerLabelFontSize,
+            color: AppColors.sub,
           ),
         ),
-        const Expanded(child: Divider()),
+        line,
       ],
     );
   }
 }
 
-enum _ButtonStyle { filled, tonal, outlined }
+/// 「アカウントをお持ちでない方は 新規登録」。
+class _SignupPrompt extends StatelessWidget {
+  const _SignupPrompt({required this.onPressed});
 
-/// 幅いっぱいのボタン。処理中は文字の代わりに進行表示を出す。
-class _ProgressButton extends StatelessWidget {
-  const _ProgressButton.filled({
-    required this.label,
-    required this.running,
-    required this.onPressed,
-    super.key,
-  }) : _style = _ButtonStyle.filled;
-
-  const _ProgressButton.tonal({
-    required this.label,
-    required this.running,
-    required this.onPressed,
-    super.key,
-  }) : _style = _ButtonStyle.tonal;
-
-  const _ProgressButton.outlined({
-    required this.label,
-    required this.running,
-    required this.onPressed,
-    super.key,
-  }) : _style = _ButtonStyle.outlined;
-
-  final String label;
-  final bool running;
   final VoidCallback? onPressed;
-  final _ButtonStyle _style;
 
   @override
   Widget build(BuildContext context) {
-    final child = running
-        ? const SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : Text(label);
-    const style = ButtonStyle(
-      minimumSize: WidgetStatePropertyAll(Size.fromHeight(48)),
+    final l10n = AppLocalizations.of(context);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSizes.inlineLinkGap,
+      children: [
+        Text(
+          l10n.signupPrompt,
+          style: const TextStyle(
+            fontSize: AppSizes.inlineLinkFontSize,
+            color: AppColors.sub,
+          ),
+        ),
+        TextButton(
+          key: LoginPage.signupEntryKey,
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.pd,
+            minimumSize: const Size(0, AppSizes.tapTarget),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: const TextStyle(
+              fontFamily: AppFonts.body,
+              fontSize: AppSizes.inlineLinkFontSize,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          child: Text(l10n.signupLink),
+        ),
+      ],
     );
-    return switch (_style) {
-      _ButtonStyle.filled => FilledButton(
-        style: style,
-        onPressed: onPressed,
-        child: child,
-      ),
-      _ButtonStyle.tonal => FilledButton.tonal(
-        style: style,
-        onPressed: onPressed,
-        child: child,
-      ),
-      _ButtonStyle.outlined => OutlinedButton(
-        style: style,
-        onPressed: onPressed,
-        child: child,
-      ),
-    };
   }
 }

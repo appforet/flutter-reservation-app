@@ -116,6 +116,25 @@ void main() {
       expect(AppSizes.stepLabelFontSize, 12);
     });
 
+    test('画面の本文・ログインと新規登録の見出し・入力欄の並びの値', () {
+      expect(AppSizes.pagePadding, const EdgeInsets.fromLTRB(16, 8, 16, 32));
+      expect(AppSizes.topBarHeight, 60);
+      expect(AppSizes.pageTitleFontSize, 26);
+      expect(AppSizes.pageTitleGap, 8);
+      expect(AppSizes.leadFontSize, 14);
+      expect(AppSizes.leadLineHeight, 1.7);
+      expect(AppSizes.formGap, 18);
+      expect(AppSizes.loginSectionGap, 26);
+      expect(AppSizes.signupSectionGap, 22);
+      expect(AppSizes.buttonGap, 10);
+      expect(AppSizes.buttonProgressStrokeWidth, 2);
+      expect(AppSizes.dividerLabelFontSize, 13);
+      expect(AppSizes.dividerLabelGap, 12);
+      expect(AppSizes.inlineLinkFontSize, 14);
+      expect(AppSizes.inlineLinkGap, 4);
+      expect(AppSizes.inputIconSize, 22);
+    });
+
     test('上部のバーの「管理者」の印と、欄の見出し・行のカードの値', () {
       expect(AppSizes.topBarBadgeFontSize, 11);
       expect(AppSizes.topBarBadgeRadius, 6);

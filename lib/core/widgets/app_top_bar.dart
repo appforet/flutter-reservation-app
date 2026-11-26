@@ -40,8 +40,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   static const double maxTitleTextScale = 1.34;
 
   @override
-  Size get preferredSize =>
-      const Size.fromHeight(AppSizes.tapTarget + AppSizes.topBarPadding * 2);
+  Size get preferredSize => const Size.fromHeight(AppSizes.topBarHeight);
 
   @override
   Widget build(BuildContext context) {

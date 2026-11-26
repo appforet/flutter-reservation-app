@@ -31,4 +31,27 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('.')), findsNothing);
     semantics.dispose();
   });
+
+  testWidgets('目と斜めの線の目は、形ごとに描き直す', (tester) async {
+    Future<CustomPainter> painterOf(AppLineIconShape shape) async {
+      await tester.pumpWidget(
+        Center(
+          child: AppLineIcon(shape, size: 22, color: const Color(0xFF000000)),
+        ),
+      );
+      return tester
+          .widget<CustomPaint>(
+            find.descendant(
+              of: find.byType(AppLineIcon),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .painter!;
+    }
+
+    final eye = await painterOf(AppLineIconShape.eye);
+    final eyeOff = await painterOf(AppLineIconShape.eyeOff);
+    expect(eyeOff.shouldRepaint(eye), isTrue);
+    expect(tester.getSize(find.byType(AppLineIcon)), const Size.square(22));
+  });
 }
