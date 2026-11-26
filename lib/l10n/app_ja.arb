@@ -1214,7 +1214,7 @@
   },
   "shopLastReceptionNote": "（最終受付は終了30分前）",
   "@shopLastReceptionNote": {
-    "description": "お店の画面の営業時間の最後の行（デザイン案 ShopInfo の文言のまま）。予約枠は 30 分ごとで、いちばん短いメニューは終了の 30 分前に始めるのが最後になる。"
+    "description": "お店の画面の営業時間の最後の行（デザイン案 ShopInfo の文言のまま、固定の文言）。予約は営業時間の終了までに終わる枠だけを受け付ける（slot_availability）ので、いちばん短いメニュー（初期データでは 30 分）の最後の開始時刻が終了の 30 分前になる。いちばん短いメニューの所要時間を変えたときは、この文言も直す。"
   },
   "shopClosedWeekdaysLabel": "定休日",
   "@shopClosedWeekdaysLabel": {
