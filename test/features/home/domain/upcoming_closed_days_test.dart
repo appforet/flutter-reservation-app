@@ -1,9 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/home/domain/upcoming_closed_days.dart';
-import 'package:reservation_app/features/home/presentation/home_format.dart';
-import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 import '../../../support/fixed_clock.dart';
 
@@ -62,19 +59,6 @@ void main() {
       expect(
         UpcomingClosedDays.at(DateTime.utc(2026, 11, 12, 14, 59)).from,
         const JstDate(2026, 11, 12),
-      );
-    });
-
-    test('1 日 1 行を「11月25日（水）はお休みです」の形で出す', () {
-      final l10n = lookupAppLocalizations(const Locale('ja'));
-
-      expect(
-        l10n.closedDayNoticeOf(const JstDate(2026, 11, 25)),
-        '11月25日（水）はお休みです',
-      );
-      expect(
-        l10n.closedDayNoticeOf(const JstDate(2026, 12, 6)),
-        '12月6日（日）はお休みです',
       );
     });
   });

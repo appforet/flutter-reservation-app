@@ -191,6 +191,36 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                     </div>
                   </div>
                   <div class="branch">
+                    <div class="arrow"><span class="label">「予約する」・今日の空き時間・メニューの「一覧」を押す</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="row">
+                      <figure class="node">
+                        <figcaption>メニュー選択</figcaption>
+                        <div class="shot" style="--w: 390"><iframe src="design/screens/BookMenu.html" title="メニュー選択の画面" width="390" height="1120" loading="lazy" tabindex="-1" inert></iframe></div>
+                        <a class="open" href="design/screens/BookMenu.html" aria-label="メニュー選択の画面を実物の大きさで開く"></a>
+                      </figure>
+                    </div>
+                  </div>
+                  <div class="branch">
+                    <div class="arrow"><span class="label">「予約内容を確認」</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="row">
+                      <figure class="node">
+                        <figcaption>予約詳細</figcaption>
+                        <div class="shot" style="--w: 390"><iframe src="design/screens/ReservationDetail.html" title="予約詳細の画面" width="390" height="1040" loading="lazy" tabindex="-1" inert></iframe></div>
+                        <a class="open" href="design/screens/ReservationDetail.html" aria-label="予約詳細の画面を実物の大きさで開く"></a>
+                      </figure>
+                    </div>
+                  </div>
+                  <div class="branch">
+                    <div class="arrow"><span class="label">「お店の情報・アクセス」を押す</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="row">
+                      <figure class="node">
+                        <figcaption>お店</figcaption>
+                        <div class="shot" style="--w: 390"><iframe src="design/screens/ShopInfo.html" title="お店の画面" width="390" height="1560" loading="lazy" tabindex="-1" inert></iframe></div>
+                        <a class="open" href="design/screens/ShopInfo.html" aria-label="お店の画面を実物の大きさで開く"></a>
+                      </figure>
+                    </div>
+                  </div>
+                  <div class="branch">
                     <div class="arrow"><span class="label">下のタブの「お店」を押す</span><span class="line" aria-hidden="true"></span></div>
                     <div class="row">
                       <figure class="node">
@@ -244,6 +274,9 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <li>内容の確認の画面で、「予約を確定する」を押す → 完了</li>
         <li>完了の画面で、「ホームに戻る」を押す → ホーム</li>
         <li>ホームの画面で、メニューのカードを押す → 日時選択</li>
+        <li>ホームの画面で、「予約する」・今日の空き時間・メニューの「一覧」を押す → メニュー選択</li>
+        <li>ホームの画面で、「予約内容を確認」を押す → 予約詳細</li>
+        <li>ホームの画面で、「お店の情報・アクセス」を押す → お店</li>
         <li>ホームの画面で、下のタブの「お店」を押す → お店</li>
         <li>お店の画面で、「予約する」を押す → メニュー選択</li>
         <li>ホームの画面で、下のタブの「マイページ」を押す → マイページ</li>
@@ -252,6 +285,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     </div>
     <ul class="notes">
       <li>ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。</li>
+      <li>ホームの「今日の空き時間」には、メニューを選ばずに数えた今日の空きの時刻が出ます。時刻と「すべて見る」はメニュー選択に進みます（日時選択はメニューを選んでから開くため）。</li>
       <li>完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。</li>
       <li>下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。</li>
       <li>お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。</li>

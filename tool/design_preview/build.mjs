@@ -394,6 +394,7 @@ const SCREEN_FLOW = {
       heading: 'お客さんの画面のつながり',
       notes: [
         'ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
+        'ホームの「今日の空き時間」には、メニューを選ばずに数えた今日の空きの時刻が出ます。時刻と「すべて見る」はメニュー選択に進みます（日時選択はメニューを選んでから開くため）。',
         '完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。',
         '下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。',
         'お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。',
@@ -422,6 +423,9 @@ const SCREEN_FLOW = {
                 } }],
               } },
               { action: { act: 'メニューのカードを押す' }, to: { screen: 'BookDate.dc.html' } },
+              { action: { act: '「予約する」・今日の空き時間・メニューの「一覧」を押す' }, to: { screen: 'BookMenu.dc.html' } },
+              { action: { button: '予約内容を確認' }, to: { screen: 'ReservationDetail.dc.html' } },
+              { action: { act: '「お店の情報・アクセス」を押す' }, to: { screen: 'ShopInfo.dc.html' } },
               { action: { act: '下のタブの「お店」を押す' }, to: {
                 screen: 'ShopInfo.dc.html',
                 next: [{ action: { button: '予約する' }, to: { screen: 'BookMenu.dc.html' } }],

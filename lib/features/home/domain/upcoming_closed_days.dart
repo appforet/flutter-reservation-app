@@ -2,7 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' show immutable;
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 
-/// ホームの営業時間の下に出す休業日の範囲。「今日」から「今日の 30 日後」まで
+/// お店の画面の臨時休業に出す休業日の範囲。「今日」から「今日の 30 日後」まで
 /// （両端を含む、#33 要件 10）。
 ///
 /// 予約できる期間（[BookingPeriod]、翌日〜今日の 30 日後）に今日を足した範囲
