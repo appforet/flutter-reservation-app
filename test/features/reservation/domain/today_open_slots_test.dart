@@ -114,4 +114,55 @@ void main() {
       reason: '日本時間 11-22（日）0:00 は、UTC では 11-21（土）',
     );
   });
+
+  group('選んだ日の空きの予約枠（openSlotStartsOn、スタッフの予約一覧）', () {
+    List<DateTime> openSlotsOn(
+      JstDate date, {
+      required DateTime now,
+      Set<JstDate> closedDates = const {},
+      List<DateTime> occupied = const [],
+    }) => openSlotStartsOn(
+      date: date,
+      clock: FixedClock(now),
+      hours: _hours,
+      closedDates: closedDates,
+      occupiedSlotStarts: occupied,
+    );
+
+    test('今日は、開始時刻が今より後の予約枠だけを数える（todayOpenSlotStarts と同じ）', () {
+      expect(openSlotsOn(_today, now: _at(_today, 10, 30)), [
+        _at(_today, 11),
+        _at(_today, 11, 30),
+      ]);
+    });
+
+    test('今日より後の日は、営業時間内で占有の記録がない予約枠をすべて数える', () {
+      final tomorrow = _today.addDays(1);
+      expect(
+        openSlotsOn(
+          tomorrow,
+          now: _at(_today, 23, 59),
+          occupied: [_at(tomorrow, 10, 30), _at(_today, 11)],
+        ),
+        [_at(tomorrow, 10), _at(tomorrow, 11), _at(tomorrow, 11, 30)],
+      );
+    });
+
+    test('今日より前の日は 0（予約できないため）', () {
+      expect(openSlotsOn(_today.addDays(-1), now: _at(_today, 0)), isEmpty);
+    });
+
+    test('休業日・定休日の曜日は 0', () {
+      final tomorrow = _today.addDays(1);
+      expect(
+        openSlotsOn(tomorrow, now: _at(_today, 8), closedDates: {tomorrow}),
+        isEmpty,
+      );
+      expect(
+        openSlotsOn(const JstDate(2026, 11, 23), now: _at(_today, 8)),
+        isEmpty,
+        reason: '月曜は定休日',
+      );
+    });
+  });
 }
