@@ -191,7 +191,7 @@ class _MenuList extends ConsumerWidget {
     const padding = AppSizes.bookingBodyPadding;
     return ListView(
       // 下の欄がないとき（メニューがないとき）は、MediaQuery の下の余白
-      // （外枠が渡す）を足す。下の欄があるときは、その欄が余白を受け持つ。
+      // （下のタブの中では 0）を足す。下の欄があるときは、その欄が余白を受け持つ。
       padding: padding.copyWith(
         bottom: padding.bottom + MediaQuery.paddingOf(context).bottom,
       ),

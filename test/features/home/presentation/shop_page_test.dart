@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/home/presentation/shop_page.dart';
+import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -18,6 +22,7 @@ import '../../../support/fake_store_settings_repository.dart';
 const _customer = AuthUser(uid: 'c1', isAnonymous: true, displayName: 'ゲスト');
 
 // 既定の今日は 2026-11-12（木）。30 日後は 12 月 12 日（土）。
+const _today = JstDate(2026, 11, 12);
 const _nov25 = JstDate(2026, 11, 25);
 const _dec13 = JstDate(2026, 12, 13);
 
@@ -25,12 +30,16 @@ const _dec13 = JstDate(2026, 12, 13);
 Future<AppHarness> _openShop(
   WidgetTester tester, {
   FakeStoreSettingsRepository? storeSettings,
+  FakeMenuRepository? menus,
+  DateTime? now,
   bool settle = true,
 }) async {
   final app = await AppHarness.pump(
     tester,
     auth: FakeAuthRepository(signedInUser: _customer),
     storeSettings: storeSettings,
+    menus: menus,
+    now: now,
     settle: settle,
   );
   app.router.go('/shop');
@@ -50,6 +59,14 @@ String? _text(WidgetTester tester, Key key) =>
 
 Finder _inHours(Finder matching) =>
     find.descendant(of: find.byKey(ShopKeys.hoursSection), matching: matching);
+
+Menu _menu(String id, int minutes, {bool isPublished = true}) => Menu(
+  id: id,
+  name: id,
+  durationMinutes: minutes,
+  priceYen: 1000,
+  isPublished: isPublished,
+);
 
 DayHours _open(int openHour, int closeHour) => DayHours(
   isOpen: true,
@@ -167,6 +184,80 @@ void main() {
 
       expect(find.text('臨時休業'), findsNothing);
       expect(find.byKey(ShopKeys.temporaryClosures), findsNothing);
+    });
+
+    testWidgets('開いたまま日付が変わると、休業日の範囲を求め直す（昨日の休業日を「臨時休業」に出し続けない）', (
+      tester,
+    ) async {
+      // 日本時間 2026-11-12 23:50。範囲は 12 日〜12 月 12 日。
+      final app = await _openShop(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_today, _nov25, _dec13},
+        ),
+        now: DateTime.utc(2026, 11, 12, 14, 50),
+      );
+      expect(
+        _text(tester, ShopKeys.temporaryClosures),
+        '11月12日（木）\n11月25日（水）',
+      );
+
+      // 日本時間 11-13 0:00 を過ぎた。範囲は 13 日〜12 月 13 日になる。
+      app.clock.current = DateTime.utc(2026, 11, 12, 15, 0, 1);
+      await tester.pump(const Duration(minutes: 10));
+      await tester.pumpAndSettle();
+
+      expect(
+        _text(tester, ShopKeys.temporaryClosures),
+        '11月25日（水）\n12月13日（日）',
+      );
+    });
+
+    testWidgets('最終受付の注記は、公開中のいちばん短いメニューの所要時間から求める', (tester) async {
+      await _openShop(
+        tester,
+        menus: FakeMenuRepository(
+          menus: [
+            _menu('a', 90),
+            _menu('b', 60),
+            // 非公開のメニューは、お客さんが予約できないので数えない。
+            _menu('c', 30, isPublished: false),
+          ],
+        ),
+      );
+
+      expect(
+        _text(tester, ShopKeys.hours),
+        '火・水・木・金・土・日　10:00〜19:00\n（最終受付は終了60分前）',
+      );
+    });
+
+    testWidgets('メニューの所要時間が変わると、最終受付の注記も変わる', (tester) async {
+      final menus = FakeMenuRepository();
+      await _openShop(tester, menus: menus);
+      expect(_text(tester, ShopKeys.hours), endsWith('（最終受付は終了30分前）'));
+
+      menus.all.emit([_menu('a', 120)]);
+      await tester.pumpAndSettle();
+
+      expect(_text(tester, ShopKeys.hours), endsWith('（最終受付は終了120分前）'));
+    });
+
+    testWidgets('公開中のメニューがないときは、最終受付の注記を出さない', (tester) async {
+      await _openShop(
+        tester,
+        menus: FakeMenuRepository(menus: [_menu('a', 60, isPublished: false)]),
+      );
+
+      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
+    });
+
+    testWidgets('メニューを読めないときは、最終受付の注記を出さない（営業時間は出す）', (tester) async {
+      final menus = FakeMenuRepository();
+      menus.all.error = Exception('offline');
+      await _openShop(tester, menus: menus);
+
+      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
     });
 
     testWidgets('電話番号は ARB の店舗の電話番号', (tester) async {
@@ -307,5 +398,53 @@ void main() {
       phone.bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
     );
+  });
+
+  testWidgets('下のタブのない画面で使っても、いちばん下（電話番号）が MediaQuery の下の余白に入らない（#97）', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const bottomInset = 34.0;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: const EdgeInsets.only(bottom: bottomInset),
+            ),
+            child: child!,
+          ),
+          home: Material(
+            child: ShopInfoView(
+              // 画面より高い欄にして、スクロールさせる。
+              hoursSection: const SizedBox(height: 1000),
+              onReserve: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(
+      find
+          .ancestor(
+            of: find.byKey(ShopKeys.phoneNumber),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect(card.bottom, 844 - bottomInset - AppSizes.pagePadding.bottom);
   });
 }

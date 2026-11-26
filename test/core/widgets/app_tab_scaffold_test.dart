@@ -106,7 +106,7 @@ void main() {
     );
   });
 
-  testWidgets('padding を指定する一覧も、外枠が渡す下の余白を足せば、最後の行がタブバーに重ならない', (
+  testWidgets('padding を指定する一覧も、MediaQuery の下の余白（0）を足しても、最後の行がタブバーに重ならない', (
     tester,
   ) async {
     await _pump(
@@ -178,7 +178,7 @@ void main() {
   });
 
   group('通知が出ている間の一覧の最後の行（#56 の余白と重ねる）', () {
-    /// padding を指定し、外枠が渡す下の余白を足して、末尾に通知のぶんの余白を置いた一覧。
+    /// padding を指定し、MediaQuery の下の余白（下のタブの中では 0）を足して、末尾に通知のぶんの余白を置いた一覧。
     Widget paddedList() => Builder(
       builder: (context) => ListView(
         padding: EdgeInsets.fromLTRB(

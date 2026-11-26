@@ -1212,9 +1212,14 @@
   "@shopWeekdaySeparator": {
     "description": "お店の画面で、曜日を並べるときの区切り。例: 月・火・水"
   },
-  "shopLastReceptionNote": "（最終受付は終了30分前）",
+  "shopLastReceptionNote": "（最終受付は終了{minutes}分前）",
   "@shopLastReceptionNote": {
-    "description": "お店の画面の営業時間の最後の行（デザイン案 ShopInfo の文言のまま、固定の文言）。予約は営業時間の終了までに終わる枠だけを受け付ける（slot_availability）ので、いちばん短いメニュー（初期データでは 30 分）の最後の開始時刻が終了の 30 分前になる。いちばん短いメニューの所要時間を変えたときは、この文言も直す。"
+    "description": "お店の画面の営業時間の最後の行（デザイン案 ShopInfo の文言。初期データでは 30 分前）。予約は営業時間の終了までに終わる枠だけを受け付ける（slot_availability）ので、minutes には、公開中のメニューのいちばん短い所要時間を入れる（lastReceptionMinutesBeforeClose）。公開中のメニューがない・読めないときは、この行を出さない。",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
   },
   "shopClosedWeekdaysLabel": "定休日",
   "@shopClosedWeekdaysLabel": {

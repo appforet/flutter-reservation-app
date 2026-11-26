@@ -10,7 +10,7 @@ import 'package:flutter/painting.dart';
 abstract final class MyPageSizes {
   // 本文（`padding:8px 16px 32px;gap:24px`）
 
-  /// 本文の余白（下は、下のタブのぶんの余白を足して使う）。
+  /// 本文の余白（下は、MediaQuery の下の余白（下のタブの中では 0）を足して使う）。
   static const EdgeInsets bodyPadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
 
   /// 本文のセクションの間隔。

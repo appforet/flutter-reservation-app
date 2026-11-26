@@ -18,8 +18,10 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
+import 'package:reservation_app/features/home/domain/last_reception.dart';
 import 'package:reservation_app/features/home/domain/weekly_hours.dart';
 import 'package:reservation_app/features/home/presentation/home_providers.dart';
+import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// お店の画面の Key（文言の変更で壊れないもの）。
@@ -50,6 +52,8 @@ abstract final class ShopKeys {
 ///
 /// 営業時間・休業日は、ホームと同じプロバイダー（[homeHoursProvider]）で読み、
 /// 読めないときはエラーと「再試行」を出す（#87 要件 25 の後半）。
+/// 最終受付の注記は、公開中のメニュー（ホームと同じ [publishedMenusProvider]）の
+/// いちばん短い所要時間から求め、メニューが読めるまでは出さない。
 /// 「予約する」はメニュー選択（`/reserve`）に進む。
 ///
 /// デザイン案: docs/design/ShopInfo.dc.html
@@ -72,6 +76,10 @@ class _ShopPageState extends ConsumerState<ShopPage>
       now: ref.read(clockProvider).now(),
       onDayChange: () => ref.invalidate(homeClosedDaysRangeProvider),
     );
+    final lastReceptionMinutes = switch (ref.watch(publishedMenusProvider)) {
+      AsyncData(:final value) => lastReceptionMinutesBeforeClose(value),
+      _ => null,
+    };
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppTopBar(title: l10n.shopPageTitle),
@@ -83,6 +91,7 @@ class _ShopPageState extends ConsumerState<ShopPage>
             onRetry: () => retryHomeHours(ref),
             data: (data) => ShopHoursRows(
               hours: WeeklyHours.of(data.hours),
+              lastReceptionMinutes: lastReceptionMinutes,
               temporaryClosures: [
                 for (final date in data.closedDays)
                   l10n.monthDayWeekdayOf(date),
@@ -121,7 +130,12 @@ class ShopInfoView extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final phoneNumber = l10n.storePhoneNumber;
     return SingleChildScrollView(
-      padding: AppSizes.pagePadding,
+      // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。下のタブのない
+      // 画面（`/welcome/shop`、#97）で、ホームインジケータの下に入らないように。
+      padding: AppSizes.pagePadding.copyWith(
+        bottom:
+            AppSizes.pagePadding.bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -207,16 +221,22 @@ class ShopInfoView extends ConsumerWidget {
 
 /// お店の画面の営業時間・定休日・臨時休業の行。
 ///
-/// 営業時間は、同じ時刻の曜日を 1 行にまとめ、最後に最終受付の注記を付ける。
+/// 営業時間は、同じ時刻の曜日を 1 行にまとめ、最後に最終受付の注記
+/// （[lastReceptionMinutes] があるとき）を付ける。
 /// 臨時休業（[temporaryClosures]、今日〜30 日後の休業日の日付）は、ないときは行を出さない。
 class ShopHoursRows extends StatelessWidget {
   const ShopHoursRows({
     required this.hours,
+    this.lastReceptionMinutes,
     this.temporaryClosures = const [],
     super.key,
   });
 
   final WeeklyHours hours;
+
+  /// 最終受付が営業時間の終了の何分前か（[lastReceptionMinutesBeforeClose]）。
+  /// `null` なら注記を出さない（公開中のメニューがない・まだ読めていない）。
+  final int? lastReceptionMinutes;
 
   /// 臨時休業の日付（「11月25日（水）」の形、早い順）。
   final List<String> temporaryClosures;
@@ -246,7 +266,11 @@ class ShopHoursRows extends StatelessWidget {
           value: Text(
             hourLines.isEmpty
                 ? l10n.shopNone
-                : [...hourLines, l10n.shopLastReceptionNote].join('\n'),
+                : [
+                    ...hourLines,
+                    if (lastReceptionMinutes case final minutes?)
+                      l10n.shopLastReceptionNote(minutes),
+                  ].join('\n'),
             key: ShopKeys.hours,
           ),
         ),
