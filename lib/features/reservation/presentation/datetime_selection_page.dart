@@ -127,7 +127,13 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     _cutoffTimer?.cancel();
     _cutoffTimerAt = at;
     if (at == null) return;
-    _cutoffTimer = Timer(at.difference(period.now), () {
+    // 待ち時間は、期間を求めた時刻ではなく今の時計から数える（期間を求めたあとで、
+    // 空き枠の判定が届いたなどで締切の時刻だけが変わったときに、遅れて鳴らないように）。
+    _cutoffTimer = Timer(at.difference(ref.read(clockProvider).now()), () {
+      // 鳴ったら、仕掛けた時刻を忘れてから読み直させる。Timer は時計
+      // （clockProvider）より少し早く鳴ることがあり、そのときは同じ予約枠がまだ
+      // 予約できるので、同じ時刻にタイマーを仕掛け直す（RefreshTimer と同じ）。
+      _cutoffTimerAt = null;
       if (mounted) ref.invalidate(bookingPeriodProvider);
     });
   }

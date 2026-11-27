@@ -685,6 +685,63 @@ void main() {
       },
     );
 
+    testWidgets('締切のタイマーが時計より少し早く鳴っても、そのあとの締切の時刻に「−」になる（PR #130 のレビュー）', (
+      tester,
+    ) async {
+      // 9:00 に開くと、12:30 の締切 9:30 にタイマーを仕掛ける。
+      final app = await _openDatetime(
+        tester,
+        storeSettings: withRules(
+          BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+        ),
+      );
+
+      // タイマーは鳴ったが、時計（clockProvider）はまだ 9:29:59。12:30 は予約できる。
+      app.clock.current = today
+          .at(const JstTime(9, 29))
+          .add(
+            const Duration(seconds: 59),
+          );
+      await tester.pump(const Duration(minutes: 30));
+      await tester.pumpAndSettle();
+      await _revealTableBody(tester);
+      expect(mark(tester, today, const JstTime(12, 30)), '◎');
+
+      // 時計が 9:30 になるまでに、仕掛け直したタイマーが鳴る。
+      app.clock.current = today.at(const JstTime(9, 30));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(mark(tester, today, const JstTime(12, 30)), '−');
+    });
+
+    testWidgets('締切までの待ち時間は、期間を求めた時刻ではなく、今の時計から数える（PR #130 のレビュー）', (
+      tester,
+    ) async {
+      // 9:00 に開いて、期間を求めた。空き枠の判定が届くのが 9:10 になったとしても、
+      // 9:30 の締切に鳴る（9:40 に遅れない）。
+      final availability = FakeAvailabilityRepository()..occupied.hold = true;
+      final app = await _openDatetime(
+        tester,
+        storeSettings: withRules(
+          BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+        ),
+        availability: availability,
+        settle: false,
+      );
+      app.clock.current = today.at(const JstTime(9, 10));
+      availability.occupied.release();
+      await tester.pumpAndSettle();
+      await _revealTableBody(tester);
+      expect(mark(tester, today, const JstTime(12, 30)), '◎');
+
+      app.clock.current = today.at(const JstTime(9, 30));
+      await tester.pump(const Duration(minutes: 20));
+      await tester.pumpAndSettle();
+
+      expect(mark(tester, today, const JstTime(12, 30)), '−');
+    });
+
     testWidgets('2 週目を出している間に、スタッフが当日予約を受け付けないようにしても、2 週目のまま（PR #130 のレビュー）', (
       tester,
     ) async {
