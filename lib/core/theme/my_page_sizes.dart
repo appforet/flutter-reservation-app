@@ -105,22 +105,26 @@ abstract final class MyPageSizes {
   /// 一覧のカードの行の区切りの線の、左の字下げ（`margin-left:16px`）。
   static const double rowDividerIndent = 16;
 
-  // ログアウトの行（`min-height:56px;padding:0 16px;gap:14px`、アイコン 22、15px）
+  // 「プロフィール編集」とログアウトの行（`min-height:56px;padding:0 16px;gap:14px`、
+  // アイコン 22、15px、右の矢印 18）
 
-  /// ログアウトの行の最小の高さ。
+  /// 行の最小の高さ。
   static const double actionRowHeight = 56;
 
-  /// ログアウトの行の左右の余白。
+  /// 行の左右の余白。
   static const double actionRowHorizontalPadding = 16;
 
-  /// ログアウトの行の、アイコンと文字の間隔。
+  /// 行の、アイコンと文字の間隔。
   static const double actionRowGap = 14;
 
-  /// ログアウトの行のアイコンの大きさ。
+  /// 行のアイコンの大きさ。
   static const double actionRowIconSize = 22;
 
-  /// ログアウトの行の文字の大きさ。
+  /// 行の文字の大きさ。
   static const double actionRowFontSize = 15;
+
+  /// 「プロフィール編集」の行の右の矢印の大きさ。
+  static const double actionRowChevronSize = 18;
 }
 
 /// 予約詳細の寸法と文字の大きさ（デザイン案: docs/design/ReservationDetail.dc.html）。

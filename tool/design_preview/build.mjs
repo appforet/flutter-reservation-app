@@ -393,6 +393,7 @@ const SCREEN_FLOW = {
     'ShopInfo.dc.html': 'お店',
     'MyPage.dc.html': 'マイページ',
     'ReservationDetail.dc.html': '予約詳細',
+    'ProfileEdit.dc.html': 'プロフィール編集',
     'AdminDashboard.dc.html': '管理者のホーム',
     'AdminReservations.dc.html': 'スタッフの予約一覧',
     'AdminSchedule.dc.html': '営業時間・予約枠',
@@ -403,7 +404,6 @@ const SCREEN_FLOW = {
     'Main.dc.html': '起動中に一瞬だけ出る画面で、ボタンで移る先ではないため',
     'PasswordReset.dc.html': '今のアプリにはない画面のため',
     'Notifications.dc.html': '今のアプリにはない画面のため',
-    'ProfileEdit.dc.html': '今のアプリにはない画面のため',
     'Settings.dc.html': '今のアプリにはない画面のため',
     'AdminShopEdit.dc.html': '今のアプリにはない画面のため',
     'AdminNotice.dc.html': '今のアプリにはない画面のため',
@@ -425,6 +425,7 @@ const SCREEN_FLOW = {
         'お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。',
         'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
         'マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
+        'マイページの「プロフィール編集」で、お名前・フリガナ・電話番号・生年月日・お身体についてを直せます。「保存する」でマイページに戻り、直したお名前がすぐに出ます。保存せずに戻ろうとしたときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
         'ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。',
       ],
       flow: {
@@ -457,7 +458,13 @@ const SCREEN_FLOW = {
               } },
               { action: { act: '下のタブの「マイページ」を押す' }, to: {
                 screen: 'MyPage.dc.html',
-                next: [{ action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } }],
+                next: [
+                  { action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } },
+                  { action: { act: '「プロフィール編集」を押す' }, to: {
+                    screen: 'ProfileEdit.dc.html',
+                    next: [{ action: { button: '保存する' }, to: { screen: 'MyPage.dc.html' } }],
+                  } },
+                ],
               } },
             ],
           } }],

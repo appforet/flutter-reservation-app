@@ -37,6 +37,12 @@ enum AppDialogTone {
   /// 注意の知らせ（予約の重複 D-05）。主ボタンはメインの色、アイコンの丸は
   /// dangerSoft の地と danger のアイコン。
   caution,
+
+  /// 編集内容の破棄（D-09）。アイコンの丸は accentSoft の地と accent のアイコン。
+  /// ボタンの並びがほかと逆で、上が枠線のボタン（[AppDialog.confirmLabel]。「保存せずに
+  /// 戻る」）、下がメインの色の主ボタン（[AppDialog.cancelLabel]。「編集を続ける」）。
+  /// 目立たせるのは、入力を残すほうにする。
+  discard,
 }
 
 /// ダイアログの内容の箱の 1 行（項目名と値）。
@@ -134,10 +140,7 @@ class AppDialog extends StatelessWidget {
                 children: [
                   if (icon != null)
                     Center(
-                      child: _IconCircle(
-                        icon: icon,
-                        danger: tone != AppDialogTone.normal,
-                      ),
+                      child: _IconCircle(icon: icon, tone: tone),
                     ),
                   Semantics(
                     namesRoute: true,
@@ -174,21 +177,36 @@ class AppDialog extends StatelessWidget {
                     child: Column(
                       spacing: AppSizes.dialogButtonGap,
                       children: [
-                        AppPrimaryButton(
-                          key: confirmKey,
-                          label: confirmLabel,
-                          backgroundColor: tone == AppDialogTone.danger
-                              ? AppColors.danger
-                              : AppColors.primary,
-                          onPressed: () => Navigator.of(context).pop(true),
-                        ),
-                        if (cancelLabel != null)
+                        if (tone == AppDialogTone.discard) ...[
                           AppOutlinedButton(
-                            key: cancelKey,
-                            label: cancelLabel,
+                            key: confirmKey,
+                            label: confirmLabel,
                             tone: AppOutlinedButtonTone.neutral,
-                            onPressed: () => Navigator.of(context).pop(false),
+                            onPressed: () => Navigator.of(context).pop(true),
                           ),
+                          if (cancelLabel != null)
+                            AppPrimaryButton(
+                              key: cancelKey,
+                              label: cancelLabel,
+                              onPressed: () => Navigator.of(context).pop(false),
+                            ),
+                        ] else ...[
+                          AppPrimaryButton(
+                            key: confirmKey,
+                            label: confirmLabel,
+                            backgroundColor: tone == AppDialogTone.danger
+                                ? AppColors.danger
+                                : AppColors.primary,
+                            onPressed: () => Navigator.of(context).pop(true),
+                          ),
+                          if (cancelLabel != null)
+                            AppOutlinedButton(
+                              key: cancelKey,
+                              label: cancelLabel,
+                              tone: AppOutlinedButtonTone.neutral,
+                              onPressed: () => Navigator.of(context).pop(false),
+                            ),
+                        ],
                       ],
                     ),
                   ),
@@ -204,25 +222,31 @@ class AppDialog extends StatelessWidget {
 
 /// アイコンの丸（`56×56;border-radius:28px`）。
 class _IconCircle extends StatelessWidget {
-  const _IconCircle({required this.icon, required this.danger});
+  const _IconCircle({required this.icon, required this.tone});
 
   final AppIconGlyph icon;
-  final bool danger;
+  final AppDialogTone tone;
 
   @override
   Widget build(BuildContext context) {
+    final (background, foreground) = switch (tone) {
+      AppDialogTone.normal => (AppColors.soft, AppColors.pd),
+      AppDialogTone.danger ||
+      AppDialogTone.caution => (AppColors.dangerSoft, AppColors.danger),
+      AppDialogTone.discard => (AppColors.accentSoft, AppColors.accent),
+    };
     return Container(
       width: AppSizes.dialogIconCircleSize,
       height: AppSizes.dialogIconCircleSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: danger ? AppColors.dangerSoft : AppColors.soft,
+        color: background,
         shape: BoxShape.circle,
       ),
       child: AppIcon(
         icon,
         size: AppSizes.dialogIconSize,
-        color: danger ? AppColors.danger : AppColors.pd,
+        color: foreground,
       ),
     );
   }

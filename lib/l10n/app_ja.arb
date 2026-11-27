@@ -1639,5 +1639,112 @@
   "welcomeShopLink": "登録せずにお店の情報を見る",
   "@welcomeShopLink": {
     "description": "ようこその画面の、ログインしていない人のお店の画面（/welcome/shop）に進むリンク。"
+  },
+  "profileEditTitle": "プロフィール編集",
+  "@profileEditTitle": {
+    "description": "プロフィール編集の画面の題名と、マイページの「プロフィール編集」の行（デザイン案 ProfileEdit・MyPage、#134 要件 35・36）。"
+  },
+  "profileLastNameLabel": "姓",
+  "@profileLastNameLabel": {
+    "description": "プロフィールの姓の欄の名前（#134 要件 36）。"
+  },
+  "profileFirstNameLabel": "名",
+  "@profileFirstNameLabel": {
+    "description": "プロフィールの名の欄の名前（#134 要件 36）。"
+  },
+  "profileLastNameKanaLabel": "セイ",
+  "@profileLastNameKanaLabel": {
+    "description": "プロフィールのセイの欄の名前（#134 要件 36）。"
+  },
+  "profileFirstNameKanaLabel": "メイ",
+  "@profileFirstNameKanaLabel": {
+    "description": "プロフィールのメイの欄の名前（#134 要件 36）。"
+  },
+  "profilePhoneNumberLabel": "電話番号",
+  "@profilePhoneNumberLabel": {
+    "description": "プロフィールの電話番号の欄の名前（#134 要件 36）。"
+  },
+  "profileEmailLabel": "メールアドレス",
+  "@profileEmailLabel": {
+    "description": "プロフィール編集の、読むだけのメールアドレスの欄の名前（#134 要件 38）。"
+  },
+  "profileEmailUnregistered": "未登録",
+  "@profileEmailUnregistered": {
+    "description": "プロフィール編集の、メールアドレスがないとき（お試しのお客さん）にメールアドレスの欄に出す文（#134 要件 38）。"
+  },
+  "profileBirthDateLabel": "生年月日",
+  "@profileBirthDateLabel": {
+    "description": "プロフィールの生年月日の欄の名前（#134 要件 36）。"
+  },
+  "profileBirthDateClear": "生年月日を消す",
+  "@profileBirthDateClear": {
+    "description": "生年月日の欄の右の「×」の読み上げの名前（#134 要件 24）。"
+  },
+  "profileBodyNoteLabel": "お身体について（任意）",
+  "@profileBodyNoteLabel": {
+    "description": "プロフィール編集の、お身体についての欄の名前（#134 要件 36）。"
+  },
+  "profileBodyNoteHint": "持病・お怪我・妊娠中など、施術前に知っておいてほしいこと",
+  "@profileBodyNoteHint": {
+    "description": "お身体についての欄の中の案内（#134 要件 25）。"
+  },
+  "profileFieldRequired": "入力してください",
+  "@profileFieldRequired": {
+    "description": "プロフィールの必須の欄が、空に見える文字だけのときのエラー（#134 要件 20）。仕様書に文言の決まりがないので、ほかのエラーの文に合わせた。"
+  },
+  "profileNameTooLong": "20文字以内で入力してください",
+  "@profileNameTooLong": {
+    "description": "姓・名が 21 文字以上のときのエラー（#134 要件 21）。仕様書に文言の決まりがないので、ほかのエラーの文に合わせた。"
+  },
+  "profileNameInvalidCharacter": "使えない文字が含まれています",
+  "@profileNameInvalidCharacter": {
+    "description": "姓・名に表示を崩す文字（改行・タブなど）があるときのエラー（#134 要件 21）。仕様書に文言の決まりがないので、ほかのエラーの文に合わせた。"
+  },
+  "profileKanaError": "全角カタカナで入力してください",
+  "@profileKanaError": {
+    "description": "セイ・メイが全角カタカナと長音で 1〜20 文字でないときのエラー（#134 要件 22）。"
+  },
+  "profilePhoneNumberError": "電話番号を正しく入力してください",
+  "@profilePhoneNumberError": {
+    "description": "電話番号が 0 で始まる 10・11 桁でないときのエラー（#134 要件 23）。"
+  },
+  "profileBirthDateOutOfRange": "1900/01/01から今日までの日付を選んでください",
+  "@profileBirthDateOutOfRange": {
+    "description": "生年月日が選べる範囲の外のときのエラー（#134 要件 24。カレンダーでは範囲の外を選べないので、ふつうは出ない）。"
+  },
+  "profileBodyNoteTooLong": "500文字以内で入力してください",
+  "@profileBodyNoteTooLong": {
+    "description": "お身体についてが 501 文字以上のときのエラー（#134 要件 25）。"
+  },
+  "discardChangesTitle": "変更を保存せずに戻りますか？",
+  "@discardChangesTitle": {
+    "description": "編集内容の破棄のダイアログの題名（デザイン案 DialogsUser の D-09、#134 要件 42）。"
+  },
+  "discardChangesMessage": "入力した内容は失われます。",
+  "@discardChangesMessage": {
+    "description": "編集内容の破棄のダイアログの本文（D-09）。"
+  },
+  "discardChangesConfirm": "保存せずに戻る",
+  "@discardChangesConfirm": {
+    "description": "編集内容の破棄のダイアログの、入力を捨てて戻るボタン（D-09）。"
+  },
+  "discardChangesCancel": "編集を続ける",
+  "@discardChangesCancel": {
+    "description": "編集内容の破棄のダイアログの、画面にとどまるボタン（D-09）。"
+  },
+  "profileBirthDateValue": "{year}/{month}/{day}",
+  "@profileBirthDateValue": {
+    "description": "生年月日の欄に出す、選んだ日（例: 1980/04/12。月と日は 2 桁。#134 要件 24）。",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
   }
 }

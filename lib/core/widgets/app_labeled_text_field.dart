@@ -18,6 +18,7 @@ class AppLabeledTextField extends StatelessWidget {
     required this.label,
     this.fieldKey,
     this.controller,
+    this.focusNode,
     this.isRequired = false,
     this.hintText,
     this.helperText,
@@ -29,6 +30,10 @@ class AppLabeledTextField extends StatelessWidget {
     this.inputFormatters,
     this.suffixIcon,
     this.enabled,
+    this.readOnly = false,
+    this.onTap,
+    this.minLines,
+    this.maxLines = 1,
     this.onChanged,
     this.onFieldSubmitted,
     this.validator,
@@ -42,6 +47,9 @@ class AppLabeledTextField extends StatelessWidget {
   final Key? fieldKey;
 
   final TextEditingController? controller;
+
+  /// 入力欄のフォーカス（エラーのとき、最初の欄にフォーカスを移すのに使う）。
+  final FocusNode? focusNode;
 
   /// ラベルの横に「必須」の印を出すか。
   final bool isRequired;
@@ -65,6 +73,19 @@ class AppLabeledTextField extends StatelessWidget {
   final Widget? suffixIcon;
 
   final bool? enabled;
+
+  /// 文字を直せないようにするか（メールアドレスの表示・カレンダーで選ぶ生年月日）。
+  final bool readOnly;
+
+  /// 入力欄を押したとき（カレンダーを開くなど）。
+  final GestureTapCallback? onTap;
+
+  /// 複数行の入力欄の、最初から取っておく行数。
+  final int? minLines;
+
+  /// 行数の上限。`null` なら、入力に合わせて伸びる（複数行の入力欄）。
+  final int? maxLines;
+
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onFieldSubmitted;
   final FormFieldValidator<String>? validator;
@@ -101,6 +122,11 @@ class AppLabeledTextField extends StatelessWidget {
           child: TextFormField(
             key: fieldKey,
             controller: controller,
+            focusNode: focusNode,
+            readOnly: readOnly,
+            onTap: onTap,
+            minLines: minLines,
+            maxLines: maxLines,
             keyboardType: keyboardType,
             textInputAction: textInputAction,
             obscureText: obscureText,

@@ -28,6 +28,9 @@ abstract final class AppRoutes {
   /// マイページ（技術的な決定 5）。
   static const mypage = '/mypage';
 
+  /// プロフィール編集（マイページの下。#134 要件 36）。
+  static const mypageProfile = '/mypage/profile';
+
   /// [reservationId] の予約詳細（`/mypage/reservations/:reservationId`）。
   static String reservationDetail(String reservationId) =>
       '$mypage/reservations/$reservationId';

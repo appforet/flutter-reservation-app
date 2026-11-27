@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_redirect.dart';
@@ -7,6 +9,7 @@ import 'package:reservation_app/core/routing/signed_out_landing.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_tab_scaffold.dart';
+import 'package:reservation_app/core/widgets/leave_guard.dart';
 import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/signup_page.dart';
@@ -15,6 +18,7 @@ import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
 import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
+import 'package:reservation_app/features/profile/presentation/profile_edit_page.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/my_page.dart';
@@ -181,6 +185,12 @@ GoRouter appRouter(Ref ref) {
           builder: (context, state) =>
               MyPage(key: AppPageKeys.of(AppRoutes.mypage)),
           routes: [
+            GoRoute(
+              path: _childPath(AppRoutes.mypageProfile, AppRoutes.mypage),
+              builder: (context, state) => ProfileEditPage(
+                key: AppPageKeys.of(AppRoutes.mypageProfile),
+              ),
+            ),
             GoRoute(
               path: AppRoutes.reservationDetailPath,
               builder: (context, state) {
@@ -384,7 +394,11 @@ ShellRoute _tabShell(
 );
 
 /// 下部タブのある画面の外枠。タブを押すと、そのタブの最初の画面に移る。
-class _TabShell extends StatelessWidget {
+///
+/// タブを押したとき、開いている画面が「離れてよいか」の確かめ（[LeaveGuard]）を
+/// 置いていれば、先に確かめ、よいときだけ移る（#134 技術的な決定 8）。今選ばれている
+/// タブを押したときも同じ（そのタブの最初の画面に戻る操作なので）。
+class _TabShell extends StatefulWidget {
   const _TabShell({
     required this.tabs,
     required this.location,
@@ -398,8 +412,27 @@ class _TabShell extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_TabShell> createState() => _TabShellState();
+}
+
+class _TabShellState extends State<_TabShell> {
+  final _leaveGuards = LeaveGuardRegistry();
+
+  /// [location] のタブの最初の画面に移る。
+  void _go(String location) {
+    widget.onTabSelected?.call(location);
+    context.go(location);
+  }
+
+  Future<void> _goAfterCheck(LeaveCheck check, String location) async {
+    if (!await check() || !mounted) return;
+    _go(location);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final _TabShell(:tabs, :location, :child) = widget;
     // タブの URL か、その下の URL のときに、そのタブを選ぶ。
     bool isUnder(String parent) =>
         location == parent || location.startsWith('$parent/');
@@ -415,10 +448,16 @@ class _TabShell extends StatelessWidget {
       ],
       selectedIndex: selected < 0 ? 0 : selected,
       onSelected: (index) {
-        onTabSelected?.call(tabs[index].location);
-        context.go(tabs[index].location);
+        final location = tabs[index].location;
+        // 確かめる画面がなければ、今までどおり、すぐに移る。
+        switch (_leaveGuards.check) {
+          case final check?:
+            unawaited(_goAfterCheck(check, location));
+          case null:
+            _go(location);
+        }
       },
-      child: child,
+      child: LeaveGuardScope(registry: _leaveGuards, child: child),
     );
   }
 }

@@ -246,13 +246,35 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                         <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html#phone" title="マイページの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
                         <a class="open" href="design/screens/MyPage.html" aria-label="マイページの画面を実物の大きさで開く"></a>
                       </figure>
-                      <div class="arrow"><span class="label">予約を押す</span><span class="line" aria-hidden="true"></span></div>
-                      <div class="row">
-                        <figure class="node">
-                          <figcaption>予約詳細</figcaption>
-                          <div class="shot" style="--w: 390"><iframe src="design/screens/ReservationDetail.html#phone" title="予約詳細の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                          <a class="open" href="design/screens/ReservationDetail.html" aria-label="予約詳細の画面を実物の大きさで開く"></a>
-                        </figure>
+                      <div class="branches">
+                        <div class="branch">
+                          <div class="arrow"><span class="label">予約を押す</span><span class="line" aria-hidden="true"></span></div>
+                          <div class="row">
+                            <figure class="node">
+                              <figcaption>予約詳細</figcaption>
+                              <div class="shot" style="--w: 390"><iframe src="design/screens/ReservationDetail.html#phone" title="予約詳細の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                              <a class="open" href="design/screens/ReservationDetail.html" aria-label="予約詳細の画面を実物の大きさで開く"></a>
+                            </figure>
+                          </div>
+                        </div>
+                        <div class="branch">
+                          <div class="arrow"><span class="label">「プロフィール編集」を押す</span><span class="line" aria-hidden="true"></span></div>
+                          <div class="row">
+                            <figure class="node">
+                              <figcaption>プロフィール編集</figcaption>
+                              <div class="shot" style="--w: 390"><iframe src="design/screens/ProfileEdit.html#phone" title="プロフィール編集の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                              <a class="open" href="design/screens/ProfileEdit.html" aria-label="プロフィール編集の画面を実物の大きさで開く"></a>
+                            </figure>
+                            <div class="arrow"><span class="label">「保存する」</span><span class="line" aria-hidden="true"></span></div>
+                            <div class="row">
+                              <figure class="node">
+                                <figcaption>マイページ</figcaption>
+                                <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html#phone" title="マイページの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                                <a class="open" href="design/screens/MyPage.html" aria-label="マイページの画面を実物の大きさで開く"></a>
+                              </figure>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -281,6 +303,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <li>お店の画面で、「予約する」を押す → メニュー選択</li>
         <li>ホームの画面で、下のタブの「マイページ」を押す → マイページ</li>
         <li>マイページの画面で、予約を押す → 予約詳細</li>
+        <li>マイページの画面で、「プロフィール編集」を押す → プロフィール編集</li>
+        <li>プロフィール編集の画面で、「保存する」を押す → マイページ</li>
       </ol>
     </div>
     <ul class="notes">
@@ -291,6 +315,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <li>お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。</li>
       <li>お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。</li>
       <li>マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
+      <li>マイページの「プロフィール編集」で、お名前・フリガナ・電話番号・生年月日・お身体についてを直せます。「保存する」でマイページに戻り、直したお名前がすぐに出ます。保存せずに戻ろうとしたときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
       <li>ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。</li>
     </ul>
   </section>

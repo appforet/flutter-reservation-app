@@ -31,6 +31,7 @@ void main() {
       AppIconGlyph.phone: const Rect.fromLTRB(3, 4, 20, 21),
       AppIconGlyph.plus: const Rect.fromLTRB(5, 5, 19, 19),
       AppIconGlyph.close: const Rect.fromLTRB(6, 6, 18, 18),
+      AppIconGlyph.pencil: const Rect.fromLTRB(4, 5, 19, 20),
     };
     for (final glyph in AppIconGlyph.values) {
       test(glyph.name, () {
