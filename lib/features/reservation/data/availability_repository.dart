@@ -69,19 +69,22 @@ Stream<StaffMember?> assignedStaffMember(Ref ref) => ref
     .watch(availabilityRepositoryProvider)
     .watchAssignedStaffMember(storeId: ref.watch(storeIdProvider));
 
-/// 担当者の、[period] の占有の記録。
+/// 担当者の、予約できる期間の日付の範囲 [range]（`BookingPeriod.range`）の占有の記録。
+///
+/// 期間そのもの（求めた時刻を含む）ではなく日付の範囲で購読するので、開いたまま
+/// 期間を求め直しても、同じ日の範囲ならつなぎ直さない。
 @Riverpod(retry: noRetry)
-Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingPeriod period) =>
+Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingDateRange range) =>
     _watchAssignedStaffSlots(
       ref,
-      from: period.first.at(const JstTime(0, 0)),
-      to: period.last.addDays(1).at(const JstTime(0, 0)),
+      from: range.first.at(const JstTime(0, 0)),
+      to: range.last.addDays(1).at(const JstTime(0, 0)),
     );
 
 /// 担当者の、日本時間の [date] の 0:00 から翌日の 0:00 までの占有の記録。
 ///
-/// 予約できる期間（[occupiedSlots]）は翌日からなので、今日の空き時間
-/// （#87 要件 27・28）は、今日の分だけをこれで読む。読み方は [occupiedSlots] と同じ。
+/// 予約できる期間（[occupiedSlots]）は、当日予約を受け付けないときは翌日からなので、
+/// 今日の空き時間（#87 要件 27・28）は、今日の分だけをこれで読む。読み方は [occupiedSlots] と同じ。
 @Riverpod(retry: noRetry)
 Stream<List<OccupiedSlot>> occupiedSlotsOn(Ref ref, JstDate date) =>
     _watchAssignedStaffSlots(

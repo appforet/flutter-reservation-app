@@ -188,6 +188,43 @@
   "@scheduleSlotsHeading": {
     "description": "営業時間・予約枠の画面の、予約枠の設定の欄の見出し。"
   },
+  "scheduleBookingDaysAheadLabel": "予約を受け付ける期間",
+  "@scheduleBookingDaysAheadLabel": {
+    "description": "営業時間・予約枠の画面の「予約枠の設定」の行の名前と、選択肢のボトムシートの題名（#112 要件 3、用語集「予約を受け付ける期間」）。"
+  },
+  "bookingDaysAhead14": "2週間先まで",
+  "@bookingDaysAhead14": {
+    "description": "予約を受け付ける期間の選択肢と行の今の値（今日の 14 日後まで、#112 要件 3・9）。"
+  },
+  "bookingDaysAhead30": "1か月先まで",
+  "@bookingDaysAhead30": {
+    "description": "予約を受け付ける期間の選択肢と行の今の値（今日の 30 日後まで。既定、#112 要件 3・9）。"
+  },
+  "bookingDaysAhead60": "2か月先まで",
+  "@bookingDaysAhead60": {
+    "description": "予約を受け付ける期間の選択肢と行の今の値（今日の 60 日後まで、#112 要件 3・9）。"
+  },
+  "bookingDaysAhead90": "3か月先まで",
+  "@bookingDaysAhead90": {
+    "description": "予約を受け付ける期間の選択肢と行の今の値（今日の 90 日後まで、#112 要件 3・9）。"
+  },
+  "scheduleSameDayCutoffLabel": "当日予約の締切",
+  "@scheduleSameDayCutoffLabel": {
+    "description": "営業時間・予約枠の画面の「予約枠の設定」の行の名前と、選択肢のボトムシートの題名（#112 要件 3、用語集「当日予約の締切」）。"
+  },
+  "sameDayCutoffNone": "受け付けない",
+  "@sameDayCutoffNone": {
+    "description": "当日予約の締切の選択肢と行の今の値（当日の予約を受け付けない。既定、#112 要件 3・10）。"
+  },
+  "sameDayCutoffHoursBefore": "開始{hours}時間前",
+  "@sameDayCutoffHoursBefore": {
+    "description": "当日予約の締切の選択肢と行の今の値（#112 要件 3・10）。hours は 1・2・3・6。",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "scheduleCancelDeadlineLabel": "キャンセル受付期限",
   "@scheduleCancelDeadlineLabel": {
     "description": "営業時間・予約枠の画面の「予約枠の設定」の行の名前と、選択肢のボトムシートの題名（#112 要件 3、用語集「キャンセル受付期限」）。"
@@ -375,6 +412,15 @@
   "@sameDayReservationNotice": {
     "description": "日時選択の表の下の案内（#33 要件 37）。後ろに電話番号のリンクを置く。"
   },
+  "sameDayReservationAcceptedNotice": "当日のご予約は、開始の{hours}時間前までアプリで受け付けます",
+  "@sameDayReservationAcceptedNotice": {
+    "description": "日時選択の、当日予約を受け付けるときの当日の予約の案内（#112 要件 19）。hours は当日予約の締切（1・2・3・6）。後ろに電話番号のリンクを出す。",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "storePhoneNumber": "00-0000-0000",
   "@storePhoneNumber": {
     "description": "店舗の電話番号（架空の、実在しない番号）。日時選択の案内とホームのアクセスに出し、押すと電話をかけるリンクにする。ハイフンを除いた数字を tel: の URL に使う。"
@@ -467,7 +513,7 @@
   },
   "homeTodaySlotsNote": "当日のご予約は、お電話でお受けします",
   "@homeTodaySlotsNote": {
-    "description": "ホームの今日の空き時間の時刻の下の一言。予約できるのは翌日からなので、当日の予約の受け方を添える（PR #120 のレビュー。デザイン案にない）。"
+    "description": "ホームの今日の空き時間の時刻の下の一言。当日予約を受け付けない（当日予約の締切が「受け付けない」）ときだけ、当日の予約の受け方を添える（PR #120 のレビュー、#112 要件 19。デザイン案にない）。"
   },
   "homeMenuList": "一覧",
   "@homeMenuList": {

@@ -345,4 +345,160 @@ void main() {
       expect(app.location, AppRoutes.login);
     });
   });
+
+  group('予約を受け付ける期間・当日予約の締切（#125、#112 要件 1・3・4）', () {
+    String? valueOf(WidgetTester tester, Key key) =>
+        tester.widget<Text>(find.byKey(key)).data;
+
+    testWidgets('上から「同時に受け付ける人数」「予約を受け付ける期間」「当日予約の締切」「キャンセル受付期限」と並ぶ', (
+      tester,
+    ) async {
+      await _openSchedule(tester);
+
+      double top(Key key) => tester.getTopLeft(find.byKey(key)).dy;
+      final tops = [
+        top(ScheduleKeys.capacityValue),
+        top(ScheduleKeys.bookingDaysAhead),
+        top(ScheduleKeys.sameDayCutoff),
+        top(ScheduleKeys.cancelDeadline),
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+    });
+
+    testWidgets('設定がないときは「1か月先まで」「受け付けない」と出す', (tester) async {
+      await _openSchedule(tester);
+
+      expect(valueOf(tester, ScheduleKeys.bookingDaysAheadValue), '1か月先まで');
+      expect(valueOf(tester, ScheduleKeys.sameDayCutoffValue), '受け付けない');
+    });
+
+    testWidgets('予約を受け付ける期間は 4 つの選択肢から選べ、選ぶとすぐ保存する', (tester) async {
+      final storeSettings = _settingsWith(18);
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.bookingDaysAhead);
+      for (final (days, label) in [
+        (14, '2週間先まで'),
+        (30, '1か月先まで'),
+        (60, '2か月先まで'),
+        (90, '3か月先まで'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ScheduleKeys.bookingDaysAheadOption(days)),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+      // 今は 90 日（_settingsWith）。
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.bookingDaysAheadOption(90)),
+          matching: find.byKey(AppOptionSheetKeys.check),
+        ),
+        findsOneWidget,
+      );
+      await app.tap(ScheduleKeys.bookingDaysAheadOption(14));
+
+      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(
+        storeSettings.bookingRules.value,
+        const BookingRules(
+          slotIntervalMinutes: 60,
+          bookingDaysAhead: 14,
+          sameDayCutoffHours: 3,
+          customerCancelDeadlineHour: 18,
+        ),
+      );
+      expect(valueOf(tester, ScheduleKeys.bookingDaysAheadValue), '2週間先まで');
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+    });
+
+    testWidgets('当日予約の締切は 5 つの選択肢から選べ、「受け付けない」も選んで保存できる', (
+      tester,
+    ) async {
+      final storeSettings = _settingsWith(24);
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+      expect(valueOf(tester, ScheduleKeys.sameDayCutoffValue), '開始3時間前');
+
+      await app.tap(ScheduleKeys.sameDayCutoff);
+      for (final (hours, label) in [
+        (null, '受け付けない'),
+        (1, '開始1時間前'),
+        (2, '開始2時間前'),
+        (3, '開始3時間前'),
+        (6, '開始6時間前'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ScheduleKeys.sameDayCutoffOption(hours)),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+      await app.tap(ScheduleKeys.sameDayCutoffOption(null));
+
+      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(storeSettings.bookingRules.value.sameDayCutoffHours, isNull);
+      expect(storeSettings.bookingRules.value.bookingDaysAhead, 90);
+      expect(valueOf(tester, ScheduleKeys.sameDayCutoffValue), '受け付けない');
+    });
+
+    testWidgets('保存中は、保存している行にだけ進行表示を出し、どの行も押せない', (tester) async {
+      final storeSettings = _settingsWith(24)..writeGate = Completer<void>();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.sameDayCutoff);
+      await tester.tap(find.byKey(ScheduleKeys.sameDayCutoffOption(6)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.sameDayCutoff),
+          matching: find.byKey(ScheduleKeys.bookingRulesSaving),
+        ),
+        findsOneWidget,
+      );
+      for (final row in [
+        ScheduleKeys.bookingDaysAhead,
+        ScheduleKeys.cancelDeadline,
+      ]) {
+        await tester.tap(find.byKey(row), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+      }
+
+      storeSettings.writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsNothing);
+      expect(storeSettings.writes, ['saveBookingRules']);
+    });
+
+    testWidgets('行は読み上げで、名前と今の値を読む', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openSchedule(tester);
+
+      for (final (key, label, value) in [
+        (ScheduleKeys.bookingDaysAhead, '予約を受け付ける期間', '1か月先まで'),
+        (ScheduleKeys.sameDayCutoff, '当日予約の締切', '受け付けない'),
+      ]) {
+        expect(
+          tester.getSemantics(find.byKey(key)),
+          matchesSemantics(
+            label: label,
+            value: value,
+            isButton: true,
+            hasTapAction: true,
+            isEnabled: true,
+            hasEnabledState: true,
+          ),
+        );
+      }
+      semantics.dispose();
+    });
+  });
 }

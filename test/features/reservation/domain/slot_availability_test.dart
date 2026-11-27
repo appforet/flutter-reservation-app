@@ -26,7 +26,11 @@ SlotAvailability _availability({
   Set<JstDate> closedDates = const {},
   List<DateTime> occupied = const [],
 }) => SlotAvailability(
-  period: BookingPeriod.from(_today),
+  period: BookingPeriod.at(
+    _today.at(const JstTime(9, 0)),
+    daysAhead: 30,
+    sameDayCutoffHours: null,
+  ),
   hours: _hours,
   closedDates: closedDates,
   occupiedSlotStarts: occupied,
@@ -144,6 +148,59 @@ void main() {
     });
   });
 
+  group('当日予約の締切（#112 要件 10・15）', () {
+    // 今は 2026-11-19（木）13:10。「開始3時間前」なら、16:30 から予約できる。
+    SlotAvailability sameDay({List<DateTime> occupied = const []}) =>
+        SlotAvailability(
+          period: BookingPeriod.at(
+            _at(_today, 13, 10),
+            daysAhead: 30,
+            sameDayCutoffHours: 3,
+          ),
+          hours: _hours,
+          closedDates: const {},
+          occupiedSlotStarts: occupied,
+          durationMinutes: 60,
+        );
+
+    test('締切を過ぎた今日の予約枠は「-」、締切の後の予約枠は ○', () {
+      final availability = sameDay();
+
+      expect(
+        availability.markAt(_today, const JstTime(16, 0)),
+        SlotMark.notAccepting,
+      );
+      expect(
+        availability.markAt(_today, const JstTime(10, 0)),
+        SlotMark.notAccepting,
+      );
+      expect(
+        availability.markAt(_today, const JstTime(16, 30)),
+        SlotMark.available,
+      );
+    });
+
+    test('締切の後でも、埋まっている今日の予約枠は ×', () {
+      expect(
+        sameDay(
+          occupied: [_at(_today, 17)],
+        ).markAt(_today, const JstTime(17, 0)),
+        SlotMark.unavailable,
+      );
+    });
+
+    test('空き枠の一覧は、今日の締切の後の予約枠から始まる', () {
+      expect(sameDay().allAvailableSlots().first, _at(_today, 16, 30));
+    });
+
+    test('受け付けないときは、今日の予約枠はすべて「-」', () {
+      expect(
+        _availability().markAt(_today, const JstTime(18, 0)),
+        SlotMark.notAccepting,
+      );
+    });
+  });
+
   group('空き枠の一覧', () {
     test('期間の全部の空き枠を、早い順に返す', () {
       final slots = availableSlots(
@@ -151,6 +208,8 @@ void main() {
         closedDates: const {},
         occupiedSlotStarts: [_at(_friday, 10)],
         durationMinutes: 60,
+        daysAhead: 30,
+        sameDayCutoffHours: null,
         // 日本時間 2026-11-19 20:00
         now: DateTime.utc(2026, 11, 19, 11),
       );
@@ -169,6 +228,8 @@ void main() {
         closedDates: const {},
         occupiedSlotStarts: const [],
         durationMinutes: 60,
+        daysAhead: 30,
+        sameDayCutoffHours: null,
         // 日本時間 2026-11-20 0:00 なので、今日は 11-20、最初の日は 11-21。
         now: DateTime.utc(2026, 11, 19, 15),
       );

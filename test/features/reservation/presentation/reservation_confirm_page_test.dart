@@ -197,8 +197,12 @@ void main() {
         tester,
       ) async {
         final storeSettings = FakeStoreSettingsRepository();
-        storeSettings.bookingRules.error = Exception('unavailable');
         final app = await _openConfirm(tester, storeSettings: storeSettings);
+        // 日時選択も設定を読むので、確認の画面に来てから読めなくする。
+        storeSettings.bookingRules
+          ..error = Exception('unavailable')
+          ..emitError(Exception('unavailable'));
+        await tester.pumpAndSettle();
 
         expect(find.byKey(ReservationConfirmKeys.cancelDeadline), findsNothing);
         expect(find.byKey(AsyncSectionKeys.retry), findsOneWidget);

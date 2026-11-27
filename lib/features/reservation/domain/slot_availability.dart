@@ -12,7 +12,8 @@ enum SlotMark {
   /// 空いていない、または営業時間の終わりまでに収まらない。
   unavailable,
 
-  /// -: 定休日・休業日・営業時間外・予約できる期間の外。
+  /// -: 定休日・休業日・営業時間外・予約できる期間の外・当日予約の締切を過ぎた
+  /// 今日の予約枠。
   notAccepting,
 }
 
@@ -69,6 +70,8 @@ class SlotAvailability {
     if (start < open || start >= close || (start - open) % slotMinutes != 0) {
       return SlotMark.notAccepting;
     }
+    // 今日の予約枠は、当日予約の締切より後のものだけ（#112 要件 10・15）。
+    if (!period.acceptsStartAt(date.at(time))) return SlotMark.notAccepting;
     final end = start + durationMinutes;
     if (end > close) return SlotMark.unavailable;
     final overlaps = (_occupiedByDate[date] ?? const <int>[]).any(
@@ -128,15 +131,22 @@ List<JstTime> slotStartsBetween(JstTime open, JstTime close) => [
 ];
 
 /// 空き枠の計算（テスト方針 1）。入力は営業時間、休業日、担当者 1 人分の占有の
-/// 記録、メニューの所要時間、現在時刻で、出力は空き枠の開始時刻の一覧である。
+/// 記録、メニューの所要時間、現在時刻と予約の決まり（予約を受け付ける期間・
+/// 当日予約の締切）で、出力は空き枠の開始時刻の一覧である。
 List<DateTime> availableSlots({
   required BusinessHours hours,
   required Set<JstDate> closedDates,
   required Iterable<DateTime> occupiedSlotStarts,
   required int durationMinutes,
   required DateTime now,
+  required int daysAhead,
+  required int? sameDayCutoffHours,
 }) => SlotAvailability(
-  period: BookingPeriod.at(now),
+  period: BookingPeriod.at(
+    now,
+    daysAhead: daysAhead,
+    sameDayCutoffHours: sameDayCutoffHours,
+  ),
   hours: hours,
   closedDates: closedDates,
   occupiedSlotStarts: occupiedSlotStarts,

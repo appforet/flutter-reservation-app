@@ -118,22 +118,145 @@ void main() {
       expect(created.startAt, _nov13.at(_ten));
     });
 
-    test('予約できる期間の外（今日）なら、何も読まず、予約を作らない', () async {
+    group('予約の決まりの設定で確かめる（#112 要件 11・20）', () {
+      // 今は 2026-11-12（木）9:00。
+      const today = JstDate(2026, 11, 12);
+
+      void useRules(BookingRules rules) =>
+          storeSettings = FakeStoreSettingsRepository(rules: rules);
+
+      test('当日予約を受け付けるとき（開始3時間前）、締切より後の今日の予約枠は予約できる', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 3));
+
+        await confirm(startAt: today.at(const JstTime(12, 30)));
+
+        expect(reservations.createdIds, ['r1']);
+      });
+
+      test('締切ちょうど（開始が今の 3 時間後）の今日の予約枠は、予約できる期間の外として断る', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 3));
+
+        await expectLater(
+          confirm(startAt: today.at(const JstTime(12, 0))),
+          throwsA(isA<OutsideBookingPeriodRejection>()),
+        );
+        expect(reservations.createCalls, 0);
+      });
+
+      test('日時選択を開いたまま締切を過ぎた予約枠も、確定のときに断る', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 3));
+        // 9:00 には予約できた 12:30 の予約枠を、9:31 に確定する。
+        clock.current = today.at(const JstTime(9, 31));
+
+        await expectLater(
+          confirm(startAt: today.at(const JstTime(12, 30))),
+          throwsA(isA<OutsideBookingPeriodRejection>()),
+        );
+        expect(reservations.createCalls, 0);
+      });
+
+      test('送り直しで、前の確定が成立していれば、そのあと締切を過ぎていても成功にする（PR #130 のレビュー）', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 3));
+        final startAt = today.at(const JstTime(12, 30));
+        // 9:29 の確定は成立したが、応答が届かず失敗に見えた。
+        clock.current = today.at(const JstTime(9, 29));
+        await confirm(startAt: startAt);
+        // 9:31（12:30 の締切 9:30 を過ぎた）に、同じ予約 ID で送り直す。
+        clock.current = today.at(const JstTime(9, 31));
+
+        await confirm(startAt: startAt);
+
+        expect(reservations.created.keys, ['r1']);
+        expect(
+          reservations.reservations.where((r) => r.id == 'r1'),
+          hasLength(1),
+        );
+      });
+
+      test('期間の外で、同じ予約 ID の予約がまだなければ、送り直しでも断る', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 3));
+        clock.current = today.at(const JstTime(9, 31));
+
+        await expectLater(
+          confirm(startAt: today.at(const JstTime(12, 30))),
+          throwsA(isA<OutsideBookingPeriodRejection>()),
+        );
+        expect(reservations.createCalls, 0);
+      });
+
+      test('予約を受け付ける期間（2週間先まで）の最後の日は予約でき、その翌日は断る', () async {
+        useRules(BookingRules.defaults.copyWith(bookingDaysAhead: 14));
+
+        await confirm(startAt: const JstDate(2026, 11, 26).at(_ten));
+        expect(reservations.createdIds, ['r1']);
+
+        await expectLater(
+          confirm(
+            reservationId: 'r2',
+            startAt: const JstDate(2026, 11, 27).at(_ten),
+          ),
+          throwsA(isA<OutsideBookingPeriodRejection>()),
+        );
+      });
+
+      test('当日の予約も、同時に持てる予約の上限（3 件）に数える', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 1));
+        // 今日の予約 1 件と、明日以降の 2 件で 3 件。
+        reservations = FakeReservationRepository(
+          reservations: [
+            _booked('today', today.at(const JstTime(15, 0))),
+            _booked('b14', const JstDate(2026, 11, 14).at(_ten)),
+            _booked('b15', const JstDate(2026, 11, 15).at(_ten)),
+          ],
+        );
+
+        await expectLater(confirm(), throwsA(isA<UpcomingLimitRejection>()));
+        expect(reservations.createCalls, 0);
+      });
+
+      test('今日の予約を含めて 2 件なら、今日の予約枠をもう 1 件予約できる', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 1));
+        reservations = FakeReservationRepository(
+          reservations: [
+            _booked('today', today.at(const JstTime(15, 0))),
+            _booked('b14', const JstDate(2026, 11, 14).at(_ten)),
+          ],
+        );
+
+        await confirm(startAt: today.at(const JstTime(16, 0)));
+
+        expect(reservations.createdIds, ['r1']);
+      });
+
+      test('設定を読めないときは、既定の値で確かめず、通信の失敗にして予約を作らない', () async {
+        storeSettings.bookingRules.error =
+            const BookingRulesUnavailableException();
+
+        await expectLater(confirm(), throwsA(isA<WriteNetworkException>()));
+        expect(reservations.createCalls, 0);
+      });
+    });
+
+    test('予約できる期間の外（今日）なら、予約を作らない', () async {
       await expectLater(
         confirm(startAt: JstDate.fromInstant(defaultTestNow).at(_ten)),
         throwsA(isA<OutsideBookingPeriodRejection>()),
       );
-      expect(reservations.fetchCalls, 0);
       expect(reservations.createCalls, 0);
     });
 
-    test('ログインしていなければ、認証の失効として、予約を作らない', () async {
+    test('ログインしていなければ、認証の失効として、予約の決まりの設定も読まずに、予約を作らない', () async {
       auth = FakeAuthRepository();
+      // 本物では、ログインしていないと設定の読み込みも拒否される。先に読むと、
+      // 認証の失効ではなく通信の失敗になってしまう（PR #125 の確かめ）。
+      storeSettings.bookingRules.error =
+          const BookingRulesUnavailableException();
 
       await expectLater(
         confirm(),
         throwsA(isA<WriteSessionExpiredException>()),
       );
+      expect(storeSettings.bookingRulesFetchCount, 0);
       expect(reservations.createCalls, 0);
     });
 

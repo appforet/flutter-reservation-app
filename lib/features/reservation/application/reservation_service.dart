@@ -5,7 +5,6 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
-import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -19,6 +18,7 @@ import 'package:reservation_app/features/reservation/domain/reservation_rejectio
 import 'package:reservation_app/features/reservation/domain/staff_member.dart';
 import 'package:reservation_app/features/reservation/domain/upcoming_limit.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'reservation_service.g.dart';
@@ -89,19 +89,19 @@ class ReservationService {
     required Menu menu,
     required DateTime startAt,
   }) async {
-    final now = ref.read(clockProvider).now();
-    // 開いたまま日付が変わって、当日や期間の外になった日は予約させない（要件 18）。
-    if (!BookingPeriod.at(now).contains(JstDate.fromInstant(startAt))) {
-      throw const OutsideBookingPeriodRejection();
-    }
     final storeId = ref.read(storeIdProvider);
+    // ログインの確かめは、読み込みの前に行う（ログインしていないと設定などの読み込みも
+    // 拒否され、認証の失効ではなく通信の失敗に見えてしまうため）。
     final user = ref.read(authRepositoryProvider).currentUser;
     if (user == null) throw const WriteSessionExpiredException();
     final reservations = ref.read(reservationRepositoryProvider);
     final menus = ref.read(menuRepositoryProvider);
     final availability = ref.read(availabilityRepositoryProvider);
+    final settings = ref.read(storeSettingsRepositoryProvider);
+    final now = ref.read(clockProvider).now();
 
-    // 互いに関係しない読み込みなので、同時に読む。
+    // 互いに関係しない読み込みなので、同時に読む（予約の決まりの設定も一緒に読み、
+    // 確定の制限時間の中で順に待たない。PR #130 のレビュー）。
     final results = await Future.wait<Object?>([
       menus.fetchMenu(storeId: storeId, menuId: menu.id),
       // 送り直しで、前の確定の予約がすでにできていても数えられるよう、1 件多く読む。
@@ -112,10 +112,34 @@ class ReservationService {
         limit: maxUpcomingReservations + 1,
       ),
       availability.watchAssignedStaffMember(storeId: storeId).first,
+      // 設定を読めないとき（BookingRulesUnavailableException）は、既定の値で確かめず、
+      // 書き込みの失敗にする（#112 要件 20。confirmReservation が通信の失敗に変える）。
+      settings.fetchBookingRules(storeId: storeId),
     ]);
     final latestMenu = results[0] as Menu?;
     final upcoming = results[1]! as List<Reservation>;
     final staff = results[2] as StaffMember?;
+    final rules = results[3]! as BookingRules;
+
+    // 確定の直前の予約の決まりの設定で、予約できる期間の中かを確かめる（#112 要件 11）。
+    // 開いたまま日付が変わって当日や期間の外になった日と、当日予約の締切を過ぎた今日の
+    // 予約枠は予約させない。セキュリティルールでは保証しない（技術的な決定 7）。
+    //
+    // ただし、同じ予約 ID の予約がもうあるとき（前の確定が成立したのに、応答が届かず
+    // 失敗に見えて送り直したとき）は断らない。そのあと締切を過ぎていても、予約は
+    // できているので、リポジトリの送り直しの扱い（何も書かずに成功）に任せる
+    // （PR #130 のレビュー）。
+    final period = BookingPeriod.at(
+      now,
+      daysAhead: rules.bookingDaysAhead,
+      sameDayCutoffHours: rules.sameDayCutoffHours,
+    );
+    final alreadyCreated = upcoming.any(
+      (reservation) => reservation.id == reservationId,
+    );
+    if (!period.acceptsStartAt(startAt) && !alreadyCreated) {
+      throw const OutsideBookingPeriodRejection();
+    }
 
     // 選んでいる間に、スタッフがメニューを変えたり非公開にしたりした（要件 42・55）。
     if (!_isSameMenu(menu, latestMenu)) throw const MenuChangedRejection();

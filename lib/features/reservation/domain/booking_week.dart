@@ -6,12 +6,13 @@ import 'package:reservation_app/features/reservation/domain/booking_period.dart'
 
 /// 日時選択の表に出す 7 日（#33 要件 32・33、技術的な決定 5）。
 ///
-/// 予約できる期間の最初の日（翌日）を 1 日目として、7 日ずつ区切る。
+/// 予約できる期間の最初の日（当日予約を受け付けないなら翌日、受け付けるなら今日）を
+/// 1 日目として、7 日ずつ区切る。
 @immutable
 class BookingWeek {
   const BookingWeek._(this.period, this.index);
 
-  /// 最初の週（翌日から 7 日）。
+  /// 最初の週（期間の最初の日から 7 日）。
   factory BookingWeek.first(BookingPeriod period) => BookingWeek._(period, 0);
 
   /// 最後の週（期間の最後の日を含む週）。期間の外の日も含む。
@@ -26,6 +27,10 @@ class BookingWeek {
       (offset ~/ daysPerWeek).clamp(0, _lastIndex(period)),
     );
   }
+
+  /// [index] 番目（最初の週が 0）の週。期間の外の番号なら、いちばん近い端の週にする。
+  factory BookingWeek.at(BookingPeriod period, int index) =>
+      BookingWeek._(period, index.clamp(0, _lastIndex(period)));
 
   static const daysPerWeek = 7;
 
@@ -52,8 +57,15 @@ class BookingWeek {
       BookingWeek._(period, math.min(_lastIndex(period), index + 1));
 
   /// 期間の最後の日を含む週の番号。
-  static int _lastIndex(BookingPeriod period) =>
-      period.first.daysUntil(period.last) ~/ daysPerWeek;
+  static int _lastIndex(BookingPeriod period) => _lastIndexOf(period.range);
+
+  static int _lastIndexOf(BookingDateRange range) =>
+      range.first.daysUntil(range.last) ~/ daysPerWeek;
+
+  /// 期間の日付の範囲が [range] のとき、表に出すいちばん最後の日（最後の週の 7 日目。
+  /// 期間の外の日も含む）。休業日の購読の範囲に使う。
+  static JstDate lastShownDateOf(BookingDateRange range) =>
+      range.first.addDays((_lastIndexOf(range) + 1) * daysPerWeek - 1);
 
   @override
   bool operator ==(Object other) =>

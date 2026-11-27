@@ -15,8 +15,10 @@ import 'package:reservation_app/features/reservation/domain/staff_member.dart';
 import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 
 import '../../../support/app_harness.dart';
@@ -557,6 +559,237 @@ void main() {
     expect(_header(_friday), findsNothing);
     expect(_header(_saturday), findsOneWidget);
     expect(_cell(_friday, _ten), findsNothing);
+  });
+
+  group('予約の決まりの設定（#112 要件 9・10・15・19・20）', () {
+    // 既定の今は 2026-11-12（木）9:00。
+    const today = JstDate(2026, 11, 12);
+
+    FakeStoreSettingsRepository withRules(BookingRules rules) =>
+        FakeStoreSettingsRepository(rules: rules);
+
+    /// [date] の [time] のます目の印。
+    String mark(WidgetTester tester, JstDate date, JstTime time) => tester
+        .widget<Text>(
+          find.descendant(of: _cell(date, time), matching: find.byType(Text)),
+        )
+        .data!;
+
+    String notice(WidgetTester tester) => tester
+        .widget<Text>(find.byKey(DatetimeSelectionKeys.sameDayNotice))
+        .data!;
+
+    testWidgets('当日予約を受け付けない（既定）ときは、今日の列を出さず、お電話の案内を出す', (tester) async {
+      await _openDatetime(tester);
+
+      expect(_header(today), findsNothing);
+      expect(notice(tester), '当日のご予約は、お電話でお問い合わせください');
+      expect(find.byKey(DatetimeSelectionKeys.phoneLink), findsOneWidget);
+    });
+
+    testWidgets('当日予約を受け付ける（開始3時間前）ときは、今日の列から出し、締切を過ぎた予約枠は「-」', (
+      tester,
+    ) async {
+      await _openDatetime(
+        tester,
+        storeSettings: withRules(
+          BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+        ),
+      );
+
+      expect(_header(today), findsOneWidget);
+      // 9:00 の 3 時間後は 12:00。12:00 ちょうどは予約できず、12:30 から。
+      expect(mark(tester, today, const JstTime(12, 0)), '−');
+      expect(mark(tester, today, const JstTime(10, 0)), '−');
+      expect(mark(tester, today, const JstTime(12, 30)), '◎');
+      // 案内は、アプリで受け付ける締切に替わり、電話番号のリンクは残す。
+      expect(notice(tester), '当日のご予約は、開始の3時間前までアプリで受け付けます');
+      expect(find.byKey(DatetimeSelectionKeys.phoneLink), findsOneWidget);
+    });
+
+    testWidgets('予約を受け付ける期間（2週間先まで）の最後の日（11/26）までを出し、その先の週には進めない', (
+      tester,
+    ) async {
+      final app = await _openDatetime(
+        tester,
+        storeSettings: withRules(
+          BookingRules.defaults.copyWith(bookingDaysAhead: 14),
+        ),
+      );
+
+      await app.tap(DatetimeSelectionKeys.nextWeek);
+      expect(_header(const JstDate(2026, 11, 26)), findsOneWidget);
+      await _revealTableBody(tester);
+
+      expect(mark(tester, const JstDate(2026, 11, 26), _ten), '◎');
+      // 最後の週は 11/20〜11/26 で、その先の日は表に出ない。
+      expect(_header(const JstDate(2026, 11, 27)), findsNothing);
+      expect(_enabled(tester, DatetimeSelectionKeys.nextWeek), isFalse);
+    });
+
+    testWidgets(
+      '開いたまま締切を過ぎた今日の予約枠を確定すると、断って表に戻し、その枠は「-」で選んでいないことにする（占有の記録は読み直さない）',
+      (
+        tester,
+      ) async {
+        final app = await _openDatetime(
+          tester,
+          storeSettings: withRules(
+            BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+          ),
+        );
+        final listened = app.availability.occupied.listenCount;
+        await _choose(app, today, const JstTime(12, 30));
+        expect(find.byType(ReservationConfirmPage), findsOneWidget);
+
+        // 9:31 になってから確定する（12:30 の締切 9:30 を過ぎた）。
+        app.clock.current = today.at(const JstTime(9, 31));
+        await app.tap(ReservationConfirmKeys.confirmButton);
+
+        expect(find.byType(ReservationConfirmPage), findsNothing);
+        expect(
+          find.text('選んだ日時は予約できなくなりました。別の日時をお選びください'),
+          findsOneWidget,
+        );
+        expect(app.reservations.createCalls, 0);
+        await _revealTableBody(tester);
+        expect(mark(tester, today, const JstTime(12, 30)), '−');
+        expect(_selectedText(tester), '未選択');
+        expect(app.availability.occupied.listenCount, listened);
+      },
+    );
+
+    testWidgets(
+      '開いたまま今日の予約枠の締切の時刻になると、その枠を「−」にし、選んでいたら選んでいないことにする（PR #130 のレビュー）',
+      (
+        tester,
+      ) async {
+        // 9:00 に開くと、開始3時間前なので今日の 12:30 から ◎。12:30 の締切は 9:30。
+        final app = await _openDatetime(
+          tester,
+          storeSettings: withRules(
+            BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+          ),
+        );
+        await app.tap(WeekTableKeys.cell(today, const JstTime(12, 30)));
+        expect(_selectedText(tester), isNot('未選択'));
+
+        app.clock.current = today.at(const JstTime(9, 30));
+        await tester.pump(const Duration(minutes: 30));
+        await tester.pumpAndSettle();
+        await _revealTableBody(tester);
+
+        expect(mark(tester, today, const JstTime(12, 30)), '−');
+        expect(mark(tester, today, const JstTime(13, 0)), '◎');
+        expect(_selectedText(tester), '未選択');
+      },
+    );
+
+    testWidgets('締切のタイマーが時計より少し早く鳴っても、そのあとの締切の時刻に「−」になる（PR #130 のレビュー）', (
+      tester,
+    ) async {
+      // 9:00 に開くと、12:30 の締切 9:30 にタイマーを仕掛ける。
+      final app = await _openDatetime(
+        tester,
+        storeSettings: withRules(
+          BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+        ),
+      );
+
+      // タイマーは鳴ったが、時計（clockProvider）はまだ 9:29:59。12:30 は予約できる。
+      app.clock.current = today
+          .at(const JstTime(9, 29))
+          .add(
+            const Duration(seconds: 59),
+          );
+      await tester.pump(const Duration(minutes: 30));
+      await tester.pumpAndSettle();
+      await _revealTableBody(tester);
+      expect(mark(tester, today, const JstTime(12, 30)), '◎');
+
+      // 時計が 9:30 になるまでに、仕掛け直したタイマーが鳴る。
+      app.clock.current = today.at(const JstTime(9, 30));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(mark(tester, today, const JstTime(12, 30)), '−');
+    });
+
+    testWidgets('締切までの待ち時間は、期間を求めた時刻ではなく、今の時計から数える（PR #130 のレビュー）', (
+      tester,
+    ) async {
+      // 9:00 に開いて、期間を求めた。空き枠の判定が届くのが 9:10 になったとしても、
+      // 9:30 の締切に鳴る（9:40 に遅れない）。
+      final availability = FakeAvailabilityRepository()..occupied.hold = true;
+      final app = await _openDatetime(
+        tester,
+        storeSettings: withRules(
+          BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+        ),
+        availability: availability,
+        settle: false,
+      );
+      app.clock.current = today.at(const JstTime(9, 10));
+      availability.occupied.release();
+      await tester.pumpAndSettle();
+      await _revealTableBody(tester);
+      expect(mark(tester, today, const JstTime(12, 30)), '◎');
+
+      app.clock.current = today.at(const JstTime(9, 30));
+      await tester.pump(const Duration(minutes: 20));
+      await tester.pumpAndSettle();
+
+      expect(mark(tester, today, const JstTime(12, 30)), '−');
+    });
+
+    testWidgets('2 週目を出している間に、スタッフが当日予約を受け付けないようにしても、2 週目のまま（PR #130 のレビュー）', (
+      tester,
+    ) async {
+      final storeSettings = withRules(
+        BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+      );
+      final app = await _openDatetime(tester, storeSettings: storeSettings);
+      // 今日（11/12）からの表なので、2 週目は 11/19〜11/25。
+      await app.tap(DatetimeSelectionKeys.nextWeek);
+      expect(_header(const JstDate(2026, 11, 19)), findsOneWidget);
+
+      storeSettings.bookingRules.emit(BookingRules.defaults);
+      await tester.pumpAndSettle();
+
+      // 明日（11/13）からの表の 2 週目（11/20〜11/26）になる。1 週目には戻らない。
+      expect(_header(const JstDate(2026, 11, 20)), findsOneWidget);
+      expect(_header(const JstDate(2026, 11, 13)), findsNothing);
+      expect(_enabled(tester, DatetimeSelectionKeys.previousWeek), isTrue);
+    });
+
+    testWidgets('設定を読めないときは、既定の値で表を作らず、「再試行」を出し、再試行で読み直す', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.bookingRules.error = Exception('unavailable');
+      final app = await _openDatetime(tester, storeSettings: storeSettings);
+
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+      expect(find.byType(WeekTable), findsNothing);
+
+      storeSettings.bookingRules.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+
+      expect(find.byType(WeekTable), findsOneWidget);
+    });
+
+    testWidgets('開いている間にスタッフが当日予約を受け付けるようにすると、今日の列が出る', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      await _openDatetime(tester, storeSettings: storeSettings);
+      expect(_header(today), findsNothing);
+
+      storeSettings.bookingRules.emit(
+        BookingRules.defaults.copyWith(sameDayCutoffHours: 1),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_header(today), findsOneWidget);
+    });
   });
 
   group('空きがないとき', () {

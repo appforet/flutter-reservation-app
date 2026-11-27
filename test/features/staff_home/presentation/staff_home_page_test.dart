@@ -13,11 +13,13 @@ import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
 import 'package:reservation_app/features/staff_home/presentation/staff_home_page.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
+import '../../../support/fake_store_settings_repository.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -111,11 +113,13 @@ Future<AppHarness> _openStaffHome(
   WidgetTester tester, {
   FakeReservationRepository? reservations,
   FakeAvailabilityRepository? availability,
+  FakeStoreSettingsRepository? storeSettings,
   Size size = const Size(390, 1400),
   double textScale = 1,
 }) async {
   final app = await AppHarness.pump(
     tester,
+    storeSettings: storeSettings,
     size: size,
     textScale: textScale,
     auth: FakeAuthRepository(signedInUser: _staff),
@@ -226,6 +230,57 @@ void main() {
     expect(_statLabel(tester, StaffHomeKeys.weekCount), '今週の予約 1件');
     // 12:40 から見て、13:00〜18:30 の 12 枠が空き。
     expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 12枠');
+  });
+
+  group('当日予約を受け付けるとき（#112 要件 18・20）', () {
+    testWidgets('締切を過ぎた予約枠は、本日の空きの枠数に数えない', (tester) async {
+      // 開始3時間前で今が 12:40 なら、15:40 より後（16:00 から）だけ。16:00〜18:30 の
+      // 6 枠のうち、16:00 と 18:00・18:30 が埋まっているので 3 枠。
+      await _openStaffHome(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          rules: BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+        ),
+      );
+
+      expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 3枠');
+    });
+
+    testWidgets('開いたまま締切の時刻を過ぎると、その予約枠を数えなくなる', (tester) async {
+      // 開始3時間前で今が 12:40 なら、16:30・17:00・17:30 の 3 枠。13:30 に 16:30 の
+      // 締切が来て、2 枠になる。
+      final app = await _openStaffHome(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          rules: BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+        ),
+      );
+      expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 3枠');
+
+      app.clock.current = DateTime.parse('2026-11-20T13:30:00+09:00');
+      await tester.pump(const Duration(minutes: 50));
+      await tester.pumpAndSettle();
+
+      expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 2枠');
+    });
+
+    testWidgets('設定を読めないときは、既定の値で数えず「-」と再試行を出し、再試行で読み直す', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(
+        rules: BookingRules.defaults.copyWith(sameDayCutoffHours: 3),
+      );
+      storeSettings.bookingRules.error = Exception('unavailable');
+      final app = await _openStaffHome(tester, storeSettings: storeSettings);
+
+      expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き -');
+      expect(find.text('空きの枠数を読み込めませんでした'), findsOneWidget);
+
+      storeSettings.bookingRules.error = null;
+      await app.tap(StaffHomeKeys.statsRetry);
+
+      expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 3枠');
+    });
   });
 
   testWidgets('「予約一覧」でスタッフの予約一覧に進む', (tester) async {

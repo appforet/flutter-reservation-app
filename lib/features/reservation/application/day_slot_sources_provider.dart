@@ -1,11 +1,11 @@
 import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
-import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/open_slots.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_counts.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/domain/closed_days.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'day_slot_sources_provider.g.dart';
@@ -83,6 +83,10 @@ ClosedDatesBetweenProvider weekClosedDatesSource(JstDate date) {
 }
 
 /// 今日の空き時間が読む休業日の購読（今日〜今日の 30 日後。ホーム・お店の画面の
-/// 休業日と同じ範囲なので、同じ購読を使う）。読み直すときも、これを無効にする。
+/// 休業日（`UpcomingClosedDays`、[upcomingClosedDaysAhead] 日）と同じ範囲なので、
+/// 同じ購読を使う）。読み直すときも、これを無効にする。
 ClosedDatesBetweenProvider todayClosedDatesSource(JstDate today) =>
-    closedDatesBetweenProvider(today, BookingPeriod.from(today).last);
+    closedDatesBetweenProvider(
+      today,
+      today.addDays(upcomingClosedDaysAhead),
+    );

@@ -28,11 +28,13 @@ List<DateTime> _openSlots({
   BusinessHours? hours,
   Set<JstDate> closedDates = const {},
   List<DateTime> occupied = const [],
+  int? sameDayCutoffHours,
 }) => todayOpenSlotStarts(
   clock: FixedClock(now),
   hours: hours ?? _hours,
   closedDates: closedDates,
   occupiedSlotStarts: occupied,
+  sameDayCutoffHours: sameDayCutoffHours,
 );
 
 void main() {
@@ -54,6 +56,35 @@ void main() {
       _at(_today, 11),
       _at(_today, 11, 30),
     ]);
+  });
+
+  group('当日予約を受け付けるとき（#112 要件 18）', () {
+    test('締切を過ぎた予約枠（開始が「今＋締切の時間」と同じか前）は数えない', () {
+      // 「開始1時間前」で今が 9:30 なら、10:30 はちょうどなので数えず、11:00 から。
+      expect(_openSlots(now: _at(_today, 9, 30), sameDayCutoffHours: 1), [
+        _at(_today, 11),
+        _at(_today, 11, 30),
+      ]);
+    });
+
+    test('締切の 1 分前なら、その予約枠を数える', () {
+      expect(_openSlots(now: _at(_today, 9, 29), sameDayCutoffHours: 1), [
+        _at(_today, 10, 30),
+        _at(_today, 11),
+        _at(_today, 11, 30),
+      ]);
+    });
+
+    test('締切の 1 分後は、その予約枠を数えない', () {
+      expect(_openSlots(now: _at(_today, 9, 31), sameDayCutoffHours: 1), [
+        _at(_today, 11),
+        _at(_today, 11, 30),
+      ]);
+    });
+
+    test('受け付けないとき（null）は、今より後の予約枠を数える（今までどおり）', () {
+      expect(_openSlots(now: _at(_today, 9, 30)), hasLength(4));
+    });
   });
 
   test('最後の予約枠の開始時刻を過ぎたら 0', () {
@@ -127,6 +158,7 @@ void main() {
       hours: _hours,
       closedDates: closedDates,
       occupiedSlotStarts: occupied,
+      sameDayCutoffHours: null,
     );
 
     test('今日は、開始時刻が今より後の予約枠だけを数える（todayOpenSlotStarts と同じ）', () {

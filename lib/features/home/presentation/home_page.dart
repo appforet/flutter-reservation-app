@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/clock/refresh_timer.dart';
@@ -164,21 +165,30 @@ class _HomePageState extends ConsumerState<HomePage>
       });
     }
     final sources = ref.watch(todaySlotSourcesProvider(today));
+    // 当日予約の締切（#112 要件 18・19）。読めないときは、今日の空き時間を
+    // 既定の値で数えず、その欄の失敗と再試行にする（#112 要件 20）。
+    final rules = ref.watch(bookingRulesProvider);
+    final cutoffHours = rules.value?.sameDayCutoffHours;
     final openSlots = isStaleDay
         ? const AsyncLoading<List<DateTime>>()
-        : sources.whenData(
-            (sources) => todayOpenSlotStarts(
+        : combineAsync(
+            [sources, rules],
+            () => todayOpenSlotStarts(
               clock: clock,
-              hours: sources.hours,
-              closedDates: sources.closedDates,
-              occupiedSlotStarts: sources.occupiedSlotStarts,
+              hours: sources.requireValue.hours,
+              closedDates: sources.requireValue.closedDates,
+              occupiedSlotStarts: sources.requireValue.occupiedSlotStarts,
+              sameDayCutoffHours: rules.requireValue.sameDayCutoffHours,
             ),
           );
-    // 開いたまま、次回のご予約や、いちばん早い空きの予約枠の開始時刻を過ぎたら
-    // 描き直す（過ぎた予約・予約枠を出し続けない）。
+    // 開いたまま、次回のご予約の開始時刻や、いちばん早い空きの予約枠が数えられなく
+    // なる時刻（開始時刻。当日予約を受け付けるときは、その締切）を過ぎたら描き直す
+    // （過ぎた予約・予約枠を出し続けない）。
     final deadlines = [
       ?nextReservation.value?.startAt,
-      ?openSlots.value?.firstOrNull,
+      ?openSlots.value?.firstOrNull?.subtract(
+        Duration(hours: cutoffHours ?? 0),
+      ),
     ]..sort();
     scheduleRefresh(now: now, deadline: deadlines.firstOrNull);
 
@@ -218,6 +228,8 @@ class _HomePageState extends ConsumerState<HomePage>
             gap,
             _TodaySlotsSection(
               openSlots: openSlots,
+              // 当日予約を受け付けるときは、お電話の一言は出さない（#112 要件 19）。
+              showPhoneNote: cutoffHours == null,
               onRetry: () => retryTodaySlotSources(ref, today),
               onOpen: _startReservation,
             ),
@@ -609,12 +621,16 @@ class _ReserveCard extends StatelessWidget {
 class _TodaySlotsSection extends StatelessWidget {
   const _TodaySlotsSection({
     required this.openSlots,
+    required this.showPhoneNote,
     required this.onRetry,
     required this.onOpen,
   });
 
   /// 空きの予約枠の開始時刻（早い順）。
   final AsyncValue<List<DateTime>> openSlots;
+
+  /// 「当日のご予約は、お電話でお受けします」を出すか（当日予約を受け付けないとき）。
+  final bool showPhoneNote;
   final VoidCallback onRetry;
   final VoidCallback onOpen;
 
@@ -666,18 +682,20 @@ class _TodaySlotsSection extends StatelessWidget {
                           ],
                         ),
                       ),
-                      // 予約できるのは翌日からなので、時刻を押しても今日の枠は選べない
-                      // （PR #120 のレビュー）。当日の予約の受け方を添える。
-                      _Padded(
-                        Text(
-                          l10n.homeTodaySlotsNote,
-                          key: HomeKeys.todaySlotsNote,
-                          style: const TextStyle(
-                            fontSize: HomeSizes.slotNoteFontSize,
-                            color: AppColors.sub,
+                      // 当日予約を受け付けないときは、時刻を押しても今日の枠は選べない
+                      // （PR #120 のレビュー）。当日の予約の受け方を添える。受け付ける
+                      // ときは出さない（#112 要件 19）。
+                      if (showPhoneNote)
+                        _Padded(
+                          Text(
+                            l10n.homeTodaySlotsNote,
+                            key: HomeKeys.todaySlotsNote,
+                            style: const TextStyle(
+                              fontSize: HomeSizes.slotNoteFontSize,
+                              color: AppColors.sub,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
           ),

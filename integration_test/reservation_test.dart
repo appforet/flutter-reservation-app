@@ -98,7 +98,9 @@ void main() {
     // 予約できる期間の初日（明日）は飛ばす。表を出してから確定するまでに日本時間の 0 時を
     // 過ぎると、初日が当日になり、確定で期間の外として断られるため。
     await _pumpUntilFound(tester, find.byKey(WeekTableKeys.body));
-    final week = BookingWeek.first(container.read(bookingPeriodProvider));
+    final week = BookingWeek.first(
+      container.read(bookingPeriodProvider).requireValue,
+    );
     final (date, time) = _firstFreeCell(week.dates.skip(1));
     await _tap(tester, find.byKey(WeekTableKeys.cell(date, time)));
     await _tap(tester, find.byKey(DatetimeSelectionKeys.next));

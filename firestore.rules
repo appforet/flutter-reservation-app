@@ -253,7 +253,7 @@ service cloud.firestore {
       match /reservations/{reservationId} {
         allow read: if (isSignedIn() && resource.data.customerUid == request.auth.uid)
           || isStaff(storeId);
-        // 予約の作成（技術的な決定 50）。「翌日から 30 日先まで」「同時に 3 件まで」
+        // 予約の作成（技術的な決定 50）。「予約を受け付ける期間・当日予約の締切（予約の決まりの設定）」「同時に 3 件まで」
         // 「営業時間内」は、アプリが確かめ、ここでは保証しない（技術的な決定 7）。
         allow create: if isSignedIn()
           && !isStaff(storeId)

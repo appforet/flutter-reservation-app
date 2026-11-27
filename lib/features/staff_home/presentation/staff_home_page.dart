@@ -107,22 +107,31 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
       () => [for (final day in days) ...day.requireValue],
     );
     final sources = ref.watch(todaySlotSourcesProvider(today));
-    final openSlots = sources.whenData(
-      (sources) => openSlotStartsOn(
+    // 当日予約を受け付けるときは、締切を過ぎた予約枠を数えない（#112 要件 18）。
+    // 設定を読めないときは、既定の値で数えず、空きの枠数の失敗にする（#112 要件 20）。
+    final rules = ref.watch(bookingRulesProvider);
+    final cutoffHours = rules.value?.sameDayCutoffHours;
+    final openSlots = combineAsync(
+      [sources, rules],
+      () => openSlotStartsOn(
         date: today,
         now: now,
-        hours: sources.hours,
-        closedDates: sources.closedDates,
-        occupiedSlotStarts: sources.occupiedSlotStarts,
+        hours: sources.requireValue.hours,
+        closedDates: sources.requireValue.closedDates,
+        occupiedSlotStarts: sources.requireValue.occupiedSlotStarts,
+        sameDayCutoffHours: rules.requireValue.sameDayCutoffHours,
       ),
     );
     // 開いたまま時間がたったときに描き直す。次のうち、いちばん早いもの:
     // - 本日のいちばん近いこれからの予約の開始時刻（「予約確定」を「来店済み」にする）
-    // - 本日のいちばん近い空きの予約枠の開始時刻（空きの枠数を減らす）
+    // - 本日のいちばん近い空きの予約枠が数えられなくなる時刻（開始時刻。当日予約を
+    //   受け付けるときは、その締切。空きの枠数を減らす）
     // - 次の日本時間の 0:00（本日の日付と件数を求め直す）
     final deadlines = [
       ?_nextStartAt(todayReservations.value ?? const [], now),
-      ?openSlots.value?.firstOrNull,
+      ?openSlots.value?.firstOrNull?.subtract(
+        Duration(hours: cutoffHours ?? 0),
+      ),
     ]..sort();
     scheduleRefresh(now: now, deadline: deadlines.firstOrNull);
     bool failed(AsyncValue<Object?> value) =>
@@ -226,6 +235,7 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
       ref.invalidate(staffReservationsOnProvider(date));
     }
     ref
+      ..invalidate(bookingRulesProvider)
       ..invalidate(businessHoursProvider)
       ..invalidate(todayClosedDatesSource(today))
       ..invalidate(assignedStaffMemberProvider)

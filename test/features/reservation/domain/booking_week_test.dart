@@ -5,7 +5,11 @@ import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 
 void main() {
   // 今日は 2026-11-19（木）。期間は 11-20〜12-19。
-  final period = BookingPeriod.from(const JstDate(2026, 11, 19));
+  final period = BookingPeriod.at(
+    const JstDate(2026, 11, 19).at(const JstTime(9, 0)),
+    daysAhead: 30,
+    sameDayCutoffHours: null,
+  );
 
   group('週の区切り（翌日を 1 日目として 7 日ずつ）', () {
     test('最初の週は翌日から 7 日（当日は入らない）', () {
@@ -73,5 +77,11 @@ void main() {
         const JstDate(2026, 12, 18),
       );
     });
+  });
+
+  test('番号で週を決める（期間の外の番号は、いちばん近い端の週）', () {
+    expect(BookingWeek.at(period, 1), BookingWeek.first(period).next);
+    expect(BookingWeek.at(period, -1), BookingWeek.first(period));
+    expect(BookingWeek.at(period, 99), BookingWeek.last(period));
   });
 }
