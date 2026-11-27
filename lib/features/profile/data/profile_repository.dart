@@ -88,8 +88,14 @@ class ProfileRepository {
   ///
   /// 会員番号と作った時刻は書かない（ルールは変えることを許さない）。保存した時刻は
   /// サーバーの時刻にする。ほかの書き込みと同じくトランザクションで書く（オフラインの
-  /// ときは、端末にだけ書いて成功に見せず、失敗にする）。ドキュメントがないとき
-  /// （毎日のリセットで消えたなど）は失敗する。失敗は [WriteException] に変えて投げる。
+  /// ときは、端末にだけ書いて成功に見せず、失敗にする）。失敗は [WriteException] に
+  /// 変えて投げる。
+  ///
+  /// ドキュメントがないとき（毎日のリセットで消えたなど）は、書かずに通信の失敗
+  /// （[WriteNetworkException]）にする。ないドキュメントへの `update` はルールに
+  /// `permission-denied` で拒まれ、認証の失効（D-11 とログアウト）として扱われてしまう
+  /// ので、トランザクションの中で先に読んで確かめる（PR #141 のレビュー。拒まれ方は
+  /// ルールのテストで確かめている）。
   Future<void> updateProfile({
     required String storeId,
     required String uid,
@@ -97,11 +103,13 @@ class ProfileRepository {
   }) {
     final ref = _firestore.doc(_customerPath(storeId, uid));
     return runFirestoreWrite(
-      () => _firestore.runTransaction<void>(
-        (transaction) async =>
-            transaction.update(ref, customerUpdateToFirestore(fields)),
-        timeout: firestoreWriteTimeout,
-      ),
+      () => _firestore.runTransaction<void>((transaction) async {
+        final current = await transaction.get(ref);
+        if (!current.exists) {
+          throw const WriteNetworkException(ProfileNotFoundException());
+        }
+        transaction.update(ref, customerUpdateToFirestore(fields));
+      }, timeout: firestoreWriteTimeout),
     );
   }
 

@@ -109,6 +109,7 @@ class FakeProfileRepository implements ProfileRepository {
       throw error;
     }
     final current = _profiles[uid];
+    // 本物と同じく、ドキュメントがなければ書かずに通信の失敗にする。
     if (current == null) {
       throw const WriteNetworkException(ProfileNotFoundException());
     }

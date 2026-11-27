@@ -274,7 +274,7 @@ ID はアカウント（Firebase Auth）の ID です。ドキュメントがあ
 
 #### お客さんのプロフィール `stores/{storeId}/customers/{uid}`（アプリでの実装: [profile_repository.dart](../lib/features/profile/data/profile_repository.dart)。作成・購読・プロフィール編集での保存）
 
-ID はアカウント（Firebase Auth）の ID です（#134 技術的な決定 1）。お客さんがログインしたあと、ログイン状態と役割を決めるところ（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）が、次の会員番号とこのドキュメントを 1 回の `runTransaction` で読み、なければ次の会員番号の `next` で作って `next` を 1 つ進めます。すでにあれば何も書きません（#134 要件 8・27）。トランザクションの読み込みはサーバーから読むので、オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で作ることはありません（#134 技術的な決定 5）。作ったあとは購読し、サーバーでドキュメントがなくなったとき（毎日のリセットで消えたなど）は読み込みの失敗として扱い、作り直しません（#134 要件 31）。プロフィール編集（[profile_edit_page.dart](../lib/features/profile/presentation/profile_edit_page.dart)）で保存するときは、`memberNumber`・`createdAt` を除く項目と `updatedAt`（サーバーの時刻）だけを、トランザクションの `update` で書き換えます。ドキュメントがないときは失敗になります（#134 要件 39）。
+ID はアカウント（Firebase Auth）の ID です（#134 技術的な決定 1）。お客さんがログインしたあと、ログイン状態と役割を決めるところ（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）が、次の会員番号とこのドキュメントを 1 回の `runTransaction` で読み、なければ次の会員番号の `next` で作って `next` を 1 つ進めます。すでにあれば何も書きません（#134 要件 8・27）。トランザクションの読み込みはサーバーから読むので、オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で作ることはありません（#134 技術的な決定 5）。作ったあとは購読し、サーバーでドキュメントがなくなったとき（毎日のリセットで消えたなど）は読み込みの失敗として扱い、作り直しません（#134 要件 31）。プロフィール編集（[profile_edit_page.dart](../lib/features/profile/presentation/profile_edit_page.dart)）で保存するときは、`memberNumber`・`createdAt` を除く項目と `updatedAt`（サーバーの時刻）だけを、トランザクションの `update` で書き換えます。トランザクションの中で先に読み、ドキュメントがないとき（毎日のリセットで消えたなど）は書かずに通信の失敗にします。ないドキュメントへの `update` はルールに `permission-denied` で拒まれ、アプリでは認証の失効（ログアウト）として扱われてしまうためです（#134 要件 39、PR #141 のレビュー）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |

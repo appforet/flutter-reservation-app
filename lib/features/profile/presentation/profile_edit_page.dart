@@ -75,7 +75,9 @@ const List<ProfileDraftField> _textFields = [
   ProfileDraftField.bodyNote,
 ];
 
-/// ひらがなをカタカナに変える欄（#134 要件 22）。
+/// ひらがなをカタカナに変える欄（#134 要件 22）。打つたびには変えず、欄からフォーカスが
+/// 外れたときと、「保存する」を押したときに変える（日本語の入力によっては、変換の途中を
+/// 知らせないので、打つたびに書き換えると入力が乱れる。PR #141 のレビュー）。
 const List<ProfileDraftField> _kanaFields = [
   ProfileDraftField.lastNameKana,
   ProfileDraftField.firstNameKana,
@@ -113,7 +115,13 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     super.initState();
     for (final MapEntry(key: field, value: controller)
         in _controllers.entries) {
-      controller.addListener(() => _onTextChanged(field, controller));
+      controller.addListener(() => _onTextChanged(field));
+    }
+    for (final field in _kanaFields) {
+      final node = _focusNodes[field]!;
+      node.addListener(() {
+        if (!node.hasFocus) _convertKana(field);
+      });
     }
     // 届いた値の反映は、描画（build）ではなく、届いたときに行う。最初の 1 回だけ。
     ref.listenManual(signedInCustomerProfileProvider, (_, next) {
@@ -148,18 +156,19 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     _setBirthDate(draft.birthDate);
   }
 
-  void _onTextChanged(ProfileDraftField field, TextEditingController c) {
-    if (_kanaFields.contains(field)) {
-      // 変換の途中（日本語の入力で確定する前）は変えない。確定したら変える。
-      final value = c.value;
-      final composing = value.composing.isValid && !value.composing.isCollapsed;
-      final converted = hiraganaToKatakana(value.text);
-      if (!composing && converted != value.text) {
-        // 変えても文字数は同じなので、カーソルの位置はそのまま使える。
-        c.value = value.copyWith(text: converted);
-        return;
-      }
-    }
+  /// [field] の欄のひらがなを、カタカナに変える（#134 要件 22）。
+  void _convertKana(ProfileDraftField field) {
+    final controller = _controllers[field]!;
+    final converted = hiraganaToKatakana(controller.text);
+    if (converted == controller.text) return;
+    // 変えても文字数は同じなので、カーソルの位置はそのまま使える。
+    controller.value = controller.value.copyWith(
+      text: converted,
+      composing: TextRange.empty,
+    );
+  }
+
+  void _onTextChanged(ProfileDraftField field) {
     setState(() {
       // 直した欄のエラーは消す（もう一度「保存する」を押したときに確かめ直す）。
       if (_errors.containsKey(field)) _errors = {..._errors}..remove(field);
@@ -197,8 +206,19 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     bodyNote: _text(ProfileDraftField.bodyNote),
   );
 
-  /// 入力が、開いたときの値から変わっているか。
-  bool get _changed => _initial != null && _draft != _initial;
+  /// 入力が、開いたときの値から変わっているか（D-09 を出すか）。
+  ///
+  /// 保存のときと同じく、保存する値（前後の空白を除き、カタカナに変え、電話番号を数字
+  /// だけにしたもの）で比べる。電話番号にハイフンを足しただけなら、変えていない
+  /// （PR #141 のレビュー）。確かめに通らない入力は、元の値と違えば変えたものとする。
+  bool get _changed {
+    final initial = _initial;
+    if (initial == null) return false;
+    final draft = _draft;
+    if (draft == initial) return false;
+    final fields = draft.check(now: ref.read(clockProvider).now()).fields;
+    return fields == null || fields != _initialFields;
+  }
 
   bool get _saving => ref.read(profileSaverProvider).isLoading;
 
@@ -222,6 +242,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   }
 
   Future<void> _save() async {
+    _kanaFields.forEach(_convertKana);
     final result = _draft.check(now: ref.read(clockProvider).now());
     final fields = result.fields;
     if (fields == null) {
@@ -237,7 +258,12 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       return;
     }
     final uid = ref.read(signedInUidProvider);
-    if (uid == null) return;
+    if (uid == null) {
+      // ログアウトの途中など。何もしないと押しても何も起きないので、保存できなかった
+      // ことを知らせる（行き先の振り分けが、このあと画面を移す。PR #141 のレビュー）。
+      showWriteFailed(context);
+      return;
+    }
     // 保存の間に画面がなくなっても結果を知らせられるよう、先に取り出しておく。
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -338,20 +364,35 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             title: l10n.profileEditTitle,
             onBack: () => unawaited(_leave()),
           ),
-          body: AsyncSection(
-            value: profile,
-            onRetry: () => ref.invalidate(customerProfileProvider),
-            // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
-            data: (_) => _initial == null
-                ? const LoadingSection()
-                : _form(l10n, saving: saving),
-          ),
+          // 最初の値を入れるまでは、読み込み中・エラーと「再試行」をこの部品で出す。
+          // 入れたあとに読めなくなったとき（ドキュメントがなくなったなど）は、入力欄を
+          // 出したまま、その上にエラーと「再試行」を出す（入力を見えないまま捨てさせない。
+          // PR #141 のレビュー）。
+          body: _initial == null
+              ? AsyncSection(
+                  value: profile,
+                  onRetry: _retry,
+                  // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
+                  data: (_) => const LoadingSection(),
+                )
+              : _form(
+                  l10n,
+                  saving: saving,
+                  loadFailed: profile.hasError && !profile.isLoading,
+                ),
         ),
       ),
     );
   }
 
-  Widget _form(AppLocalizations l10n, {required bool saving}) {
+  void _retry() => ref.invalidate(customerProfileProvider);
+
+  /// 入力欄と「保存する」。[loadFailed] なら、いちばん上にエラーと「再試行」を出す。
+  Widget _form(
+    AppLocalizations l10n, {
+    required bool saving,
+    required bool loadFailed,
+  }) {
     final enabled = !saving;
     final birthDate = _birthDate;
     Widget text(
@@ -381,6 +422,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSizes.formGap,
         children: [
+          if (loadFailed) LoadFailedSection(onRetry: _retry),
           _Pair(
             first: text(
               ProfileDraftField.lastName,

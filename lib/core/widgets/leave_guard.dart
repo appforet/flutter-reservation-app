@@ -12,16 +12,19 @@ typedef LeaveCheck = Future<bool> Function();
 ///
 /// 端末の戻る・上部のバーの戻るは、各画面が `PopScope` と自分の処理で受け持つ。
 /// Web 版のブラウザの戻る・再読み込み・タブを閉じる操作は確かめない（#134 L12）。
+///
+/// 確かめる画面が重なったとき（確かめる画面の上に、確かめる画面を開いたとき）は、
+/// いちばん上の画面のものを使う。上の画面が閉じたら、下の画面のものに戻る。
 class LeaveGuardRegistry {
-  LeaveCheck? _check;
+  final _checks = <LeaveCheck>[];
 
-  /// 今の画面が置いた確かめる処理。置いていなければ `null`（そのまま離れてよい）。
-  LeaveCheck? get check => _check;
+  /// いちばん上の画面が置いた確かめる処理。置いていなければ `null`（そのまま離れてよい）。
+  LeaveCheck? get check => _checks.lastOrNull;
 
-  void _unregister(LeaveCheck check) {
-    // あとから開いた画面が置いたものは消さない。
-    if (identical(_check, check)) _check = null;
-  }
+  void _register(LeaveCheck check) => _checks.add(check);
+
+  void _unregister(LeaveCheck check) =>
+      _checks.removeWhere((each) => identical(each, check));
 }
 
 /// [LeaveGuardRegistry] を、その下の画面に渡す。
@@ -73,7 +76,7 @@ class _LeaveGuardState extends State<LeaveGuard> {
     final registry = LeaveGuardScope.maybeOf(context);
     if (identical(registry, _registry)) return;
     _registry?._unregister(_check);
-    _registry = registry?.._check = _check;
+    _registry = registry?.._register(_check);
   }
 
   @override

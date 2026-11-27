@@ -273,6 +273,22 @@ describe('変更と削除', () => {
     );
   });
 
+  test('ドキュメントがないとき（毎日のリセットで消えたなど）の変更は、permission-denied で拒む', async () => {
+    // 本人の、まだないプロフィールへの update。アプリはこの拒否を認証の失効として扱って
+    // しまうので、保存の前にトランザクションの中で読み、ないときは書かない（PR #141 のレビュー）。
+    const error = await assertFails(
+      updateDoc(doc(dbOf(OTHER_UID), customerPath(OTHER_UID)), edit({})),
+    );
+    assert.equal((error as { code?: string }).code, 'permission-denied');
+  });
+
+  test('ドキュメントがなくても、本人は読める（ないと分かる）', async () => {
+    const snapshot = await assertSucceeds(
+      getDoc(doc(dbOf(OTHER_UID), customerPath(OTHER_UID))),
+    );
+    assert.equal(snapshot.exists(), false);
+  });
+
   test('本人以外（スタッフ・ほかのお客さん）は変えられない', async () => {
     for (const uid of [STAFF_UID, OTHER_UID]) {
       await assertFails(

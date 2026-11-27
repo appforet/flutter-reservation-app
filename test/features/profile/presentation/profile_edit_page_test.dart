@@ -189,23 +189,52 @@ void main() {
       expect(_textOf(tester, _field(ProfileDraftField.lastName)), '山田');
     });
 
-    testWidgets('作ったあとにドキュメントがなくなったら、エラーと「再試行」を出し、再試行で読み直す', (
+    testWidgets('開く前にドキュメントがなくなっていたら、入力欄の代わりにエラーと「再試行」を出す', (
       tester,
     ) async {
-      final app = await _openEditor(tester);
-
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _member),
+        profiles: FakeProfileRepository(profiles: {_uid: _profile}),
+        now: _now,
+      );
       app.profiles.deleteProfile(_uid);
-      await tester.pumpAndSettle();
-      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
-      expect(find.text('読み込めませんでした'), findsOneWidget);
+      await app.open(AppRoutes.mypageProfile);
+
+      expect(
+        find.descendant(
+          of: find.byType(ProfileEditPage),
+          matching: find.byKey(AsyncSectionKeys.failed),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(ProfileEditKeys.save), findsNothing);
       expect(app.profiles.created, isEmpty, reason: '作り直さない');
 
-      // ドキュメントがまたできていれば、再試行で読める。
+      app.profiles.putProfile(_uid, _profile);
+      await app.tap(AsyncSectionKeys.retry);
+      expect(_textOf(tester, _field(ProfileDraftField.lastName)), '山田');
+    });
+
+    testWidgets('入れたあとにドキュメントがなくなったら、入力を残したまま、上にエラーと「再試行」を出す', (
+      tester,
+    ) async {
+      final app = await _openEditor(tester);
+      await _enter(app, ProfileDraftField.lastName, '佐藤');
+
+      app.profiles.deleteProfile(_uid);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(AsyncSectionKeys.failed));
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+      expect(find.text('読み込めませんでした'), findsOneWidget);
+      expect(_textOf(tester, _field(ProfileDraftField.lastName)), '佐藤');
+      expect(app.profiles.created, isEmpty, reason: '作り直さない');
+
+      // ドキュメントがまたできていれば、再試行で読める。入力は残る。
       app.profiles.putProfile(_uid, _profile);
       await app.tap(AsyncSectionKeys.retry);
       expect(find.byKey(AsyncSectionKeys.failed), findsNothing);
-      expect(_textOf(tester, _field(ProfileDraftField.lastName)), '山田');
+      expect(_textOf(tester, _field(ProfileDraftField.lastName)), '佐藤');
     });
 
     testWidgets('開いたあとにプロフィールが変わっても、入れた値は上書きしない', (tester) async {
@@ -326,12 +355,17 @@ void main() {
     testWidgets('ひらがなのセイ・メイはカタカナに変わり、電話番号は数字だけで保存する', (tester) async {
       final app = await _openEditor(tester);
 
+      // 打っている間は変えず、欄からフォーカスが外れたら変える。
       await _enter(app, ProfileDraftField.lastNameKana, 'さとう');
+      expect(
+        _textOf(tester, _field(ProfileDraftField.lastNameKana)),
+        'さとう',
+      );
+      await _enter(app, ProfileDraftField.phoneNumber, '０８０－１１１１－２２２２');
       expect(
         _textOf(tester, _field(ProfileDraftField.lastNameKana)),
         'サトウ',
       );
-      await _enter(app, ProfileDraftField.phoneNumber, '０８０－１１１１－２２２２');
       await app.tap(ProfileEditKeys.save);
 
       expect(
@@ -496,6 +530,37 @@ void main() {
       expect(app.location, AppRoutes.login);
     });
 
+    testWidgets('「保存する」を押したときも、ひらがなのセイ・メイを欄の中でカタカナに変える', (
+      tester,
+    ) async {
+      final app = await _openEditor(tester);
+
+      await _enter(app, ProfileDraftField.firstNameKana, 'はなえ');
+      await app.tap(ProfileEditKeys.save);
+
+      expect(
+        app.profiles.updateCalls.single.fields.firstNameKana,
+        'ハナエ',
+      );
+    });
+
+    testWidgets('開いたあとにドキュメントがなくなっていたら、保存は通信の失敗として知らせ、ログアウトしない', (
+      tester,
+    ) async {
+      final app = await _openEditor(tester);
+      await _enter(app, ProfileDraftField.lastName, '佐藤');
+      app.profiles.deleteProfile(_uid);
+      await tester.pumpAndSettle();
+
+      await app.tap(ProfileEditKeys.save);
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(find.byType(SessionExpiredDialog), findsNothing);
+      expect(app.auth.calls, isNot(contains('signOut')));
+      expect(app.location, AppRoutes.mypageProfile);
+      expect(_textOf(tester, _field(ProfileDraftField.lastName)), '佐藤');
+    });
+
     testWidgets('お試しのお客さんも、同じ入力の決まりで保存できる', (tester) async {
       final app = await _openEditor(
         tester,
@@ -634,6 +699,18 @@ void main() {
         tester.widget<Text>(find.byKey(MyPageKeys.name)).data,
         '山田　花子 様',
       );
+    });
+
+    testWidgets('保存する値が同じ入力（電話番号にハイフンを足しただけ・前後の空白）では、D-09 を出さない', (
+      tester,
+    ) async {
+      final app = await _openEditor(tester);
+      await _enter(app, ProfileDraftField.phoneNumber, '090-1234-5678');
+      await _enter(app, ProfileDraftField.lastName, '山田 ');
+
+      await app.tap(AppTopBarKeys.back);
+      expect(find.byType(DiscardChangesDialog), findsNothing);
+      expect(app.location, AppRoutes.mypage);
     });
 
     testWidgets('入力を元に戻したときは、変えていないものとして D-09 を出さない', (tester) async {
