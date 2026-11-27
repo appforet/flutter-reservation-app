@@ -71,32 +71,52 @@ Stream<StaffMember?> assignedStaffMember(Ref ref) => ref
 
 /// 担当者の、[period] の占有の記録。
 @Riverpod(retry: noRetry)
-Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingPeriod period) async* {
-  final repository = ref.watch(availabilityRepositoryProvider);
-  final storeId = ref.watch(storeIdProvider);
-  final staff = await _assignedStaffMemberOrNull(ref);
-  if (!ref.mounted) return;
-  if (staff == null) {
-    yield const [];
-    return;
-  }
-  yield* repository.watchOccupiedSlots(
-    storeId: storeId,
-    staffMemberId: staff.id,
-    from: period.first.at(const JstTime(0, 0)),
-    to: period.last.addDays(1).at(const JstTime(0, 0)),
-  );
-}
+Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingPeriod period) =>
+    _watchAssignedStaffSlots(
+      ref,
+      from: period.first.at(const JstTime(0, 0)),
+      to: period.last.addDays(1).at(const JstTime(0, 0)),
+    );
 
 /// 担当者の、日本時間の [date] の 0:00 から翌日の 0:00 までの占有の記録。
 ///
 /// 予約できる期間（[occupiedSlots]）は翌日からなので、今日の空き時間
 /// （#87 要件 27・28）は、今日の分だけをこれで読む。読み方は [occupiedSlots] と同じ。
 @Riverpod(retry: noRetry)
-Stream<List<OccupiedSlot>> occupiedSlotsOn(Ref ref, JstDate date) async* {
+Stream<List<OccupiedSlot>> occupiedSlotsOn(Ref ref, JstDate date) =>
+    _watchAssignedStaffSlots(
+      ref,
+      from: date.at(const JstTime(0, 0)),
+      to: date.addDays(1).at(const JstTime(0, 0)),
+    );
+
+/// 担当者を待ってから、その担当者の [from] から [to] までの占有の記録を流す。
+/// 担当者がいなければ空の一覧を 1 回だけ流す。
+///
+/// 担当者を待っている間に呼び出し元の購読が終わる（画面を離れた）と、担当者の
+/// プロバイダーも捨てられ、`.future` は値を出さないまま StateError で終わる（#127）。
+/// 呼び出し元が捨てられたあとは誰も結果を受け取らないので、エラーは記録だけ残して捨て、
+/// 何も流さずに終わる。呼び出し元がまだ使われているときのエラーは、今のとおり投げ直す
+/// （読み込みの失敗になる）。`avoid_catching_errors` に合わせ、エラーの種類ではなく
+/// `ref.mounted` で分ける。
+Stream<List<OccupiedSlot>> _watchAssignedStaffSlots(
+  Ref ref, {
+  required DateTime from,
+  required DateTime to,
+}) async* {
   final repository = ref.watch(availabilityRepositoryProvider);
   final storeId = ref.watch(storeIdProvider);
-  final staff = await _assignedStaffMemberOrNull(ref);
+  // 捨てられたあとは ref を読めないので、記録の出し先は先に取り出しておく。
+  final logger = ref.watch(appLoggerProvider);
+  final StaffMember? staff;
+  try {
+    staff = await ref.watch(assignedStaffMemberProvider.future);
+  } on Object catch (error) {
+    if (ref.mounted) rethrow;
+    logger.info('担当者の読み込み中に購読が終わったので、結果を捨てました（$error）');
+    return;
+  }
+  // 担当者が届いたのと同時に捨てられていたら、何も流さない。
   if (!ref.mounted) return;
   if (staff == null) {
     yield const [];
@@ -105,23 +125,9 @@ Stream<List<OccupiedSlot>> occupiedSlotsOn(Ref ref, JstDate date) async* {
   yield* repository.watchOccupiedSlots(
     storeId: storeId,
     staffMemberId: staff.id,
-    from: date.at(const JstTime(0, 0)),
-    to: date.addDays(1).at(const JstTime(0, 0)),
+    from: from,
+    to: to,
   );
-}
-
-/// 担当者を待つ。待っている間に呼び出し元の購読が終わる（画面を離れた）と、
-/// 担当者のプロバイダーも捨てられ、`.future` は値を出さないまま StateError で終わる
-/// （#127）。呼び出し元が捨てられたあとは誰も結果を受け取らないので、エラーを捨てて
-/// `null` を返す（呼び出し元は `ref.mounted` を見て何も出さずに終わる）。
-/// 呼び出し元がまだ使われているときのエラーは、今のとおり投げ直す（読み込みの失敗になる）。
-Future<StaffMember?> _assignedStaffMemberOrNull(Ref ref) async {
-  try {
-    return await ref.watch(assignedStaffMemberProvider.future);
-  } on Object {
-    if (ref.mounted) rethrow;
-    return null;
-  }
 }
 
 /// `isActive` の担当者のドキュメントから、予約を受け付ける担当者を選ぶ。

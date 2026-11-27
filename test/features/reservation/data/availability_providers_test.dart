@@ -43,9 +43,18 @@ void main() {
   // 画面を離れて購読が終わると、待っていた担当者のプロバイダーも捨てられる。
   // そのとき捕まえられていないエラーが出ないこと（#127。CI の統合テストが落ちた）。
   // 捕まえられていないエラーが出ると、テストのフレームワークがこのテストを落とす。
-  for (final (name, provider) in [
-    ('occupiedSlotsOn', occupiedSlotsOnProvider(_today)),
-    ('occupiedSlots', occupiedSlotsProvider(BookingPeriod.from(_today))),
+  final period = BookingPeriod.from(_today);
+  for (final (name, provider, futureOf) in [
+    (
+      'occupiedSlotsOn',
+      occupiedSlotsOnProvider(_today),
+      (ProviderContainer c) => c.read(occupiedSlotsOnProvider(_today).future),
+    ),
+    (
+      'occupiedSlots',
+      occupiedSlotsProvider(period),
+      (ProviderContainer c) => c.read(occupiedSlotsProvider(period).future),
+    ),
   ]) {
     test('$name: 担当者を待っている間に購読をやめても、捕まえられていないエラーにならない', () async {
       final subscription = container.listen(provider, (_, _) {});
@@ -60,10 +69,11 @@ void main() {
       addTearDown(subscription.close);
 
       repository.staff.addError(Exception('読めない'));
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
 
-      expect(subscription.read(), isA<AsyncError<List<OccupiedSlot>>>());
+      await expectLater(
+        futureOf(container),
+        throwsA(isA<Exception>()),
+      );
     });
   }
 }
