@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -410,6 +411,31 @@ void main() {
       },
     );
 
+    testWidgets(
+      'ログイン状態が先に流れても、作ったアカウントの uid と登録の入力を渡し終わるまではプロフィールを作らず、渡したら登録の入力で作る',
+      (tester) async {
+        final auth = FakeAuthRepository()
+          ..accountCreatedGate = Completer<void>();
+        final app = await _openSignup(tester, auth: auth);
+        await _fill(app);
+
+        await tester.ensureVisible(find.byKey(SignupPage.submitButtonKey));
+        await tester.tap(find.byKey(SignupPage.submitButtonKey));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        // ログイン状態は流れているが、入力はまだ渡していない。
+        expect(auth.currentUser, isNotNull);
+        expect(app.profiles.createCalls, isEmpty);
+
+        auth.accountCreatedGate!.complete();
+        await tester.pumpAndSettle();
+
+        expect(app.profiles.createCalls.single.fields, _filledFields);
+        expect(app.location, AppRoutes.home);
+      },
+    );
+
     testWidgets('作れずにセッションの失敗の画面になっても、再試行で入力した値で作る（#134 要件 29）', (
       tester,
     ) async {
@@ -454,6 +480,37 @@ void main() {
         expect(app.location, AppRoutes.home);
         expect(
           app.profiles.profileOf('taro')?.fields,
+          const ProfileFields(lastName: 'ゲスト'),
+        );
+      },
+    );
+
+    testWidgets(
+      '作れずにログアウトしたあと、プロフィールのない別のアカウントでログインすると、その入力ではなく「入力が手元にないとき」の作り方で作る',
+      (
+        tester,
+      ) async {
+        final auth = FakeAuthRepository()
+          ..accounts['taro@example.com'] = 'password'
+          ..uidsByEmail['taro@example.com'] = 'taro';
+        final profiles = FakeProfileRepository()
+          ..nextCreateError = const AuthNetworkException();
+        final app = await _openSignup(tester, auth: auth, profiles: profiles);
+        await _fill(app);
+        await app.tap(SignupPage.submitButtonKey);
+        expect(find.byKey(SessionGateKeys.logout), findsOneWidget);
+
+        await app.tap(SessionGateKeys.logout);
+        await app.tap(LogoutDialog.confirmKey);
+        await auth.signInWithEmailAndPassword(
+          email: 'taro@example.com',
+          password: 'password',
+        );
+        await tester.pumpAndSettle();
+
+        expect(app.location, AppRoutes.home);
+        expect(
+          profiles.profileOf('taro')?.fields,
           const ProfileFields(lastName: 'ゲスト'),
         );
       },

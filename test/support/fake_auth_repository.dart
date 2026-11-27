@@ -48,6 +48,11 @@ class FakeAuthRepository implements AuthRepository {
   /// 表示名の保存が終わらない。
   Completer<void>? displayNameGate;
 
+  /// 新規登録で、ログイン状態を流してから、作ったアカウントの uid を `onCreated` に
+  /// 渡すまでを止めておくための仕掛け。完了させるまで `onCreated` を呼ばない（本物でも、
+  /// ログイン状態が先に流れることがある）。
+  Completer<void>? accountCreatedGate;
+
   /// [updateDisplayName] で書いた表示名の記録（ログイン中のアカウントに書いたものだけ）。
   final updatedDisplayNames = <String>[];
 
@@ -122,6 +127,7 @@ class FakeAuthRepository implements AuthRepository {
       // 本物と同じく、ログイン状態が先に流れてから、作ったアカウントが返る。
       emit(AuthUser(uid: uid, isAnonymous: false, email: email));
       await Future<void>.delayed(Duration.zero);
+      await accountCreatedGate?.future;
       onCreated(uid);
     });
   }
