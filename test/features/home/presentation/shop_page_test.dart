@@ -11,6 +11,7 @@ import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -256,6 +257,38 @@ void main() {
       final menus = FakeMenuRepository();
       menus.all.error = Exception('offline');
       await _openShop(tester, menus: menus);
+
+      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
+    });
+
+    testWidgets('予約枠の間隔が 60 分のときは、最終受付の注記を出さない（#132）', (tester) async {
+      await _openShop(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          rules: const BookingRules(slotIntervalMinutes: 60),
+        ),
+      );
+
+      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
+    });
+
+    testWidgets('予約枠の間隔を 30 分から 60 分に変えると、最終受付の注記が消える', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      await _openShop(tester, storeSettings: storeSettings);
+      expect(_text(tester, ShopKeys.hours), endsWith('（最終受付は終了30分前）'));
+
+      storeSettings.bookingRules.emit(
+        const BookingRules(slotIntervalMinutes: 60),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
+    });
+
+    testWidgets('予約の決まりを読めないときは、最終受付の注記を出さない（営業時間は出す）', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.bookingRules.error = Exception('offline');
+      await _openShop(tester, storeSettings: storeSettings);
 
       expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
     });

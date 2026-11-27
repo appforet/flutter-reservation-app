@@ -1541,7 +1541,7 @@
   },
   "shopLastReceptionNote": "（最終受付は終了{minutes}分前）",
   "@shopLastReceptionNote": {
-    "description": "お店の画面の営業時間の最後の行（デザイン案 ShopInfo の文言。初期データでは 30 分前）。予約は営業時間の終了までに終わる枠だけを受け付ける（slot_availability）ので、minutes には、公開中のメニューのいちばん短い所要時間を入れる（lastReceptionMinutesBeforeClose）。公開中のメニューがない・読めないときは、この行を出さない。",
+    "description": "お店の画面の営業時間の最後の行（デザイン案 ShopInfo の文言。初期データでは 30 分前）。予約は営業時間の終了までに終わる枠だけを受け付ける（slot_availability）ので、minutes には、公開中のメニューのいちばん短い所要時間を入れる（lastReceptionMinutesBeforeClose）。公開中のメニューがない・読めないとき、予約枠の間隔が 60 分のとき・予約の決まりが読めないとき（#132）は、この行を出さない。",
     "placeholders": {
       "minutes": {
         "type": "int"
