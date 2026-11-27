@@ -97,8 +97,8 @@ class AuthRepository {
   Future<void> waitForAccountSetup() async => _accountSetup;
 
   /// [setUp]（アカウントを作り、新規登録は登録の入力を渡し、お試しは表示名を保存する）を、
-  /// [waitForAccountSetup] で
-  /// 待てるようにして行う。ログイン状態が流れるより前に、待つものを置いておく。
+  /// [waitForAccountSetup] で待てるようにして行う。ログイン状態が流れるより前に、待つものを
+  /// 置いておく。
   Future<void> _setUpAccount(Future<void> Function() setUp) async {
     final done = Completer<void>();
     _accountSetup = done.future;
