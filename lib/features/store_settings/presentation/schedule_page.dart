@@ -42,8 +42,16 @@ abstract final class ScheduleKeys {
   /// 予約の決まりの行のカード（読み込み中・失敗もここに出す。#112）。
   static const bookingRules = Key('schedule.bookingRules');
 
-  /// 予約の決まりの保存中の進行表示（保存している行の矢印の場所に出す）。
+  /// 予約の決まりの保存中の進行表示（保存している行の矢印の場所、予約枠の間隔では
+  /// 押したボタンの文字の場所に出す）。
   static const bookingRulesSaving = Key('schedule.bookingRules.saving');
+
+  /// 予約枠の間隔の行（#126。読み込み中・失敗は [bookingRules] に出す）。
+  static const slotInterval = Key('schedule.slotInterval');
+
+  /// 予約枠の間隔の切り替えのボタン（[minutes] は 30・60）。
+  static Key slotIntervalOption(int minutes) =>
+      ValueKey('schedule.slotInterval.option:$minutes');
 
   /// 予約を受け付ける期間の行。
   static const bookingDaysAhead = Key('schedule.bookingDaysAhead');
@@ -81,7 +89,7 @@ const scheduleCapacity = 1;
 
 /// 営業時間・予約枠（`/staff/schedule`、要件 48〜50・53、#87 の要件 12）。
 ///
-/// 上から「曜日ごとの営業時間」「予約枠の設定」（同時に受け付ける人数（準備中）と、
+/// 上から「曜日ごとの営業時間」「予約枠の設定」（予約枠の間隔と同時に受け付ける人数（準備中）、
 /// 予約の決まりの行。#112）「臨時休業」（休業日の一覧・追加・削除）を並べ、画面下部に
 /// 「保存する」を置く。「保存する」で保存するのは、曜日ごとの営業時間だけ。予約の決まりと
 /// 休業日の追加・削除は、選んだとき・押したときにすぐ保存する。
@@ -199,7 +207,9 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: AppSizes.groupGap,
                   children: [
-                    ScheduleListCard(children: [_CapacityRow()]),
+                    ScheduleListCard(
+                      children: [SlotIntervalRow(), _CapacityRow()],
+                    ),
                     BookingRulesSection(),
                   ],
                 ),

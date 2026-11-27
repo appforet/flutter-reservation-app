@@ -188,6 +188,23 @@
   "@scheduleSlotsHeading": {
     "description": "営業時間・予約枠の画面の、予約枠の設定の欄の見出し。"
   },
+  "scheduleSlotIntervalLabel": "予約枠の間隔",
+  "@scheduleSlotIntervalLabel": {
+    "description": "営業時間・予約枠の画面の「予約枠の設定」のいちばん上の行の名前（#112 要件 2、用語集「予約枠の間隔」）。読み上げでは、切り替えの各ボタンの名前にもする。"
+  },
+  "scheduleSlotIntervalHint": "時間割の1マスの長さ",
+  "@scheduleSlotIntervalHint": {
+    "description": "「予約枠の間隔」の行の名前の下の補足（デザイン案 AdminSchedule の文言）。"
+  },
+  "slotIntervalOption": "{minutes}分",
+  "@slotIntervalOption": {
+    "description": "予約枠の間隔の切り替えのボタン（30分・60分、#112 要件 2）。デザイン案の「15分」は出さない。",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "scheduleBookingDaysAheadLabel": "予約を受け付ける期間",
   "@scheduleBookingDaysAheadLabel": {
     "description": "営業時間・予約枠の画面の「予約枠の設定」の行の名前と、選択肢のボトムシートの題名（#112 要件 3、用語集「予約を受け付ける期間」）。"

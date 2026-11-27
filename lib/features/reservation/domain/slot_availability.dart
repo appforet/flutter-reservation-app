@@ -29,6 +29,7 @@ class SlotAvailability {
     required this.closedDates,
     required Iterable<DateTime> occupiedSlotStarts,
     required this.durationMinutes,
+    required this.slotIntervalMinutes,
   }) : _occupiedByDate = _groupByDate(occupiedSlotStarts);
 
   /// 予約できる期間。
@@ -42,6 +43,11 @@ class SlotAvailability {
 
   /// 選んだメニューの所要時間（分）。
   final int durationMinutes;
+
+  /// 予約枠の間隔（分。30 か 60、#112 要件 8）。予約枠の並びだけに使い、占有の
+  /// 記録との重なりは、これまでどおり 30 分（`slotMinutes`）ごとに見る
+  /// （#112 技術的な決定 3）。
+  final int slotIntervalMinutes;
 
   /// 占有の記録の開始時刻（日本時間の 0:00 からの分）を、日付ごとに分けたもの。
   final Map<JstDate, List<int>> _occupiedByDate;
@@ -66,10 +72,15 @@ class SlotAvailability {
     final open = dayHours.openTime.minutesSinceMidnight;
     final close = dayHours.closeTime.minutesSinceMidnight;
     final start = time.minutesSinceMidnight;
-    // 予約枠は営業時間の開始時刻から 30 分おきに並ぶ（要件 16）。
-    if (start < open || start >= close || (start - open) % slotMinutes != 0) {
+    // 予約枠は営業時間の開始時刻から、予約枠の間隔おきに並ぶ（要件 16、
+    // #112 要件 8）。
+    if (start < open ||
+        start >= close ||
+        (start - open) % slotIntervalMinutes != 0) {
       return SlotMark.notAccepting;
     }
+    // 間隔を変える前に入った、予約枠に当たらない時刻の予約も、占有の記録で
+    // 時間を押さえたまま（#112 要件 14）。
     // 今日の予約枠は、当日予約の締切より後のものだけ（#112 要件 10・15）。
     if (!period.acceptsStartAt(date.at(time))) return SlotMark.notAccepting;
     final end = start + durationMinutes;
@@ -80,11 +91,15 @@ class SlotAvailability {
     return overlaps ? SlotMark.unavailable : SlotMark.available;
   }
 
-  /// [date] の予約枠の開始時刻（営業時間の開始時刻から 30 分おき）。
+  /// [date] の予約枠の開始時刻（営業時間の開始時刻から、予約枠の間隔おき）。
   List<JstTime> slotTimesOf(JstDate date) {
     final dayHours = acceptingHoursOf(date);
     if (dayHours == null) return const [];
-    return slotStartsBetween(dayHours.openTime, dayHours.closeTime);
+    return slotStartsBetween(
+      dayHours.openTime,
+      dayHours.closeTime,
+      intervalMinutes: slotIntervalMinutes,
+    );
   }
 
   /// [dates] の中に空き枠が 1 つでもあるか。
@@ -117,22 +132,27 @@ class SlotAvailability {
   }
 }
 
-/// [open] から [close] の前までの、30 分おきの時刻（予約枠の開始時刻の並び）。
+/// [open] から [close] の前までの、[intervalMinutes]（予約枠の間隔）おきの時刻
+/// （予約枠の開始時刻の並び、#112 要件 8）。
 ///
-/// 予約枠の並び（[SlotAvailability.slotTimesOf]）と、日時選択の表の行
-/// （`WeekGrid`）は、どちらもこの関数で作る。
-List<JstTime> slotStartsBetween(JstTime open, JstTime close) => [
+/// 予約枠の並び（[SlotAvailability.slotTimesOf]）、日時選択の表の行
+/// （`WeekGrid`）、空きの予約枠（`openSlotStartsOn`）は、どれもこの関数で作る。
+List<JstTime> slotStartsBetween(
+  JstTime open,
+  JstTime close, {
+  required int intervalMinutes,
+}) => [
   for (
     var minutes = open.minutesSinceMidnight;
     minutes < close.minutesSinceMidnight;
-    minutes += slotMinutes
+    minutes += intervalMinutes
   )
     JstTime.fromMinutes(minutes),
 ];
 
 /// 空き枠の計算（テスト方針 1）。入力は営業時間、休業日、担当者 1 人分の占有の
 /// 記録、メニューの所要時間、現在時刻と予約の決まり（予約を受け付ける期間・
-/// 当日予約の締切）で、出力は空き枠の開始時刻の一覧である。
+/// 当日予約の締切・予約枠の間隔）で、出力は空き枠の開始時刻の一覧である。
 List<DateTime> availableSlots({
   required BusinessHours hours,
   required Set<JstDate> closedDates,
@@ -141,6 +161,7 @@ List<DateTime> availableSlots({
   required DateTime now,
   required int daysAhead,
   required int? sameDayCutoffHours,
+  required int slotIntervalMinutes,
 }) => SlotAvailability(
   period: BookingPeriod.at(
     now,
@@ -151,4 +172,5 @@ List<DateTime> availableSlots({
   closedDates: closedDates,
   occupiedSlotStarts: occupiedSlotStarts,
   durationMinutes: durationMinutes,
+  slotIntervalMinutes: slotIntervalMinutes,
 ).allAvailableSlots();

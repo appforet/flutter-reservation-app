@@ -397,6 +397,18 @@ void main() {
       expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
     });
 
+    testWidgets('予約枠の間隔が 60 分なら、1 時間おきの予約枠を出す（#112 要件 18）', (tester) async {
+      await _openHome(
+        tester,
+        now: _at(_today, 13, 10),
+        storeSettings: FakeStoreSettingsRepository(
+          rules: BookingRules.defaults.copyWith(slotIntervalMinutes: 60),
+        ),
+      );
+
+      expect(_slotTimes(tester), ['14:00', '15:00', '16:00', '17:00', '18:00']);
+    });
+
     group('当日予約を受け付けるとき（#112 要件 18・19・20）', () {
       FakeStoreSettingsRepository cutoff(int hours) =>
           FakeStoreSettingsRepository(

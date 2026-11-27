@@ -6,7 +6,8 @@
 //   する」が期限を過ぎた案内に替わる。
 // - 当日予約の締切（#125）: 「開始1時間前」にすると、お客さんの日時選択に今日の列が
 //   出て、締切の後の今日の予約枠を予約できる。
-// #126 で、予約枠の間隔の流れを足す。
+// - 予約枠の間隔（#126）: 「60分」にすると、お客さんの日時選択の時刻の行が
+//   1 時間おきになり、その予約枠を予約できる。
 //
 // 偽物のリポジトリと固定の時計で、アプリ全体を `flutter test` で動かす。操作の対象は
 // 文言の変更で壊れない Key で探す（store_settings_journey_test.dart と同じ形）。
@@ -158,6 +159,48 @@ void main() {
     expect(
       BookingRules.defaults.copyWith(sameDayCutoffHours: 1),
       app.storeSettings.bookingRules.value,
+    );
+  });
+  testWidgets('スタッフが予約枠の間隔を60分にすると、お客さんの日時選択の時刻の行が1時間おきになる', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(tester);
+
+    // スタッフとして、営業時間・予約枠の画面で予約枠の間隔を 60分にする。
+    await app.openLogin();
+    await app.tap(LoginPage.tryAsStaffKey);
+    await app.tap(StaffHomeKeys.scheduleMenu);
+    await app.tap(ScheduleKeys.slotIntervalOption(60));
+    expect(app.storeSettings.bookingRules.value.slotIntervalMinutes, 60);
+
+    await app.tap(AppTabKeys.staffHome);
+    await app.tap(StaffHomeKeys.logout);
+    await app.tap(LogoutDialog.confirmKey);
+    await app.openLogin();
+    await app.tap(LoginPage.tryAsCustomerKey);
+
+    // 明日の列は 10:00・11:00…と 1 時間おきに並び、10:30 の行はない。
+    await app.tap(AppTabKeys.customerReserve);
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+    await app.tap(MenuSelectionKeys.next);
+    expect(find.byKey(WeekTableKeys.cell(_date, _time)), findsOneWidget);
+    expect(
+      find.byKey(WeekTableKeys.cell(_date, const JstTime(10, 30))),
+      findsNothing,
+    );
+    expect(
+      find.byKey(WeekTableKeys.cell(_date, const JstTime(11, 0))),
+      findsOneWidget,
+    );
+
+    // 11:00 を予約できる。
+    await app.tap(WeekTableKeys.cell(_date, const JstTime(11, 0)));
+    await app.tap(DatetimeSelectionKeys.next);
+    await app.tap(ReservationConfirmKeys.confirmButton);
+    expect(app.location, AppRoutes.reserveComplete);
+    expect(
+      app.reservations.created.values.single.startAt,
+      _date.at(const JstTime(11, 0)),
     );
   });
 }

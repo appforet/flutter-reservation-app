@@ -400,6 +400,28 @@ abstract final class AppSizes {
   /// 同時に受け付ける人数の行の最小の高さ（`min-height:60px`）。
   static const double scheduleCapacityRowMinHeight = 60;
 
+  /// 予約枠の間隔の行の、名前と補足の間隔（`gap:2px`）。
+  static const double scheduleIntervalLabelGap = 2;
+
+  /// 予約枠の間隔の行の補足（「時間割の1マスの長さ」）の文字の大きさ（`font-size:12px`、sub）。
+  static const double scheduleIntervalHintFontSize = 12;
+
+  /// 予約枠の間隔の切り替えの外枠の余白（`padding:3px`。bg の地、line の枠線）。
+  static const double scheduleIntervalTogglePadding = 3;
+
+  /// 予約枠の間隔の切り替えの外枠の角丸（`border-radius:12px`）。
+  static const double scheduleIntervalToggleRadius = 12;
+
+  /// 予約枠の間隔の切り替えのボタンの角丸（`border-radius:9px`）。
+  static const double scheduleIntervalSegmentRadius = 9;
+
+  /// 予約枠の間隔の切り替えのボタンの最小の幅（`min-width:58px`）。高さは、デザイン案の
+  /// 40 ではなく [tapTarget]（44）にする（#112 要件 7）。
+  static const double scheduleIntervalSegmentMinWidth = 58;
+
+  /// 予約枠の間隔の切り替えのボタンの、文字の左右の余白（文字を大きくしたとき）。
+  static const double scheduleIntervalSegmentHorizontalPadding = 8;
+
   /// 予約の決まりの行の最小の高さ（`min-height:56px`）。
   static const double scheduleRuleRowMinHeight = 56;
 

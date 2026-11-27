@@ -107,7 +107,8 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
       () => [for (final day in days) ...day.requireValue],
     );
     final sources = ref.watch(todaySlotSourcesProvider(today));
-    // 当日予約を受け付けるときは、締切を過ぎた予約枠を数えない（#112 要件 18）。
+    // 予約枠は設定の間隔で並べて数え、当日予約を受け付けるときは、締切を過ぎた
+    // 予約枠を数えない（#112 要件 18）。
     // 設定を読めないときは、既定の値で数えず、空きの枠数の失敗にする（#112 要件 20）。
     final rules = ref.watch(bookingRulesProvider);
     final cutoffHours = rules.value?.sameDayCutoffHours;
@@ -120,6 +121,7 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
         closedDates: sources.requireValue.closedDates,
         occupiedSlotStarts: sources.requireValue.occupiedSlotStarts,
         sameDayCutoffHours: rules.requireValue.sameDayCutoffHours,
+        slotIntervalMinutes: rules.requireValue.slotIntervalMinutes,
       ),
     );
     // 開いたまま時間がたったときに描き直す。次のうち、いちばん早いもの:

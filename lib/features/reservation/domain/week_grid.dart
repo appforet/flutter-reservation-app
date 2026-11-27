@@ -32,7 +32,7 @@ class WeekGrid {
   /// 列の日付（7 日）。
   final List<JstDate> dates;
 
-  /// 行の時刻（30 分刻み）。営業する日のない週は空。
+  /// 行の時刻（予約枠の間隔の刻み）。営業する日のない週は空。
   final List<JstTime> times;
 
   /// ます目の印。`marks[行][列]`。
@@ -46,10 +46,11 @@ class WeekGrid {
   bool get hasAvailable => marks.any((row) => row.contains(SlotMark.available));
 
   /// 行の範囲（#33 要件 34）。その 7 日のうち予約できる期間内で営業する日の中で、
-  /// いちばん早い開始時刻から、いちばん遅い終了時刻の 30 分前まで。
+  /// いちばん早い開始時刻から、予約枠の間隔（#112 要件 8・15）おきに、いちばん遅い
+  /// 終了時刻の前まで。
   ///
-  /// 開始時刻が 30 分の区切りからずれている日（10:15 開店など）があっても、
-  /// その日の枠が表に出るよう、各日の予約枠の開始時刻も行に足す。
+  /// 開始時刻が間隔の区切りからずれている日（60 分の間隔で 10:30 開店など）が
+  /// あっても、その日の枠が表に出るよう、各日の予約枠の開始時刻も行に足す。
   static List<JstTime> _rowTimes(
     List<JstDate> dates,
     SlotAvailability availability,
@@ -64,10 +65,15 @@ class WeekGrid {
     final latest = accepting
         .map((hours) => hours.closeTime)
         .reduce((a, b) => a.compareTo(b) >= 0 ? a : b);
+    final interval = availability.slotIntervalMinutes;
     return {
-      ...slotStartsBetween(earliest, latest),
+      ...slotStartsBetween(earliest, latest, intervalMinutes: interval),
       for (final hours in accepting)
-        ...slotStartsBetween(hours.openTime, hours.closeTime),
+        ...slotStartsBetween(
+          hours.openTime,
+          hours.closeTime,
+          intervalMinutes: interval,
+        ),
     }.toList()..sort();
   }
 }

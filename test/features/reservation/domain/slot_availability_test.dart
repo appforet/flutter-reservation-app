@@ -21,17 +21,28 @@ final _hours = BusinessHours(
   },
 );
 
+/// 毎日 [open]〜[close] に営業する営業時間。
+BusinessHours _everyDay(JstTime open, JstTime close) => BusinessHours(
+  byWeekday: {
+    for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++)
+      weekday: DayHours(isOpen: true, openTime: open, closeTime: close),
+  },
+);
+
 SlotAvailability _availability({
   int durationMinutes = 60,
   Set<JstDate> closedDates = const {},
   List<DateTime> occupied = const [],
+  BusinessHours? hours,
+  int slotIntervalMinutes = 30,
 }) => SlotAvailability(
   period: BookingPeriod.at(
     _today.at(const JstTime(9, 0)),
     daysAhead: 30,
     sameDayCutoffHours: null,
   ),
-  hours: _hours,
+  hours: hours ?? _hours,
+  slotIntervalMinutes: slotIntervalMinutes,
   closedDates: closedDates,
   occupiedSlotStarts: occupied,
   durationMinutes: durationMinutes,
@@ -148,6 +159,112 @@ void main() {
     });
   });
 
+  group('予約枠の間隔（#112 要件 8・14）', () {
+    test('60 分なら、営業時間の開始時刻から 1 時間おき。間の 30 分の時刻は -', () {
+      final availability = _availability(slotIntervalMinutes: 60);
+      expect(availability.slotTimesOf(_friday), [
+        for (var hour = 10; hour <= 18; hour++) JstTime(hour, 0),
+      ]);
+      expect(
+        availability.markAt(_friday, const JstTime(11, 0)),
+        SlotMark.available,
+      );
+      expect(
+        availability.markAt(_friday, const JstTime(10, 30)),
+        SlotMark.notAccepting,
+      );
+    });
+
+    test('30 分の時刻（10:30）に始まる日は、10:30・11:30…と並ぶ（Open Questions 2）', () {
+      final availability = _availability(
+        slotIntervalMinutes: 60,
+        hours: _everyDay(const JstTime(10, 30), const JstTime(19, 0)),
+        durationMinutes: 30,
+      );
+      expect(availability.slotTimesOf(_friday), [
+        for (var hour = 10; hour <= 18; hour++) JstTime(hour, 30),
+      ]);
+      expect(
+        availability.markAt(_friday, const JstTime(11, 0)),
+        SlotMark.notAccepting,
+      );
+      expect(
+        availability.markAt(_friday, const JstTime(18, 30)),
+        SlotMark.available,
+      );
+    });
+
+    test('終わりが間隔の区切りでない日（〜18:30）は、所要時間が収まらない最後の予約枠を × にする', () {
+      final hours = _everyDay(const JstTime(10, 0), const JstTime(18, 30));
+      // 最後の予約枠は 18:00。30 分のメニューは 18:30 に終わるので ○。
+      expect(
+        _availability(
+          slotIntervalMinutes: 60,
+          hours: hours,
+          durationMinutes: 30,
+        ).markAt(_friday, const JstTime(18, 0)),
+        SlotMark.available,
+      );
+      // 60 分のメニューは 19:00 までかかるので ×。
+      expect(
+        _availability(
+          slotIntervalMinutes: 60,
+          hours: hours,
+        ).markAt(_friday, const JstTime(18, 0)),
+        SlotMark.unavailable,
+      );
+    });
+
+    test('30 分の間隔のときに入った 10:30 の予約は、60 分にしても時間を押さえたまま', () {
+      // 10:30〜11:30 の 60 分の予約（占有の記録は 10:30 と 11:00）。
+      final availability = _availability(
+        slotIntervalMinutes: 60,
+        occupied: [_at(_friday, 10, 30), _at(_friday, 11)],
+      );
+      // 10:00〜11:00 と 11:00〜12:00 は、その予約と重なるので ×。
+      expect(
+        availability.markAt(_friday, const JstTime(10, 0)),
+        SlotMark.unavailable,
+      );
+      expect(
+        availability.markAt(_friday, const JstTime(11, 0)),
+        SlotMark.unavailable,
+      );
+      // 予約の時刻そのもの（10:30）は、新しい間隔の予約枠ではないので -。
+      expect(
+        availability.markAt(_friday, const JstTime(10, 30)),
+        SlotMark.notAccepting,
+      );
+      // 重ならない予約枠は ○。空き枠の一覧も壊れない。
+      expect(
+        availability.markAt(_friday, const JstTime(12, 0)),
+        SlotMark.available,
+      );
+      expect(
+        availability.allAvailableSlots().where(
+          (slot) => JstDate.fromInstant(slot) == _friday,
+        ),
+        [for (var hour = 12; hour <= 18; hour++) _at(_friday, hour)],
+      );
+    });
+
+    test('30 分のメニューなら、前の予約の直前（10:00〜10:30）は ○', () {
+      final availability = _availability(
+        slotIntervalMinutes: 60,
+        durationMinutes: 30,
+        occupied: [_at(_friday, 10, 30)],
+      );
+      expect(
+        availability.markAt(_friday, const JstTime(10, 0)),
+        SlotMark.available,
+      );
+      expect(
+        availability.markAt(_friday, const JstTime(11, 0)),
+        SlotMark.available,
+      );
+    });
+  });
+
   group('当日予約の締切（#112 要件 10・15）', () {
     // 今は 2026-11-19（木）13:10。「開始3時間前」なら、16:30 から予約できる。
     SlotAvailability sameDay({List<DateTime> occupied = const []}) =>
@@ -161,6 +278,7 @@ void main() {
           closedDates: const {},
           occupiedSlotStarts: occupied,
           durationMinutes: 60,
+          slotIntervalMinutes: 30,
         );
 
     test('締切を過ぎた今日の予約枠は「-」、締切の後の予約枠は ○', () {
@@ -210,6 +328,7 @@ void main() {
         durationMinutes: 60,
         daysAhead: 30,
         sameDayCutoffHours: null,
+        slotIntervalMinutes: 30,
         // 日本時間 2026-11-19 20:00
         now: DateTime.utc(2026, 11, 19, 11),
       );
@@ -230,6 +349,7 @@ void main() {
         durationMinutes: 60,
         daysAhead: 30,
         sameDayCutoffHours: null,
+        slotIntervalMinutes: 30,
         // 日本時間 2026-11-20 0:00 なので、今日は 11-20、最初の日は 11-21。
         now: DateTime.utc(2026, 11, 19, 15),
       );

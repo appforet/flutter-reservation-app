@@ -778,6 +778,23 @@ void main() {
       expect(find.byType(WeekTable), findsOneWidget);
     });
 
+    testWidgets('予約枠の間隔が 60 分なら時刻の行は 1 時間おきで、開いている間に 30 分に戻すと 30 分おきになる', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(
+        rules: BookingRules.defaults.copyWith(slotIntervalMinutes: 60),
+      );
+      await _openDatetime(tester, storeSettings: storeSettings);
+      expect(_cell(_friday, _ten), findsOneWidget);
+      expect(_cell(_friday, const JstTime(10, 30)), findsNothing);
+      expect(_cell(_friday, const JstTime(11, 0)), findsOneWidget);
+
+      storeSettings.bookingRules.emit(BookingRules.defaults);
+      await tester.pumpAndSettle();
+
+      expect(_cell(_friday, const JstTime(10, 30)), findsOneWidget);
+    });
+
     testWidgets('開いている間にスタッフが当日予約を受け付けるようにすると、今日の列が出る', (tester) async {
       final storeSettings = FakeStoreSettingsRepository();
       await _openDatetime(tester, storeSettings: storeSettings);
