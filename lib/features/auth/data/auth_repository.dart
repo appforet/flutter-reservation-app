@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/features/auth/data/firebase_error_mapping.dart';
@@ -18,6 +20,9 @@ class AuthRepository {
 
   final FirebaseAuth _auth;
   final AppLogger _logger;
+
+  /// 作っている途中のアカウント（新規登録・お試し）の、表示名の保存までの処理。
+  Future<void>? _accountSetup;
 
   static AuthUser? _toAuthUser(User? user) => user == null
       ? null
@@ -52,7 +57,7 @@ class AuthRepository {
     required String name,
     required String email,
     required String password,
-  }) async {
+  }) => _setUpAccount(() async {
     final UserCredential credential;
     try {
       credential = await _auth.createUserWithEmailAndPassword(
@@ -63,17 +68,48 @@ class AuthRepository {
       throw mapSignUpError(error);
     }
     await _saveDisplayName(credential.user!, name);
-  }
+  });
 
   /// 新しい匿名アカウントでログインし、[displayName] を表示名に保存する。
-  Future<void> signInAnonymously({required String displayName}) async {
-    final UserCredential credential;
+  Future<void> signInAnonymously({required String displayName}) =>
+      _setUpAccount(() async {
+        final UserCredential credential;
+        try {
+          credential = await _auth.signInAnonymously();
+        } on FirebaseAuthException catch (error) {
+          throw mapSignInError(error);
+        }
+        await _saveDisplayName(credential.user!, displayName);
+      });
+
+  /// 作っている途中のアカウントの、表示名の保存（または失敗）までを待つ。
+  /// 作っている途中でなければ、すぐに終わる。失敗は投げない。
+  ///
+  /// アカウントを作ると、表示名を保存する前に [watchUser] にログイン状態が流れる。
+  /// プロフィールは表示名から作る（要件 10）ので、作る前にこれを待ち、表示名の
+  /// 保存が終わってから [currentUser] を読む。
+  Future<void> waitForAccountSetup() async => _accountSetup;
+
+  /// [setUp]（アカウントを作って表示名を保存する）を、[waitForAccountSetup] で
+  /// 待てるようにして行う。ログイン状態が流れるより前に、待つものを置いておく。
+  Future<void> _setUpAccount(Future<void> Function() setUp) async {
+    final done = Completer<void>();
+    _accountSetup = done.future;
     try {
-      credential = await _auth.signInAnonymously();
-    } on FirebaseAuthException catch (error) {
-      throw mapSignInError(error);
+      await setUp();
+    } finally {
+      done.complete();
+      if (identical(_accountSetup, done.future)) _accountSetup = null;
     }
-    await _saveDisplayName(credential.user!, displayName);
+  }
+
+  /// ログイン中のアカウントの表示名を [name] にする（要件 6）。
+  ///
+  /// お名前はプロフィールから出すので、失敗しても投げずに記録だけする。
+  Future<void> updateDisplayName(String name) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await _saveDisplayName(user, name);
   }
 
   /// 作った直後のアカウントに、お名前を表示名として保存する（要件 9）。

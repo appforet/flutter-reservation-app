@@ -127,6 +127,91 @@ service cloud.firestore {
         allow get: if isSignedIn() && request.auth.uid == uid;
       }
 
+      // お客さんのプロフィール（#134 技術的な決定 1・3）。読めるのは本人とその店舗のスタッフ。
+      // 作れるのは本人だけで、次の会員番号（counters/memberNumber）を 1 つ進める書き込みと一緒にだけ
+      // 作れる。変えられるのは本人だけで、会員番号と作った時刻は変えられない。
+      // 消すことはアプリからは誰もできない（毎日のリセットは Admin SDK で消す）。
+      match /customers/{uid} {
+        allow read: if isSignedIn() && (request.auth.uid == uid || isStaff(storeId));
+        allow create: if isSignedIn()
+          && request.auth.uid == uid
+          && isCustomerData()
+          && request.resource.data.memberNumber == nextMemberNumberBefore()
+          && request.resource.data.createdAt == request.time
+          // 同じ書き込みで、次の会員番号がちょうど 1 つ進む。
+          && getAfter(memberNumberCounterPath()).data.next == nextMemberNumberBefore() + 1;
+        allow update: if isSignedIn()
+          && request.auth.uid == uid
+          && isCustomerData()
+          && request.resource.data.memberNumber == resource.data.memberNumber
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        // 項目の形と長さ（#134 要件 21〜25）。データとしては、名・カナ・電話番号・お身体についての
+        // 空の文字列も受け付ける（お試しのお客さんと、入力が手元にないときに作ったもの）。
+        // 生年月日は形（yyyy-MM-dd）と 1900-01-01 以降だけを確かめる。「今日まで」はアプリだけで
+        // 確かめる（日付の変わり目に、ルールの UTC の時刻で拒まないため。要件 24）。
+        function isCustomerData() {
+          let data = request.resource.data;
+          return hasExactly(
+              [
+                'memberNumber', 'lastName', 'firstName', 'lastNameKana', 'firstNameKana',
+                'phoneNumber', 'birthDate', 'bodyNote', 'createdAt', 'updatedAt'
+              ],
+              []
+            )
+            && data.memberNumber is int
+            && isText(data.lastName, 20)
+            && data.firstName is string
+            && (data.firstName == '' || isText(data.firstName, 20))
+            && isKanaOrEmpty(data.lastNameKana)
+            && isKanaOrEmpty(data.firstNameKana)
+            && data.phoneNumber is string
+            && data.phoneNumber.matches('(0[0-9]{9,10})?')
+            && (data.birthDate == null || isBirthDate(data.birthDate))
+            && data.bodyNote is string
+            && data.bodyNote.size() <= 500
+            && data.createdAt is timestamp
+            && data.updatedAt == request.time;
+        }
+
+        // 全角カタカナと長音（ー）だけの 20 文字まで、または空の文字列。
+        // カタカナはすべて UTF-16 の 1 単位なので、文字数と size() は同じになる。
+        function isKanaOrEmpty(value) {
+          return value is string && value.matches('[\\x{30A1}-\\x{30F6}\\x{30FC}]{0,20}');
+        }
+
+        function isBirthDate(value) {
+          return value is string
+            && value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && value >= '1900-01-01';
+        }
+      }
+
+      // 次の会員番号（#134 技術的な決定 2・3）。ドキュメントがないときは next を 1 として扱う。
+      // 書けるのは、プロフィールを作るのと同じ書き込みで next を 1 つ進めることだけ。
+      // プロフィールをもう持っている人は進められない。
+      match /counters/memberNumber {
+        allow get: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && hasExactly(['next'], [])
+          && request.resource.data.next == nextMemberNumberBefore() + 1
+          && !exists(customerPath(request.auth.uid))
+          && getAfter(customerPath(request.auth.uid)).data.memberNumber == nextMemberNumberBefore();
+      }
+
+      function customerPath(uid) {
+        return /databases/$(database)/documents/stores/$(storeId)/customers/$(uid);
+      }
+
+      function memberNumberCounterPath() {
+        return /databases/$(database)/documents/stores/$(storeId)/counters/memberNumber;
+      }
+
+      // 書く前の次の会員番号。ドキュメントがないときは 1。
+      function nextMemberNumberBefore() {
+        return exists(memberNumberCounterPath()) ? get(memberNumberCounterPath()).data.next : 1;
+      }
+
       // 担当者。削除はできない（予約と占有の記録が参照するため、`isActive` を false にする）。
       match /staffMembers/{staffMemberId} {
         allow read: if isSignedIn();
@@ -323,9 +408,9 @@ service cloud.firestore {
               []
             )
             && data.customerUid == request.auth.uid
-            // お名前は Firebase Auth の表示名を写す。表示名はアプリの外でも変えられるので、
-            // 入力欄と同じ確かめ方（isText）はせず、型と大きさだけを確かめる
-            // （アプリは 100 文字に切り詰めて写す）。
+            // お名前は、予約した時点のプロフィールのお名前（姓と名、#134 要件 4）を写す。
+            // 前は Firebase Auth の表示名を写していたので、入力欄と同じ確かめ方（isText）は
+            // せず、型と大きさだけを確かめる（プロフィールのお名前は 41 文字まで）。
             && data.customerName is string
             && data.customerName.size() <= 100
             && menu.isPublished == true

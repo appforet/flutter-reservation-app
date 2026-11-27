@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/store/store_id.dart';
@@ -6,6 +8,8 @@ import 'package:reservation_app/features/auth/data/member_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/domain/user_role.dart';
+import 'package:reservation_app/features/profile/data/profile_repository.dart';
+import 'package:reservation_app/features/profile/domain/profile_seed.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_session_provider.g.dart';
@@ -73,7 +77,60 @@ Stream<UserRole> userRole(Ref ref, String uid) async* {
   }
 }
 
+/// プロフィールの確かめと作成を待つ時間（技術的な決定 5 の 15 秒。役割と同じ）。
+const Duration customerProfileSetupTimeout = memberFirstReadTimeout;
+
+/// お客さん（[uid]）のプロフィールを、サーバーで確かめて、なければ作る（要件 27〜29）。
+///
+/// お客さんのプロフィールを作るのは、ここ 1 か所だけにする（技術的な決定 6）。
+/// uid ごとに 1 つだけ走らせる（このプロバイダーが uid ごとに 1 つ）。ログイン状態は
+/// 表示名の変更でも流れ直す（`userChanges`）が、ここでは見ていないので、セッションの
+/// 流れが組み直されても、走っているものを待つ。
+///
+/// - 作り方は [profileSeedOf]（お試しのお客さん・入力が手元にないとき）。
+///   アカウントを作った直後は表示名の保存がまだ終わっていないので、終わるのを待ってから
+///   ログイン中のアカウントを読む。
+/// - [customerProfileSetupTimeout] の間に終わらなければ、失敗にする。
+/// - 作ったときは、そのあとで表示名に「姓 名」を書く（要件 6。失敗しても成功のまま。
+///   待たない）。
+@Riverpod(retry: _noRetry)
+Future<void> customerProfileSetup(Ref ref, String uid) async {
+  final auth = ref.read(authRepositoryProvider);
+  final profiles = ref.read(profileRepositoryProvider);
+  final storeId = ref.read(storeIdProvider);
+  final logger = ref.read(appLoggerProvider);
+  try {
+    final created = await () async {
+      await auth.waitForAccountSetup();
+      final user = auth.currentUser;
+      // 待っている間にログアウトした（この provider はもう使われない）。
+      if (user == null || user.uid != uid) return null;
+      final fields = profileSeedOf(
+        isAnonymous: user.isAnonymous,
+        displayName: user.displayName,
+      );
+      final created = await profiles.createProfileIfAbsent(
+        storeId: storeId,
+        uid: uid,
+        fields: fields,
+      );
+      return created ? fields : null;
+    }().timeout(customerProfileSetupTimeout);
+    if (created != null) unawaited(auth.updateDisplayName(created.fullName));
+  } on Object catch (error, stackTrace) {
+    logger.error(
+      'プロフィールを確かめられませんでした（または作れませんでした）',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    rethrow;
+  }
+}
+
 /// 行き先の振り分けに使う、ログイン状態と役割。
+///
+/// お客さんのときは、プロフィールがあると分かる（または作り終わる）まで、読み込み中に
+/// する（要件 28）。スタッフにはプロフィールを作らない（要件 30）。
 @Riverpod(keepAlive: true)
 AppSession appSession(Ref ref) {
   if (ref.watch(startupAuthCheckProvider).isLoading) {
@@ -84,7 +141,19 @@ AppSession appSession(Ref ref) {
       return const SignedOut();
     case AsyncData(value: final user?):
       return switch (ref.watch(userRoleProvider(user.uid))) {
-        AsyncData(value: final role) => SignedIn(user: user, role: role),
+        AsyncData(value: UserRole.staff) => SignedIn(
+          user: user,
+          role: UserRole.staff,
+        ),
+        AsyncData(value: UserRole.customer) => switch (ref.watch(
+          customerProfileSetupProvider(user.uid),
+        )) {
+          AsyncData() => SignedIn(user: user, role: UserRole.customer),
+          // 再試行で読み直している間は、前の失敗が残っていても読み込み中にする。
+          AsyncError(isLoading: true) => const SessionLoading(),
+          AsyncError(:final error) => SessionFailed(error),
+          AsyncLoading() => const SessionLoading(),
+        },
         // 再試行で読み直している間は、前の失敗が残っていても読み込み中にする。
         AsyncError(isLoading: true) => const SessionLoading(),
         // ログアウトして、ログインの状態がなくなるのを待つ。

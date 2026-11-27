@@ -200,7 +200,7 @@ void main() {
         reservationId: rejectedId,
         reservation: NewReservation(
           customerUid: customer.uid,
-          customerName: customerNameOf(customer.displayName),
+          customerName: customer.displayName ?? '',
           staffMemberId: staffMemberId,
           menu: menu!,
           startAt: sampleStart,

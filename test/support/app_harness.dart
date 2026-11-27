@@ -16,6 +16,7 @@ import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/data/member_repository.dart';
 import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
+import 'package:reservation_app/features/profile/data/profile_repository.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
@@ -24,6 +25,7 @@ import 'fake_auth_repository.dart';
 import 'fake_availability_repository.dart';
 import 'fake_member_repository.dart';
 import 'fake_menu_repository.dart';
+import 'fake_profile_repository.dart';
 import 'fake_reservation_repository.dart';
 import 'fake_store_settings_repository.dart';
 import 'fixed_clock.dart';
@@ -43,6 +45,7 @@ final defaultTestNow = DateTime.utc(2026, 11, 12);
 List<Override> fakeRepositoryOverrides({
   FakeAuthRepository? auth,
   FakeMemberRepository? members,
+  FakeProfileRepository? profiles,
   FakeMenuRepository? menus,
   FakeStoreSettingsRepository? storeSettings,
   FakeAvailabilityRepository? availability,
@@ -50,6 +53,9 @@ List<Override> fakeRepositoryOverrides({
 }) => [
   authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
   memberRepositoryProvider.overrideWithValue(members ?? FakeMemberRepository()),
+  profileRepositoryProvider.overrideWithValue(
+    profiles ?? FakeProfileRepository(),
+  ),
   menuRepositoryProvider.overrideWithValue(menus ?? FakeMenuRepository()),
   storeSettingsRepositoryProvider.overrideWithValue(
     storeSettings ?? FakeStoreSettingsRepository(),
@@ -69,6 +75,7 @@ class AppHarness {
     required this.container,
     required this.auth,
     required this.members,
+    required this.profiles,
     required this.logger,
     required this.menus,
     required this.storeSettings,
@@ -82,6 +89,7 @@ class AppHarness {
   final ProviderContainer container;
   final FakeAuthRepository auth;
   final FakeMemberRepository members;
+  final FakeProfileRepository profiles;
   final RecordingLogger logger;
   final FakeMenuRepository menus;
   final FakeStoreSettingsRepository storeSettings;
@@ -95,6 +103,7 @@ class AppHarness {
     WidgetTester tester, {
     FakeAuthRepository? auth,
     FakeMemberRepository? members,
+    FakeProfileRepository? profiles,
     FakeMenuRepository? menus,
     FakeStoreSettingsRepository? storeSettings,
     FakeAvailabilityRepository? availability,
@@ -113,6 +122,7 @@ class AppHarness {
 
     final authRepository = auth ?? FakeAuthRepository();
     final memberRepository = members ?? FakeMemberRepository();
+    final profileRepository = profiles ?? FakeProfileRepository();
     final menuRepository = menus ?? FakeMenuRepository();
     final storeSettingsRepository =
         storeSettings ?? FakeStoreSettingsRepository();
@@ -140,6 +150,7 @@ class AppHarness {
         ...fakeRepositoryOverrides(
           auth: authRepository,
           members: memberRepository,
+          profiles: profileRepository,
           menus: menuRepository,
           storeSettings: storeSettingsRepository,
           availability: availabilityRepository,
@@ -163,6 +174,7 @@ class AppHarness {
       container: container,
       auth: authRepository,
       members: memberRepository,
+      profiles: profileRepository,
       logger: logger,
       menus: menuRepository,
       storeSettings: storeSettingsRepository,

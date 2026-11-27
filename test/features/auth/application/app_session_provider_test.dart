@@ -8,22 +8,33 @@ import 'package:reservation_app/features/auth/application/app_session_provider.d
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/domain/user_role.dart';
+import 'package:reservation_app/features/profile/domain/customer_profile.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_member_repository.dart';
+import '../../../support/fake_profile_repository.dart';
 import '../../../support/recording_logger.dart';
 
 const _customer = AuthUser(uid: 'c1', isAnonymous: false);
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
+const _customerProfile = CustomerProfile(
+  memberNumber: 1,
+  fields: ProfileFields(lastName: '山田', firstName: '花子'),
+);
 
 ({ProviderContainer container, List<AppSession> sessions}) _listen(
   FakeAuthRepository auth,
-  FakeMemberRepository members,
-) {
+  FakeMemberRepository members, {
+  FakeProfileRepository? profiles,
+}) {
   final container = ProviderContainer.test(
     overrides: [
-      ...fakeRepositoryOverrides(auth: auth, members: members),
+      ...fakeRepositoryOverrides(
+        auth: auth,
+        members: members,
+        profiles: profiles,
+      ),
       appLoggerProvider.overrideWithValue(RecordingLogger()),
     ],
   );
@@ -61,7 +72,7 @@ void main() {
     await _settle();
 
     final session = container.read(appSessionProvider) as SignedIn;
-    expect(session.user, _customer);
+    expect(session.user.uid, _customer.uid);
     expect(session.role, UserRole.customer);
   });
 
@@ -225,7 +236,12 @@ void main() {
 
   test('同じアカウントが流れ直しても（トークンの更新など）、状態の変化を伝えない', () async {
     final auth = FakeAuthRepository(signedInUser: _customer);
-    final (:container, :sessions) = _listen(auth, FakeMemberRepository());
+    // プロフィールがあるので、作らない（表示名も書かない）。
+    final (:container, :sessions) = _listen(
+      auth,
+      FakeMemberRepository(),
+      profiles: FakeProfileRepository(profiles: {'c1': _customerProfile}),
+    );
     await _settle();
     final count = sessions.length;
 

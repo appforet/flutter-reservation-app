@@ -72,11 +72,11 @@ flowchart LR
 
 - Firestore とのやり取りは、実線が書くとき、点線が読むときの流れです。読むときも、読める範囲はセキュリティルールが判定します（[データモデル](#3-データモデル)の「誰が読める」）。
 - 画面・状態管理・サービスは Firebase を直接呼ばず、リポジトリ越しに使います。テストでは、リポジトリを偽物に差し替えます（テスト方針 1、Interview Ledger の L26）。
-- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証とメンバーのリポジトリを組み合わせて読むログイン状態と役割（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、予約の決まりの設定（予約できる期間・予約枠の間隔）・営業時間・休業日と担当者・占有の記録を組み合わせて読む空き枠の判定（[slot_availability_providers.dart](../lib/features/reservation/application/slot_availability_providers.dart)）と、同じ組み合わせを 1 日の分だけ読む、ホームの今日の空き時間・スタッフの予約一覧の空きの枠数・管理者のホームの本日の空きの枠数のもと（[day_slot_sources_provider.dart](../lib/features/reservation/application/day_slot_sources_provider.dart)）、ログイン中のアカウントの ID で読むお客さんの予約一覧（[signed_in_customer_reservations_provider.dart](../lib/features/reservation/application/signed_in_customer_reservations_provider.dart)）、確定の直前の確かめと書き込み・お客さんとスタッフで共通のキャンセルの手順（お客さんのキャンセルでは、`store_settings` のリポジトリでキャンセル受付期限の設定を読み直す）を持つ予約のサービス（[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。予約のキャンセルも、リポジトリ 1 回の書き込みですが、お客さんとスタッフで期限の確かめと期限の近くの拒否の扱いを共通にするため、予約のサービスにまとめています。
+- サービスは、複数のリポジトリ（ほかの機能のものを含む）を組み合わせる処理です。今あるのは、店舗の設定の変更にかかる予約の数え上げ（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）、認証・メンバー・`profile` のプロフィールのリポジトリを組み合わせて読むログイン状態と役割（お客さんのときは、プロフィールの確かめと、なければ作成までを含む。[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）、ログイン中のアカウントの ID で読むお客さんのプロフィール（[signed_in_customer_profile_provider.dart](../lib/features/profile/application/signed_in_customer_profile_provider.dart)）、予約の決まりの設定（予約できる期間・予約枠の間隔）・営業時間・休業日と担当者・占有の記録を組み合わせて読む空き枠の判定（[slot_availability_providers.dart](../lib/features/reservation/application/slot_availability_providers.dart)）と、同じ組み合わせを 1 日の分だけ読む、ホームの今日の空き時間・スタッフの予約一覧の空きの枠数・管理者のホームの本日の空きの枠数のもと（[day_slot_sources_provider.dart](../lib/features/reservation/application/day_slot_sources_provider.dart)）、ログイン中のアカウントの ID で読むお客さんの予約一覧（[signed_in_customer_reservations_provider.dart](../lib/features/reservation/application/signed_in_customer_reservations_provider.dart)）、確定の直前の確かめと書き込み（予約に写すお名前は、`profile` のリポジトリでプロフィールを読んで決める）・お客さんとスタッフで共通のキャンセルの手順（お客さんのキャンセルでは、`store_settings` のリポジトリでキャンセル受付期限の設定を読み直す）を持つ予約のサービス（[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)）、ほかの機能の画面が認証の失効のあとにログアウトするための認証のサービス（[auth_service.dart](../lib/features/auth/application/auth_service.dart)）です。状態管理は、リポジトリ 1 つに 1 回書くだけの処理なら、サービスを通さずにリポジトリを呼びます（技術的な決定 25）。ただし、認証の失効のあとのログアウトは、6 つの画面が同じように行うので、リポジトリを 1 回呼ぶだけですが、認証のサービスにまとめています。予約のキャンセルも、リポジトリ 1 回の書き込みですが、お客さんとスタッフで期限の確かめと期限の近くの拒否の扱いを共通にするため、予約のサービスにまとめています。
 - 書き込みは、オフラインのときに保留されて後から送られないよう、すべてトランザクションで行います（技術的な決定 9）。
 - スマホ版はストアに出さず、開発者がシミュレータで動かすだけです（技術的な決定 35）。
 
-アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、その中を次の 4 つの層に分けています（技術的な決定 25）。層の分け方と依存の向きは、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) の controller-service-repository の形に合わせています。使わない層のフォルダは作りません（`menu` は `application` を持たず、`home` は `domain` と `presentation` だけ、`staff_home` と `staff_reservation` は `presentation` だけ）。
+アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、その中を次の 4 つの層に分けています（技術的な決定 25）。層の分け方と依存の向きは、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) の controller-service-repository の形に合わせています。使わない層のフォルダは作りません（`menu` は `application` を持たず、`home` は `domain` と `presentation` だけ、`staff_home` と `staff_reservation` は `presentation` だけ、`profile` は `presentation` を持たない）。
 
 | 層 | 置くもの | 図の役割 |
 | --- | --- | --- |
@@ -97,6 +97,7 @@ flowchart LR
 | 管理者のホーム（`staff_home`） | スタッフの最初の画面（`/staff/home`。本日の日付、本日の予約・今週の予約の件数と本日の空きの枠数、本日のスケジュール（本日の予約済みの予約。「予約一覧」でスタッフの予約一覧に進む）、管理メニューの「営業時間・予約枠」「メニューを登録」（メニュー管理に進む）、右上のログアウト）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを今週の 7 日ぶん（スタッフの予約一覧と同じ購読）、空きの枠数は `reservation` の `application` の今日の空き時間のもと（ホームと同じ購読）と、`store_settings` の予約の決まりの設定（当日予約の締切・予約枠の間隔）を使う。本日・今週の件数・空きの数え方・来店済みの判定は `reservation` の `domain` の関数を使う。`staff_reservation` の `presentation` からは、予約の行の部品だけを使う | [lib/features/staff_home/](../lib/features/staff_home/) |
 | スタッフの予約一覧（`staff_reservation`） | スタッフの予約一覧（`/staff/reservations`。週（月曜〜日曜）の日付の切り替えと日ごとの件数・「休」、状態での絞り込み、選んだ日の件数と空きの枠数、予約のカードとキャンセル）。自分の `data` は持たず、予約の読み込みは `reservation` の `data` の日付ごとの読み込みを週の 7 日ぶん、「休」は `store_settings` の `data` の営業時間と週の休業日を、空きの枠数は `reservation` の `application` の 1 日の空き時間のもとを、キャンセルは `reservation` の `application` の予約のサービスを使う。件数・週の範囲・空きの数え方・来店済みの判定は `reservation` の `domain` の関数を使う。`reservation` の `presentation` からは、画面の部品（確認のダイアログ・状態の印）だけを使う | [lib/features/staff_reservation/](../lib/features/staff_reservation/) |
 | 店舗の設定（`store_settings`） | 営業時間・休業日・予約の決まり（予約枠の間隔・予約を受け付ける期間・当日予約の締切・キャンセル受付期限）を 1 画面で直す営業時間・予約枠（`/staff/schedule`。スタッフの下のタブの「店舗」と、管理者のホームの管理メニューから開き、戻るで管理者のホームに戻る。古い `/staff/settings`・`/staff/settings/hours`・`/staff/settings/closed-days` はここに移す） | [lib/features/store_settings/](../lib/features/store_settings/) |
+| プロフィール（`profile`） | 自分の画面は持たない（プロフィール編集の画面は後の作業項目で足す）。お客さんのプロフィール（`stores/{storeId}/customers/{uid}`）と次の会員番号（`counters/memberNumber`）の読み書き（`data`）、プロフィール・お名前の作り方（姓と名を全角スペースでつなぐ）・会員番号の 6 桁の表示・お試しのお客さんと入力が手元にないときの作り方（`domain`）、ログイン中のお客さんのプロフィールとお名前（`application`）。ホーム・マイページ・予約の確認・予約のサービスは、ここのお名前を使う。プロフィールを作るのは `auth` のログイン状態と役割を決めるところ 1 か所だけ（#134 技術的な決定 5〜7） | [lib/features/profile/](../lib/features/profile/) |
 | メニュー（`menu`） | スタッフのメニュー管理（`/staff/menus`）と、メニュー登録（追加・編集・削除。`/staff/menus/new`・`/staff/menus/:menuId`。古い `/staff/settings/menus` の下はここに移す） | [lib/features/menu/](../lib/features/menu/) |
 
 - 機能をまたぐもの（ルーター・時計・Firebase の書き込みの失敗の変換・共通の部品・テーマ）は [lib/core/](../lib/core/) に置いています（技術的な決定 24）。`lib/core/` は機能を参照しません。ただしルーティング（`lib/core/routing/`）だけは、各機能の画面と、ログイン状態・役割を決めるための `auth` を参照します。あわせてルーティングは、行き先の判定（予約の流れの進み具合）と、ログアウト・別の人のログイン・「予約する」タブでの予約の流れのやり直しのために、`reservation` の予約の流れの状態（`reservationFlowProvider`）と確定のコントローラー（`reservationConfirmControllerProvider`）も参照します。ログインしていない人のお店の画面で営業時間・休業日を読めなかったとき、その失敗をログインのあとのホーム・お店に引き継がないよう、ログインしていない状態からログインしたときに `store_settings` の営業時間・休業日のプロバイダー（`businessHoursProvider`・`closedDatesBetweenProvider`）も読み直させます（技術的な決定 24 の例外。[app_router.dart](../lib/core/routing/app_router.dart)）。`lib/` の直下の起動のファイル（`main.dart`・`app.dart`・`app_container.dart`）は、すべての機能を参照します。
@@ -207,6 +208,14 @@ erDiagram
     dateOverride["休業日"] {
         string date PK "日本時間の日付 yyyy-MM-dd"
     }
+    customer["お客さんのプロフィール"] {
+        string uid PK "アカウントの ID"
+        number memberNumber "会員番号"
+    }
+    counter["次の会員番号"] {
+        string id PK "memberNumber の 1 件だけ"
+        number next
+    }
     reservation["予約"] {
         string reservationId PK
         string staffMemberId FK "担当者"
@@ -221,6 +230,9 @@ erDiagram
     store ||--o| bookingRules : "持つ"
     store ||--o{ dateOverride : "持つ"
     store ||--o{ reservation : "持つ"
+    store ||--o{ customer : "お客さんごとに 1 件"
+    store ||--o| counter : "持つ"
+    counter ||--o{ customer : "会員番号を付ける"
     staffMember ||--o{ slot : "30 分ごとに持つ"
     staffMember ||--o{ reservation : "担当する"
     menu ||--o{ reservation : "予約される"
@@ -229,7 +241,7 @@ erDiagram
 
 - 予約は担当者の下ではなく、店舗の下に置きます（技術的な決定 47）。
 - 占有の記録は、予約が占有する時間を 30 分ずつに分けたものです。担当者の下に置き、ID を開始時刻にして、同じ担当者の同じ時間に 1 件しか存在できないようにします（技術的な決定 3・48）。キャンセルした予約の占有の記録は消します（技術的な決定 4）。
-- お客さんのコレクションは作りません。予約に、予約した時点のお客さんのお名前を写して持ちます（技術的な決定 49）。メニューの名前・料金も、予約に写して持ちます。
+- お客さんのプロフィールは、お客さん 1 人に 1 件、`customers/{uid}` に持ちます（#134 技術的な決定 1）。予約は、プロフィールを参照せず、予約した時点のお客さんのお名前（プロフィールの姓と名）を写して持ちます（技術的な決定 49、#134 要件 5）。メニューの名前・料金も、予約に写して持ちます。
 
 ### コレクションごとの項目と、誰が読める・書けるか
 
@@ -259,6 +271,39 @@ ID はアカウント（Firebase Auth）の ID です。ドキュメントがあ
 | 誰が読める | 誰が書ける |
 | --- | --- |
 | 本人（自分のドキュメントだけ） | アプリからは書けない |
+
+#### お客さんのプロフィール `stores/{storeId}/customers/{uid}`（アプリでの実装: [profile_repository.dart](../lib/features/profile/data/profile_repository.dart)。作成と購読）
+
+ID はアカウント（Firebase Auth）の ID です（#134 技術的な決定 1）。お客さんがログインしたあと、ログイン状態と役割を決めるところ（[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)）が、次の会員番号とこのドキュメントを 1 回の `runTransaction` で読み、なければ次の会員番号の `next` で作って `next` を 1 つ進めます。すでにあれば何も書きません（#134 要件 8・27）。トランザクションの読み込みはサーバーから読むので、オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で作ることはありません（#134 技術的な決定 5）。作ったあとは購読し、サーバーでドキュメントがなくなったとき（毎日のリセットで消えたなど）は読み込みの失敗として扱い、作り直しません（#134 要件 31）。
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `memberNumber` | number | 会員番号。店舗の中で 1 から順に付き、変わらない。画面では 6 桁に 0 で埋めて出す（例: 000001） |
+| `lastName` | string | 姓（1〜20 文字） |
+| `firstName` | string | 名（0〜20 文字。入力が手元にないときに作ったものは空の文字列） |
+| `lastNameKana` | string | セイ（全角カタカナか空の文字列） |
+| `firstNameKana` | string | メイ（全角カタカナか空の文字列） |
+| `phoneNumber` | string | 電話番号。数字だけの 0 で始まる 10・11 桁か空の文字列 |
+| `birthDate` | string または null | 生年月日（`"yyyy-MM-dd"`） |
+| `bodyNote` | string | お身体について（500 文字まで。空の文字列もある） |
+| `createdAt` | timestamp | 作った時刻（サーバーの時刻） |
+| `updatedAt` | timestamp | 最後に保存した時刻（サーバーの時刻） |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| 本人<br>その店舗のスタッフ | 作成: 本人だけ。`memberNumber` が書く前の次の会員番号の `next`（ないときは 1）と同じで、同じ書き込みで `next` がちょうど 1 つ進むこと、`createdAt`・`updatedAt` がサーバーの時刻であること<br>変更: 本人だけ。`memberNumber`・`createdAt` は変えられない。`updatedAt` はサーバーの時刻<br>各項目は上の表の形と長さに合うものだけ（生年月日は形と 1900-01-01 以降だけを確かめ、「今日まで」はアプリだけで確かめる）<br>削除: できない |
+
+#### 次の会員番号 `stores/{storeId}/counters/memberNumber`（アプリでの実装: [profile_repository.dart](../lib/features/profile/data/profile_repository.dart)。プロフィールの作成と一緒に読み書き）
+
+ドキュメントがないときは `next` を 1 として扱います（#134 技術的な決定 2）。毎日のリセットで消えるので、会員番号は 000001 からやり直します（#134 要件 43）。
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `next` | number | 次に作るプロフィールに付ける会員番号 |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| ログイン済みの人 | 作成・変更: ログイン済みの人が、自分のプロフィールを作るのと同じ書き込みで `next` を 1 つ進めることだけ（書く前に自分のプロフィールがないこと、書いたあとの自分のプロフィールの `memberNumber` が書く前の `next` と同じこと）<br>削除: できない |
 
 #### 担当者 `stores/{storeId}/staffMembers/{staffMemberId}`（アプリでの実装: [availability_repository.dart](../lib/features/reservation/data/availability_repository.dart)。読むだけ）
 
@@ -358,18 +403,20 @@ ID は日本時間の日付です。日時選択は予約できる期間（予�
 
 スタッフの予約一覧は、選んだ日（日本時間）の 0:00 から翌日の 0:00 より前までに `startAt` がある予約を、担当者・お客さんをまたいで、キャンセル済みのものも含めて、`startAt` の順に 1 回のクエリで購読します（技術的な決定 47。範囲の条件と並べ替えが `startAt` だけなので、複合インデックスは使いません。範囲は [reservation_day_range.dart](../lib/features/reservation/domain/reservation_day_range.dart)）。週の日付の切り替えの日ごとの件数のために、選んだ日を含む週（月曜〜日曜）の 7 日を、この日付ごとのクエリで 1 日ずつ購読します（新しいクエリは足していません）。件数は予約済みの予約（来店済みを含み、キャンセル済みは数えない）で、[reservation_counts.dart](../lib/features/reservation/domain/reservation_counts.dart) の `bookedReservationCount` で数えます。予約に写した `customerName` をお名前として出します（技術的な決定 49）。「キャンセル」を出すのは「これからの予約」（予約済みで、開始時刻が今より後）だけで、当日の予約にも出します（[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart) の `canStaffCancel`）。
 
-確定の直前に、アプリは次の 3 つを同時に読みます。
+確定の直前に、アプリは次のものを同時に読みます。
 
 - メニュー: 名前・所要時間・料金が選んだときと同じで、公開中かを確かめる。
 - 自分の「これからの予約」: `customerUid`・`status`・`startAt` の複合インデックスを使い、4 件まで読んで、同時 3 件の上限を数える（技術的な決定 7）。
 - 予約を受け付ける担当者。
+- 予約の決まりの設定: 予約できる期間の中かを確かめる（#112 要件 11）。
+- 自分のプロフィール: 予約に写すお名前（姓と名）を決める。読めない（ドキュメントがなくなったときを含む）ときは、空のお名前で書かずに確定を失敗にする（#134 要件 4・31）。
 
 スタッフが営業時間を保存する前と、休業日を追加する前には、店舗の設定のサービス（[settings_impact_service.dart](../lib/features/store_settings/application/settings_impact_service.dart)）が、`status` が `booked` の予約を、`status`・`endAt` の複合インデックスで担当者をまたいでサーバーから読みます（技術的な決定 47）。営業時間の保存では `endAt` が今より後のものを、休業日の追加では `endAt` がその日の 0:00（今日なら今）より後で翌々日の 0:00 より前のものを読みます。あわせて、いま保存されている営業時間と今日以降の休業日を読みます（こちらは購読の最初の値を使うので、キャッシュから届くことがあります）。そのうち開始時刻が今より後で、変更によって新しく営業時間の外・定休日・休業日にかかる予約（変更の前からかかっていたものは除く）を数え、1 件以上なら確認を出します（要件 53）。これらの読み込みに失敗したときは、保存しません。予約は自動ではキャンセルも変更もしません（要件 52）。
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
 | `customerUid` | string | 予約したお客さんのアカウントの ID |
-| `customerName` | string | 予約した時点のお客さんのお名前（技術的な決定 49） |
+| `customerName` | string | 予約した時点のお客さんのお名前（プロフィールの姓と名を全角スペースでつないだもの。技術的な決定 49、#134 要件 4）。プロフィールでお名前を直しても、すでに入っている予約のお名前は変えない |
 | `staffMemberId` | string | 担当者の ID |
 | `menuId` | string | メニューの ID |
 | `menuName` | string | 予約した時点のメニューの名前 |
@@ -494,7 +541,7 @@ sequenceDiagram
 
 ### ログインと役割による画面の振り分け
 
-この図で分かること: ログインのあと、アプリがメンバーのドキュメントを読んで役割を決め、お客さんとスタッフを別の最初の画面（お客さんのホームと管理者のホーム）へ振り分けること。役割が分かるまでは行き先を決めないこと（技術的な決定 28）。ログインしていない人の最初の画面はようこそ（`/welcome`）で、ログイン画面はようこその「ログイン」から開くこと（#87 要件 15）。
+この図で分かること: ログインのあと、アプリがメンバーのドキュメントを読んで役割を決め、お客さんとスタッフを別の最初の画面（お客さんのホームと管理者のホーム）へ振り分けること。お客さんのときは、プロフィールがあるかをサーバーで確かめ、なければ会員番号を付けて作ってから進むこと（#134 要件 27〜30）。役割とプロフィールが分かるまでは行き先を決めないこと（技術的な決定 28）。ログインしていない人の最初の画面はようこそ（`/welcome`）で、ログイン画面はようこその「ログイン」から開くこと（#87 要件 15）。
 
 ```mermaid
 sequenceDiagram
@@ -503,6 +550,7 @@ sequenceDiagram
     participant App as アプリ（ルーター）
     participant Auth as Firebase Auth
     participant M as Firestore（メンバー）
+    participant P as Firestore（プロフィールと次の会員番号）
 
     U->>App: アプリを開く
     App-->>U: ようこそ（/welcome）。「ログイン」でログイン画面（/login）を開く
@@ -510,14 +558,32 @@ sequenceDiagram
         U->>App: ログイン画面（公開デモではアカウント登録の画面でも）で「お客さんとして試す」を押す
         App->>Auth: 匿名でログインする
         Auth-->>App: ログイン状態（匿名のアカウント）
-        Note over App: 役割が分かるまで進行表示を出し、行き先を決めない
+        Note over App: 役割とプロフィールが分かるまで進行表示を出し、行き先を決めない
         par お名前の保存と役割の読み込みは、互いを待たずに進む
-            App->>Auth: 自動で付けたお名前を表示名に保存する
+            App->>Auth: 自動で付けたお名前（ゲスト-A1B2）を表示名に保存する
         and
             App->>M: 自分のメンバーのドキュメントを読む
             M-->>App: ドキュメントはない（サーバーで確かめた結果）
         end
-        App-->>U: お客さんとして、お客さんのホーム（/home）へ
+        Note over App: お客さん。表示名の保存が終わるのを待ってから、表示名でプロフィールの作り方を決める
+        App->>P: トランザクションで、次の会員番号と自分のプロフィールを読む
+        P-->>App: プロフィールはない（next は 1。ドキュメントがないときも 1）
+        App->>P: 姓「ゲスト」・名「A1B2」・会員番号 1 のプロフィールを作り、next を 2 にする（同じトランザクション）
+        App->>Auth: 表示名を「ゲスト A1B2」に書き直す（待たない。失敗しても成功のまま）
+        App-->>U: お客さんとして、お客さんのホーム（/home）へ。お名前はプロフィールから出す
+    else メールアドレスのお客さん（この Spec より前に作ったアカウントなど）
+        U->>App: ログイン画面でメールアドレスとパスワードでログインする
+        App->>Auth: ログインする
+        Auth-->>App: ログイン状態
+        App->>M: 自分のメンバーのドキュメントを読む
+        M-->>App: ドキュメントはない
+        App->>P: トランザクションで、次の会員番号と自分のプロフィールを読む
+        alt プロフィールがある
+            P-->>App: プロフィールがある（何も書かない）
+        else プロフィールがない
+            App->>P: 姓は表示名（20 文字まで）、名は空で作り、next を 1 つ進める
+        end
+        App-->>U: お客さんのホーム（/home）へ
     else デモ用スタッフ
         U->>App: ログイン画面で「スタッフとして試す」を押す
         App->>Auth: デモ用スタッフアカウントでログインする
@@ -525,6 +591,7 @@ sequenceDiagram
         Note over App: 役割が分かるまで進行表示を出し、行き先を決めない
         App->>M: 自分のメンバーのドキュメントを読む
         M-->>App: role が staff のドキュメントがある
+        Note over App: スタッフにはプロフィールを作らない
         App-->>U: スタッフとして、管理者のホーム（/staff/home）へ
     else ログインしていない人が URL を直接開いた
         U->>App: お客さんやスタッフの画面の URL（例: /staff/schedule）を開く
@@ -536,13 +603,15 @@ sequenceDiagram
 ```
 
 - メンバーのドキュメントは、サーバーから読んだ結果だけで役割を決めます。オフラインのときに端末のキャッシュから流れる「ドキュメントなし」で、スタッフをお客さんと決めてしまわないためです。15 秒で読めなければ読み込みの失敗にします（技術的な決定 10・28・52）。
+- プロフィールの確かめと作成は、uid ごとに 1 つだけ走らせます。走っている間にログイン状態が流れ直しても（表示名の変更でも流れる）、新しく始めずに今のものを待ちます。15 秒で終わらないとき、通信できないときは、セッションの失敗の画面（再試行・ログアウト）を出し、再試行でログイン状態・役割と一緒にプロフィールの確かめと作成もやり直します（#134 要件 27〜29、技術的な決定 5・6）。
+- 匿名でログインすると、表示名を保存する前にログイン状態が流れます。プロフィールのお名前は表示名から作るので、アカウントを作っている途中（表示名の保存が終わるまで）は、作るのを待ちます（[auth_repository.dart](../lib/features/auth/data/auth_repository.dart) の `waitForAccountSetup`）。
 - 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の要件 66 の表と、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面は、#33 要件 7 でお客さんのホームになりました）。
 - 古い URL は、役割による振り分けの前に新しい URL に置き換えます。`/staff/settings`・`/staff/settings/hours`・`/staff/settings/closed-days` は `/staff/schedule` に、`/staff/settings/menus` の下は `/staff/menus` の下にします（問い合わせの引数は残す）。置き換えたあとの URL で、上の振り分けを行います（#87 技術的な決定 5、[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
 - ログインしていない人が URL を直接開いたときはようこそに移し（#87 要件 15）、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。ログインしていない人が開けるのは、ようこそ・ログインしていない人のお店（`/welcome/shop`）・ログイン・新規登録だけです。ログアウトしたときと、ログインの状態がなくなったときも、ようこそに戻ります。ただし、書き込みで認証の失効が分かり、D-11 の「ログイン画面へ」でログアウトしたときだけは、ボタンの名前のとおりログイン画面に移します（#87 要件 36。[signed_out_landing.dart](../lib/core/routing/signed_out_landing.dart)）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。
 - 前の URL（`/reservations`）は、役割での振り分けの前に新しい URL（`/mypage`）に置き換えます。ログインしていない人やスタッフが開いたときは、置き換えたあとの URL で、上の振り分けのとおりに移ります（[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`、技術的な決定 5）。
 
-関係するコード: [login_controller.dart](../lib/features/auth/presentation/login_controller.dart)（お試しのログイン）・[signup_page.dart](../lib/features/auth/presentation/signup_page.dart)（公開デモのアカウント登録の画面の「お客さんとして試す」）・[auth_repository.dart](../lib/features/auth/data/auth_repository.dart)（ログインとお名前の保存）・[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)（ログイン状態と役割）・[member_repository.dart](../lib/features/auth/data/member_repository.dart)（メンバーの読み込み）・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[app_router.dart](../lib/core/routing/app_router.dart)（振り分け）
+関係するコード: [login_controller.dart](../lib/features/auth/presentation/login_controller.dart)（お試しのログイン）・[signup_page.dart](../lib/features/auth/presentation/signup_page.dart)（公開デモのアカウント登録の画面の「お客さんとして試す」）・[auth_repository.dart](../lib/features/auth/data/auth_repository.dart)（ログインとお名前の保存）・[app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)（ログイン状態と役割、プロフィールの確かめと作成）・[member_repository.dart](../lib/features/auth/data/member_repository.dart)（メンバーの読み込み）・[profile_repository.dart](../lib/features/profile/data/profile_repository.dart)（プロフィールの確かめと作成）・[profile_seed.dart](../lib/features/profile/domain/profile_seed.dart)（お試しのお客さんと入力が手元にないときの作り方）・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[app_router.dart](../lib/core/routing/app_router.dart)（振り分け）
 
 ### 毎日のリセット
 
@@ -571,7 +640,7 @@ sequenceDiagram
     S->>Auth: アカウントの一覧を読み、デモ用スタッフ以外をすべて削除する（匿名を含む）
     loop 消すものが残った、またはサンプル予約が訪問者の予約とぶつかったら、少し待ってやり直す（全部で 3 回まで）
         loop 消すものが残っていないことを確かめられるまで（全部で 5 回まで）
-            S->>FS: 店舗のデータのうち、初期データにないものを消す<br/>（予約・占有の記録・休業日・追加されたメニューや担当者・ほかのメンバー）
+            S->>FS: 店舗のデータのうち、初期データにないものを消す<br/>（予約・占有の記録・休業日・追加されたメニューや担当者・ほかのメンバー・<br/>お客さんのプロフィールと次の会員番号）
         end
         S->>FS: 初期データ（店舗・スタッフの役割・営業時間・予約の決まりの設定（既定の値）・初期のメニューと担当者）を、1 回の書き込みで上書きする
         opt 消すものが残っていないことを確かめられたとき

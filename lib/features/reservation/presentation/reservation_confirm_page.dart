@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
@@ -18,11 +17,10 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
+import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
 import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
-import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
 import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
@@ -61,11 +59,9 @@ class ReservationConfirmPage extends ConsumerWidget {
         ? null
         : reservationConfirmControllerProvider(menu.id, startAt);
     final busy = controller != null && ref.watch(controller).isLoading;
-    // 予約に写すお名前と同じもの（技術的な決定 49）を出す。
-    final customerName = switch (ref.watch(appSessionProvider)) {
-      SignedIn(:final user) => customerNameOf(user.displayName),
-      _ => null,
-    };
+    // 予約に写すお名前と同じもの（プロフィールのお名前、#134 要件 4）を出す。
+    // 分からない（プロフィールが読めない）ときは、確定させない（#134 要件 31）。
+    final customerName = ref.watch(signedInCustomerNameProvider);
 
     if (controller != null) {
       ref.listen(controller, (previous, next) {
@@ -165,8 +161,9 @@ class ReservationConfirmPage extends ConsumerWidget {
                   label: l10n.confirmButton,
                   busy: busy,
                   busyKey: ReservationConfirmKeys.progress,
-                  onPressed: () =>
-                      unawaited(_confirm(context, ref, controller)),
+                  onPressed: customerName == null
+                      ? null
+                      : () => unawaited(_confirm(context, ref, controller)),
                 ),
               ),
       ),

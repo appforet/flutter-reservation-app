@@ -10,7 +10,8 @@ part 'app_session.freezed.dart';
 /// 値が変わったときにだけ走らせるため。
 @freezed
 sealed class AppSession with _$AppSession {
-  /// 起動時の確認、ログイン状態、または役割を読み込んでいる。
+  /// 起動時の確認、ログイン状態、役割を読み込んでいる。または、お客さんの
+  /// プロフィールを確かめている（なければ作っている）。
   const factory AppSession.loading() = SessionLoading;
 
   /// ログインしていない。
@@ -22,6 +23,7 @@ sealed class AppSession with _$AppSession {
     required UserRole role,
   }) = SignedIn;
 
-  /// 役割の読み込みに失敗した（認証の失効を除く）。
+  /// 役割の読み込み、またはプロフィールの確かめ・作成に失敗した（認証の失効を除く。
+  /// #134 技術的な決定 6）。
   const factory AppSession.failed(Object error) = SessionFailed;
 }

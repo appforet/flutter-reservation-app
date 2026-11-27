@@ -41,6 +41,18 @@ class FakeAuthRepository implements AuthRepository {
   /// 操作を止めておくための仕掛け。完了させるまで操作が終わらない。
   Completer<void>? gate;
 
+  /// 作ったアカウント（新規登録・お試し）の表示名の保存を止めておくための仕掛け。
+  ///
+  /// 本物と同じく、アカウントを作るとまず表示名のないログイン状態が流れ、表示名の
+  /// 保存が終わると、表示名のあるログイン状態がもう一度流れる。完了させるまで、
+  /// 表示名の保存が終わらない。
+  Completer<void>? displayNameGate;
+
+  /// [updateDisplayName] で書いた表示名の記録。
+  final updatedDisplayNames = <String>[];
+
+  Future<void>? _accountSetup;
+
   /// 保存済みのログイン状態を、あとから戻す仕掛け（Web の起動時の再現）。
   ///
   /// 完了させるまで、[currentUser] は null を返し、[watchUser] は何も流さない。
@@ -99,26 +111,56 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    await _run('signUp:$name:$email');
-    if (accounts.containsKey(email)) throw const EmailAlreadyInUseException();
-    accounts[email] = password;
-    final uid = 'user-${_nextUid++}';
-    uidsByEmail[email] = uid;
-    emit(
-      AuthUser(uid: uid, isAnonymous: false, email: email, displayName: name),
-    );
+    await _setUpAccount(() async {
+      await _run('signUp:$name:$email');
+      if (accounts.containsKey(email)) {
+        throw const EmailAlreadyInUseException();
+      }
+      accounts[email] = password;
+      final uid = 'user-${_nextUid++}';
+      uidsByEmail[email] = uid;
+      final user = AuthUser(uid: uid, isAnonymous: false, email: email);
+      emit(user);
+      await _saveDisplayName(user, name);
+    });
   }
 
   @override
   Future<void> signInAnonymously({required String displayName}) async {
-    await _run('signInAnonymously:$displayName');
-    emit(
-      AuthUser(
-        uid: 'anon-${_nextUid++}',
-        isAnonymous: true,
-        displayName: displayName,
-      ),
-    );
+    await _setUpAccount(() async {
+      await _run('signInAnonymously:$displayName');
+      final user = AuthUser(uid: 'anon-${_nextUid++}', isAnonymous: true);
+      emit(user);
+      await _saveDisplayName(user, displayName);
+    });
+  }
+
+  Future<void> _saveDisplayName(AuthUser user, String name) async {
+    await displayNameGate?.future;
+    if (_user?.uid != user.uid) return;
+    emit(user.copyWith(displayName: name));
+  }
+
+  Future<void> _setUpAccount(Future<void> Function() setUp) async {
+    final done = Completer<void>();
+    _accountSetup = done.future;
+    try {
+      await setUp();
+    } finally {
+      done.complete();
+      if (identical(_accountSetup, done.future)) _accountSetup = null;
+    }
+  }
+
+  @override
+  Future<void> waitForAccountSetup() async => _accountSetup;
+
+  @override
+  Future<void> updateDisplayName(String name) async {
+    updatedDisplayNames.add(name);
+    final user = _user;
+    if (user == null) return;
+    emit(user.copyWith(displayName: name));
   }
 
   @override

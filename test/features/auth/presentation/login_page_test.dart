@@ -325,7 +325,9 @@ void main() {
 
       expect(app.auth.calls, ['signInAnonymously:ゲスト-A1B2']);
       expect(app.auth.currentUser!.isAnonymous, isTrue);
-      expect(app.auth.currentUser!.displayName, 'ゲスト-A1B2');
+      // プロフィールを作ったあとに、表示名をお名前（姓 名）に書き直す（#134 要件 6）。
+      expect(app.auth.updatedDisplayNames, ['ゲスト　A1B2']);
+      expect(app.auth.currentUser!.displayName, 'ゲスト　A1B2');
       expect(app.location, '/home');
     });
 

@@ -11,19 +11,20 @@ import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
+import 'package:reservation_app/features/profile/domain/customer_profile.dart';
 import 'package:reservation_app/features/reservation/domain/occupied_slot.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
-
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_menu_repository.dart';
+import '../../../support/fake_profile_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
 
@@ -31,6 +32,11 @@ const _customer = AuthUser(
   uid: 'c1',
   isAnonymous: false,
   displayName: '山田 花子',
+);
+
+const _customerProfile = CustomerProfile(
+  memberNumber: 1,
+  fields: ProfileFields(lastName: '山田', firstName: '花子'),
 );
 
 // 既定の今は 2026-11-12（木）9:00（日本時間）。営業時間は 10:00〜19:00。
@@ -60,6 +66,7 @@ Reservation _reservation(
 Future<AppHarness> _openHome(
   WidgetTester tester, {
   AuthUser customer = _customer,
+  FakeProfileRepository? profiles,
   FakeMenuRepository? menus,
   FakeStoreSettingsRepository? storeSettings,
   FakeAvailabilityRepository? availability,
@@ -70,6 +77,8 @@ Future<AppHarness> _openHome(
   final app = await AppHarness.pump(
     tester,
     auth: FakeAuthRepository(signedInUser: customer),
+    profiles:
+        profiles ?? FakeProfileRepository(profiles: {'c1': _customerProfile}),
     menus: menus,
     storeSettings: storeSettings,
     availability: availability,
@@ -144,26 +153,40 @@ void main() {
       expect(find.text('ななかまど整体'), findsOneWidget);
     });
 
-    testWidgets('あいさつと、ログイン中のお客さんのお名前を出す', (tester) async {
-      await _openHome(tester);
+    testWidgets('あいさつと、ログイン中のお客さんのお名前（プロフィールの姓と名）を出す', (tester) async {
+      await _openHome(
+        tester,
+        // 表示名ではなく、プロフィールから出す（#134 要件 4）。
+        customer: const AuthUser(
+          uid: 'c1',
+          isAnonymous: false,
+          displayName: '前の表示名',
+        ),
+      );
 
       expect(find.text('こんにちは'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(HomeKeys.customerName)).data,
-        '山田 花子 さん',
+        '山田　花子 さん',
       );
     });
 
-    testWidgets('お名前が分からないときは「お客様」', (tester) async {
-      await _openHome(
-        tester,
-        customer: const AuthUser(uid: 'c1', isAnonymous: true),
-      );
+    testWidgets('作ったあとにプロフィールのドキュメントがなくなったら、お名前を出さず「お客様」にし、作り直さない', (
+      tester,
+    ) async {
+      final profiles = FakeProfileRepository();
+      await _openHome(tester, profiles: profiles);
+      expect(profiles.created, ['c1']);
+
+      profiles.deleteProfile('c1');
+      await tester.pumpAndSettle();
 
       expect(
         tester.widget<Text>(find.byKey(HomeKeys.customerName)).data,
         'お客様',
       );
+      expect(profiles.created, ['c1']);
+      expect(profiles.createCalls, hasLength(1));
     });
 
     testWidgets('次回のご予約に、いちばん近いこれからの予約の日時・メニュー・「予約確定」を出す', (
