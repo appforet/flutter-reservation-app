@@ -267,6 +267,30 @@ void main() {
         expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
       });
 
+      testWidgets('回数が出たあとに予約が読めなくなると「会員番号 000001」だけになり、予約の欄は失敗の表示になる', (
+        tester,
+      ) async {
+        final reservations = FakeReservationRepository(
+          reservations: _sampleReservations(),
+        );
+        await _openMyPage(tester, reservations: reservations);
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000001・来店 2 回'),
+          findsOneWidget,
+        );
+
+        // 前の値が残ったままの失敗でも、回数は出さない（`AsyncSection.showsData`）。
+        reservations.watched.emitError(Exception('unavailable'));
+        await tester.pumpAndSettle();
+
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000001'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('来店'), findsNothing);
+        expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+      });
+
       testWidgets('予約の読み込み中は「会員番号 000001」だけを出す', (tester) async {
         final reservations = FakeReservationRepository(
           reservations: _sampleReservations(),
