@@ -18,6 +18,9 @@ void main() {
     expect(MyPageSizes.avatarSize, 64);
     expect(MyPageSizes.avatarIconSize, 32);
     expect(MyPageSizes.profileNameFontSize, 20);
+    // お名前の下の行 `gap:4px`、会員番号・来店の回数 13px
+    expect(MyPageSizes.profileLineGap, 4);
+    expect(MyPageSizes.profileMetaFontSize, 13);
     // 「ご予約中」 `gap:14px`、日付の札 58×62・角丸 12、11px / 22px・line-height 1.1
     expect(MyPageSizes.upcomingGap, 14);
     expect(MyPageSizes.dateTileWidth, 58);
