@@ -21,7 +21,8 @@ class AuthRepository {
   final FirebaseAuth _auth;
   final AppLogger _logger;
 
-  /// 作っている途中のアカウント（新規登録・お試し）の、表示名の保存までの処理。
+  /// 作っている途中のアカウントの処理（新規登録は登録の入力を渡すところまで、お試しは
+  /// 表示名の保存まで）。
   Future<void>? _accountSetup;
 
   static AuthUser? _toAuthUser(User? user) => user == null
@@ -95,7 +96,8 @@ class AuthRepository {
   /// プロフィールは表示名か登録の入力から作る（要件 10・27）ので、作る前にこれを待つ。
   Future<void> waitForAccountSetup() async => _accountSetup;
 
-  /// [setUp]（アカウントを作って表示名を保存する）を、[waitForAccountSetup] で
+  /// [setUp]（アカウントを作り、新規登録は登録の入力を渡し、お試しは表示名を保存する）を、
+  /// [waitForAccountSetup] で
   /// 待てるようにして行う。ログイン状態が流れるより前に、待つものを置いておく。
   Future<void> _setUpAccount(Future<void> Function() setUp) async {
     final done = Completer<void>();
