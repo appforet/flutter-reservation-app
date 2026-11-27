@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
@@ -94,6 +96,17 @@ class AppLabeledTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final helper = helperText;
+    // キーボードが出ると、入力欄はカーソルが見えるところまで動かす。そのときに上の
+    // ラベル（と必須の印）が上部バーに隠れないよう、ラベルの行と入力欄との間隔の分も
+    // 上に余白を取る（PR #142 のレビュー）。
+    final scaler = MediaQuery.textScalerOf(context);
+    final labelRowHeight =
+        math.max(
+              scaler.scale(AppSizes.fieldLabelFontSize),
+              scaler.scale(AppSizes.requiredMarkFontSize),
+            ) *
+            _labelLineHeight +
+        AppSizes.requiredMarkPadding.vertical;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSizes.fieldGap,
@@ -123,6 +136,12 @@ class AppLabeledTextField extends StatelessWidget {
             key: fieldKey,
             controller: controller,
             focusNode: focusNode,
+            scrollPadding: EdgeInsets.fromLTRB(
+              _scrollMargin,
+              _scrollMargin + labelRowHeight + AppSizes.fieldGap,
+              _scrollMargin,
+              _scrollMargin,
+            ),
             readOnly: readOnly,
             onTap: onTap,
             minLines: minLines,
@@ -170,6 +189,13 @@ class AppLabeledTextField extends StatelessWidget {
     );
   }
 }
+
+/// ラベルの文字の行の高さの、文字の大きさに対する割合（日本語の字形の行の高さより
+/// 少し大きく取る）。
+const double _labelLineHeight = 1.5;
+
+/// 入力欄をカーソルが見えるところまで動かすときの、まわりの余白（`TextField` の既定と同じ）。
+const double _scrollMargin = 20;
 
 /// ラベルの横の「必須」の印。
 class _RequiredMark extends StatelessWidget {

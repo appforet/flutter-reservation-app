@@ -139,4 +139,26 @@ void main() {
     expectTextFitsIn(tester, find.text('メールアドレス（ログインに使います）'), field);
     expectTextFitsIn(tester, find.text('ご予約の確認のお知らせをお送りします'), field);
   });
+
+  for (final textScale in [1.0, 2.0]) {
+    testWidgets(
+      'キーボードが出て入力欄が見えるところまで動くときも、上のラベルが隠れない余白を取る（文字の大きさ $textScale）',
+      (tester) async {
+        await pumpComponent(
+          tester,
+          const AppLabeledTextField(label: 'セイ', isRequired: true),
+          textScale: textScale,
+        );
+
+        final field = tester.widget<TextField>(find.byType(TextField));
+        final labelTop = tester.getTopLeft(find.byType(AppLabeledTextField)).dy;
+        final fieldTop = tester.getTopLeft(find.byType(TextField)).dy;
+        // 入力欄の上の余白（20）に、ラベルの行と入力欄との間隔を足した分を取る。
+        expect(
+          field.scrollPadding.top,
+          greaterThanOrEqualTo(fieldTop - labelTop + 20),
+        );
+      },
+    );
+  }
 }
