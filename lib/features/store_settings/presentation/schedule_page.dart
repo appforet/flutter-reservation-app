@@ -42,10 +42,11 @@ abstract final class ScheduleKeys {
   /// 予約の決まりの行のカード（読み込み中・失敗もここに出す。#112）。
   static const bookingRules = Key('schedule.bookingRules');
 
-  /// 予約の決まりの保存中の進行表示（保存している行の矢印の場所に出す）。
+  /// 予約の決まりの保存中の進行表示（保存している行の矢印の場所、予約枠の間隔では
+  /// 押したボタンの文字の場所に出す）。
   static const bookingRulesSaving = Key('schedule.bookingRules.saving');
 
-  /// 予約枠の間隔の行（読み込み中・失敗もここに出す。#126）。
+  /// 予約枠の間隔の行（#126。読み込み中・失敗は [bookingRules] に出す）。
   static const slotInterval = Key('schedule.slotInterval');
 
   /// 予約枠の間隔の切り替えのボタン（[minutes] は 30・60）。

@@ -509,6 +509,17 @@ void main() {
         .isSelected
         .toBoolOrNull()!;
 
+    /// 切り替えの 2 つのボタンが、どちらも押せず、選ばれていない。
+    void expectDisabled(WidgetTester tester) {
+      for (final minutes in BookingRules.slotIntervalMinutesOptions) {
+        final flags = tester
+            .getSemantics(find.byKey(ScheduleKeys.slotIntervalOption(minutes)))
+            .flagsCollection;
+        expect(flags.isEnabled.toBoolOrNull(), isFalse, reason: '$minutes');
+        expect(flags.isSelected.toBoolOrNull(), isFalse, reason: '$minutes');
+      }
+    }
+
     testWidgets('「同時に受け付ける人数」の上に、補足と「30分」「60分」の切り替えを出し、設定がなければ 30分を選ぶ', (
       tester,
     ) async {
@@ -670,7 +681,10 @@ void main() {
       expect(storeSettings.bookingRules.value.slotIntervalMinutes, 60);
     });
 
-    testWidgets('読み込み中は、行の場所に進行表示を出し、人数の行は出したまま', (tester) async {
+    testWidgets('読み込み中は、切り替えを押せない形で出し、進行表示は予約の決まりのカードの 1 か所だけ', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
       final storeSettings = FakeStoreSettingsRepository();
       storeSettings.bookingRules.hold = true;
       final app = await AppHarness.pump(
@@ -688,16 +702,27 @@ void main() {
           of: find.byKey(ScheduleKeys.slotInterval),
           matching: find.byKey(AsyncSectionKeys.loading),
         ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.bookingRules),
+          matching: find.byKey(AsyncSectionKeys.loading),
+        ),
         findsOneWidget,
       );
-      expect(find.byKey(ScheduleKeys.capacityValue), findsOneWidget);
+      expectDisabled(tester);
 
       storeSettings.bookingRules.release();
       await tester.pumpAndSettle();
-      expect(find.byKey(ScheduleKeys.slotIntervalOption(30)), findsOneWidget);
+      expect(isSelected(tester, 30), isTrue);
+      semantics.dispose();
     });
 
-    testWidgets('読み込みに失敗したら、行の場所に「再試行」を出し、再試行で読み直す', (tester) async {
+    testWidgets('読み込みに失敗したら、「再試行」は予約の決まりのカードの 1 か所だけに出し、再試行で押せるようになる', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
       final storeSettings = FakeStoreSettingsRepository();
       storeSettings.bookingRules.error = Exception('unavailable');
       final app = await AppHarness.pump(
@@ -707,20 +732,59 @@ void main() {
       );
       await app.open(AppRoutes.staffSchedule);
 
-      expect(find.byKey(ScheduleKeys.slotIntervalOption(30)), findsNothing);
-      expect(find.byKey(ScheduleKeys.capacityValue), findsOneWidget);
+      expect(find.byKey(AsyncSectionKeys.retry), findsOneWidget);
       final retry = find.descendant(
-        of: find.byKey(ScheduleKeys.slotInterval),
+        of: find.byKey(ScheduleKeys.bookingRules),
         matching: find.byKey(AsyncSectionKeys.retry),
       );
       expect(retry, findsOneWidget);
+      expectDisabled(tester);
+
+      // 押せない切り替えを押しても、何も書かない。
+      await tester.tap(
+        find.byKey(ScheduleKeys.slotIntervalOption(60)),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(storeSettings.writes, isEmpty);
 
       storeSettings.bookingRules.error = null;
       await tester.ensureVisible(retry);
       await tester.pumpAndSettle();
       await tester.tap(retry);
       await tester.pumpAndSettle();
-      expect(find.byKey(ScheduleKeys.slotIntervalOption(30)), findsOneWidget);
+      expect(isSelected(tester, 30), isTrue);
+      expect(
+        tester
+            .getSemantics(find.byKey(ScheduleKeys.slotIntervalOption(60)))
+            .flagsCollection
+            .isEnabled
+            .toBoolOrNull(),
+        isTrue,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('保存している間は、押したボタンに進行表示を出す', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..writeGate = Completer<void>();
+      await _openSchedule(tester, storeSettings: storeSettings);
+
+      await tester.tap(find.byKey(ScheduleKeys.slotIntervalOption(60)));
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.slotIntervalOption(60)),
+          matching: find.byKey(ScheduleKeys.bookingRulesSaving),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsOneWidget);
+
+      storeSettings.writeGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsNothing);
     });
   });
 }
