@@ -195,6 +195,61 @@ void main() {
       expect(find.byKey(SessionGateKeys.retry), findsNothing);
       expect(app.location, AppRoutes.home);
     });
+
+    testWidgets('作成の途中でログイン状態の購読が一時的に失敗しても、作り直さずに今のものを待つ', (
+      tester,
+    ) async {
+      final profiles = FakeProfileRepository()..createGate = Completer<void>();
+      final auth = FakeAuthRepository(signedInUser: _customer);
+      final app = await AppHarness.pump(
+        tester,
+        auth: auth,
+        profiles: profiles,
+        settle: false,
+      );
+      await _pumpFrames(tester);
+      expect(profiles.createCalls, hasLength(1));
+
+      // セッションの流れがプロフィールの作成を見なくなる（失敗の画面になる）。
+      auth.emitError(const AuthNetworkException());
+      await _pumpFrames(tester);
+      expect(find.byKey(SessionGateKeys.retry), findsOneWidget);
+
+      // 同じアカウントのログイン状態がまた流れる。
+      auth.emit(_customer);
+      await _pumpFrames(tester);
+      profiles.createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(profiles.createCalls, hasLength(1));
+      expect(app.location, AppRoutes.home);
+    });
+
+    testWidgets('作り終わる前に別のアカウントに切り替わったら、そのアカウントの表示名を書き換えない', (
+      tester,
+    ) async {
+      final profiles = FakeProfileRepository()..createGate = Completer<void>();
+      final auth = FakeAuthRepository(signedInUser: _customer);
+      await AppHarness.pump(
+        tester,
+        auth: auth,
+        profiles: profiles,
+        settle: false,
+      );
+      await _pumpFrames(tester);
+      expect(profiles.createCalls.single.uid, 'c1');
+
+      const other = AuthUser(uid: 'c2', isAnonymous: false, displayName: '佐藤');
+      auth.emit(other);
+      await _pumpFrames(tester);
+      profiles.createGate!.complete();
+      await tester.pumpAndSettle();
+
+      // c1 の作成は終わったが、表示名は書かない。c2 は自分の表示名から作る。
+      expect(auth.updatedDisplayNames, ['佐藤']);
+      expect(auth.currentUser, other.copyWith(displayName: '佐藤'));
+      expect(profiles.profileOf('c2')!.fields.lastName, '佐藤');
+    });
   });
 
   group('作れなかったとき（#134 要件 29）', () {

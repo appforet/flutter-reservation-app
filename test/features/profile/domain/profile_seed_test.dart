@@ -78,6 +78,45 @@ void main() {
       );
     });
 
+    test('表示を崩す文字（向きを変える文字・制御文字）は除く（ルールの isText に合わせる）', () {
+      expect(
+        profileSeedOf(
+          isAnonymous: false,
+          displayName: '山田\u200F花子\u202E',
+        ).lastName,
+        '山田花子',
+      );
+      expect(
+        profileSeedOf(isAnonymous: false, displayName: '山田\n花子').lastName,
+        '山田花子',
+      );
+    });
+
+    test('除いたあとに 20 文字を超えるときは、除いたあとの文字で数える', () {
+      final name = '\u200E' * 5 + 'あ' * 20;
+
+      expect(
+        profileSeedOf(isAnonymous: false, displayName: name).lastName,
+        'あ' * 20,
+      );
+    });
+
+    for (final displayName in [
+      '\u200B\u200B',
+      '\u200E\u3000\u200F',
+      '\uFEFF',
+    ]) {
+      test(
+        '空に見える文字だけの表示名（${_codePoints(displayName)}）は、姓「ゲスト」',
+        () {
+          expect(
+            profileSeedOf(isAnonymous: false, displayName: displayName),
+            const ProfileFields(lastName: 'ゲスト'),
+          );
+        },
+      );
+    }
+
     for (final displayName in [null, '', ' 　 ']) {
       test('表示名が「$displayName」のときは、姓「ゲスト」', () {
         expect(
@@ -88,3 +127,9 @@ void main() {
     }
   });
 }
+
+/// テストの名前に出す、[text] の符号位置（例: `U+200B U+200B`）。
+String _codePoints(String text) => [
+  for (final rune in text.runes)
+    'U+${rune.toRadixString(16).toUpperCase().padLeft(4, '0')}',
+].join(' ');

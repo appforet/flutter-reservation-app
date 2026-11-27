@@ -87,14 +87,24 @@ const Duration customerProfileSetupTimeout = memberFirstReadTimeout;
 /// 表示名の変更でも流れ直す（`userChanges`）が、ここでは見ていないので、セッションの
 /// 流れが組み直されても、走っているものを待つ。
 ///
+/// セッションの流れが、ログイン状態や役割の購読の失敗でこれを一時的に見なくなっても、
+/// 破棄して作り直さないよう、ログインしているアカウントが [uid] でなくなる（ログアウト・
+/// 別のアカウントでログイン）までは残す（PR #139 のレビュー）。再試行では読み直す。
+///
 /// - 作り方は [profileSeedOf]（お試しのお客さん・入力が手元にないとき）。
 ///   アカウントを作った直後は表示名の保存がまだ終わっていないので、終わるのを待ってから
 ///   ログイン中のアカウントを読む。
 /// - [customerProfileSetupTimeout] の間に終わらなければ、失敗にする。
 /// - 作ったときは、そのあとで表示名に「姓 名」を書く（要件 6。失敗しても成功のまま。
-///   待たない）。
+///   待たない）。書くのは、そのときもまだ [uid] でログインしているときだけ。
 @Riverpod(retry: _noRetry)
 Future<void> customerProfileSetup(Ref ref, String uid) async {
+  final keepAlive = ref.keepAlive();
+  ref.listen(authUserProvider, (_, next) {
+    if (next case AsyncData(:final value) when value?.uid != uid) {
+      keepAlive.close();
+    }
+  });
   final auth = ref.read(authRepositoryProvider);
   final profiles = ref.read(profileRepositoryProvider);
   final storeId = ref.read(storeIdProvider);
@@ -116,7 +126,9 @@ Future<void> customerProfileSetup(Ref ref, String uid) async {
       );
       return created ? fields : null;
     }().timeout(customerProfileSetupTimeout);
-    if (created != null) unawaited(auth.updateDisplayName(created.fullName));
+    if (created != null) {
+      unawaited(auth.updateDisplayName(uid: uid, name: created.fullName));
+    }
   } on Object catch (error, stackTrace) {
     logger.error(
       'プロフィールを確かめられませんでした（または作れませんでした）',

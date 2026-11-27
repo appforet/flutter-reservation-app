@@ -333,6 +333,9 @@ describe('変更と削除', () => {
     ['姓が空白だけ', { lastName: '　' }],
     ['姓が 21 文字', { lastName: 'あ'.repeat(21) }],
     ['姓に改行', { lastName: '山\n田' }],
+    // アプリは表示名からこれらの文字を除いて作る（profile_seed.dart。PR #139 のレビュー）。
+    ['姓に向きを変える文字', { lastName: '山田\u200F花子' }],
+    ['姓が見えない文字だけ', { lastName: '\u200B\u200B' }],
     ['名が 21 文字', { firstName: 'い'.repeat(21) }],
     ['名が空白だけ', { firstName: ' ' }],
     ['セイがひらがな', { lastNameKana: 'やまだ' }],

@@ -48,7 +48,7 @@ class FakeAuthRepository implements AuthRepository {
   /// 表示名の保存が終わらない。
   Completer<void>? displayNameGate;
 
-  /// [updateDisplayName] で書いた表示名の記録。
+  /// [updateDisplayName] で書いた表示名の記録（ログイン中のアカウントに書いたものだけ）。
   final updatedDisplayNames = <String>[];
 
   Future<void>? _accountSetup;
@@ -156,12 +156,18 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> waitForAccountSetup() async => _accountSetup;
 
   @override
-  Future<void> updateDisplayName(String name) async {
-    updatedDisplayNames.add(name);
+  Future<void> updateDisplayName({
+    required String uid,
+    required String name,
+  }) async {
     final user = _user;
-    if (user == null) return;
+    if (user == null || user.uid != uid) return;
+    updatedDisplayNames.add(name);
     emit(user.copyWith(displayName: name));
   }
+
+  /// ログイン状態の購読にエラーを流す（購読は続く）。
+  void emitError(Object error) => _controller.addError(error);
 
   @override
   Future<void> reloadCurrentUser() async {

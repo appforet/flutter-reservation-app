@@ -103,12 +103,17 @@ class AuthRepository {
     }
   }
 
-  /// ログイン中のアカウントの表示名を [name] にする（要件 6）。
+  /// ログイン中のアカウントが [uid] なら、その表示名を [name] にする（要件 6）。
   ///
-  /// お名前はプロフィールから出すので、失敗しても投げずに記録だけする。
-  Future<void> updateDisplayName(String name) async {
+  /// 書く前にログアウトしたり、別のアカウントでログインしたりしていたら、何もしない
+  /// （別のアカウントの表示名を書き換えない）。お名前はプロフィールから出すので、
+  /// 失敗しても投げずに記録だけする。
+  Future<void> updateDisplayName({
+    required String uid,
+    required String name,
+  }) async {
     final user = _auth.currentUser;
-    if (user == null) return;
+    if (user == null || user.uid != uid) return;
     await _saveDisplayName(user, name);
   }
 
