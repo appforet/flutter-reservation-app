@@ -78,4 +78,10 @@ void main() {
       );
     });
   });
+
+  test('番号で週を決める（期間の外の番号は、いちばん近い端の週）', () {
+    expect(BookingWeek.at(period, 1), BookingWeek.first(period).next);
+    expect(BookingWeek.at(period, -1), BookingWeek.first(period));
+    expect(BookingWeek.at(period, 99), BookingWeek.last(period));
+  });
 }

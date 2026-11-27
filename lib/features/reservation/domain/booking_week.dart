@@ -28,6 +28,10 @@ class BookingWeek {
     );
   }
 
+  /// [index] 番目（最初の週が 0）の週。期間の外の番号なら、いちばん近い端の週にする。
+  factory BookingWeek.at(BookingPeriod period, int index) =>
+      BookingWeek._(period, index.clamp(0, _lastIndex(period)));
+
   static const daysPerWeek = 7;
 
   final BookingPeriod period;

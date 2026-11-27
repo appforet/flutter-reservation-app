@@ -155,6 +155,35 @@ void main() {
         expect(reservations.createCalls, 0);
       });
 
+      test('送り直しで、前の確定が成立していれば、そのあと締切を過ぎていても成功にする（PR #130 のレビュー）', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 3));
+        final startAt = today.at(const JstTime(12, 30));
+        // 9:29 の確定は成立したが、応答が届かず失敗に見えた。
+        clock.current = today.at(const JstTime(9, 29));
+        await confirm(startAt: startAt);
+        // 9:31（12:30 の締切 9:30 を過ぎた）に、同じ予約 ID で送り直す。
+        clock.current = today.at(const JstTime(9, 31));
+
+        await confirm(startAt: startAt);
+
+        expect(reservations.created.keys, ['r1']);
+        expect(
+          reservations.reservations.where((r) => r.id == 'r1'),
+          hasLength(1),
+        );
+      });
+
+      test('期間の外で、同じ予約 ID の予約がまだなければ、送り直しでも断る', () async {
+        useRules(BookingRules.defaults.copyWith(sameDayCutoffHours: 3));
+        clock.current = today.at(const JstTime(9, 31));
+
+        await expectLater(
+          confirm(startAt: today.at(const JstTime(12, 30))),
+          throwsA(isA<OutsideBookingPeriodRejection>()),
+        );
+        expect(reservations.createCalls, 0);
+      });
+
       test('予約を受け付ける期間（2週間先まで）の最後の日は予約でき、その翌日は断る', () async {
         useRules(BookingRules.defaults.copyWith(bookingDaysAhead: 14));
 
@@ -208,12 +237,11 @@ void main() {
       });
     });
 
-    test('予約できる期間の外（今日）なら、何も読まず、予約を作らない', () async {
+    test('予約できる期間の外（今日）なら、予約を作らない', () async {
       await expectLater(
         confirm(startAt: JstDate.fromInstant(defaultTestNow).at(_ten)),
         throwsA(isA<OutsideBookingPeriodRejection>()),
       );
-      expect(reservations.fetchCalls, 0);
       expect(reservations.createCalls, 0);
     });
 

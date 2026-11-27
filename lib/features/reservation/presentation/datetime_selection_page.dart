@@ -22,6 +22,7 @@ import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
+import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/week_grid.dart';
@@ -80,11 +81,56 @@ class DatetimeSelectionPage extends ConsumerStatefulWidget {
 
 class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     with DayChangeTimer {
-  /// 表に出している週の最初の日。`null` なら、まだ決めていない。
+  /// 表に出している週の番号（最初の週が 0）。`null` なら、まだ決めていない。
   ///
-  /// 週（[BookingWeek]）そのものではなく日付で持つ。開いたまま日付が変わって
-  /// 予約できる期間が求め直されたときに、新しい期間で週を決め直すため。
-  JstDate? _weekStart;
+  /// 週（[BookingWeek]）そのものではなく番号で持ち、予約できる期間が求め直される
+  /// たびに、新しい期間のその番号の週を出す。日付で持つと、開いたまま日付が変わった
+  /// ときや、スタッフが当日予約の設定を変えて期間の最初の日がずれたときに、週の
+  /// 区切りがずれて 1 つ前の週に戻ってしまう（PR #130 のレビュー）。
+  int? _weekIndex;
+
+  /// 次に出す週に含める日。最初に開くときと、内容の確認から戻されたとき（#33 要件 40）
+  /// に、その日を含む週を決めるために使い、決めたら [_weekIndex] にして消す。
+  JstDate? _weekTarget;
+
+  /// 今日の次の予約枠の締切に、予約できる期間を求め直させるタイマー（当日予約を
+  /// 受け付けるとき。PR #130 のレビュー）。
+  Timer? _cutoffTimer;
+
+  /// [_cutoffTimer] を、どの時刻のために仕掛けたか。
+  DateTime? _cutoffTimerAt;
+
+  @override
+  void dispose() {
+    _cutoffTimer?.cancel();
+    super.dispose();
+  }
+
+  /// 当日予約を受け付けるとき、今日の予約枠のうち、いま予約できるいちばん早いものの
+  /// 締切の時刻に、予約できる期間を求め直させる（締切を過ぎた予約枠を ◎ のまま残さず
+  /// 「−」にする。#112 要件 15）。同じ時刻で何度呼んでも、仕掛けるのは 1 回だけ。
+  void _scheduleCutoffRefresh(BookingPeriod period, Menu menu) {
+    final cutoffHours = period.sameDayCutoffHours;
+    final availability = ref
+        .watch(slotAvailabilityProvider(menu.durationMinutes))
+        .value;
+    final today = period.today;
+    final nextStart = cutoffHours == null || availability == null
+        ? null
+        : availability
+              .slotTimesOf(today)
+              .map(today.at)
+              .where(period.acceptsStartAt)
+              .firstOrNull;
+    final at = nextStart?.subtract(Duration(hours: cutoffHours!));
+    if (at == _cutoffTimerAt) return;
+    _cutoffTimer?.cancel();
+    _cutoffTimerAt = at;
+    if (at == null) return;
+    _cutoffTimer = Timer(at.difference(period.now), () {
+      if (mounted) ref.invalidate(bookingPeriodProvider);
+    });
+  }
 
   @override
   void didUpdateWidget(DatetimeSelectionPage oldWidget) {
@@ -92,7 +138,7 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     // 内容の確認から戻されたとき（#33 要件 40）は、開いていた画面のまま
     // 新しい日が渡されるので、その日を含む週に替える。
     final date = widget.initialDate;
-    if (date != null && date != oldWidget.initialDate) _weekStart = date;
+    if (date != null && date != oldWidget.initialDate) _weekTarget = date;
   }
 
   void _select(JstDate date, JstTime time) =>
@@ -121,15 +167,23 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
         now: ref.read(clockProvider).now(),
         onDayChange: () => ref.invalidate(bookingPeriodProvider),
       );
-      week = BookingWeek.containing(
-        period,
-        _weekStart ??=
-            widget.initialDate ??
-            switch (draft.startAt) {
-              final startAt? => JstDate.fromInstant(startAt),
-              null => period.first,
-            },
-      );
+      if (menu != null) _scheduleCutoffRefresh(period, menu);
+      final target =
+          _weekTarget ??
+          (_weekIndex != null
+              ? null
+              : widget.initialDate ??
+                    switch (draft.startAt) {
+                      final startAt? => JstDate.fromInstant(startAt),
+                      null => period.first,
+                    });
+      if (target != null) {
+        week = BookingWeek.containing(period, target);
+        _weekIndex = week.index;
+        _weekTarget = null;
+      } else {
+        week = BookingWeek.at(period, _weekIndex!);
+      }
     }
     return Scaffold(
       appBar: AppTopBar(
@@ -154,7 +208,7 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
                       week: week,
                       sameDayCutoffHours: period.sameDayCutoffHours,
                       onWeekChanged: (week) =>
-                          setState(() => _weekStart = week.dates.first),
+                          setState(() => _weekIndex = week.index),
                       onSelect: _select,
                     ),
             ),
