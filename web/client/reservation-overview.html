@@ -176,7 +176,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <p class="lead">1 人で営業している整体院（架空の 1 店舗）向けの予約アプリです。お客さんはスマホやブラウザから空いている時間を選んで予約でき、店舗側は予約の確認と営業時間・メニューの設定ができます。同じ時間に 2 件の予約が入ることはありません。</p>
     <div class="facts">
       <span class="chip">iPhone・Android・Web で同じアプリ</span>
-      <span class="chip">予約は 30 分刻み</span>
+      <span class="chip">予約枠は 30 分おき（60 分にも変えられる）</span>
       <span class="chip">二重予約なし</span>
       <span class="chip">Web 版の公開デモあり</span>
     </div>
@@ -326,7 +326,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   <section id="slots">
     <div class="sec-head">
       <h2>空き時間の決まり方</h2>
-      <p class="lead">予約は開始時刻から、メニューの所要時間ぶんの時間を押さえます。開始時刻の候補は営業時間を 30 分ごとに区切ったもので、そのうち「閉店までに終わる」「ほかの予約と重ならない」時間を、日時選択の表で ◎（予約できる）として表示します。それ以外の時間は ×（予約できない）です。メニューを切り替えると、◎ になる時間が変わります。下の例は 11 月 13 日（金）で、「全身整体 60 分」のときの結果は、上の日時選択の画面の 13 日（金）の列と同じです。</p>
+      <p class="lead">予約は開始時刻から、メニューの所要時間ぶんの時間を押さえます。開始時刻の候補（予約枠）は、営業時間の開始時刻から 30 分おきに並びます（お店が「予約枠の間隔」を 60 分にすると 1 時間おき。10:30 開店の日は 10:30・11:30…）。そのうち「閉店までに終わる」「ほかの予約と重ならない」時間を、日時選択の表で ◎（予約できる）として表示します。それ以外の時間は ×（予約できない）です。メニューを切り替えると、◎ になる時間が変わります。下の例は 11 月 13 日（金）で、「全身整体 60 分」のときの結果は、上の日時選択の画面の 13 日（金）の列と同じです。</p>
     </div>
     <div class="slotdemo">
       <div class="seg" role="group" aria-label="メニューの所要時間">
@@ -395,7 +395,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <div class="step-label">管理者のホーム</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminDashboard.html" title="管理者のホームの画面例" width="390" height="1240" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/AdminDashboard.html">拡大して見る</a>
-        <p>本日・今週の予約の件数と、本日の空き（30 分の予約枠の数）、本日の予約の一覧が出ます。「予約一覧」「営業時間・予約枠」「メニューを登録」から、それぞれの画面に進みます。ログアウトは右上にあります。画面例の「お店情報の編集」「お知らせを配信」と左上のボタンは、アプリには置いていません。</p>
+        <p>本日・今週の予約の件数と、本日の空き（予約枠の間隔で並ぶ予約枠のうち、空いている数）、本日の予約の一覧が出ます。「予約一覧」「営業時間・予約枠」「メニューを登録」から、それぞれの画面に進みます。ログアウトは右上にあります。画面例の「お店情報の編集」「お知らせを配信」と左上のボタンは、アプリには置いていません。</p>
       </div>
       <div class="step">
         <div class="step-label">予約一覧</div>
@@ -407,7 +407,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
         <div class="step-label">営業時間・予約枠</div>
         <div class="shot" style="--w: 390; --h: 844"><iframe src="design/screens/AdminSchedule.html" title="営業時間・予約枠の画面例" width="390" height="1500" loading="lazy" tabindex="-1"></iframe></div>
         <a class="zoom" href="design/screens/AdminSchedule.html">拡大して見る</a>
-        <p>1 つの画面で、曜日ごとに「営業日にする／定休日」と開始・終了時刻を 30 分単位で決め（「保存する」で保存）、臨時休業の日を追加・削除します（押したときに保存）。昼休みなどの中抜けはありません。「同時に受け付ける人数」は 1 名で固定です。</p>
+        <p>1 つの画面で、曜日ごとに「営業日にする／定休日」と開始・終了時刻を 30 分単位で決め（「保存する」で保存）、臨時休業の日を追加・削除します（押したときに保存）。「予約枠の間隔」（30分・60分）も、押したときに保存します。間隔を変えても、入っている予約はそのまま残ります。昼休みなどの中抜けはありません。「同時に受け付ける人数」は 1 名で固定です。</p>
         <p>休業日の追加や営業時間の短縮が、入っている予約にかかるときは、保存前に「この変更の対象に予約が 2 件あります」のように件数をお知らせします。予約が勝手に消えることはありません。</p>
       </div>
       <div class="step">

@@ -134,7 +134,8 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
         // 空いた予約枠を数える（#112 要件 18 の対象は、ホームと管理者のホームだけ）。
         sameDayCutoffHours: null,
         // 予約枠の間隔によらず、占有の記録の 30 分ごとに数える（#112 要件 18 で
-        // 間隔で数えるのは、ホームと管理者のホームだけ。#126 の PR で確かめる）。
+        // 間隔で数えるのは、ホームと管理者のホームだけ。当日予約の締切と同じく、
+        // ここは担当者の時間がどれだけ空いているかを表すため）。
         slotIntervalMinutes: slotMinutes,
       ),
     );
