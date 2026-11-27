@@ -14,6 +14,7 @@ import 'package:reservation_app/features/reservation/presentation/reservation_de
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
+import '../../../support/fake_profile_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
 
 const _customer = AuthUser(
@@ -89,6 +90,7 @@ const _tallScreen = Size(390, 2000);
 Future<AppHarness> _openMyPage(
   WidgetTester tester, {
   FakeReservationRepository? reservations,
+  FakeProfileRepository? profiles,
   AuthUser user = _customer,
   bool settle = true,
   Size size = _tallScreen,
@@ -97,6 +99,7 @@ Future<AppHarness> _openMyPage(
     tester,
     size: size,
     auth: FakeAuthRepository(signedInUser: user),
+    profiles: profiles,
     reservations:
         reservations ??
         FakeReservationRepository(reservations: _sampleReservations()),
@@ -194,6 +197,110 @@ void main() {
       expect(app.profiles.profileOf(_customer.uid), isNull);
     });
 
+    group('会員番号と来店の回数（#134 要件 7・33・34）', () {
+      testWidgets('お名前の下に「会員番号 000123・来店 2 回」を 1 行で出す（キャンセル済みとこれからの予約は数えない）', (
+        tester,
+      ) async {
+        await _openMyPage(
+          tester,
+          profiles: FakeProfileRepository()..nextMemberNumber = 123,
+        );
+
+        // 来店済みは past-booked と started の 2 件。キャンセル済みの 2 件と、
+        // これからの 3 件は数えない。
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000123・来店 2 回'),
+          findsOneWidget,
+        );
+        expect(
+          _top(tester, MyPageKeys.memberLine),
+          greaterThan(_top(tester, MyPageKeys.name)),
+        );
+      });
+
+      testWidgets('来店済みの予約がないときも「来店 0 回」と出す', (tester) async {
+        await _openMyPage(
+          tester,
+          reservations: FakeReservationRepository(),
+        );
+
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000001・来店 0 回'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('開いたまま予約の時刻を過ぎると、回数が 1 つ増える（開始時刻ちょうどは数える）', (
+        tester,
+      ) async {
+        final app = await _openMyPage(tester);
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000001・来店 2 回'),
+          findsOneWidget,
+        );
+
+        // 今日 18:00 の予約の開始時刻になる。
+        app.clock.current = DateTime.parse('2026-11-12T18:00:00+09:00');
+        await tester.pump(const Duration(hours: 4));
+        await tester.pumpAndSettle();
+
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000001・来店 3 回'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('予約が読めないときは「会員番号 000001」だけを出し、予約の欄は失敗の表示のまま', (
+        tester,
+      ) async {
+        final reservations = FakeReservationRepository(
+          reservations: _sampleReservations(),
+        );
+        reservations.watched.error = Exception('unavailable');
+        await _openMyPage(tester, reservations: reservations);
+
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000001'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('来店'), findsNothing);
+        expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+      });
+
+      testWidgets('予約の読み込み中は「会員番号 000001」だけを出す', (tester) async {
+        final reservations = FakeReservationRepository(
+          reservations: _sampleReservations(),
+        );
+        reservations.watched.hold = true;
+        await _openMyPage(tester, reservations: reservations, settle: false);
+
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000001'),
+          findsOneWidget,
+        );
+
+        reservations.watched.release();
+        await tester.pumpAndSettle();
+
+        expect(
+          _textIn(MyPageKeys.memberLine, '会員番号 000001・来店 2 回'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('プロフィールが読めないときは、会員番号の行を出さない', (tester) async {
+        final app = await _openMyPage(tester);
+
+        app.profiles.deleteProfile(_customer.uid);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(MyPageKeys.memberLine), findsNothing);
+        expect(find.textContaining('会員番号'), findsNothing);
+        // ご予約中・予約履歴は、そのまま出る。
+        expect(find.byKey(MyPageKeys.upcomingHeading), findsOneWidget);
+      });
+    });
+
     testWidgets('「ご予約中」にこれからの予約（近い順）、「予約履歴」に来店済みとキャンセル済み（新しい順）が分かれて出る', (
       tester,
     ) async {
@@ -259,12 +366,13 @@ void main() {
       }
     });
 
-    testWidgets('会員番号・プロフィールの編集・設定・お知らせ・浮いた「予約する」ボタンは置かない', (
+    testWidgets('プロフィールの編集・設定・お知らせ・よくある質問・お問い合わせ・浮いた「予約する」ボタンは置かない', (
       tester,
     ) async {
       await _openMyPage(tester);
 
-      for (final text in ['会員番号', 'プロフィール編集', '設定', 'お知らせ', 'よくある質問']) {
+      // 押しても何も起きない行は残さない（#134 要件 2）。
+      for (final text in ['プロフィール編集', '設定', 'お知らせ', 'よくある質問', 'お問い合わせ']) {
         expect(find.textContaining(text), findsNothing, reason: text);
       }
       expect(find.byType(FloatingActionButton), findsNothing);

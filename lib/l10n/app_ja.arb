@@ -1032,6 +1032,27 @@
   "@mypageCustomerNameUnknown": {
     "description": "マイページの上のカードで、お名前（表示名）がないときに出す。"
   },
+  "mypageMemberNumber": "会員番号 {memberNumber}",
+  "@mypageMemberNumber": {
+    "description": "マイページの上のカードの、お名前の下の行（デザイン案 MyPage の「会員番号 [000000]」）。予約が読めないときは、来店の回数を付けずにこれだけを出す（#134 要件 34）。memberNumber は 6 桁に満たないところを 0 で埋めたもの。例: 会員番号 000123",
+    "placeholders": {
+      "memberNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "mypageMemberNumberAndVisitCount": "会員番号 {memberNumber}・来店 {visitCount} 回",
+  "@mypageMemberNumberAndVisitCount": {
+    "description": "マイページの上のカードの、お名前の下の行（デザイン案 MyPage の「会員番号 [000000]・来店 [3] 回」、#134 要件 7・33）。来店済みの予約がないときも「来店 0 回」と出す。例: 会員番号 000123・来店 3 回",
+    "placeholders": {
+      "memberNumber": {
+        "type": "String"
+      },
+      "visitCount": {
+        "type": "int"
+      }
+    }
+  },
   "mypageUpcomingHeading": "ご予約中",
   "@mypageUpcomingHeading": {
     "description": "マイページの、これからの予約の見出し（デザイン案 MyPage）。"

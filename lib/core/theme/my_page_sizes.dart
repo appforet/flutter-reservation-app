@@ -37,6 +37,12 @@ abstract final class MyPageSizes {
   /// お名前の文字の大きさ。
   static const double profileNameFontSize = 20;
 
+  /// お名前と、その下の会員番号・来店の回数の行の間隔（`gap:4px`）。
+  static const double profileLineGap = 4;
+
+  /// 会員番号・来店の回数の行の文字の大きさ（`font-size:13px`、sub の色）。
+  static const double profileMetaFontSize = 13;
+
   // 「ご予約中」のカード（`padding:16px;gap:14px`、日付の札は 58×62・角丸 12）
   // 余白の 16 は、カード（`AppCard`）の既定の余白と同じ。
 

@@ -20,11 +20,13 @@ import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
 import 'package:reservation_app/features/profile/data/profile_repository.dart';
+import 'package:reservation_app/features/profile/domain/member_number.dart';
 import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
+import 'package:reservation_app/features/reservation/domain/visit_count.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -36,6 +38,9 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 abstract final class MyPageKeys {
   static const name = Key('mypage.name');
   static const avatarIcon = Key('mypage.avatarIcon');
+
+  /// お名前の下の、会員番号と来店の回数の行。
+  static const memberLine = Key('mypage.memberLine');
   static const list = Key('customerReservations.list');
   static const upcomingHeading = Key('customerReservations.upcomingHeading');
   static const pastHeading = Key('customerReservations.pastHeading');
@@ -54,7 +59,7 @@ abstract final class MyPageKeys {
 
 /// マイページ（`/mypage`、要件 14・16・21・22、ユーザーストーリー 4）。
 ///
-/// お名前、「ご予約中」（これからの予約。日時の近い順）、「予約履歴」（来店済みと
+/// お名前と会員番号・来店の回数、「ご予約中」（これからの予約。日時の近い順）、「予約履歴」（来店済みと
 /// キャンセル済み。新しい順）、ログアウトを並べる。予約の行を押すと予約詳細を開く。
 /// キャンセルは予約詳細で行う。
 ///
@@ -74,6 +79,10 @@ class _MyPageState extends ConsumerState<MyPage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final reservationsValue = ref.watch(signedInCustomerReservationsProvider);
+    // 描き直しのたびに今の時刻で求め直すので、開いたまま予約の時刻を過ぎると、
+    // 予約履歴の「来店済み」と同じ時に回数が増える（#134 要件 33）。
+    final now = ref.read(clockProvider).now();
     return Scaffold(
       appBar: AppTopBar(title: l10n.mypageTitle),
       body: ListView(
@@ -85,13 +94,17 @@ class _MyPageState extends ConsumerState<MyPage>
               MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          const _ProfileCard(),
+          _ProfileCard(
+            // 予約が読めない間（読み込み中・失敗）は、回数を出さない（#134 要件 34）。
+            visitCount: AsyncSection.showsData(reservationsValue)
+                ? visitCountOf(reservationsValue.requireValue, now: now)
+                : null,
+          ),
           const SizedBox(height: MyPageSizes.sectionGap),
           AsyncSection(
-            value: ref.watch(signedInCustomerReservationsProvider),
+            value: reservationsValue,
             onRetry: () => ref.invalidate(customerReservationsProvider),
             data: (reservations) {
-              final now = ref.read(clockProvider).now();
               final list = CustomerReservationList.split(
                 reservations,
                 now: now,
@@ -139,26 +152,43 @@ class _MyPageState extends ConsumerState<MyPage>
 }
 
 /// お名前のカード。お名前は、プロフィールの姓と名から作る（#134 要件 4）。
+/// お名前の下に、会員番号と来店の回数（[visitCount]）を 1 行で出す（#134 要件 7・33）。
+/// [visitCount] が `null`（予約が読めない）ときは、会員番号だけを出す（#134 要件 34）。
 ///
 /// プロフィールの読み込み中・読めないとき（作ったあとにドキュメントがなくなったときを
 /// 含む）は、ほかの部分と同じ進行表示・失敗の表示と「再試行」を出す（#134 要件 31）。
 class _ProfileCard extends ConsumerWidget {
-  const _ProfileCard();
+  const _ProfileCard({required this.visitCount});
+
+  final int? visitCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AsyncSection(
       value: ref.watch(signedInCustomerProfileProvider),
       onRetry: () => ref.invalidate(customerProfileProvider),
-      data: (profile) => _ProfileCardContent(name: profile.fullName),
+      data: (profile) => _ProfileCardContent(
+        name: profile.fullName,
+        memberNumber: formatMemberNumber(profile.memberNumber),
+        visitCount: visitCount,
+      ),
     );
   }
 }
 
 class _ProfileCardContent extends StatelessWidget {
-  const _ProfileCardContent({required this.name});
+  const _ProfileCardContent({
+    required this.name,
+    required this.memberNumber,
+    required this.visitCount,
+  });
 
   final String name;
+
+  /// 0 で埋めた会員番号（例: `000123`）。
+  final String memberNumber;
+
+  final int? visitCount;
 
   @override
   Widget build(BuildContext context) {
@@ -186,18 +216,38 @@ class _ProfileCardContent extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(
-              name.isEmpty
-                  ? l10n.mypageCustomerNameUnknown
-                  : l10n.mypageCustomerName(name),
-              key: MyPageKeys.name,
-              style: const TextStyle(
-                fontFamily: AppFonts.heading,
-                fontFamilyFallback: AppFonts.headingFallback,
-                fontSize: MyPageSizes.profileNameFontSize,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: MyPageSizes.profileLineGap,
+              children: [
+                Text(
+                  name.isEmpty
+                      ? l10n.mypageCustomerNameUnknown
+                      : l10n.mypageCustomerName(name),
+                  key: MyPageKeys.name,
+                  style: const TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontFamilyFallback: AppFonts.headingFallback,
+                    fontSize: MyPageSizes.profileNameFontSize,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+                Text(
+                  switch (visitCount) {
+                    final count? => l10n.mypageMemberNumberAndVisitCount(
+                      memberNumber,
+                      count,
+                    ),
+                    null => l10n.mypageMemberNumber(memberNumber),
+                  },
+                  key: MyPageKeys.memberLine,
+                  style: const TextStyle(
+                    fontSize: MyPageSizes.profileMetaFontSize,
+                    color: AppColors.sub,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
