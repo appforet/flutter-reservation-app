@@ -11,7 +11,10 @@ part 'signed_in_customer_profile_provider.g.dart';
 /// [customerProfileProvider]）を組み合わせる。ログイン中でなければ読み込み中のまま。
 /// 作ったあとにドキュメントがなくなったときは、読み込みの失敗になる（作り直さない）。
 /// 読み直すときは [customerProfileProvider] を無効にする。
-@riverpod
+///
+/// ホームとマイページを行き来するたびに購読し直して、お名前が一度消えないよう、
+/// ログインしている間は購読を続ける（ログアウトすると uid が `null` になり、購読をやめる）。
+@Riverpod(keepAlive: true)
 AsyncValue<CustomerProfile> signedInCustomerProfile(Ref ref) {
   final uid = ref.watch(signedInUidProvider);
   if (uid == null) return const AsyncLoading();

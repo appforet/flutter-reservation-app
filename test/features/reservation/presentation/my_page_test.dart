@@ -110,7 +110,8 @@ Future<AppHarness> _openMyPage(
   } else {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    // プロフィールの購読の最初の値を描く。
+    // ログインの直後にホームを出さずにマイページを開くので、プロフィールの購読の
+    // 最初の値をもう 1 回描いて出す。
     await tester.pump();
   }
   return app;
