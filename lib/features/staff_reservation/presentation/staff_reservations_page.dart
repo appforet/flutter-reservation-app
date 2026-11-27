@@ -26,6 +26,7 @@ import 'package:reservation_app/features/reservation/domain/open_slots.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_counts.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
+import 'package:reservation_app/features/reservation/domain/slot_minutes.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservation_cancel_controller.dart';
@@ -132,6 +133,9 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
         // スタッフの予約一覧の「空き N枠」は、当日予約の締切によらず、今より後の
         // 空いた予約枠を数える（#112 要件 18 の対象は、ホームと管理者のホームだけ）。
         sameDayCutoffHours: null,
+        // 予約枠の間隔によらず、占有の記録の 30 分ごとに数える（#112 要件 18 で
+        // 間隔で数えるのは、ホームと管理者のホームだけ。#126 の PR で確かめる）。
+        slotIntervalMinutes: slotMinutes,
       ),
     );
     // 開いたまま時間がたったときに描き直す。次のうち、いちばん早いもの:

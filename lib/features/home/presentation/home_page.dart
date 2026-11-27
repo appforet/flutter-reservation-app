@@ -165,7 +165,7 @@ class _HomePageState extends ConsumerState<HomePage>
       });
     }
     final sources = ref.watch(todaySlotSourcesProvider(today));
-    // 当日予約の締切（#112 要件 18・19）。読めないときは、今日の空き時間を
+    // 当日予約の締切と予約枠の間隔（#112 要件 18・19）。読めないときは、今日の空き時間を
     // 既定の値で数えず、その欄の失敗と再試行にする（#112 要件 20）。
     final rules = ref.watch(bookingRulesProvider);
     final cutoffHours = rules.value?.sameDayCutoffHours;
@@ -179,6 +179,7 @@ class _HomePageState extends ConsumerState<HomePage>
               closedDates: sources.requireValue.closedDates,
               occupiedSlotStarts: sources.requireValue.occupiedSlotStarts,
               sameDayCutoffHours: rules.requireValue.sameDayCutoffHours,
+              slotIntervalMinutes: rules.requireValue.slotIntervalMinutes,
             ),
           );
     // 開いたまま、次回のご予約の開始時刻や、いちばん早い空きの予約枠が数えられなく

@@ -501,4 +501,226 @@ void main() {
       semantics.dispose();
     });
   });
+
+  group('予約枠の間隔（#126、#112 要件 1・2・4・7）', () {
+    bool isSelected(WidgetTester tester, int minutes) => tester
+        .getSemantics(find.byKey(ScheduleKeys.slotIntervalOption(minutes)))
+        .flagsCollection
+        .isSelected
+        .toBoolOrNull()!;
+
+    testWidgets('「同時に受け付ける人数」の上に、補足と「30分」「60分」の切り替えを出し、設定がなければ 30分を選ぶ', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _openSchedule(tester);
+
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.slotInterval),
+          matching: find.text('予約枠の間隔'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('時間割の1マスの長さ'), findsOneWidget);
+      expect(find.text('15分'), findsNothing);
+      expect(isSelected(tester, 30), isTrue);
+      expect(isSelected(tester, 60), isFalse);
+      expect(
+        tester.getTopLeft(find.byKey(ScheduleKeys.slotInterval)).dy,
+        lessThan(tester.getTopLeft(find.byKey(ScheduleKeys.capacityValue)).dy),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('「60分」を押すと、すぐ保存して「保存しました」を出し、ほかの設定は変えない', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final storeSettings = FakeStoreSettingsRepository(
+        rules: const BookingRules(
+          bookingDaysAhead: 90,
+          sameDayCutoffHours: 3,
+          customerCancelDeadlineHour: 18,
+        ),
+      );
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.slotIntervalOption(60));
+
+      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(
+        storeSettings.bookingRules.value,
+        const BookingRules(
+          slotIntervalMinutes: 60,
+          bookingDaysAhead: 90,
+          sameDayCutoffHours: 3,
+          customerCancelDeadlineHour: 18,
+        ),
+      );
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+      expect(isSelected(tester, 60), isTrue);
+      expect(isSelected(tester, 30), isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets('選んでいる「30分」を押しても、何も書かない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.slotIntervalOption(30));
+
+      expect(storeSettings.writes, isEmpty);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsNothing);
+    });
+
+    testWidgets('保存中は、切り替えもほかの行も押せない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..writeGate = Completer<void>();
+      await _openSchedule(tester, storeSettings: storeSettings);
+
+      await tester.tap(find.byKey(ScheduleKeys.slotIntervalOption(60)));
+      await tester.pump();
+      await tester.tap(
+        find.byKey(ScheduleKeys.slotIntervalOption(30)),
+        warnIfMissed: false,
+      );
+      await tester.tap(
+        find.byKey(ScheduleKeys.cancelDeadline),
+        warnIfMissed: false,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+
+      storeSettings.writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(storeSettings.bookingRules.value.slotIntervalMinutes, 60);
+    });
+
+    testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、30分のまま', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final storeSettings = FakeStoreSettingsRepository()
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.slotIntervalOption(60));
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(isSelected(tester, 30), isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('認証の失効で書けなかったら、D-11 のダイアログを出し、ログアウトしてログイン画面に移す', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..nextWriteError = const WriteSessionExpiredException();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.slotIntervalOption(60));
+      await acceptSessionExpired(app);
+
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('ボタンは 44×44 以上で押せ、読み上げでは名前・値・選択の状態を読む', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openSchedule(tester);
+
+      for (final (minutes, selected) in [(30, true), (60, false)]) {
+        final option = find.byKey(ScheduleKeys.slotIntervalOption(minutes));
+        final size = tester.getSize(option);
+        expect(size.height, greaterThanOrEqualTo(AppSizes.tapTarget));
+        expect(size.width, greaterThanOrEqualTo(AppSizes.tapTarget));
+        expect(
+          tester.getSemantics(option),
+          matchesSemantics(
+            label: '予約枠の間隔',
+            value: '$minutes分',
+            isButton: true,
+            isSelected: selected,
+            hasSelectedState: true,
+            isInMutuallyExclusiveGroup: true,
+            hasTapAction: true,
+            isEnabled: true,
+            hasEnabledState: true,
+          ),
+        );
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('文字の大きさ 2.0 でも、はみ出さずに出せ、押して保存できる', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openSchedule(
+        tester,
+        storeSettings: storeSettings,
+        textScale: 2,
+      );
+
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(
+        find.byKey(ScheduleKeys.slotIntervalOption(60)),
+      );
+      await tester.pumpAndSettle();
+      await app.tap(ScheduleKeys.slotIntervalOption(60));
+      expect(storeSettings.bookingRules.value.slotIntervalMinutes, 60);
+    });
+
+    testWidgets('読み込み中は、行の場所に進行表示を出し、人数の行は出したまま', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.bookingRules.hold = true;
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+        storeSettings: storeSettings,
+        settle: false,
+      );
+      app.router.go(AppRoutes.staffSchedule);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.slotInterval),
+          matching: find.byKey(AsyncSectionKeys.loading),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(ScheduleKeys.capacityValue), findsOneWidget);
+
+      storeSettings.bookingRules.release();
+      await tester.pumpAndSettle();
+      expect(find.byKey(ScheduleKeys.slotIntervalOption(30)), findsOneWidget);
+    });
+
+    testWidgets('読み込みに失敗したら、行の場所に「再試行」を出し、再試行で読み直す', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.bookingRules.error = Exception('unavailable');
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+        storeSettings: storeSettings,
+      );
+      await app.open(AppRoutes.staffSchedule);
+
+      expect(find.byKey(ScheduleKeys.slotIntervalOption(30)), findsNothing);
+      expect(find.byKey(ScheduleKeys.capacityValue), findsOneWidget);
+      final retry = find.descendant(
+        of: find.byKey(ScheduleKeys.slotInterval),
+        matching: find.byKey(AsyncSectionKeys.retry),
+      );
+      expect(retry, findsOneWidget);
+
+      storeSettings.bookingRules.error = null;
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ScheduleKeys.slotIntervalOption(30)), findsOneWidget);
+    });
+  });
 }

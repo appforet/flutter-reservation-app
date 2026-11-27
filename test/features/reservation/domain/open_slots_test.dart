@@ -29,12 +29,14 @@ List<DateTime> _openSlots({
   Set<JstDate> closedDates = const {},
   List<DateTime> occupied = const [],
   int? sameDayCutoffHours,
+  int slotIntervalMinutes = 30,
 }) => todayOpenSlotStarts(
   clock: FixedClock(now),
   hours: hours ?? _hours,
   closedDates: closedDates,
   occupiedSlotStarts: occupied,
   sameDayCutoffHours: sameDayCutoffHours,
+  slotIntervalMinutes: slotIntervalMinutes,
 );
 
 void main() {
@@ -45,6 +47,45 @@ void main() {
       _at(_today, 11),
       _at(_today, 11, 30),
     ]);
+  });
+
+  group('予約枠の間隔（#112 要件 18）', () {
+    test('60 分なら、営業時間の開始時刻から 1 時間おきの予約枠を数える', () {
+      expect(_openSlots(now: _at(_today, 8), slotIntervalMinutes: 60), [
+        _at(_today, 10),
+        _at(_today, 11),
+      ]);
+    });
+
+    test('30 分の時刻（10:30）に始まる日は、10:30・11:30 を数える', () {
+      final hours = BusinessHours(
+        byWeekday: {
+          for (var w = DateTime.monday; w <= DateTime.sunday; w++)
+            w: const DayHours(
+              isOpen: true,
+              openTime: JstTime(10, 30),
+              closeTime: JstTime(12, 30),
+            ),
+        },
+      );
+      expect(
+        _openSlots(now: _at(_today, 8), hours: hours, slotIntervalMinutes: 60),
+        [_at(_today, 10, 30), _at(_today, 11, 30)],
+      );
+    });
+
+    test('前の間隔で入った 10:30 の予約があっても、10:00 の予約枠の始めの 30 分が空いていれば数える', () {
+      // 占有の記録は 10:30 と 11:00（10:30〜11:30 の予約）。
+      expect(
+        _openSlots(
+          now: _at(_today, 8),
+          slotIntervalMinutes: 60,
+          occupied: [_at(_today, 10, 30), _at(_today, 11)],
+        ),
+        [_at(_today, 10)],
+        reason: '11:00 は占有の記録があるので数えない',
+      );
+    });
   });
 
   test('開始時刻が今より前の予約枠と、今ちょうどの予約枠は数えない', () {
@@ -159,6 +200,7 @@ void main() {
       closedDates: closedDates,
       occupiedSlotStarts: occupied,
       sameDayCutoffHours: null,
+      slotIntervalMinutes: 30,
     );
 
     test('今日は、開始時刻が今より後の予約枠だけを数える（todayOpenSlotStarts と同じ）', () {

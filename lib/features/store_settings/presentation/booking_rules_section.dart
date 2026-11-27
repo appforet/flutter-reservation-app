@@ -19,7 +19,8 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// 「予約枠の設定」の、予約の決まりの行のカード（#112 要件 1・3〜7）。
 ///
 /// 上から「予約を受け付ける期間」「当日予約の締切」「キャンセル受付期限」の行を出す
-/// （「予約枠の間隔」は #126 で足す）。行を押すと選択肢のボトムシートを開き、選んだら
+/// （「予約枠の間隔」は、「同時に受け付ける人数」と同じカードの [SlotIntervalRow]）。
+/// 行を押すと選択肢のボトムシートを開き、選んだら
 /// すぐ保存する（休業日の追加・削除と同じ）。保存中は、どの行も押せず、保存している
 /// 行に進行表示を出す。読み込み中・失敗は、このカードの場所に出す。
 ///
@@ -35,7 +36,38 @@ class BookingRulesSection extends ConsumerStatefulWidget {
 /// 予約の決まりの行。
 enum _RuleRowId { bookingDaysAhead, sameDayCutoff, cancelDeadline }
 
-class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
+/// 予約の決まりの設定を保存し、結果を知らせる（[BookingRulesSection] と
+/// [SlotIntervalRow] で同じにする。#112 要件 4）。
+mixin _BookingRulesWriter<W extends ConsumerStatefulWidget>
+    on ConsumerState<W> {
+  /// [rules] を保存し、結果を知らせる。
+  ///
+  /// 書き込みの間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを
+  /// 出してログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく
+  /// （休業日の追加・削除と同じ）。
+  Future<void> saveRules(BookingRules rules) async {
+    final l10n = AppLocalizations.of(context);
+    final onFailure = WriteFailureHandler.of(
+      context,
+      ref,
+      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+    );
+    final result = await ref
+        .read(bookingRulesEditorProvider.notifier)
+        .save(rules);
+    switch (result) {
+      case AsyncError(:final error):
+        await onFailure(error);
+      case AsyncData(value: true) when mounted:
+        showWriteSucceeded(context, l10n.saved);
+      case _:
+        break;
+    }
+  }
+}
+
+class _BookingRulesSectionState extends ConsumerState<BookingRulesSection>
+    with _BookingRulesWriter {
   /// シートを開いている間か。開いている間の二度押しで、シートを重ねて開かない。
   bool _choosing = false;
 
@@ -73,34 +105,9 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
     if (chosen.value == valueOf(latest)) return;
     setState(() => _savingRow = row);
     try {
-      await _save(apply(latest, chosen.value));
+      await saveRules(apply(latest, chosen.value));
     } finally {
       if (mounted) setState(() => _savingRow = null);
-    }
-  }
-
-  /// [rules] を保存し、結果を知らせる。
-  ///
-  /// 書き込みの間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを
-  /// 出してログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく
-  /// （休業日の追加・削除と同じ）。
-  Future<void> _save(BookingRules rules) async {
-    final l10n = AppLocalizations.of(context);
-    final onFailure = WriteFailureHandler.of(
-      context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
-    );
-    final result = await ref
-        .read(bookingRulesEditorProvider.notifier)
-        .save(rules);
-    switch (result) {
-      case AsyncError(:final error):
-        await onFailure(error);
-      case AsyncData(value: true) when mounted:
-        showWriteSucceeded(context, l10n.saved);
-      case _:
-        break;
     }
   }
 
@@ -203,6 +210,181 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「予約枠の間隔」の行（#126、#112 要件 2・4・7）。名前と補足「時間割の1マスの長さ」、
+/// 「30分」「60分」の切り替え（選んでいるものを primary の地）を出す。
+///
+/// 押すとすぐ保存する。保存中（予約の決まりのどれかを保存している間）は押せない。
+/// 読み込み中・失敗は、この行の場所に出す。読み上げでは、ボタンごとに「予約枠の間隔、
+/// 30分、選択中」のように、名前・値・選択の状態を読む。
+///
+/// デザイン案: docs/design/AdminSchedule.dc.html の「予約枠の設定」の 1 つ目のカードの
+/// 1 行目（`min-height:60px;padding:8px 16px`。デザイン案の「15分」は出さない）
+class SlotIntervalRow extends ConsumerStatefulWidget {
+  const SlotIntervalRow({super.key});
+
+  @override
+  ConsumerState<SlotIntervalRow> createState() => _SlotIntervalRowState();
+}
+
+class _SlotIntervalRowState extends ConsumerState<SlotIntervalRow>
+    with _BookingRulesWriter {
+  /// 間隔を [minutes] にして保存する。保存の直前の値に、間隔だけを差し替えて書く
+  /// （ほかの端末でほかの設定が変わっていても元に戻さない）。今と同じなら書かない。
+  Future<void> _select(BookingRules current, int minutes) async {
+    if (ref.read(bookingRulesEditorProvider).isLoading) return;
+    final latest = ref.read(bookingRulesProvider).value ?? current;
+    if (latest.slotIntervalMinutes == minutes) return;
+    await saveRules(latest.copyWith(slotIntervalMinutes: minutes));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final busy = ref.watch(bookingRulesEditorProvider).isLoading;
+    return KeyedSubtree(
+      key: ScheduleKeys.slotInterval,
+      child: AsyncSection(
+        value: ref.watch(bookingRulesProvider),
+        onRetry: () => ref.invalidate(bookingRulesProvider),
+        data: (rules) => ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSizes.scheduleCapacityRowMinHeight,
+          ),
+          child: Padding(
+            padding: AppSizes.listRowPadding,
+            child: Row(
+              spacing: AppSizes.scheduleRowGap,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSizes.scheduleIntervalLabelGap,
+                    children: [
+                      Text(
+                        l10n.scheduleSlotIntervalLabel,
+                        style: const TextStyle(
+                          fontSize: AppSizes.listRowFontSize,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      Text(
+                        l10n.scheduleSlotIntervalHint,
+                        style: const TextStyle(
+                          fontSize: AppSizes.scheduleIntervalHintFontSize,
+                          color: AppColors.sub,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.bg,
+                    border: Border.all(color: AppColors.line),
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(AppSizes.scheduleIntervalToggleRadius),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(
+                      AppSizes.scheduleIntervalTogglePadding,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final minutes
+                            in BookingRules.slotIntervalMinutesOptions)
+                          _IntervalSegment(
+                            key: ScheduleKeys.slotIntervalOption(minutes),
+                            name: l10n.scheduleSlotIntervalLabel,
+                            label: l10n.slotIntervalOption(minutes),
+                            selected: rules.slotIntervalMinutes == minutes,
+                            onTap: busy
+                                ? null
+                                : () => unawaited(_select(rules, minutes)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 予約枠の間隔の切り替えのボタンの 1 つ（高さ 44 以上・幅 58 以上、角丸 9、14px・700）。
+/// 選んでいるものは primary の地に onp の文字、ほかは透明の地に ink の文字。
+///
+/// 読み上げでは、名前 [name]・値 [label]・選択の状態を読む。
+class _IntervalSegment extends StatelessWidget {
+  const _IntervalSegment({
+    required this.name,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String name;
+  final String label;
+  final bool selected;
+
+  /// 押したとき。保存中は `null`（押せない）。
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(
+      Radius.circular(AppSizes.scheduleIntervalSegmentRadius),
+    );
+    return Semantics(
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: selected,
+      enabled: onTap != null,
+      label: name,
+      value: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: selected ? AppColors.primary : Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: AppSizes.scheduleIntervalSegmentMinWidth,
+              minHeight: AppSizes.tapTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSizes.scheduleIntervalSegmentHorizontalPadding,
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: AppSizes.segmentFontSize,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? AppColors.onp : AppColors.ink,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

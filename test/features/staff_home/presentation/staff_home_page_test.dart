@@ -232,6 +232,21 @@ void main() {
     expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 12枠');
   });
 
+  testWidgets('予約枠の間隔が 60 分なら、本日の空きの枠数を 1 時間おきの予約枠で数える（#112 要件 18）', (
+    tester,
+  ) async {
+    // 12:40 から見て、13:00〜18:00 の 6 枠のうち、占有の記録がある 13:00・15:00・
+    // 16:00・18:00 を除いた 14:00・17:00 の 2 枠。
+    await _openStaffHome(
+      tester,
+      storeSettings: FakeStoreSettingsRepository(
+        rules: BookingRules.defaults.copyWith(slotIntervalMinutes: 60),
+      ),
+    );
+
+    expect(_statLabel(tester, StaffHomeKeys.openSlots), '本日の空き 2枠');
+  });
+
   group('当日予約を受け付けるとき（#112 要件 18・20）', () {
     testWidgets('締切を過ぎた予約枠は、本日の空きの枠数に数えない', (tester) async {
       // 開始3時間前で今が 12:40 なら、15:40 より後（16:00 から）だけ。16:00〜18:30 の

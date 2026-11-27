@@ -33,7 +33,7 @@ AsyncValue<BookingPeriod> bookingPeriod(Ref ref) {
 
 /// 所要時間 [durationMinutes] のメニューの空き枠の判定（#33 要件 38-1）。
 ///
-/// 予約できる期間（予約の決まりの設定）、営業時間・休業日（`store_settings/data`）と、
+/// 予約できる期間と予約枠の間隔（予約の決まりの設定）、営業時間・休業日（`store_settings/data`）と、
 /// 担当者・占有の記録（`reservation/data`）を組み合わせる。予約できる期間の全部の
 /// 占有・営業時間・休業日をまとめて購読するので、週を切り替えても読み直さない。
 /// どれかが更新されると、判定を作り直す。占有の記録と休業日は、期間の日付の範囲で
@@ -48,6 +48,7 @@ AsyncValue<SlotAvailability> slotAvailability(Ref ref, int durationMinutes) {
   }
   if (range == null) return const AsyncLoading();
   final sources = (
+    rules: ref.watch(bookingRulesProvider),
     hours: ref.watch(businessHoursProvider),
     closed: ref.watch(closedDatesProvider(range)),
     staff: ref.watch(assignedStaffMemberProvider),
@@ -56,7 +57,14 @@ AsyncValue<SlotAvailability> slotAvailability(Ref ref, int durationMinutes) {
   // 担当者が替わって占有の記録を読み直しているときなどは、前の値を組み合わせて
   // 表を作らず、読み込み中にする。
   return combineAsync(
-    [period, sources.hours, sources.closed, sources.staff, sources.slots],
+    [
+      period,
+      sources.rules,
+      sources.hours,
+      sources.closed,
+      sources.staff,
+      sources.slots,
+    ],
     () => SlotAvailability(
       period: period.requireValue,
       // 予約を受け付ける担当者がいなければ、どの日も受け付けない。
@@ -68,6 +76,7 @@ AsyncValue<SlotAvailability> slotAvailability(Ref ref, int durationMinutes) {
         for (final slot in sources.slots.requireValue) slot.startAt,
       ],
       durationMinutes: durationMinutes,
+      slotIntervalMinutes: sources.rules.requireValue.slotIntervalMinutes,
     ),
   );
 }

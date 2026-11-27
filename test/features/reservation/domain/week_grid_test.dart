@@ -29,6 +29,7 @@ WeekGrid _grid({
   List<DateTime> occupied = const [],
   int durationMinutes = 60,
   int weekIndex = 0,
+  int slotIntervalMinutes = 30,
 }) {
   final period = BookingPeriod.at(
     today.at(const JstTime(9, 0)),
@@ -47,6 +48,7 @@ WeekGrid _grid({
       closedDates: closedDates,
       occupiedSlotStarts: occupied,
       durationMinutes: durationMinutes,
+      slotIntervalMinutes: slotIntervalMinutes,
     ),
   );
 }
@@ -173,6 +175,47 @@ void main() {
       expect(grid.hasAvailable, isTrue);
     });
 
+    test('予約枠の間隔が 60 分なら、行は 1 時間おき（#112 要件 15）', () {
+      final grid = _grid(today: today, slotIntervalMinutes: 60);
+      expect(grid.times, [
+        for (var hour = 10; hour <= 18; hour++) JstTime(hour, 0),
+      ]);
+      expect(_markOf(grid, friday, const JstTime(18, 0)), SlotMark.available);
+    });
+
+    test('60 分の間隔で 10:30 開店の曜日があれば、その日の 10:30・11:30…の行も出す', () {
+      // 火曜（11-17）だけ 10:30 開店。ほかの曜日は 10:00 開店。
+      final grid = _grid(
+        today: today,
+        slotIntervalMinutes: 60,
+        hours: _standardHours.copyWith(
+          byWeekday: {
+            ..._standardHours.byWeekday,
+            DateTime.tuesday: const DayHours(
+              isOpen: true,
+              openTime: JstTime(10, 30),
+              closeTime: JstTime(19, 0),
+            ),
+          },
+        ),
+      );
+      const tuesday = JstDate(2026, 11, 17);
+      expect(grid.times, [
+        for (var minutes = 10 * 60; minutes <= 18 * 60 + 30; minutes += 30)
+          JstTime.fromMinutes(minutes),
+      ]);
+      expect(_markOf(grid, tuesday, const JstTime(10, 30)), SlotMark.available);
+      expect(
+        _markOf(grid, tuesday, const JstTime(11, 0)),
+        SlotMark.notAccepting,
+      );
+      expect(
+        _markOf(grid, friday, const JstTime(10, 30)),
+        SlotMark.notAccepting,
+      );
+      expect(_markOf(grid, friday, const JstTime(11, 0)), SlotMark.available);
+    });
+
     test('期間の外の日は、営業する曜日でも行の範囲の計算に入れない', () {
       // 5 週目の 12-13（日）以降は期間の外。日曜だけ 8:00〜21:00 にしても、行は広がらない。
       final grid = _grid(
@@ -253,6 +296,7 @@ void main() {
         closedDates: const {},
         occupiedSlotStarts: const [],
         durationMinutes: 60,
+        slotIntervalMinutes: 30,
       );
       expect(availability.isClosedOn(const JstDate(2026, 11, 16)), isTrue);
       expect(availability.isClosedOn(const JstDate(2026, 11, 12)), isFalse);
