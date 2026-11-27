@@ -440,6 +440,8 @@ void main() {
         ..writeGate = Completer<void>();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
+      await tester.ensureVisible(find.byKey(ClosedDaysKeys.remove(_nov25)));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ClosedDaysKeys.remove(_nov25)));
       await tester.pump();
       await app.tap(AppTabKeys.staffReservations);

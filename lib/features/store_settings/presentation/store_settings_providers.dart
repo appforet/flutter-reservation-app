@@ -6,6 +6,7 @@ import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/store_settings/application/settings_impact_service.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/domain/closed_days.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -134,6 +135,33 @@ class ClosedDaysEditor extends _$ClosedDaysEditor {
     } finally {
       _confirming = false;
     }
+  }
+}
+
+/// 予約の決まりの設定の保存の状態（技術的な決定 26）。処理中は [AsyncLoading]、
+/// 失敗は [WriteException] の [AsyncError]。値は、直前の書き込みで保存したか。
+///
+/// 選んだときにすぐ保存する（休業日の削除と同じ。#112 要件 4）。入っている予約を
+/// 消したり動かしたりしないので、予約にかかるかの確認は出さない（#112 要件 5）。
+@riverpod
+class BookingRulesEditor extends _$BookingRulesEditor {
+  @override
+  FutureOr<bool> build() => false;
+
+  /// [rules] を保存する（4 つのフィールドをまとめて書く）。処理中の二度目は何もしない。
+  ///
+  /// 結果は [BusinessHoursSaver.save] と同じく返す。何もしなかったときは `null`。
+  Future<AsyncValue<bool>?> save(BookingRules rules) async {
+    if (state.isLoading) return null;
+    state = const AsyncLoading();
+    final result = await _write(
+      ref,
+      '予約の決まりの設定を保存できませんでした',
+      (repository, storeId) =>
+          repository.saveBookingRules(storeId: storeId, rules: rules),
+    );
+    if (ref.mounted) state = result;
+    return result;
   }
 }
 

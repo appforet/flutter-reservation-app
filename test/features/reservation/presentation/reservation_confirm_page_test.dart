@@ -9,6 +9,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
+import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
@@ -20,12 +21,14 @@ import 'package:reservation_app/features/reservation/presentation/reservation_fl
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
 import 'package:reservation_app/features/reservation/presentation/slot_conflict_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_menu_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
+import '../../../support/fake_store_settings_repository.dart';
 
 const _customer = AuthUser(
   uid: 'c1',
@@ -54,6 +57,7 @@ Future<AppHarness> _openConfirm(
   FakeReservationRepository? reservations,
   FakeAvailabilityRepository? availability,
   FakeMenuRepository? menus,
+  FakeStoreSettingsRepository? storeSettings,
 }) async {
   final app = await AppHarness.pump(
     tester,
@@ -61,6 +65,7 @@ Future<AppHarness> _openConfirm(
     reservations: reservations,
     availability: availability,
     menus: menus,
+    storeSettings: storeSettings,
   );
   await app.open('/reserve');
   await app.tap(MenuSelectionKeys.card('zenshin-60'));
@@ -143,6 +148,71 @@ void main() {
         ReservationConfirmKeys.confirmButton,
       ].map(top).toList();
       expect(order, orderedEquals([...order]..sort()));
+    });
+
+    group('キャンセル受付期限の 1 行（#112 要件 17・20・21）', () {
+      for (final (hour, time) in [
+        (12, '11:59'),
+        (18, '17:59'),
+        (24, '23:59'),
+      ]) {
+        testWidgets('前日$hour時の設定なら、カードの下に「キャンセルは前日 $time までアプリから行えます」', (
+          tester,
+        ) async {
+          await _openConfirm(
+            tester,
+            storeSettings: FakeStoreSettingsRepository(
+              rules: BookingRules.defaults.copyWith(
+                customerCancelDeadlineHour: hour,
+              ),
+            ),
+          );
+
+          expect(
+            _text(tester, ReservationConfirmKeys.cancelDeadline),
+            'キャンセルは前日 $time までアプリから行えます',
+          );
+          expect(
+            tester
+                .getTopLeft(find.byKey(ReservationConfirmKeys.cancelDeadline))
+                .dy,
+            greaterThan(
+              tester.getBottomLeft(find.byType(ReservationSummaryCard)).dy,
+            ),
+          );
+        });
+      }
+
+      testWidgets('「ご予約前の注意」の一覧と「変更」の言葉は出さない', (tester) async {
+        await _openConfirm(tester);
+
+        expect(
+          _text(tester, ReservationConfirmKeys.cancelDeadline),
+          isNot(contains('変更')),
+        );
+        expect(find.textContaining('ご予約前'), findsNothing);
+      });
+
+      testWidgets('設定を読めないときは、1 行の場所に「再試行」を出し、既定の値の時刻は出さない', (
+        tester,
+      ) async {
+        final storeSettings = FakeStoreSettingsRepository();
+        storeSettings.bookingRules.error = Exception('unavailable');
+        final app = await _openConfirm(tester, storeSettings: storeSettings);
+
+        expect(find.byKey(ReservationConfirmKeys.cancelDeadline), findsNothing);
+        expect(find.byKey(AsyncSectionKeys.retry), findsOneWidget);
+        // 「予約を確定する」はこの設定によらないので、そのまま押せる。
+        expect(_confirmEnabled(tester), isTrue);
+
+        storeSettings.bookingRules.error = null;
+        await app.tap(AsyncSectionKeys.retry);
+
+        expect(
+          _text(tester, ReservationConfirmKeys.cancelDeadline),
+          'キャンセルは前日 23:59 までアプリから行えます',
+        );
+      });
     });
 
     testWidgets('予約日の年が今年と違うときは、日時に年を付ける（年をまたぐ予約）', (tester) async {

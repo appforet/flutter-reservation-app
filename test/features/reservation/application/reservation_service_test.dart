@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/clock/clock.dart';
@@ -9,12 +11,15 @@ import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/application/reservation_service.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_menu_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
+import '../../../support/fake_store_settings_repository.dart';
 import '../../../support/fixed_clock.dart';
 import '../../../support/recording_logger.dart';
 
@@ -52,6 +57,7 @@ void main() {
   late FakeMenuRepository menus;
   late FakeAvailabilityRepository availability;
   late FakeReservationRepository reservations;
+  late FakeStoreSettingsRepository storeSettings;
   late FixedClock clock;
   late RecordingLogger logger;
 
@@ -62,6 +68,7 @@ void main() {
         menus: menus,
         availability: availability,
         reservations: reservations,
+        storeSettings: storeSettings,
       ),
       clockProvider.overrideWithValue(clock),
       appLoggerProvider.overrideWithValue(logger),
@@ -78,6 +85,7 @@ void main() {
     menus = FakeMenuRepository();
     availability = FakeAvailabilityRepository();
     reservations = FakeReservationRepository();
+    storeSettings = FakeStoreSettingsRepository();
     clock = FixedClock(defaultTestNow);
     logger = RecordingLogger();
   });
@@ -251,6 +259,133 @@ void main() {
         });
       });
     }
+
+    group('キャンセル受付期限の設定（#112 要件 12〜14）', () {
+      // 前日18時: 期限は 11-12 18:00。
+      final deadline = DateTime.parse('2026-11-12T18:00:00+09:00');
+
+      setUp(() {
+        storeSettings = FakeStoreSettingsRepository(
+          rules: BookingRules.defaults.copyWith(customerCancelDeadlineHour: 18),
+        );
+      });
+
+      test('お客さんは、設定の時刻の 1 分前ならキャンセルする', () async {
+        clock.current = deadline.subtract(const Duration(minutes: 1));
+
+        expect(
+          await service().cancelReservation(tomorrow, by: CancelledBy.customer),
+          isTrue,
+        );
+        expect(storeSettings.bookingRulesFetchCount, 1);
+      });
+
+      test('お客さんは、設定の時刻ちょうどなら、何も書かずに false を返す', () async {
+        clock.current = deadline;
+
+        expect(
+          await service().cancelReservation(tomorrow, by: CancelledBy.customer),
+          isFalse,
+        );
+        expect(reservations.cancelCalls, isEmpty);
+      });
+
+      test('キャンセルしようとした時点の設定で決める（画面を開いたあとに変わった設定）', () async {
+        clock.current = deadline.subtract(const Duration(minutes: 1));
+        // 画面を開いたときは前日24時だったが、キャンセルの前に前日12時に変わった。
+        storeSettings.bookingRules.emit(
+          BookingRules.defaults.copyWith(customerCancelDeadlineHour: 12),
+        );
+
+        expect(
+          await service().cancelReservation(tomorrow, by: CancelledBy.customer),
+          isFalse,
+        );
+        expect(reservations.cancelCalls, isEmpty);
+      });
+
+      for (final (name, error) in [
+        ('キャッシュにもない', const BookingRulesUnavailableException()),
+        (
+          'Firestore の失敗・時間切れ',
+          BookingRulesUnavailableException(TimeoutException('読み込み')),
+        ),
+      ]) {
+        test('設定を読めなければ（$name）、既定の値では動かず、通信の失敗にして記録する', () async {
+          clock.current = deadline.subtract(const Duration(hours: 1));
+          storeSettings.bookingRules.error = error;
+
+          await expectLater(
+            service().cancelReservation(tomorrow, by: CancelledBy.customer),
+            throwsA(isA<WriteNetworkException>()),
+          );
+          expect(reservations.cancelCalls, isEmpty);
+          expect(logger.errors, hasLength(1));
+        });
+      }
+
+      test(
+        '設定の読み込みで、通信と関係のない失敗（プログラムの誤り）は、通信の失敗に変えずに投げ直し、記録する（PR #129 のレビュー）',
+        () async {
+          clock.current = deadline.subtract(const Duration(hours: 1));
+          storeSettings.bookingRules.error = StateError('誤り');
+
+          await expectLater(
+            service().cancelReservation(tomorrow, by: CancelledBy.customer),
+            throwsA(isA<StateError>()),
+          );
+          expect(reservations.cancelCalls, isEmpty);
+          expect(logger.errors, hasLength(1));
+        },
+      );
+
+      test('予約済みでない予約は、設定を読まずに false を返す（PR #129 のレビュー）', () async {
+        clock.current = deadline.subtract(const Duration(hours: 1));
+        // 読めば失敗する状態でも、読まないので通信の失敗にならない。
+        storeSettings.bookingRules.error = TimeoutException('読み込み');
+
+        expect(
+          await service().cancelReservation(
+            tomorrow.copyWith(
+              status: ReservationStatus.cancelled,
+              cancelledBy: CancelledBy.staff,
+            ),
+            by: CancelledBy.customer,
+          ),
+          isFalse,
+        );
+        expect(storeSettings.bookingRulesFetchCount, 0);
+        expect(reservations.cancelCalls, isEmpty);
+      });
+
+      test('スタッフのキャンセルは、設定を読まない（期限は開始時刻のまま）', () async {
+        clock.current = deadline.add(const Duration(hours: 1));
+
+        expect(
+          await service().cancelReservation(tomorrow, by: CancelledBy.staff),
+          isTrue,
+        );
+        expect(storeSettings.bookingRulesFetchCount, 0);
+      });
+
+      test('書き込みの間に期限が早まって拒否されたら、新しい設定で期限の近くかを決める', () async {
+        // 前日18時で 30 分前に始めたキャンセルが届く前に、前日12時に変わって拒否された。
+        clock.current = deadline.subtract(const Duration(minutes: 30));
+        final gate = reservations.cancelGate = Completer<void>();
+        final cancelling = service().cancelReservation(
+          tomorrow,
+          by: CancelledBy.customer,
+        );
+        await pumpEventQueue();
+        storeSettings.bookingRules.emit(
+          BookingRules.defaults.copyWith(customerCancelDeadlineHour: 12),
+        );
+        reservations.nextCancelError = const WriteSessionExpiredException();
+        gate.complete();
+
+        await expectLater(cancelling, throwsA(isA<WriteNetworkException>()));
+      });
+    });
 
     test('別の役割がキャンセル済みなら、失敗にする', () async {
       reservations = FakeReservationRepository(

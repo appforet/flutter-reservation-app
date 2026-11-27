@@ -12,6 +12,11 @@ service cloud.firestore {
       return 30;
     }
 
+    // キャンセル受付期限の選択肢（予約日の前日の何時まで。#112 技術的な決定 1）。
+    function customerCancelDeadlineHourOptions() {
+      return [12, 15, 18, 21, 24];
+    }
+
     // 占有の記録 1 件ぶんの長さ（ミリ秒）。
     function slotMillis() {
       return slotMinutes() * 60 * 1000;
@@ -255,7 +260,8 @@ service cloud.firestore {
           && isId(reservationId)
           && isNewReservation();
 
-        // キャンセル（技術的な決定 51）。お客さんは自分の予約を予約日の前日まで、
+        // キャンセル（技術的な決定 51）。お客さんは自分の予約をキャンセル受付期限（予約日の
+        // 前日の設定の時刻、#112 技術的な決定 2）まで、
         // スタッフはその店舗の予約を開始時刻の前まで、キャンセルできる。
         // 占有の記録の削除は、同じ書き込みの中で行う（slots の delete）。
         allow update: if isCancellation()
@@ -273,13 +279,23 @@ service cloud.firestore {
             && data.cancelledAt == request.time;
         }
 
-        // お客さんは、予約日の 0:00（日本時間）より前だけ（要件 35）。アプリの判定
-        // （cancellation_deadline.dart）と同じ時刻にする。
+        // お客さんは、キャンセル受付期限（予約日の前日の customerCancelDeadlineHour 時、
+        // 日本時間）より前だけ（#112 要件 12・13、技術的な決定 2）。24 時は予約日の 0:00。
+        // アプリの判定（cancellation_deadline.dart）と同じ時刻にする。
         function isCustomerCancellation() {
           return isSignedIn()
             && resource.data.customerUid == request.auth.uid
             && request.resource.data.cancelledBy == 'customer'
-            && request.time < jstMidnightOf(resource.data.startAt);
+            && request.time < jstMidnightOf(resource.data.startAt)
+              - duration.value(24 - customerCancelDeadlineHour(), 'h');
+        }
+
+        // 予約の決まりの設定のキャンセル受付期限（時）。ドキュメントがない・値が選択肢の外の
+        // ときは、既定の 24 時（アプリの bookingRulesFromFirestore と同じ）。
+        function customerCancelDeadlineHour() {
+          let path = /databases/$(database)/documents/stores/$(storeId)/settings/bookingRules;
+          let hour = exists(path) ? get(path).data.get('customerCancelDeadlineHour', 24) : 24;
+          return hour in customerCancelDeadlineHourOptions() ? hour : 24;
         }
 
         // スタッフは、開始時刻より前だけ（要件 46）。
@@ -406,6 +422,32 @@ service cloud.firestore {
         // 30 分単位の時刻（isTime を満たすもの）。単位は slotMinutes() にそろえる。
         function isOnSlotStep(value) {
           return int(value.split(':')[1]) % slotMinutes() == 0;
+        }
+      }
+
+      // 予約の決まりの設定（#112 技術的な決定 1・2）。読めるのはログインしている人
+      // （お客さんの予約詳細・確認の画面と、スタッフの営業時間・予約枠の画面）。書けるのは、
+      // その店舗のスタッフだけ（営業時間と同じ、技術的な決定 6）。アプリは 4 つのフィールドを
+      // 毎回まとめて書く。値は選択肢のどれかに限る。削除はできない。
+      match /settings/bookingRules {
+        allow get: if isSignedIn();
+        allow create, update: if isStaff(storeId) && isBookingRulesData();
+
+        function isBookingRulesData() {
+          let data = request.resource.data;
+          return hasExactly(
+              ['slotIntervalMinutes', 'bookingDaysAhead', 'sameDayCutoffHours',
+                'customerCancelDeadlineHour'],
+              [])
+            && data.slotIntervalMinutes is int
+            && data.slotIntervalMinutes in [30, 60]
+            && data.bookingDaysAhead is int
+            && data.bookingDaysAhead in [14, 30, 60, 90]
+            // null は「受け付けない」。
+            && (data.sameDayCutoffHours == null
+              || (data.sameDayCutoffHours is int && data.sameDayCutoffHours in [1, 2, 3, 6]))
+            && data.customerCancelDeadlineHour is int
+            && data.customerCancelDeadlineHour in customerCancelDeadlineHourOptions();
         }
       }
 

@@ -18,6 +18,7 @@ import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
 import 'package:reservation_app/features/reservation/domain/staff_member.dart';
 import 'package:reservation_app/features/reservation/domain/upcoming_limit.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'reservation_service.g.dart';
@@ -154,8 +155,13 @@ class ReservationService {
   /// スタッフがキャンセルしても、お客さんへの通知は送らない（要件 47）。
   ///
   /// キャンセルしたら `true`。期限を過ぎていて何もしなかったときは `false` を返す
-  /// （確認のダイアログを開いている間に期限を過ぎたとき。期限はお客さんが予約日の
-  /// 0:00、スタッフが開始時刻で、ルールも同じ時刻で拒否する）。
+  /// （確認のダイアログを開いている間に期限を過ぎたとき）。期限は、お客さんが予約日の
+  /// 前日のキャンセル受付期限の時刻、スタッフが開始時刻で、ルールも同じ時刻で拒否する。
+  ///
+  /// お客さんのキャンセル受付期限は、キャンセルしようとした時点の設定で決めるので、
+  /// 書き込みの直前に設定を読み直す（#112 要件 14）。読めなければ、既定の値では
+  /// 動かずに、通信の失敗（[WriteNetworkException]）にして投げる（#112 要件 20）。
+  /// スタッフのキャンセルは設定によらないので、読まない。
   ///
   /// 失敗は記録して、[WriteException] を投げる。期限の近くでルールに拒否された
   /// （permission-denied で、認証の失効に変えられた）ときは、書き込みが届いた時点で
@@ -166,10 +172,16 @@ class ReservationService {
     required CancelledBy by,
   }) async {
     final clock = ref.read(clockProvider);
-    if (!canCancel(reservation, by: by, now: clock.now())) return false;
     final repository = ref.read(reservationRepositoryProvider);
     final storeId = ref.read(storeIdProvider);
     final logger = ref.read(appLoggerProvider);
+    // 予約済みでない（ほかの端末でキャンセル済みになった）予約は、設定を読まずに
+    // 何もしない（電波が悪いときに、要らない読み込みで失敗を出さない）。
+    if (reservation.status != ReservationStatus.booked) return false;
+    final deadline = await _cancelDeadline(reservation, by: by);
+    if (!canCancelBefore(reservation, deadline: deadline, now: clock.now())) {
+      return false;
+    }
     try {
       await repository.cancelReservation(
         storeId: storeId,
@@ -186,12 +198,84 @@ class ReservationService {
         error: writeError.cause ?? writeError,
         stackTrace: stackTrace,
       );
-      if (writeError case WriteSessionExpiredException(
-        :final cause,
-      ) when isNearCancelDeadline(reservation, by: by, now: clock.now())) {
+      if (writeError case WriteSessionExpiredException(:final cause)
+          when await _isNearDeadlineAfterDenial(
+            reservation,
+            by: by,
+            deadline: deadline,
+          )) {
         Error.throwWithStackTrace(WriteNetworkException(cause), stackTrace);
       }
       Error.throwWithStackTrace(writeError, stackTrace);
+    }
+  }
+
+  /// [by] の役割の人が [reservation] をキャンセルできる期限。お客さんは、いまの
+  /// キャンセル受付期限の設定を読んで求める。
+  ///
+  /// 読めなかった（リポジトリが [BookingRulesUnavailableException] を投げた。Firestore の
+  /// 失敗・時間切れ・キャッシュにもない）ときは記録して、[WriteNetworkException] を
+  /// 投げる。それ以外の失敗（プログラムの誤りなど）は、通信の失敗に見せかけず、記録して
+  /// そのまま投げ直す。
+  Future<DateTime> _cancelDeadline(
+    Reservation reservation, {
+    required CancelledBy by,
+  }) async {
+    // スタッフの期限は設定によらない（開始時刻、要件 46）。
+    if (by == CancelledBy.staff) return reservation.startAt;
+    final settings = ref.read(storeSettingsRepositoryProvider);
+    final storeId = ref.read(storeIdProvider);
+    try {
+      final rules = await settings.fetchBookingRules(storeId: storeId);
+      return cancelDeadlineOf(
+        reservation,
+        by: by,
+        customerDeadlineHour: rules.customerCancelDeadlineHour,
+      );
+    } on Object catch (error, stackTrace) {
+      ref
+          .read(appLoggerProvider)
+          .error(
+            '予約 ${reservation.id} のキャンセルの前に、予約の決まりの設定を読めませんでした',
+            error: error,
+            stackTrace: stackTrace,
+          );
+      if (error is BookingRulesUnavailableException) {
+        Error.throwWithStackTrace(
+          WriteNetworkException(error.cause ?? error),
+          stackTrace,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// ルールにキャンセルを拒否されたとき、期限の近くだったか。
+  ///
+  /// お客さんの期限は、書き込みの間にスタッフが早めたかもしれないので、設定を読み
+  /// 直した期限でも確かめる（読めなければ、読み直す前の期限だけで決める）。
+  Future<bool> _isNearDeadlineAfterDenial(
+    Reservation reservation, {
+    required CancelledBy by,
+    required DateTime deadline,
+  }) async {
+    final clock = ref.read(clockProvider);
+    if (isNearCancelDeadline(deadline: deadline, now: clock.now())) return true;
+    if (by == CancelledBy.staff) return false;
+    try {
+      final latest = await ref
+          .read(storeSettingsRepositoryProvider)
+          .fetchBookingRules(storeId: ref.read(storeIdProvider));
+      return isNearCancelDeadline(
+        deadline: cancelDeadlineOf(
+          reservation,
+          by: by,
+          customerDeadlineHour: latest.customerCancelDeadlineHour,
+        ),
+        now: clock.now(),
+      );
+    } on Object {
+      return false;
     }
   }
 }

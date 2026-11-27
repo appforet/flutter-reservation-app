@@ -871,6 +871,117 @@ describe('予約のキャンセル', () => {
     );
   });
 
+  describe('キャンセル受付期限の設定（#112 要件 12・13、技術的な決定 2、テスト方針 3）', () => {
+    const RULES_PATH = `${STORE_PATH}/settings/bookingRules`;
+    const OPTIONS = [12, 15, 18, 21, 24] as const;
+
+    /** キャンセル受付期限を [hour] 時にした設定を、ルールを通さずに書く。 */
+    const setDeadlineHour = (hour: unknown) =>
+      asAdmin((db) =>
+        setDoc(doc(db, RULES_PATH), {
+          slotIntervalMinutes: 30,
+          bookingDaysAhead: 30,
+          sameDayCutoffHours: null,
+          customerCancelDeadlineHour: hour,
+        }),
+      );
+
+    /** 日本時間の今日の 0:00 からの経過（分）。 */
+    const jstMinutesNow = () => {
+      const jstNow = new Date(Date.now() + JST_OFFSET);
+      return jstNow.getUTCHours() * 60 + jstNow.getUTCMinutes();
+    };
+
+    // ルールは本物の現在時刻（request.time）で期限を確かめ、テストから時刻を決められない。
+    // そこで、明日の予約（期限は今日の設定の時刻）を使い、今の時刻から、期限の前になる
+    // 設定と、期限を過ぎている設定を選ぶ。境目のすぐ近く（5 分以内）の設定は使わない。
+
+    test('お客さんは、設定の時刻より前なら、明日の予約をキャンセルできる', async (t) => {
+      const now = jstMinutesNow();
+      const hour = OPTIONS.find((h) => h * 60 > now + 5);
+      if (hour === undefined) {
+        t.skip('日本時間の 23:55 より後は、期限の前になる設定がない');
+        return;
+      }
+      await setDeadlineHour(hour);
+      await seedReservation('tomorrow', jstAt(1, 10));
+
+      await assertSucceeds(
+        cancelReservation(customerDb(), 'tomorrow', { cancelledBy: 'customer' }),
+      );
+    });
+
+    test('お客さんは、設定の時刻を過ぎたら、明日の予約もキャンセルできない（設定がなければ前日 24 時なのでできる）', async (t) => {
+      const now = jstMinutesNow();
+      const passed = OPTIONS.filter((h) => h < 24 && h * 60 + 5 < now);
+      const hour = passed.at(-1);
+      if (hour === undefined) {
+        // 期限を過ぎた設定は、日本時間の 12:05 より後にだけ作れる（12 時がいちばん早い選択肢）。
+        t.skip('日本時間の 12:05 より前は、明日の予約で期限を過ぎた設定を作れない');
+        return;
+      }
+      await setDeadlineHour(hour);
+      await seedReservation('tomorrow', jstAt(1, 10));
+
+      await assertFails(
+        cancelReservation(customerDb(), 'tomorrow', { cancelledBy: 'customer' }),
+      );
+
+      // 同じ予約でも、設定のドキュメントがなければ前日 24 時なので、キャンセルできる。
+      await asAdmin((db) => deleteDoc(doc(db, RULES_PATH)));
+      await assertSucceeds(
+        cancelReservation(customerDb(), 'tomorrow', { cancelledBy: 'customer' }),
+      );
+    });
+
+    test('設定がないときは前日 24 時: 明日の予約はでき、今日の予約はできない', async () => {
+      await seedReservation('tomorrow', jstAt(1, 0));
+      await seedReservation('today', jstAt(0, 23, 30));
+
+      await assertSucceeds(
+        cancelReservation(customerDb(), 'tomorrow', { cancelledBy: 'customer' }),
+      );
+      await assertFails(
+        cancelReservation(customerDb(), 'today', { cancelledBy: 'customer' }),
+      );
+    });
+
+    test('設定の値が選択肢の外（ルールを通さずに書かれたもの）なら、前日 24 時として扱う', async () => {
+      await setDeadlineHour('broken');
+      await seedReservation('tomorrow', jstAt(1, 0));
+
+      await assertSucceeds(
+        cancelReservation(customerDb(), 'tomorrow', { cancelledBy: 'customer' }),
+      );
+    });
+
+    test('設定があっても、120 分の予約のキャンセルがルールの読み込みの上限を超えない', async () => {
+      await setDeadlineHour(12);
+      const start = jstAt(2, 10);
+      await seedReservation('long', start, { menuId: 'long-120' });
+
+      await assertSucceeds(
+        cancelReservation(customerDb(), 'long', { cancelledBy: 'customer' }),
+      );
+      assert.deepEqual(await stateOf('long', start, 120), {
+        status: 'cancelled',
+        cancelledBy: 'customer',
+        slots: 0,
+      });
+    });
+
+    test('スタッフのキャンセルは設定によらず、開始時刻の前ならできる', async () => {
+      await setDeadlineHour(12);
+      // 数分後の予約（お客さんの期限はとうに過ぎている）。
+      const start = new Date(Math.ceil((Date.now() + 5 * 60 * 1000) / 1000) * 1000);
+      await seedReservation('soon', start);
+
+      await assertSucceeds(
+        cancelReservation(dbOf(STAFF_UID), 'soon', { cancelledBy: 'staff' }),
+      );
+    });
+  });
+
   test('スタッフが開始時刻を過ぎた予約をキャンセルできない', async () => {
     await seedReservation('started', floorToSlot(new Date(Date.now() - HOUR)));
 

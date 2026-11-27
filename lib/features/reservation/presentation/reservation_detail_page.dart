@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
@@ -27,11 +28,12 @@ import 'package:reservation_app/features/reservation/domain/reservation_display_
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/customer_reservation_cancel_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約詳細の Key（文言の変更で壊れないもの）。
 ///
-/// 前の予約一覧（`/reservations`）から役割が残る部品（キャンセルの操作と当日の案内）は、
+/// 前の予約一覧（`/reservations`）から役割が残る部品（キャンセルの操作）は、
 /// 前の Key の値のままにする（技術的な決定 4）。
 abstract final class ReservationDetailKeys {
   static const deadlineNotice = Key('reservationDetail.deadlineNotice');
@@ -53,9 +55,10 @@ abstract final class ReservationDetailKeys {
   static Key cancelling(String reservationId) =>
       ValueKey('customerReservations.cancelling:$reservationId');
 
-  /// [reservationId] の予約の「当日のキャンセルは、お店へお電話ください」。
-  static Key sameDayNotice(String reservationId) =>
-      ValueKey('customerReservations.sameDayNotice:$reservationId');
+  /// [reservationId] の予約の「キャンセルの期限を過ぎました。お店へお電話ください」
+  /// （キャンセル受付期限を過ぎた予約に出す。期限によっては前日にも出る。#112 要件 16）。
+  static Key cancelDeadlinePassedNotice(String reservationId) =>
+      ValueKey('reservationDetail.cancelDeadlinePassedNotice:$reservationId');
 }
 
 /// 予約詳細（`/mypage/reservations/:reservationId`、技術的な決定 5・8）。
@@ -63,8 +66,12 @@ abstract final class ReservationDetailKeys {
 /// 状態・日時・メニュー・料金・お店と、これからの予約なら変更・キャンセルの期限と
 /// 「予約をキャンセルする」を出す。予約は、ログイン中のお客さんの予約の購読から
 /// ID で探し、見つからないとき（ない ID・ほかの人の予約の ID）は「予約が見つかりません」
-/// とマイページに戻るボタンを出す。予約日の当日は、「予約をキャンセルする」の代わりに
-/// 「当日のキャンセルは、お店へお電話ください」を出す（要件 35）。
+/// とマイページに戻るボタンを出す。キャンセル受付期限（予約日の前日の設定の時刻）を
+/// 過ぎたら、「予約をキャンセルする」の代わりに「キャンセルの期限を過ぎました。
+/// お店へお電話ください」を出す（#112 要件 16）。
+///
+/// 予約の決まりの設定を読めないときは、既定の値では動かず、予約と同じ読み込みの
+/// 失敗（再試行）を出す（#112 要件 20）。
 ///
 /// デザイン案: docs/design/ReservationDetail.dc.html
 class ReservationDetailPage extends ConsumerStatefulWidget {
@@ -96,29 +103,56 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage>
         onBack: _backToMypage,
       ),
       body: AsyncSection(
-        value: ref.watch(signedInCustomerReservationsProvider),
-        onRetry: () => ref.invalidate(customerReservationsProvider),
-        data: (reservations) {
-          final reservation = reservations
+        value: combineAsync(
+          [
+            ref.watch(signedInCustomerReservationsProvider),
+            ref.watch(bookingRulesProvider),
+          ],
+          () {
+            final reservations = ref
+                .read(signedInCustomerReservationsProvider)
+                .requireValue;
+            final rules = ref.read(bookingRulesProvider).requireValue;
+            return (reservations: reservations, rules: rules);
+          },
+        ),
+        onRetry: () => ref
+          ..invalidate(customerReservationsProvider)
+          ..invalidate(bookingRulesProvider),
+        data: (loaded) {
+          final reservation = loaded.reservations
               .where((reservation) => reservation.id == widget.reservationId)
               .firstOrNull;
           if (reservation == null) return _NotFound(onBack: _backToMypage);
+          final deadlineHour = loaded.rules.customerCancelDeadlineHour;
           final now = ref.read(clockProvider).now();
           final status = reservationDisplayStatusOf(reservation, now: now);
+          final cancelDeadline = customerCancelDeadlineOf(
+            reservation.startAt,
+            deadlineHour: deadlineHour,
+          );
           // 開いたまま次の時刻になったら、描き直す。
+          // - キャンセル受付期限（「予約をキャンセルする」を期限を過ぎた案内に替える、
+          //   #112 要件 16）
           // - 開始時刻（「予約確定」から「来店済み」に替わる、要件 21）
-          // - 次の日本時間の 0:00（予約日になったら、「予約をキャンセルする」を
-          //   「当日のキャンセルは、お店へお電話ください」に替える、要件 35）
+          // - 次の日本時間の 0:00
           scheduleRefresh(
             now: now,
-            deadline: status == ReservationDisplayStatus.upcoming
-                ? reservation.startAt
-                : null,
+            deadline: status != ReservationDisplayStatus.upcoming
+                ? null
+                : now.isBefore(cancelDeadline)
+                ? cancelDeadline
+                : reservation.startAt,
           );
           return _Detail(
             reservation: reservation,
             status: status,
-            canCancel: canCustomerCancel(reservation, now: now),
+            deadlineHour: deadlineHour,
+            canCancel: canCustomerCancel(
+              reservation,
+              now: now,
+              deadlineHour: deadlineHour,
+            ),
             busy: busy,
             onCancel: () => unawaited(_cancel(reservation)),
           );
@@ -170,8 +204,8 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage>
     final result = await ref
         .read(customerReservationCancelControllerProvider.notifier)
         .cancel(reservation);
-    // 確認の間に予約日になっていたとき（結果が null）は、何も書いていない。描き直して、
-    // 「当日のキャンセルは、お店へお電話ください」に替える。
+    // 確認の間に期限を過ぎていたとき（結果が null）は、何も書いていない。描き直して、
+    // 「キャンセルの期限を過ぎました。…」に替える。
     if (mounted) setState(() {});
     switch (result) {
       case AsyncData() when mounted:
@@ -236,6 +270,7 @@ class _Detail extends StatelessWidget {
   const _Detail({
     required this.reservation,
     required this.status,
+    required this.deadlineHour,
     required this.canCancel,
     required this.busy,
     required this.onCancel,
@@ -244,7 +279,10 @@ class _Detail extends StatelessWidget {
   final Reservation reservation;
   final ReservationDisplayStatus status;
 
-  /// 前日まで（日本時間）で、お客さんがキャンセルできるか（要件 35）。
+  /// キャンセル受付期限（予約日の前日の何時まで）。
+  final int deadlineHour;
+
+  /// キャンセル受付期限より前で、お客さんがキャンセルできるか（#112 要件 12）。
   final bool canCancel;
 
   /// キャンセルの処理中か。処理中は「予約をキャンセルする」を押せず、進行表示を出す。
@@ -266,7 +304,11 @@ class _Detail extends StatelessWidget {
           children: [
             _Hero(reservation: reservation, status: status),
             _Info(reservation: reservation),
-            if (upcoming) _DeadlineNotice(reservation: reservation),
+            if (upcoming)
+              _DeadlineNotice(
+                reservation: reservation,
+                deadlineHour: deadlineHour,
+              ),
             if (upcoming && canCancel)
               _CancelButton(
                 buttonKey: ReservationDetailKeys.cancel(id),
@@ -276,8 +318,8 @@ class _Detail extends StatelessWidget {
               )
             else if (upcoming)
               Text(
-                l10n.sameDayCancelNotice,
-                key: ReservationDetailKeys.sameDayNotice(id),
+                l10n.cancelDeadlinePassedNotice,
+                key: ReservationDetailKeys.cancelDeadlinePassedNotice(id),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: ReservationDetailSizes.noticeFontSize,
@@ -444,19 +486,24 @@ class _InfoRow extends StatelessWidget {
   );
 }
 
-/// 変更・キャンセルの期限の案内。期限の時刻は、キャンセルの期限（予約日の 0:00）の
-/// 直前の時刻（前日の 23:59）を出す（要件 35）。
+/// 変更・キャンセルの期限の案内。期限の時刻は、キャンセル受付期限の直前の時刻
+/// （前日18時なら「前日 17:59 まで」）を出す（#112 要件 16・21）。
 class _DeadlineNotice extends StatelessWidget {
-  const _DeadlineNotice({required this.reservation});
+  const _DeadlineNotice({
+    required this.reservation,
+    required this.deadlineHour,
+  });
 
   final Reservation reservation;
+  final int deadlineHour;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final lastMinute = customerCancelDeadlineOf(
+    final lastMinute = customerCancelLastMinuteOf(
       reservation.startAt,
-    ).subtract(const Duration(minutes: 1));
+      deadlineHour: deadlineHour,
+    );
     return Container(
       key: ReservationDetailKeys.deadlineNotice,
       padding: ReservationDetailSizes.noticePadding,

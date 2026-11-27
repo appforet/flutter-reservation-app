@@ -1,4 +1,5 @@
-// 営業時間と休業日の書き込みのルール（#13。技術的な決定 6・8、テスト方針 6）と、
+// 営業時間と休業日の書き込みのルール（#13。技術的な決定 6・8、テスト方針 6）、
+// 予約の決まりの設定のルール（#112 技術的な決定 1・2、テスト方針 3）と、
 // ログインしていない人の読み取り（#87 要件 25、テスト方針 7）。
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -25,13 +26,14 @@ import {
 } from 'firebase/firestore';
 
 import { JST_OFFSET_MINUTES, STORE_ID } from '../../src/constants.ts';
-import { BUSINESS_HOURS } from '../../src/seed_data.ts';
+import { BOOKING_RULES, BUSINESS_HOURS } from '../../src/seed_data.ts';
 import { TEST_PROJECT_ID } from '../../test_support/emulator_project.ts';
 
 const STAFF_UID = 'staff-uid';
 const CUSTOMER_UID = 'customer-uid';
 const STORE_PATH = `stores/${STORE_ID}`;
 const HOURS_PATH = `${STORE_PATH}/settings/businessHours`;
+const RULES_PATH = `${STORE_PATH}/settings/bookingRules`;
 
 /**
  * 日本時間の今日から [days] 日後の日付（yyyy-MM-dd）。ルールは本物の現在時刻
@@ -455,5 +457,98 @@ describe('休業日（dateOverrides）', () => {
         }),
       );
     }
+  });
+});
+
+describe('予約の決まりの設定（settings/bookingRules、#112）', () => {
+  test('ログインしている人（お客さん・スタッフ）は読め、ログインしていない人は読めない', async () => {
+    await asAdmin((db) => setDoc(doc(db, RULES_PATH), BOOKING_RULES));
+
+    await assertSucceeds(getDoc(doc(customerDb(), RULES_PATH)));
+    await assertSucceeds(getDoc(doc(staffDb(), RULES_PATH)));
+    await assertFails(getDoc(doc(signedOutDb(), RULES_PATH)));
+  });
+
+  test('ドキュメントがなくても、ログインしている人は読める（既定の値として読む）', async () => {
+    await assertSucceeds(getDoc(doc(customerDb(), RULES_PATH)));
+  });
+
+  test('スタッフは、選択肢の値で 4 つのフィールドをまとめて書ける（アプリと同じトランザクション）', async () => {
+    const db = staffDb();
+    for (const customerCancelDeadlineHour of [12, 15, 18, 21, 24]) {
+      await assertSucceeds(
+        runTransaction(db, async (transaction) => {
+          transaction.set(doc(db, RULES_PATH), {
+            ...BOOKING_RULES,
+            customerCancelDeadlineHour,
+          });
+        }),
+      );
+    }
+    await assertSucceeds(
+      setDoc(doc(db, RULES_PATH), {
+        slotIntervalMinutes: 60,
+        bookingDaysAhead: 90,
+        sameDayCutoffHours: 6,
+        customerCancelDeadlineHour: 12,
+      }),
+    );
+  });
+
+  test('お客さんとログインしていない人は書けない（作成・変更・削除）', async () => {
+    for (const db of [customerDb(), signedOutDb()]) {
+      await assertFails(setDoc(doc(db, RULES_PATH), BOOKING_RULES));
+    }
+    await asAdmin((db) => setDoc(doc(db, RULES_PATH), BOOKING_RULES));
+    for (const db of [customerDb(), signedOutDb()]) {
+      await assertFails(
+        updateDoc(doc(db, RULES_PATH), { customerCancelDeadlineHour: 12 }),
+      );
+      await assertFails(deleteDoc(doc(db, RULES_PATH)));
+    }
+  });
+
+  test('スタッフも削除はできない', async () => {
+    await asAdmin((db) => setDoc(doc(db, RULES_PATH), BOOKING_RULES));
+    await assertFails(deleteDoc(doc(staffDb(), RULES_PATH)));
+  });
+
+  test('選択肢の外の値・型の違う値は書けない', async () => {
+    const db = staffDb();
+    for (const [field, value] of [
+      ['slotIntervalMinutes', 15],
+      ['slotIntervalMinutes', '30'],
+      ['bookingDaysAhead', 31],
+      ['bookingDaysAhead', 30.5],
+      ['sameDayCutoffHours', 4],
+      ['sameDayCutoffHours', 0],
+      ['sameDayCutoffHours', '1'],
+      ['customerCancelDeadlineHour', 13],
+      ['customerCancelDeadlineHour', 0],
+      ['customerCancelDeadlineHour', 23.5],
+      ['customerCancelDeadlineHour', null],
+    ] as const) {
+      await assertFails(
+        setDoc(doc(db, RULES_PATH), { ...BOOKING_RULES, [field]: value }),
+      );
+    }
+  });
+
+  test('4 つのフィールドがそろっていないもの・ほかのフィールドを含むものは書けない', async () => {
+    const db = staffDb();
+    const { sameDayCutoffHours: _, ...missing } = BOOKING_RULES;
+    await assertFails(setDoc(doc(db, RULES_PATH), missing));
+    await assertFails(
+      setDoc(doc(db, RULES_PATH), { ...BOOKING_RULES, extra: true }),
+    );
+    await asAdmin((db) => setDoc(doc(db, RULES_PATH), BOOKING_RULES));
+    await assertFails(
+      updateDoc(doc(db, RULES_PATH), { customerCancelDeadlineHour: deleteField() }),
+    );
+  });
+
+  test('メンバーのドキュメントを消したアカウントは書けない', async () => {
+    await asAdmin((db) => deleteDoc(doc(db, `${STORE_PATH}/members/${STAFF_UID}`)));
+    await assertFails(setDoc(doc(staffDb(), RULES_PATH), BOOKING_RULES));
   });
 });

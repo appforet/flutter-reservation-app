@@ -15,6 +15,7 @@ import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/presentation/booking_rules_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_list_card.dart';
@@ -37,6 +38,22 @@ abstract final class ScheduleKeys {
 
   /// 準備中の表示（画面下部の通知の文言）。
   static const comingSoon = Key('schedule.comingSoon');
+
+  /// 予約の決まりの行のカード（読み込み中・失敗もここに出す。#112）。
+  static const bookingRules = Key('schedule.bookingRules');
+
+  /// 予約の決まりの保存中の進行表示（押した行の矢印の場所に出す）。
+  static const bookingRulesSaving = Key('schedule.bookingRules.saving');
+
+  /// キャンセル受付期限の行。
+  static const cancelDeadline = Key('schedule.cancelDeadline');
+
+  /// キャンセル受付期限の行の今の値。
+  static const cancelDeadlineValue = Key('schedule.cancelDeadline.value');
+
+  /// キャンセル受付期限の選択肢の行（[hour] は 12・15・18・21・24）。
+  static Key cancelDeadlineOption(int hour) =>
+      ValueKey('schedule.cancelDeadline.option:$hour');
 }
 
 /// 同時に受け付ける人数。準備中なので 1 名で固定する（#87 の L3）。
@@ -44,10 +61,10 @@ const scheduleCapacity = 1;
 
 /// 営業時間・予約枠（`/staff/schedule`、要件 48〜50・53、#87 の要件 12）。
 ///
-/// 上から「曜日ごとの営業時間」「予約枠の設定」（同時に受け付ける人数。準備中）
-/// 「臨時休業」（休業日の一覧・追加・削除）を並べ、画面下部に「保存する」を置く。
-/// 「保存する」で保存するのは、曜日ごとの営業時間だけ。休業日の追加・削除は、
-/// 押したときにすぐ保存する。
+/// 上から「曜日ごとの営業時間」「予約枠の設定」（同時に受け付ける人数（準備中）と、
+/// 予約の決まりの行。#112）「臨時休業」（休業日の一覧・追加・削除）を並べ、画面下部に
+/// 「保存する」を置く。「保存する」で保存するのは、曜日ごとの営業時間だけ。予約の決まりと
+/// 休業日の追加・削除は、選んだとき・押したときにすぐ保存する。
 ///
 /// デザイン案: docs/design/AdminSchedule.dc.html
 class SchedulePage extends ConsumerStatefulWidget {
@@ -158,7 +175,14 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
               ),
               _Group(
                 label: l10n.scheduleSlotsHeading,
-                child: const ScheduleListCard(children: [_CapacityRow()]),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSizes.groupGap,
+                  children: [
+                    ScheduleListCard(children: [_CapacityRow()]),
+                    BookingRulesSection(),
+                  ],
+                ),
               ),
               _Group(
                 label: l10n.scheduleClosedDaysHeading,

@@ -73,7 +73,7 @@ void main() {
       expect(find.byKey(BusinessHoursKeys.save), findsOneWidget);
     });
 
-    testWidgets('後続の Spec で足すもの（予約枠の間隔・受付の期間・締切・キャンセルの期限・受付停止）は出さない', (
+    testWidgets('後続の作業項目・Spec で足すもの（予約枠の間隔・受付の期間・締切・受付停止）は出さない', (
       tester,
     ) async {
       await _openSchedule(tester);
@@ -82,7 +82,6 @@ void main() {
         '予約枠の間隔',
         '予約を受け付ける期間',
         '当日予約の締切',
-        'キャンセル受付期限',
         '臨時休業・受付停止',
         '休業日・停止時間を追加',
       ]) {

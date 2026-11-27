@@ -1,0 +1,348 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_option_sheet.dart';
+import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/write_feedback.dart';
+import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
+import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
+
+import '../../../support/app_harness.dart';
+import '../../../support/fake_auth_repository.dart';
+import '../../../support/fake_store_settings_repository.dart';
+import '../../../support/session_expired.dart';
+
+// 営業時間・予約枠の画面の「予約枠の設定」の、予約の決まりの行（#112 要件 1・3〜7、
+// テスト方針 4）。この作業項目（#124）では、キャンセル受付期限の行。
+
+const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
+
+Future<AppHarness> _openSchedule(
+  WidgetTester tester, {
+  FakeStoreSettingsRepository? storeSettings,
+  double textScale = 1,
+}) async {
+  final app = await AppHarness.pump(
+    tester,
+    auth: FakeAuthRepository(signedInUser: _staff),
+    storeSettings: storeSettings,
+    textScale: textScale,
+  );
+  await app.open(AppRoutes.staffSchedule);
+  await tester.ensureVisible(find.byKey(ScheduleKeys.cancelDeadline));
+  await tester.pumpAndSettle();
+  return app;
+}
+
+FakeStoreSettingsRepository _settingsWith(int hour) =>
+    FakeStoreSettingsRepository(
+      rules: const BookingRules(
+        slotIntervalMinutes: 60,
+        bookingDaysAhead: 90,
+        sameDayCutoffHours: 3,
+      ).copyWith(customerCancelDeadlineHour: hour),
+    );
+
+String? _value(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(ScheduleKeys.cancelDeadlineValue)).data;
+
+void main() {
+  group('表示', () {
+    testWidgets('「同時に受け付ける人数」の下に「キャンセル受付期限」の行があり、今の値を出す', (tester) async {
+      await _openSchedule(tester, storeSettings: _settingsWith(18));
+
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.cancelDeadline),
+          matching: find.text('キャンセル受付期限'),
+        ),
+        findsOneWidget,
+      );
+      expect(_value(tester), '前日18時');
+      expect(
+        tester.getTopLeft(find.byKey(ScheduleKeys.cancelDeadline)).dy,
+        greaterThan(
+          tester.getTopLeft(find.byKey(ScheduleKeys.capacityValue)).dy,
+        ),
+      );
+    });
+
+    testWidgets('設定がないときは「前日24時」と出す', (tester) async {
+      await _openSchedule(tester);
+
+      expect(_value(tester), '前日24時');
+    });
+
+    testWidgets('行は 44×44 以上で押せ、読み上げでは名前と値を読む', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openSchedule(tester);
+
+      final size = tester.getSize(find.byKey(ScheduleKeys.cancelDeadline));
+      expect(size.height, greaterThanOrEqualTo(AppSizes.tapTarget));
+      expect(size.width, greaterThanOrEqualTo(AppSizes.tapTarget));
+      expect(
+        tester.getSemantics(find.byKey(ScheduleKeys.cancelDeadline)),
+        matchesSemantics(
+          label: 'キャンセル受付期限',
+          value: '前日24時',
+          isButton: true,
+          hasTapAction: true,
+          isEnabled: true,
+          hasEnabledState: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('読み込み中は、行の欄に進行表示を出し、届いたら行を出す', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.bookingRules.hold = true;
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+        storeSettings: storeSettings,
+        settle: false,
+      );
+      app.router.go(AppRoutes.staffSchedule);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(ScheduleKeys.cancelDeadline), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.bookingRules),
+          matching: find.byKey(AsyncSectionKeys.loading),
+        ),
+        findsOneWidget,
+      );
+
+      storeSettings.bookingRules.release();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ScheduleKeys.cancelDeadline), findsOneWidget);
+    });
+
+    testWidgets('読み込みに失敗したら、行の欄に「再試行」を出し、再試行で読み直す', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.bookingRules.error = Exception('unavailable');
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+        storeSettings: storeSettings,
+      );
+      await app.open(AppRoutes.staffSchedule);
+
+      expect(find.byKey(ScheduleKeys.cancelDeadline), findsNothing);
+      final retry = find.descendant(
+        of: find.byKey(ScheduleKeys.bookingRules),
+        matching: find.byKey(AsyncSectionKeys.retry),
+      );
+      expect(retry, findsOneWidget);
+
+      storeSettings.bookingRules.error = null;
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ScheduleKeys.cancelDeadline), findsOneWidget);
+    });
+
+    testWidgets('文字の大きさ 2.0 でも、はみ出さずに出せ、シートの「キャンセル」まで動かせる', (
+      tester,
+    ) async {
+      final app = await _openSchedule(tester, textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      await app.tap(ScheduleKeys.cancelDeadline);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(AppOptionSheetKeys.cancel));
+      await tester.pumpAndSettle();
+      await app.tap(AppOptionSheetKeys.cancel);
+      expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+    });
+  });
+
+  group('選んで保存する（#112 要件 3・4）', () {
+    testWidgets('行を押すと、題名が行の名前のシートに 5 つの選択肢が出て、今の値にチェックが付く', (
+      tester,
+    ) async {
+      final app = await _openSchedule(tester);
+
+      await app.tap(ScheduleKeys.cancelDeadline);
+
+      final sheet = find.byKey(AppOptionSheetKeys.sheet);
+      expect(
+        find.descendant(of: sheet, matching: find.text('キャンセル受付期限')),
+        findsOneWidget,
+      );
+      for (final (hour, label) in [
+        (12, '前日12時'),
+        (15, '前日15時'),
+        (18, '前日18時'),
+        (21, '前日21時'),
+        (24, '前日24時'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ScheduleKeys.cancelDeadlineOption(hour)),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.cancelDeadlineOption(24)),
+          matching: find.byKey(AppOptionSheetKeys.check),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('選択肢を押すと、すぐ保存してシートを閉じ、行の値が替わって「保存しました」が出る', (
+      tester,
+    ) async {
+      final storeSettings = _settingsWith(24);
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.cancelDeadline);
+      await app.tap(ScheduleKeys.cancelDeadlineOption(18));
+
+      expect(storeSettings.writes, ['saveBookingRules']);
+      // ほかの 3 つの設定はそのまま、4 つをまとめて書く。
+      expect(
+        storeSettings.bookingRules.value,
+        const BookingRules(
+          slotIntervalMinutes: 60,
+          bookingDaysAhead: 90,
+          sameDayCutoffHours: 3,
+          customerCancelDeadlineHour: 18,
+        ),
+      );
+      expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+      expect(_value(tester), '前日18時');
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+      // 「保存する」（曜日ごとの営業時間）は使わない。
+      expect(storeSettings.writes, isNot(contains('saveBusinessHours')));
+    });
+
+    testWidgets(
+      'シートを開いている間にほかの設定が変わっても、保存の直前の値に、キャンセル受付期限だけを差し替えて書く（PR #129 のレビュー）',
+      (
+        tester,
+      ) async {
+        final storeSettings = _settingsWith(24);
+        final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+        await app.tap(ScheduleKeys.cancelDeadline);
+        // 別の端末で、ほかの 3 つが変わった（間隔 60→30、期間 90→14、締切 3→なし）。
+        const changed = BookingRules(
+          bookingDaysAhead: 14,
+          customerCancelDeadlineHour: 21,
+        );
+        storeSettings.bookingRules.emit(changed);
+        await tester.pumpAndSettle();
+        await app.tap(ScheduleKeys.cancelDeadlineOption(18));
+
+        expect(
+          storeSettings.bookingRules.value,
+          changed.copyWith(customerCancelDeadlineHour: 18),
+        );
+      },
+    );
+
+    testWidgets('今と同じ値を選んだら、何も書かずに閉じる', (tester) async {
+      final storeSettings = _settingsWith(24);
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.cancelDeadline);
+      await app.tap(ScheduleKeys.cancelDeadlineOption(24));
+
+      expect(storeSettings.writes, isEmpty);
+      expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+    });
+
+    testWidgets('「キャンセル」では、何も保存せずに閉じる', (tester) async {
+      final storeSettings = _settingsWith(24);
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.cancelDeadline);
+      await app.tap(AppOptionSheetKeys.cancel);
+
+      expect(storeSettings.writes, isEmpty);
+      expect(_value(tester), '前日24時');
+    });
+
+    testWidgets('端末の戻るでは、何も保存せずに閉じ、画面は離れない', (tester) async {
+      final storeSettings = _settingsWith(24);
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.cancelDeadline);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+      expect(storeSettings.writes, isEmpty);
+      expect(app.location, AppRoutes.staffSchedule);
+    });
+
+    testWidgets('保存中は行を押せず、進行表示を出す', (tester) async {
+      final storeSettings = _settingsWith(24)..writeGate = Completer<void>();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.cancelDeadline);
+      await tester.tap(find.byKey(ScheduleKeys.cancelDeadlineOption(12)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsOneWidget);
+      await tester.tap(
+        find.byKey(ScheduleKeys.cancelDeadline),
+        warnIfMissed: false,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+
+      storeSettings.writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsNothing);
+      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(_value(tester), '前日12時');
+    });
+
+    testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、値は変わらない', (tester) async {
+      final storeSettings = _settingsWith(24)
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.cancelDeadline);
+      await app.tap(ScheduleKeys.cancelDeadlineOption(12));
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(_value(tester), '前日24時');
+      expect(app.location, AppRoutes.staffSchedule);
+    });
+
+    testWidgets('認証の失効で書けなかったら、D-11 のダイアログを出し、ボタンでログアウトしてログイン画面に移す', (
+      tester,
+    ) async {
+      final storeSettings = _settingsWith(24)
+        ..nextWriteError = const WriteSessionExpiredException();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(ScheduleKeys.cancelDeadline);
+      await app.tap(ScheduleKeys.cancelDeadlineOption(12));
+      await acceptSessionExpired(app);
+
+      expect(app.auth.calls, contains('signOut'));
+      expect(app.location, AppRoutes.login);
+    });
+  });
+}

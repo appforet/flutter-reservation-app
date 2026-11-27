@@ -13,6 +13,7 @@ import { DEMO_STAFF, STORE_ID } from './constants.ts';
 import { hasCode } from './errors.ts';
 import { addMinutes, slotId } from './jst_time.ts';
 import {
+  BOOKING_RULES,
   BUSINESS_HOURS,
   MENUS,
   SEED_CREATED_AT,
@@ -269,6 +270,7 @@ function initialSettings(
     [store, STORE],
     [store.collection('members').doc(DEMO_STAFF.uid), { role: 'staff' }],
     [store.collection('settings').doc('businessHours'), BUSINESS_HOURS],
+    [store.collection('settings').doc('bookingRules'), BOOKING_RULES],
     ...MENUS.map(
       ({ id, ...menu }, index) =>
         [
