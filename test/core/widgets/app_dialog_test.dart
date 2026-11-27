@@ -169,6 +169,49 @@ void main() {
     );
   });
 
+  testWidgets('編集内容の破棄は、上が枠線のボタン（true）、下が primary の主ボタン（false）、 '
+      'アイコンの丸が accentSoft の地', (
+    tester,
+  ) async {
+    final results = <bool>[];
+    await _pumpOpener(
+      tester,
+      dialog: _dialog(tone: AppDialogTone.discard, icon: AppIconGlyph.pencil),
+      results: results,
+    );
+
+    expect(_circleColor(tester), AppColors.accentSoft);
+    expect(
+      tester.widget<AppIcon>(find.byType(AppIcon)).color,
+      AppColors.accent,
+    );
+    // 上の「保存せずに戻る」は枠線のボタン、下の「編集を続ける」がメインの色の主ボタン。
+    expect(
+      find.descendant(
+        of: find.byKey(_confirmKey),
+        matching: find.byType(OutlinedButton),
+      ),
+      findsOneWidget,
+    );
+    expect(_buttonBackground(tester, _cancelKey), AppColors.primary);
+    expect(
+      tester.getTopLeft(find.byKey(_confirmKey)).dy,
+      lessThan(tester.getTopLeft(find.byKey(_cancelKey)).dy),
+    );
+
+    await tester.tap(find.byKey(_confirmKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('開く'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_cancelKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('開く'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(results, [true, false, false]);
+  });
+
   testWidgets('下のボタンの文字を渡さなければ、主ボタンだけを置く', (tester) async {
     final results = <bool>[];
     await _pumpOpener(

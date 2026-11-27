@@ -92,6 +92,21 @@ void main() {
     });
   });
 
+  group('保存するときの書き込み（#134 要件 39、技術的な決定 3）', () {
+    test('項目と保存した時刻（サーバーの時刻）だけを書き、会員番号と作った時刻は書かない', () {
+      expect(customerUpdateToFirestore(_profile.fields), {
+        'lastName': '山田',
+        'firstName': '花子',
+        'lastNameKana': 'ヤマダ',
+        'firstNameKana': 'ハナコ',
+        'phoneNumber': '09012345678',
+        'birthDate': '1980-04-12',
+        'bodyNote': '腰痛あり',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  });
+
   group('購読（要件 31）', () {
     late StreamController<ProfileSnapshot> snapshots;
     late List<Object> events;

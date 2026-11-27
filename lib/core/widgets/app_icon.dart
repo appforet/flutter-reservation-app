@@ -84,8 +84,12 @@ enum AppIconGlyph {
   /// `M12 5v14M5 12h14`
   plus,
 
-  /// ばつ（キャンセル受付期限）。`M6 6l12 12M18 6 6 18`
+  /// ばつ（キャンセル受付期限・生年月日を空に戻す）。`M6 6l12 12M18 6 6 18`
   close,
+
+  /// 鉛筆（編集内容の破棄。docs/design/DialogsUser.dc.html の D-09）。
+  /// `<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`
+  pencil,
 }
 
 /// デザイン案のアイコン（[AppIconGlyph]）を、線で描く部品。
@@ -304,6 +308,10 @@ Path pathOf(AppIconGlyph glyph) {
     case AppIconGlyph.close:
       polyline([(6, 6), (18, 18)]);
       polyline([(18, 6), (6, 18)]);
+    case AppIconGlyph.pencil:
+      polyline([(4, 20), (8, 20), (19, 9), (15, 5), (4, 16)]);
+      path.close();
+      polyline([(13.5, 6.5), (17.5, 10.5)]);
     case AppIconGlyph.phone:
       // `a11 11 0 0 0 5 5` は半径 11 の弧で左回り、`A16 16 0 0 1 3 6` は半径 16 の弧。
       path

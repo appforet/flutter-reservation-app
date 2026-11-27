@@ -390,17 +390,36 @@ void main() {
       }
     });
 
-    testWidgets('プロフィールの編集・設定・お知らせ・よくある質問・お問い合わせ・浮いた「予約する」ボタンは置かない', (
+    testWidgets('設定・お知らせ・よくある質問・お問い合わせ・浮いた「予約する」ボタンは置かない', (
       tester,
     ) async {
       await _openMyPage(tester);
 
       // 押しても何も起きない行は残さない（#134 要件 2）。
-      for (final text in ['プロフィール編集', '設定', 'お知らせ', 'よくある質問', 'お問い合わせ']) {
+      for (final text in ['設定', 'お知らせ', 'よくある質問', 'お問い合わせ']) {
         expect(find.textContaining(text), findsNothing, reason: text);
       }
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('「プロフィール編集」の行を、予約の欄とログアウトのあいだに出し、押すとプロフィール編集に進む', (
+      tester,
+    ) async {
+      final app = await _openMyPage(tester);
+
+      final row = find.byKey(MyPageKeys.profileEdit);
+      expect(
+        find.descendant(of: row, matching: find.text('プロフィール編集')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(row).dy,
+        lessThan(tester.getTopLeft(find.byKey(MyPageKeys.logout)).dy),
+      );
+
+      await app.tap(MyPageKeys.profileEdit);
+      expect(app.location, AppRoutes.mypageProfile);
     });
 
     testWidgets('これからの予約がないとき「ご予約中の予約はありません」と「予約する」が出て、「予約する」でメニュー選択に移る', (

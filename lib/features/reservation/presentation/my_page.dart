@@ -48,6 +48,9 @@ abstract final class MyPageKeys {
   static const reserveButton = Key('customerReservations.reserve');
   static const logout = Key('mypage.logout');
 
+  /// 「プロフィール編集」の行（#134 要件 35）。
+  static const profileEdit = Key('mypage.profileEdit');
+
   /// [reservationId] の予約の行（押すと予約詳細を開く）。
   static Key row(String reservationId) =>
       ValueKey('customerReservations.row:$reservationId');
@@ -121,6 +124,8 @@ class _MyPageState extends ConsumerState<MyPage>
             },
           ),
           const SizedBox(height: MyPageSizes.sectionGap),
+          _ProfileEditRow(onTap: _openProfileEdit),
+          const SizedBox(height: MyPageSizes.sectionGap),
           _LogoutRow(onTap: _logout),
           // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
           const SnackBarInsetSpacer(),
@@ -139,6 +144,9 @@ class _MyPageState extends ConsumerState<MyPage>
       if (mounted) _logoutInProgress = false;
     }
   }
+
+  void _openProfileEdit() =>
+      navigateOnce(() => context.go(AppRoutes.mypageProfile));
 
   void _openDetail(Reservation reservation) => navigateOnce(
     () => context.go(AppRoutes.reservationDetail(reservation.id)),
@@ -556,6 +564,65 @@ class _HistoryRow extends StatelessWidget {
                 status: status,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 「プロフィール編集」の行（#134 要件 35）。人のアイコン（pd）、文字、右の矢印。
+///
+/// デザイン案の同じカードの「お知らせ」「設定」「よくある質問」「お問い合わせ」の行は、
+/// 押しても何も起きない部品を残さないよう、作る Spec まで出さない（#134 要件 2）。
+class _ProfileEditRow extends StatelessWidget {
+  const _ProfileEditRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: MyPageKeys.profileEdit,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: MyPageSizes.actionRowHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: MyPageSizes.actionRowHorizontalPadding,
+              ),
+              child: Row(
+                spacing: MyPageSizes.actionRowGap,
+                children: [
+                  const AppIcon(
+                    AppIconGlyph.person,
+                    size: MyPageSizes.actionRowIconSize,
+                    color: AppColors.pd,
+                  ),
+                  Expanded(
+                    child: Text(
+                      l10n.profileEditTitle,
+                      style: const TextStyle(
+                        fontSize: MyPageSizes.actionRowFontSize,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                  const AppIcon(
+                    AppIconGlyph.chevronRight,
+                    size: MyPageSizes.actionRowChevronSize,
+                    color: AppColors.sub,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

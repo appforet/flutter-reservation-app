@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:reservation_app/core/async/no_retry.dart';
+import 'package:reservation_app/core/errors/write_exception.dart';
+import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/profile/domain/customer_profile.dart';
@@ -82,6 +84,27 @@ class ProfileRepository {
     });
   }
 
+  /// [uid] のプロフィールの項目を [fields] に書き換える（#134 要件 39）。
+  ///
+  /// 会員番号と作った時刻は書かない（ルールは変えることを許さない）。保存した時刻は
+  /// サーバーの時刻にする。ほかの書き込みと同じくトランザクションで書く（オフラインの
+  /// ときは、端末にだけ書いて成功に見せず、失敗にする）。ドキュメントがないとき
+  /// （毎日のリセットで消えたなど）は失敗する。失敗は [WriteException] に変えて投げる。
+  Future<void> updateProfile({
+    required String storeId,
+    required String uid,
+    required ProfileFields fields,
+  }) {
+    final ref = _firestore.doc(_customerPath(storeId, uid));
+    return runFirestoreWrite(
+      () => _firestore.runTransaction<void>(
+        (transaction) async =>
+            transaction.update(ref, customerUpdateToFirestore(fields)),
+        timeout: firestoreWriteTimeout,
+      ),
+    );
+  }
+
   static String _customerPath(String storeId, String uid) =>
       'stores/$storeId/customers/$uid';
 }
@@ -144,6 +167,19 @@ Map<String, Object?> newCustomerToFirestore(
   required int memberNumber,
 }) => {
   'memberNumber': memberNumber,
+  ..._fieldsToFirestore(fields),
+  'createdAt': FieldValue.serverTimestamp(),
+  'updatedAt': FieldValue.serverTimestamp(),
+};
+
+/// 保存するときに書き換える項目（#134 要件 39）。会員番号と作った時刻は含めない。
+/// 保存した時刻はサーバーの時刻（ルールの `request.time`）にする。
+Map<String, Object?> customerUpdateToFirestore(ProfileFields fields) => {
+  ..._fieldsToFirestore(fields),
+  'updatedAt': FieldValue.serverTimestamp(),
+};
+
+Map<String, Object?> _fieldsToFirestore(ProfileFields fields) => {
   'lastName': fields.lastName,
   'firstName': fields.firstName,
   'lastNameKana': fields.lastNameKana,
@@ -151,8 +187,6 @@ Map<String, Object?> newCustomerToFirestore(
   'phoneNumber': fields.phoneNumber,
   'birthDate': fields.birthDate?.toIsoString(),
   'bodyNote': fields.bodyNote,
-  'createdAt': FieldValue.serverTimestamp(),
-  'updatedAt': FieldValue.serverTimestamp(),
 };
 
 /// これから作るプロフィールに付ける会員番号。次の会員番号のドキュメント（[counter]）の
