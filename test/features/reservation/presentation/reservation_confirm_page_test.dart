@@ -129,7 +129,8 @@ void main() {
         _text(tester, ReservationSummaryKeys.price),
         '¥6,000（税込）・店頭でお支払い',
       );
-      expect(_text(tester, ReservationSummaryKeys.customerName), 'ゲスト-A1B2 様');
+      // お名前はプロフィールから出す（#134 要件 4・10）。
+      expect(_text(tester, ReservationSummaryKeys.customerName), 'ゲスト　A1B2 様');
       expect(find.text('予約を確定する'), findsOneWidget);
       // 後続の Spec で足すもの（電話番号・ご要望・ご予約前の注意と同意）は出さない。
       for (final text in ['電話番号', 'ご要望・気になるところ（任意）', 'ご予約前にお読みください']) {
@@ -255,21 +256,26 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('お名前がないときは、お名前の行を出さない', (tester) async {
-      final app = await AppHarness.pump(
-        tester,
-        auth: FakeAuthRepository(
-          signedInUser: const AuthUser(uid: 'c1', isAnonymous: true),
-        ),
-      );
-      app.container.read(reservationFlowProvider.notifier)
-        ..selectMenu(seedMenus[0])
-        ..selectStartAt(_friday.at(_ten));
-      await app.open('/reserve/confirm');
+    testWidgets('作ったあとにプロフィールのドキュメントがなくなったら、お名前の行を出さず、「予約を確定する」を押せず、作り直さない', (
+      tester,
+    ) async {
+      final app = await _openConfirm(tester);
+      expect(_confirmEnabled(tester), isTrue);
+
+      app.profiles.deleteProfile('c1');
+      await tester.pumpAndSettle();
 
       expect(app.location, '/reserve/confirm');
       expect(find.byKey(ReservationSummaryKeys.customerName), findsNothing);
       expect(find.textContaining('様'), findsNothing);
+      expect(_confirmEnabled(tester), isFalse);
+      await tester.tap(
+        find.byKey(ReservationConfirmKeys.confirmButton),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(app.reservations.createCalls, 0);
+      expect(app.profiles.createCalls, hasLength(1));
     });
 
     testWidgets('上部バーの「戻る」で日時選択に戻る', (tester) async {
@@ -334,7 +340,8 @@ void main() {
 
       final created = app.reservations.created.values.single;
       expect(created.customerUid, 'c1');
-      expect(created.customerName, 'ゲスト-A1B2');
+      // 表示名ではなく、プロフィールのお名前を写す（#134 要件 4）。
+      expect(created.customerName, 'ゲスト　A1B2');
       expect(created.staffMemberId, seedStaffMember.id);
       expect(created.menu, seedMenus[0]);
       expect(created.startAt, _friday.at(_ten));

@@ -263,7 +263,7 @@ describe('初期データの投入・リセット', () => {
     );
   });
 
-  test('予約・占有の記録・休業日・変えられた設定が消えて、初期データに戻る', async () => {
+  test('予約・占有の記録・休業日・変えられた設定・プロフィールと次の会員番号が消えて、初期データに戻る', async () => {
     await resetDemoData({ auth, firestore, now: NOW });
     const initial = await dumpStore();
 
@@ -299,6 +299,13 @@ describe('初期データの投入・リセット', () => {
       isActive: true,
     });
     await store.collection('members').doc('intruder').set({ role: 'staff' });
+    // お客さんのプロフィールと次の会員番号（#134 要件 43）。
+    await store.collection('customers').doc('visitor').set({
+      memberNumber: 1,
+      lastName: 'ゲスト',
+      firstName: 'A1B2',
+    });
+    await store.collection('counters').doc('memberNumber').set({ next: 2 });
     // 親のドキュメントがないものと、初期データのドキュメントの下に足されたもの。
     await store.collection('staffMembers').doc('ghost').collection('slots').doc('1').set({ reservationId: 'x' });
     await store.collection('menus').doc('zenshin-60').collection('extra').doc('x').set({ a: 1 });
@@ -308,6 +315,12 @@ describe('初期データの投入・リセット', () => {
     await resetDemoData({ auth, firestore, now: NOW });
 
     assert.deepEqual(await dumpStore(), initial);
+    // 会員番号は 000001 からやり直す（次の会員番号のドキュメントがない）。
+    assert.equal((await store.collection('customers').get()).size, 0);
+    assert.equal(
+      (await store.collection('counters').doc('memberNumber').get()).exists,
+      false,
+    );
   });
 
   test('匿名アカウントとデモ用スタッフ以外のアカウントが削除される', async () => {

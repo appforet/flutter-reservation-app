@@ -30,6 +30,7 @@ import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
+import 'package:reservation_app/features/profile/data/profile_repository.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
@@ -126,6 +127,34 @@ void main() {
     expect(reservation.menuName, '全身整体');
     expect(reservation.status, ReservationStatus.booked);
 
+    // ログインのあとに、本物のリポジトリのトランザクションでプロフィールができ（ルールが
+    // 許した）、予約にはプロフィールのお名前が残る（#134 要件 4・10・27）。
+    final profile = await container
+        .read(profileRepositoryProvider)
+        .watchProfile(storeId: store, uid: customerUid)
+        .first
+        .timeout(_timeout);
+    expect(profile.fields.lastName, 'ゲスト');
+    expect(profile.fields.firstName, matches(RegExp(r'^[A-Z0-9]{4}$')));
+    expect(profile.memberNumber, greaterThan(0));
+    final reservationDoc = await FirebaseFirestore.instance
+        .doc('stores/$store/reservations/${reservation.id}')
+        .get(const GetOptions(source: Source.server))
+        .timeout(_timeout);
+    expect(reservationDoc.data()?['customerName'], profile.fullName);
+    // すでにあるので、2 回目は何も書かずに成功する（#134 要件 8）。
+    expect(
+      await container
+          .read(profileRepositoryProvider)
+          .createProfileIfAbsent(
+            storeId: store,
+            uid: customerUid,
+            fields: profile.fields,
+          )
+          .timeout(_timeout),
+      isFalse,
+    );
+
     // その予約が、マイページの「ご予約中」に出て、予約詳細では「予約確定」と出る。
     final row = find.byKey(MyPageKeys.row(reservation.id));
     await _pumpUntilFound(tester, row);
@@ -200,7 +229,7 @@ void main() {
         reservationId: rejectedId,
         reservation: NewReservation(
           customerUid: customer.uid,
-          customerName: customerNameOf(customer.displayName),
+          customerName: customer.displayName ?? '',
           staffMemberId: staffMemberId,
           menu: menu!,
           startAt: sampleStart,

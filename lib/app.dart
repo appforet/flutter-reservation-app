@@ -29,7 +29,8 @@ class App extends ConsumerWidget {
   }
 }
 
-/// 役割の読み込みが終わるまでは、画面の代わりに進行表示を出す（技術的な決定 28）。
+/// 役割の読み込みと、お客さんのプロフィールの確かめ（と作成）が終わるまでは、
+/// 画面の代わりに進行表示を出す（技術的な決定 28、#134 要件 28）。
 ///
 /// 読み込み中は行き先が決まっていないので、役割に合わない画面を作らないよう、
 /// 画面（[child]）そのものを組み立てない。
@@ -99,7 +100,8 @@ class _SessionFailedNavigatorState extends State<_SessionFailedNavigator>
   }
 }
 
-/// 役割（またはログイン状態）を読み込めなかったときの画面（要件 58）。
+/// 役割（またはログイン状態）を読み込めなかったとき、またはプロフィールを確かめ
+/// られなかった（作れなかった）ときの画面（要件 58、#134 要件 29）。
 class _SessionFailedView extends ConsumerStatefulWidget {
   const _SessionFailedView();
 
@@ -133,10 +135,12 @@ class _SessionFailedViewState extends ConsumerState<_SessionFailedView> {
             Text(l10n.loadFailed),
             OutlinedButton(
               key: SessionGateKeys.retry,
-              // 失敗はログイン状態と役割のどちらからも来るので、両方を読み直す。
+              // 失敗はログイン状態・役割・プロフィールの確かめと作成のどれからも
+              // 来るので、すべてを読み直す（#134 要件 29）。
               onPressed: () => ref
                 ..invalidate(authUserProvider)
-                ..invalidate(userRoleProvider),
+                ..invalidate(userRoleProvider)
+                ..invalidate(customerProfileSetupProvider),
               child: Text(l10n.retry),
             ),
             // 読み直しても失敗が続くときに、別のアカウントでやり直せるようにする。

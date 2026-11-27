@@ -6,7 +6,6 @@ import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
@@ -19,17 +18,16 @@ import 'package:reservation_app/core/widgets/app_section_header.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
-import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/home/domain/weekly_hours.dart';
 import 'package:reservation_app/features/home/presentation/home_providers.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
+import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
 import 'package:reservation_app/features/reservation/application/day_slot_sources_provider.dart';
 import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
-import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/open_slots.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
@@ -314,10 +312,8 @@ class _Greeting extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final name = switch (ref.watch(appSessionProvider)) {
-      SignedIn(:final user) => customerNameOf(user.displayName).trim(),
-      _ => '',
-    };
+    // お名前はプロフィールから出す。読めないときは出さない（#134 要件 4・31）。
+    final name = ref.watch(signedInCustomerNameProvider) ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HomeSizes.greetingGap,

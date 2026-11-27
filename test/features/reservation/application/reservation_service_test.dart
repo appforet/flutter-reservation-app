@@ -8,6 +8,7 @@ import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/profile/domain/customer_profile.dart';
 import 'package:reservation_app/features/reservation/application/reservation_service.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
@@ -18,6 +19,7 @@ import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_availability_repository.dart';
 import '../../../support/fake_menu_repository.dart';
+import '../../../support/fake_profile_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
 import '../../../support/fixed_clock.dart';
@@ -30,6 +32,11 @@ const _customer = AuthUser(
   uid: 'c1',
   isAnonymous: true,
   displayName: 'ゲスト-A1B2',
+);
+
+const _profile = CustomerProfile(
+  memberNumber: 1,
+  fields: ProfileFields(lastName: '山田', firstName: '花子'),
 );
 
 const _nov13 = JstDate(2026, 11, 13); // 金曜（明日）
@@ -58,6 +65,7 @@ void main() {
   late FakeAvailabilityRepository availability;
   late FakeReservationRepository reservations;
   late FakeStoreSettingsRepository storeSettings;
+  late FakeProfileRepository profiles;
   late FixedClock clock;
   late RecordingLogger logger;
 
@@ -69,6 +77,7 @@ void main() {
         availability: availability,
         reservations: reservations,
         storeSettings: storeSettings,
+        profiles: profiles,
       ),
       clockProvider.overrideWithValue(clock),
       appLoggerProvider.overrideWithValue(logger),
@@ -86,6 +95,7 @@ void main() {
     availability = FakeAvailabilityRepository();
     reservations = FakeReservationRepository();
     storeSettings = FakeStoreSettingsRepository();
+    profiles = FakeProfileRepository(profiles: {'c1': _profile});
     clock = FixedClock(defaultTestNow);
     logger = RecordingLogger();
   });
@@ -112,10 +122,18 @@ void main() {
       expect(reservations.createdIds, ['r1']);
       final created = reservations.created['r1']!;
       expect(created.customerUid, 'c1');
-      expect(created.customerName, 'ゲスト-A1B2');
+      // お名前は表示名（ゲスト-A1B2）ではなく、プロフィールの姓と名（#134 要件 4）。
+      expect(created.customerName, '山田　花子');
       expect(created.staffMemberId, seedStaffMember.id);
       expect(created.menu, _menu);
       expect(created.startAt, _nov13.at(_ten));
+    });
+
+    test('プロフィールのドキュメントがなくなっていたら、空のお名前で書かずに、書き込みの失敗にする', () async {
+      profiles.deleteProfile('c1');
+
+      await expectLater(confirm(), throwsA(isA<WriteNetworkException>()));
+      expect(reservations.createCalls, 0);
     });
 
     group('予約の決まりの設定で確かめる（#112 要件 11・20）', () {

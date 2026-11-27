@@ -8,7 +8,6 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
-import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/my_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
@@ -111,6 +110,9 @@ Future<AppHarness> _openMyPage(
   } else {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    // ログインの直後にホームを出さずにマイページを開くので、プロフィールの購読の
+    // 最初の値をもう 1 回描いて出す。
+    await tester.pump();
   }
   return app;
 }
@@ -152,7 +154,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(_textIn(MyPageKeys.name, 'ゲスト-A1B2 様'), findsOneWidget);
+      // お名前はプロフィールの姓と名から作る（#134 要件 4・10）。
+      expect(_textIn(MyPageKeys.name, 'ゲスト　A1B2 様'), findsOneWidget);
       // アバターは、デザイン案の線のアイコン（人）。
       expect(
         tester.widget<AppIcon>(find.byKey(MyPageKeys.avatarIcon)).glyph,
@@ -160,30 +163,35 @@ void main() {
       );
     });
 
-    testWidgets('お名前（表示名）がないときは「お客様」と出す', (tester) async {
+    testWidgets('この Spec より前に作ったアカウントは、表示名を姓にしたお名前を出す', (
+      tester,
+    ) async {
       await _openMyPage(
         tester,
-        user: const AuthUser(uid: 'customer-1', isAnonymous: false),
-      );
-
-      expect(_textIn(MyPageKeys.name, 'お客様'), findsOneWidget);
-    });
-
-    testWidgets('お名前が長いときは、予約に写すお名前と同じ長さまでに切り詰めて出す', (tester) async {
-      final longName = 'あ' * (maxCustomerNameLength + 5);
-      await _openMyPage(
-        tester,
-        user: AuthUser(
+        user: const AuthUser(
           uid: 'customer-1',
           isAnonymous: false,
-          displayName: longName,
+          displayName: '山田 花子',
         ),
       );
 
-      expect(
-        _textIn(MyPageKeys.name, '${'あ' * maxCustomerNameLength} 様'),
-        findsOneWidget,
-      );
+      expect(_textIn(MyPageKeys.name, '山田 花子 様'), findsOneWidget);
+    });
+
+    testWidgets('作ったあとにプロフィールのドキュメントがなくなったら、お名前の行を失敗の表示にし、作り直さない', (
+      tester,
+    ) async {
+      final app = await _openMyPage(tester);
+
+      app.profiles.deleteProfile(_customer.uid);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(MyPageKeys.name), findsNothing);
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+      // ご予約中・予約履歴は、そのまま出る。
+      expect(find.byKey(MyPageKeys.upcomingHeading), findsOneWidget);
+      expect(app.profiles.created, [_customer.uid]);
+      expect(app.profiles.profileOf(_customer.uid), isNull);
     });
 
     testWidgets('「ご予約中」にこれからの予約（近い順）、「予約履歴」に来店済みとキャンセル済み（新しい順）が分かれて出る', (

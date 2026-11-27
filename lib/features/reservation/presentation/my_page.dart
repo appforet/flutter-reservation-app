@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/my_page_sizes.dart';
@@ -18,12 +17,12 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
-import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
+import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
+import 'package:reservation_app/features/profile/data/profile_repository.dart';
 import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
-import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
@@ -139,20 +138,31 @@ class _MyPageState extends ConsumerState<MyPage>
   });
 }
 
-/// お名前のカード。お名前（表示名）がないときは「お客様」と出す。
+/// お名前のカード。お名前は、プロフィールの姓と名から作る（#134 要件 4）。
 ///
-/// お名前は、予約に写すお名前（[customerNameOf]。スタッフの予約一覧に出る）と
-/// 同じ長さまでに切り詰め、お客さんとスタッフで食い違わないようにする。
+/// プロフィールの読み込み中・読めないとき（作ったあとにドキュメントがなくなったときを
+/// 含む）は、ほかの部分と同じ進行表示・失敗の表示と「再試行」を出す（#134 要件 31）。
 class _ProfileCard extends ConsumerWidget {
   const _ProfileCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return AsyncSection(
+      value: ref.watch(signedInCustomerProfileProvider),
+      onRetry: () => ref.invalidate(customerProfileProvider),
+      data: (profile) => _ProfileCardContent(name: profile.fullName),
+    );
+  }
+}
+
+class _ProfileCardContent extends StatelessWidget {
+  const _ProfileCardContent({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final name = switch (ref.watch(appSessionProvider)) {
-      SignedIn(:final user) => customerNameOf(user.displayName).trim(),
-      _ => '',
-    };
     return AppCard(
       padding: MyPageSizes.profilePadding,
       child: Row(

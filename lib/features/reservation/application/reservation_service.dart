@@ -8,6 +8,8 @@ import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/profile/data/profile_repository.dart';
+import 'package:reservation_app/features/profile/domain/customer_profile.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/booking_period.dart';
@@ -98,6 +100,7 @@ class ReservationService {
     final menus = ref.read(menuRepositoryProvider);
     final availability = ref.read(availabilityRepositoryProvider);
     final settings = ref.read(storeSettingsRepositoryProvider);
+    final profiles = ref.read(profileRepositoryProvider);
     final now = ref.read(clockProvider).now();
 
     // 互いに関係しない読み込みなので、同時に読む（予約の決まりの設定も一緒に読み、
@@ -115,11 +118,16 @@ class ReservationService {
       // 設定を読めないとき（BookingRulesUnavailableException）は、既定の値で確かめず、
       // 書き込みの失敗にする（#112 要件 20。confirmReservation が通信の失敗に変える）。
       settings.fetchBookingRules(storeId: storeId),
+      // 予約に写すお名前は、プロフィールのお名前（#134 要件 4）。プロフィールが
+      // 読めない（作ったあとにドキュメントがなくなったときを含む）ときは、空のお名前で
+      // 書かずに、書き込みの失敗にする（confirmReservation が通信の失敗に変える）。
+      profiles.watchProfile(storeId: storeId, uid: user.uid).first,
     ]);
     final latestMenu = results[0] as Menu?;
     final upcoming = results[1]! as List<Reservation>;
     final staff = results[2] as StaffMember?;
     final rules = results[3]! as BookingRules;
+    final profile = results[4]! as CustomerProfile;
 
     // 確定の直前の予約の決まりの設定で、予約できる期間の中かを確かめる（#112 要件 11）。
     // 開いたまま日付が変わって当日や期間の外になった日と、当日予約の締切を過ぎた今日の
@@ -158,7 +166,7 @@ class ReservationService {
       reservationId: reservationId,
       reservation: NewReservation(
         customerUid: user.uid,
-        customerName: customerNameOf(user.displayName),
+        customerName: profile.fullName,
         staffMemberId: staff.id,
         menu: menu,
         startAt: startAt,

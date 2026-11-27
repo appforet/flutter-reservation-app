@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:reservation_app/core/text/rule_text.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 
 part 'menu_input.freezed.dart';
@@ -100,9 +101,9 @@ enum MenuNameError {
 /// 緩いと、画面では通るのに保存が拒否されて、原因の分からないエラーになる。
 /// 長さはルールと同じ UTF-16 の単位（`String.length`）で数える。
 MenuNameError? validateMenuName(String name) {
-  if (_blankPattern.hasMatch(name)) return MenuNameError.empty;
+  if (isBlankText(name)) return MenuNameError.empty;
   if (name.length > menuNameMaxLength) return MenuNameError.tooLong;
-  if (_disruptivePattern.hasMatch(name)) return MenuNameError.invalidCharacter;
+  if (hasDisruptiveCharacter(name)) return MenuNameError.invalidCharacter;
   return null;
 }
 
@@ -129,21 +130,3 @@ int? parseMenuPrice(String text) {
 
 final _fullWidthDigit = RegExp('[０-９]');
 final _digits = RegExp(r'^[0-9]+$');
-
-/// 表示を崩す文字を 1 つでも含む文字列に一致する（ルールの `disruptivePattern` と同じ文字）。
-final _disruptivePattern = RegExp(
-  r'[\p{Cc}\u2028\u2029\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]',
-  unicode: true,
-);
-
-/// 空に見える文字だけの文字列（空文字を含む）に一致する（ルールの `blankPattern` と同じ文字）。
-final _blankPattern = RegExp(
-  r'^[\s\p{Z}\p{Cc}\p{Cf}\p{M}'
-  r'\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F'
-  r'\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164'
-  r'\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFF8'
-  r'\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E0FFF}'
-  r'\u2800\uFFFC'
-  r']*$',
-  unicode: true,
-);
