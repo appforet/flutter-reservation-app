@@ -26,6 +26,7 @@ import 'package:reservation_app/features/profile/data/profile_repository.dart';
 import 'package:reservation_app/features/profile/domain/customer_profile.dart';
 import 'package:reservation_app/features/profile/domain/profile_draft.dart';
 import 'package:reservation_app/features/profile/domain/profile_input.dart';
+import 'package:reservation_app/features/profile/presentation/profile_form_fields.dart';
 import 'package:reservation_app/features/profile/presentation/profile_saver.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -75,14 +76,6 @@ const List<ProfileDraftField> _textFields = [
   ProfileDraftField.bodyNote,
 ];
 
-/// ひらがなをカタカナに変える欄（#134 要件 22）。打つたびには変えず、欄からフォーカスが
-/// 外れたときと、「保存する」を押したときに変える（日本語の入力によっては、変換の途中を
-/// 知らせないので、打つたびに書き換えると入力が乱れる。PR #141 のレビュー）。
-const List<ProfileDraftField> _kanaFields = [
-  ProfileDraftField.lastNameKana,
-  ProfileDraftField.firstNameKana,
-];
-
 class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   final Map<ProfileDraftField, TextEditingController> _controllers = {
     for (final field in _textFields) field: TextEditingController(),
@@ -117,7 +110,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         in _controllers.entries) {
       controller.addListener(() => _onTextChanged(field));
     }
-    for (final field in _kanaFields) {
+    for (final field in profileKanaFields) {
       final node = _focusNodes[field]!;
       node.addListener(() {
         if (!node.hasFocus) _convertKana(field);
@@ -157,16 +150,8 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   }
 
   /// [field] の欄のひらがなを、カタカナに変える（#134 要件 22）。
-  void _convertKana(ProfileDraftField field) {
-    final controller = _controllers[field]!;
-    final converted = hiraganaToKatakana(controller.text);
-    if (converted == controller.text) return;
-    // 変えても文字数は同じなので、カーソルの位置はそのまま使える。
-    controller.value = controller.value.copyWith(
-      text: converted,
-      composing: TextRange.empty,
-    );
-  }
+  void _convertKana(ProfileDraftField field) =>
+      convertKanaIn(_controllers[field]!);
 
   void _onTextChanged(ProfileDraftField field) {
     setState(() {
@@ -183,15 +168,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       }
     });
   }
-
-  /// 生年月日の欄に出す文（「1980/04/12」の形。#134 要件 24）。
-  String _birthDateTextOf(AppLocalizations l10n, JstDate? date) => date == null
-      ? ''
-      : l10n.profileBirthDateValue(
-          date.year.toString().padLeft(4, '0'),
-          date.month.toString().padLeft(2, '0'),
-          date.day.toString().padLeft(2, '0'),
-        );
 
   String _text(ProfileDraftField field) => _controllers[field]!.text;
 
@@ -242,7 +218,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   }
 
   Future<void> _save() async {
-    _kanaFields.forEach(_convertKana);
+    profileKanaFields.forEach(_convertKana);
     final result = _draft.check(now: ref.read(clockProvider).now());
     final fields = result.fields;
     if (fields == null) {
@@ -294,47 +270,21 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     }
   }
 
-  /// 合わない欄のうち、最初の [field] にフォーカスを移し、見えるところまで動かす
-  /// （#134 要件 20）。エラーの文を出したあとの位置で動かす。
-  void _showFirstError(ProfileDraftField field) {
-    _focusNodes[field]!.requestFocus();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final fieldContext = _fieldKeys[field]!.currentContext;
-      if (!mounted || fieldContext == null) return;
-      Scrollable.ensureVisible(
-        fieldContext,
-        alignment: 0.1,
-        duration: const Duration(milliseconds: 200),
-      );
-    });
-  }
+  /// 合わない欄のうち、最初の [field] にフォーカスと表示を移す（#134 要件 20）。
+  void _showFirstError(ProfileDraftField field) => revealProfileField(
+    focusNode: _focusNodes[field]!,
+    fieldKey: _fieldKeys[field]!,
+  );
 
   Future<void> _pickBirthDate() async {
     if (_saving) return;
-    // 日付の選択は端末のタイムゾーンの DateTime で扱うので、日本時間の日付の年月日を
-    // そのまま写す（時刻は使わない）。今日は、時計の日本時間の今日にする（#134 要件 24）。
-    DateTime local(JstDate d) => DateTime(d.year, d.month, d.day);
-    final today = birthDateLastOf(ref.read(clockProvider).now());
-    final current = _birthDate;
-    final initial = switch (current) {
-      null => today,
-      _ when current.isBefore(birthDateFirst) => birthDateFirst,
-      _ when current.isAfter(today) => today,
-      _ => current,
-    };
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: local(initial),
-      currentDate: local(today),
-      firstDate: local(birthDateFirst),
-      lastDate: local(today),
-      // まだ選んでいないときは、年から選べるようにする。
-      initialDatePickerMode: current == null
-          ? DatePickerMode.year
-          : DatePickerMode.day,
+    final picked = await pickProfileBirthDate(
+      context,
+      now: ref.read(clockProvider).now(),
+      current: _birthDate,
     );
     if (picked == null || !mounted) return;
-    _setBirthDate(JstDate(picked.year, picked.month, picked.day));
+    _setBirthDate(picked);
   }
 
   @override
@@ -346,7 +296,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     final emailText = email ?? l10n.profileEmailUnregistered;
     // 読むだけの欄の文は、描くたびに今の値にそろえる。
     if (_emailText.text != emailText) _emailText.text = emailText;
-    final birthDateText = _birthDateTextOf(l10n, _birthDate);
+    final birthDateText = profileBirthDateText(l10n, _birthDate);
     if (_birthDateText.text != birthDateText) {
       _birthDateText.text = birthDateText;
     }
@@ -408,7 +358,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       controller: _controllers[field]!,
       focusNode: _focusNodes[field]!,
       enabled: enabled,
-      errorText: _errorTextOf(l10n, field, _errors[field]),
+      errorText: profileFieldErrorText(l10n, field, _errors[field]),
       keyboardType: keyboardType,
       autofillHints: autofillHints,
       textInputAction: textInputAction,
@@ -423,7 +373,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         spacing: AppSizes.formGap,
         children: [
           if (loadFailed) LoadFailedSection(onRetry: _retry),
-          _Pair(
+          ProfileFieldPair(
             first: text(
               ProfileDraftField.lastName,
               l10n.profileLastNameLabel,
@@ -435,7 +385,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
               autofillHints: const [AutofillHints.givenName],
             ),
           ),
-          _Pair(
+          ProfileFieldPair(
             first: text(
               ProfileDraftField.lastNameKana,
               l10n.profileLastNameKanaLabel,
@@ -472,7 +422,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             readOnly: true,
             enabled: enabled,
             onTap: () => unawaited(_pickBirthDate()),
-            errorText: _errorTextOf(
+            errorText: profileFieldErrorText(
               l10n,
               ProfileDraftField.birthDate,
               _errors[ProfileDraftField.birthDate],
@@ -501,7 +451,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             textInputAction: TextInputAction.newline,
             minLines: ProfileEditSizes.bodyNoteMinLines,
             maxLines: null,
-            errorText: _errorTextOf(
+            errorText: profileFieldErrorText(
               l10n,
               ProfileDraftField.bodyNote,
               _errors[ProfileDraftField.bodyNote],
@@ -522,25 +472,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       ),
     );
   }
-
-  /// [field] の欄の誤り [error] の文。同じ誤りでも、欄ごとに文が違う（セイ・メイは、
-  /// 長すぎるときも「全角カタカナで入力してください」。#134 要件 21〜25）。
-  String? _errorTextOf(
-    AppLocalizations l10n,
-    ProfileDraftField field,
-    ProfileFieldError? error,
-  ) => switch ((field, error)) {
-    (_, null) => null,
-    (_, ProfileFieldError.empty) => l10n.profileFieldRequired,
-    (ProfileDraftField.lastNameKana || ProfileDraftField.firstNameKana, _) =>
-      l10n.profileKanaError,
-    (ProfileDraftField.phoneNumber, _) => l10n.profilePhoneNumberError,
-    (ProfileDraftField.birthDate, _) => l10n.profileBirthDateOutOfRange,
-    (ProfileDraftField.bodyNote, _) => l10n.profileBodyNoteTooLong,
-    (_, ProfileFieldError.invalidCharacter) => l10n.profileNameInvalidCharacter,
-    (ProfileDraftField.lastName || ProfileDraftField.firstName, _) =>
-      l10n.profileNameTooLong,
-  };
 }
 
 /// 1 行の入力欄。
@@ -579,24 +510,6 @@ class _ProfileTextField extends StatelessWidget {
     keyboardType: keyboardType,
     autofillHints: autofillHints,
     textInputAction: textInputAction,
-  );
-}
-
-/// 2 つの欄を横に並べる（姓と名、セイとメイ）。
-class _Pair extends StatelessWidget {
-  const _Pair({required this.first, required this.second});
-
-  final Widget first;
-  final Widget second;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: ProfileEditSizes.nameColumnGap,
-    children: [
-      Expanded(child: first),
-      Expanded(child: second),
-    ],
   );
 }
 

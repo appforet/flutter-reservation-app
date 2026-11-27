@@ -52,11 +52,16 @@ class AuthRepository {
     }
   }
 
-  /// アカウントを作ってログインし、[name] を表示名に保存する。
+  /// アカウントを作ってログインする。作れたら、すぐに [onCreated] に uid を渡す。
+  ///
+  /// アカウントを作ると、[onCreated] より先に [watchUser] にログイン状態が流れることが
+  /// ある。プロフィールを作るところは [waitForAccountSetup] で [onCreated] が終わるのを
+  /// 待つので、登録の入力はそこで渡す（#134 技術的な決定 6）。表示名は、ここでは書かず、
+  /// プロフィールを作り終わったあとに「姓 名」を書く（#134 要件 6）。
   Future<void> signUp({
-    required String name,
     required String email,
     required String password,
+    required void Function(String uid) onCreated,
   }) => _setUpAccount(() async {
     final UserCredential credential;
     try {
@@ -67,7 +72,7 @@ class AuthRepository {
     } on FirebaseAuthException catch (error) {
       throw mapSignUpError(error);
     }
-    await _saveDisplayName(credential.user!, name);
+    onCreated(credential.user!.uid);
   });
 
   /// 新しい匿名アカウントでログインし、[displayName] を表示名に保存する。
@@ -82,12 +87,12 @@ class AuthRepository {
         await _saveDisplayName(credential.user!, displayName);
       });
 
-  /// 作っている途中のアカウントの、表示名の保存（または失敗）までを待つ。
-  /// 作っている途中でなければ、すぐに終わる。失敗は投げない。
+  /// 作っている途中のアカウントの、表示名の保存（お試し）や登録の入力を渡すところ
+  /// （新規登録の `onCreated`）まで（または失敗まで）を待つ。作っている途中でなければ、
+  /// すぐに終わる。失敗は投げない。
   ///
-  /// アカウントを作ると、表示名を保存する前に [watchUser] にログイン状態が流れる。
-  /// プロフィールは表示名から作る（要件 10）ので、作る前にこれを待ち、表示名の
-  /// 保存が終わってから [currentUser] を読む。
+  /// アカウントを作ると、それらより前に [watchUser] にログイン状態が流れる。
+  /// プロフィールは表示名か登録の入力から作る（要件 10・27）ので、作る前にこれを待つ。
   Future<void> waitForAccountSetup() async => _accountSetup;
 
   /// [setUp]（アカウントを作って表示名を保存する）を、[waitForAccountSetup] で

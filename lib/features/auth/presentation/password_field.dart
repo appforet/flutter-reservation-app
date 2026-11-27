@@ -16,6 +16,7 @@ class PasswordField extends StatefulWidget {
     required this.controller,
     required this.autofillHints,
     this.isRequired = false,
+    this.hintText,
     this.textInputAction,
     this.onFieldSubmitted,
     this.errorText,
@@ -31,6 +32,9 @@ class PasswordField extends StatefulWidget {
   final TextEditingController controller;
   final Iterable<String> autofillHints;
   final bool isRequired;
+
+  /// 入力欄の中の例（placeholder）。
+  final String? hintText;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onFieldSubmitted;
 
@@ -52,6 +56,7 @@ class _PasswordFieldState extends State<PasswordField> {
       fieldKey: widget.fieldKey,
       controller: widget.controller,
       isRequired: widget.isRequired,
+      hintText: widget.hintText,
       obscureText: !_visible,
       autofillHints: widget.autofillHints,
       textInputAction: widget.textInputAction,

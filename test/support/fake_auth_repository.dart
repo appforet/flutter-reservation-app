@@ -41,7 +41,7 @@ class FakeAuthRepository implements AuthRepository {
   /// 操作を止めておくための仕掛け。完了させるまで操作が終わらない。
   Completer<void>? gate;
 
-  /// 作ったアカウント（新規登録・お試し）の表示名の保存を止めておくための仕掛け。
+  /// 作ったお試しのアカウントの表示名の保存を止めておくための仕掛け。
   ///
   /// 本物と同じく、アカウントを作るとまず表示名のないログイン状態が流れ、表示名の
   /// 保存が終わると、表示名のあるログイン状態がもう一度流れる。完了させるまで、
@@ -107,21 +107,22 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signUp({
-    required String name,
     required String email,
     required String password,
+    required void Function(String uid) onCreated,
   }) async {
     await _setUpAccount(() async {
-      await _run('signUp:$name:$email');
+      await _run('signUp:$email');
       if (accounts.containsKey(email)) {
         throw const EmailAlreadyInUseException();
       }
       accounts[email] = password;
       final uid = 'user-${_nextUid++}';
       uidsByEmail[email] = uid;
-      final user = AuthUser(uid: uid, isAnonymous: false, email: email);
-      emit(user);
-      await _saveDisplayName(user, name);
+      // 本物と同じく、ログイン状態が先に流れてから、作ったアカウントが返る。
+      emit(AuthUser(uid: uid, isAnonymous: false, email: email));
+      await Future<void>.delayed(Duration.zero);
+      onCreated(uid);
     });
   }
 

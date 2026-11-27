@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/store/store_id.dart';
+import 'package:reservation_app/features/auth/application/signup_profile_input.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/data/member_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
@@ -91,9 +92,10 @@ const Duration customerProfileSetupTimeout = memberFirstReadTimeout;
 /// 破棄して作り直さないよう、ログインしているアカウントが [uid] でなくなる（ログアウト・
 /// 別のアカウントでログイン）までは残す（PR #139 のレビュー）。再試行では読み直す。
 ///
-/// - 作り方は [profileSeedOf]（お試しのお客さん・入力が手元にないとき）。
-///   アカウントを作った直後は表示名の保存がまだ終わっていないので、終わるのを待ってから
-///   ログイン中のアカウントを読む。
+/// - 作り方は、[uid] のアカウント登録の入力（[signupProfileInputProvider]）があれば
+///   それ、なければ [profileSeedOf]（お試しのお客さん・入力が手元にないとき）。
+///   アカウントを作った直後は、表示名の保存や登録の入力を渡すところがまだ終わって
+///   いないので、終わるのを待ってから読む。
 /// - [customerProfileSetupTimeout] の間に終わらなければ、失敗にする。
 /// - 作ったときは、そのあとで表示名に「姓 名」を書く（要件 6。失敗しても成功のまま。
 ///   待たない）。書くのは、そのときもまだ [uid] でログインしているときだけ。
@@ -108,6 +110,7 @@ Future<void> customerProfileSetup(Ref ref, String uid) async {
   final auth = ref.read(authRepositoryProvider);
   final profiles = ref.read(profileRepositoryProvider);
   final storeId = ref.read(storeIdProvider);
+  final signupInput = ref.read(signupProfileInputProvider.notifier);
   final logger = ref.read(appLoggerProvider);
   try {
     final created = await () async {
@@ -115,15 +118,20 @@ Future<void> customerProfileSetup(Ref ref, String uid) async {
       final user = auth.currentUser;
       // 待っている間にログアウトした（この provider はもう使われない）。
       if (user == null || user.uid != uid) return null;
-      final fields = profileSeedOf(
-        isAnonymous: user.isAnonymous,
-        displayName: user.displayName,
-      );
+      final fields =
+          signupInput.fieldsFor(uid) ??
+          profileSeedOf(
+            isAnonymous: user.isAnonymous,
+            displayName: user.displayName,
+          );
       final created = await profiles.createProfileIfAbsent(
         storeId: storeId,
         uid: uid,
         fields: fields,
       );
+      // 作り終わった（すでにあったときも）ので、登録の入力は捨てる。作れなかったときは、
+      // 再試行で使うので残す（#134 要件 27・29）。
+      signupInput.discard(uid);
       return created ? fields : null;
     }().timeout(customerProfileSetupTimeout);
     if (created != null) {
