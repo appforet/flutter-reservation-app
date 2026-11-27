@@ -295,6 +295,34 @@ void main() {
       expect(app.profiles.updateCalls, isEmpty);
     });
 
+    testWidgets('セイ・メイが 21 文字のときは「全角カタカナで入力してください」を出す', (tester) async {
+      final app = await _openEditor(tester);
+
+      await _enter(app, ProfileDraftField.lastNameKana, 'ア' * 21);
+      await app.tap(ProfileEditKeys.save);
+
+      expect(
+        _errorUnder(ProfileDraftField.lastNameKana, '全角カタカナで入力してください'),
+        findsOneWidget,
+      );
+      expect(app.profiles.updateCalls, isEmpty);
+    });
+
+    testWidgets('お身体についてが 501 文字のときは「500文字以内で入力してください」を出す', (
+      tester,
+    ) async {
+      final app = await _openEditor(tester);
+
+      await _enter(app, ProfileDraftField.bodyNote, 'あ' * 501);
+      await app.tap(ProfileEditKeys.save);
+
+      expect(
+        _errorUnder(ProfileDraftField.bodyNote, '500文字以内で入力してください'),
+        findsOneWidget,
+      );
+      expect(app.profiles.updateCalls, isEmpty);
+    });
+
     testWidgets('ひらがなのセイ・メイはカタカナに変わり、電話番号は数字だけで保存する', (tester) async {
       final app = await _openEditor(tester);
 

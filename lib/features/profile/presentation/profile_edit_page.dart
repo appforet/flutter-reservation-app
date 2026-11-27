@@ -367,7 +367,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       controller: _controllers[field]!,
       focusNode: _focusNodes[field]!,
       enabled: enabled,
-      errorText: _errorTextOf(l10n, _errors[field]),
+      errorText: _errorTextOf(l10n, field, _errors[field]),
       keyboardType: keyboardType,
       autofillHints: autofillHints,
       textInputAction: textInputAction,
@@ -432,6 +432,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             onTap: () => unawaited(_pickBirthDate()),
             errorText: _errorTextOf(
               l10n,
+              ProfileDraftField.birthDate,
               _errors[ProfileDraftField.birthDate],
             ),
             // 任意なので、選んだあとは空に戻せる（#134 要件 24）。
@@ -460,6 +461,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             maxLines: null,
             errorText: _errorTextOf(
               l10n,
+              ProfileDraftField.bodyNote,
               _errors[ProfileDraftField.bodyNote],
             ),
           ),
@@ -479,16 +481,24 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     );
   }
 
-  String? _errorTextOf(AppLocalizations l10n, ProfileFieldError? error) =>
-      switch (error) {
-        null => null,
-        ProfileFieldError.empty => l10n.profileFieldRequired,
-        ProfileFieldError.tooLong => l10n.profileNameTooLong,
-        ProfileFieldError.invalidCharacter => l10n.profileNameInvalidCharacter,
-        ProfileFieldError.notKatakana => l10n.profileKanaError,
-        ProfileFieldError.invalidPhoneNumber => l10n.profilePhoneNumberError,
-        ProfileFieldError.outOfRange => l10n.profileBirthDateOutOfRange,
-      };
+  /// [field] の欄の誤り [error] の文。同じ誤りでも、欄ごとに文が違う（セイ・メイは、
+  /// 長すぎるときも「全角カタカナで入力してください」。#134 要件 21〜25）。
+  String? _errorTextOf(
+    AppLocalizations l10n,
+    ProfileDraftField field,
+    ProfileFieldError? error,
+  ) => switch ((field, error)) {
+    (_, null) => null,
+    (_, ProfileFieldError.empty) => l10n.profileFieldRequired,
+    (ProfileDraftField.lastNameKana || ProfileDraftField.firstNameKana, _) =>
+      l10n.profileKanaError,
+    (ProfileDraftField.phoneNumber, _) => l10n.profilePhoneNumberError,
+    (ProfileDraftField.birthDate, _) => l10n.profileBirthDateOutOfRange,
+    (ProfileDraftField.bodyNote, _) => l10n.profileBodyNoteTooLong,
+    (_, ProfileFieldError.invalidCharacter) => l10n.profileNameInvalidCharacter,
+    (ProfileDraftField.lastName || ProfileDraftField.firstName, _) =>
+      l10n.profileNameTooLong,
+  };
 }
 
 /// 1 行の入力欄。
