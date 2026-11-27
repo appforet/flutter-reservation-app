@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
+import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_brand_mark.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
@@ -16,6 +17,8 @@ import 'package:reservation_app/features/reservation/presentation/datetime_selec
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -392,6 +395,102 @@ void main() {
 
       expect(_slotTimes(tester), isEmpty);
       expect(find.byKey(HomeKeys.noTodaySlots), findsOneWidget);
+    });
+
+    group('当日予約を受け付けるとき（#112 要件 18・19・20）', () {
+      FakeStoreSettingsRepository cutoff(int hours) =>
+          FakeStoreSettingsRepository(
+            rules: BookingRules.defaults.copyWith(sameDayCutoffHours: hours),
+          );
+
+      testWidgets('締切を過ぎた予約枠は出さない（開始3時間前で今が 13:10 なら、16:30 から）', (
+        tester,
+      ) async {
+        await _openHome(
+          tester,
+          now: _at(_today, 13, 10),
+          storeSettings: cutoff(3),
+        );
+
+        expect(_slotTimes(tester), [
+          '16:30',
+          '17:00',
+          '17:30',
+          '18:00',
+          '18:30',
+        ]);
+      });
+
+      testWidgets('「当日のご予約は、お電話でお受けします」は出さない', (tester) async {
+        await _openHome(tester, storeSettings: cutoff(1));
+
+        expect(
+          find.byKey(HomeKeys.todaySlot(_at(_today, 10, 30))),
+          findsOneWidget,
+        );
+        expect(find.byKey(HomeKeys.todaySlotsNote), findsNothing);
+      });
+
+      testWidgets('時刻を押したときの行き先は、今のまま（予約の流れの最初）', (tester) async {
+        final app = await _openHome(tester, storeSettings: cutoff(1));
+
+        await app.tap(HomeKeys.todaySlot(_at(_today, 10, 30)));
+
+        expect(app.location, AppRoutes.reserve);
+      });
+
+      testWidgets('開いたまま締切の時刻を過ぎると、その時刻を消す', (tester) async {
+        // 開始1時間前で今が 17:20 なら、18:30 だけ。17:30 に 18:30 の締切が来る。
+        final app = await _openHome(
+          tester,
+          now: _at(_today, 17, 20),
+          storeSettings: cutoff(1),
+        );
+        expect(_slotTimes(tester), ['18:30']);
+
+        app.clock.current = _at(_today, 17, 30);
+        await tester.pump(const Duration(minutes: 10));
+        await tester.pumpAndSettle();
+
+        expect(_slotTimes(tester), isEmpty);
+      });
+
+      testWidgets('設定を読めないときは、既定の値で数えず、今日の空き時間に「再試行」を出し、再試行で読み直す', (
+        tester,
+      ) async {
+        final storeSettings = cutoff(3);
+        storeSettings.bookingRules.error = Exception('unavailable');
+        final app = await _openHome(
+          tester,
+          now: _at(_today, 13, 10),
+          storeSettings: storeSettings,
+        );
+
+        expect(
+          _textIn(HomeKeys.todaySlotsSection, '読み込めませんでした'),
+          findsOneWidget,
+        );
+        expect(_slotTimes(tester), isEmpty);
+
+        storeSettings.bookingRules.error = null;
+        await tester.ensureVisible(
+          _inSection(
+            HomeKeys.todaySlotsSection,
+            find.byKey(AsyncSectionKeys.retry),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          _inSection(
+            HomeKeys.todaySlotsSection,
+            find.byKey(AsyncSectionKeys.retry),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(_slotTimes(tester).first, '16:30');
+        expect(app.location, AppRoutes.home);
+      });
     });
 
     testWidgets('占有の記録が増えると、表示も変わる', (tester) async {

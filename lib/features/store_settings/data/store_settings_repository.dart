@@ -487,17 +487,18 @@ Stream<BusinessHours> businessHours(Ref ref) => ref
     .watch(storeSettingsRepositoryProvider)
     .watchBusinessHours(storeId: ref.watch(storeIdProvider));
 
-/// 予約できる期間 [period] の、日時選択の表に出す日の休業日。
+/// 予約できる期間の日付の範囲 [range]（`BookingPeriod.range`）の、日時選択の表に出す
+/// 日の休業日。
 ///
-/// 最後の週は期間（30 日）の外の日も表に出すので、最後の週の終わりまで読む
+/// 最後の週は期間の外の日も表に出すので、最後の週の終わりまで読む
 /// （期間の外の臨時の休業日も「休」にして、定休日の曜日とそろえる）。
 @Riverpod(retry: noRetry)
-Stream<Set<JstDate>> closedDates(Ref ref, BookingPeriod period) => ref
+Stream<Set<JstDate>> closedDates(Ref ref, BookingDateRange range) => ref
     .watch(storeSettingsRepositoryProvider)
     .watchClosedDates(
       storeId: ref.watch(storeIdProvider),
-      from: period.first,
-      to: BookingWeek.last(period).dates.last,
+      from: range.first,
+      to: BookingWeek.lastShownDateOf(range),
     );
 
 /// 予約の決まりの設定。スタッフの営業時間・予約枠の画面と、お客さんの予約詳細・

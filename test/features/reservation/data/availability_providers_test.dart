@@ -43,7 +43,11 @@ void main() {
   // 画面を離れて購読が終わると、待っていた担当者のプロバイダーも捨てられる。
   // そのとき捕まえられていないエラーが出ないこと（#127。CI の統合テストが落ちた）。
   // 捕まえられていないエラーが出ると、テストのフレームワークがこのテストを落とす。
-  final period = BookingPeriod.from(_today);
+  final period = BookingPeriod.at(
+    _today.at(const JstTime(9, 0)),
+    daysAhead: 30,
+    sameDayCutoffHours: null,
+  );
   for (final (name, provider, futureOf) in [
     (
       'occupiedSlotsOn',
@@ -52,8 +56,9 @@ void main() {
     ),
     (
       'occupiedSlots',
-      occupiedSlotsProvider(period),
-      (ProviderContainer c) => c.read(occupiedSlotsProvider(period).future),
+      occupiedSlotsProvider(period.range),
+      (ProviderContainer c) =>
+          c.read(occupiedSlotsProvider(period.range).future),
     ),
   ]) {
     test('$name: 担当者を待っている間に購読をやめても、捕まえられていないエラーにならない', () async {

@@ -5,7 +5,6 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
-import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -89,14 +88,28 @@ class ReservationService {
     required Menu menu,
     required DateTime startAt,
   }) async {
-    final now = ref.read(clockProvider).now();
-    // 開いたまま日付が変わって、当日や期間の外になった日は予約させない（要件 18）。
-    if (!BookingPeriod.at(now).contains(JstDate.fromInstant(startAt))) {
-      throw const OutsideBookingPeriodRejection();
-    }
     final storeId = ref.read(storeIdProvider);
+    // ログインの確かめは、設定を読む前に行う（ログインしていないと設定の読み込みも
+    // 拒否され、認証の失効ではなく通信の失敗に見えてしまうため）。
     final user = ref.read(authRepositoryProvider).currentUser;
     if (user == null) throw const WriteSessionExpiredException();
+    // 確定の直前の予約の決まりの設定で、予約できる期間の中かを確かめる（#112 要件 11）。
+    // 開いたまま日付が変わって当日や期間の外になった日と、当日予約の締切を過ぎた今日の
+    // 予約枠は予約させない。セキュリティルールでは保証しない（技術的な決定 7）。
+    // 設定を読めないとき（BookingRulesUnavailableException）は、既定の値で確かめず、
+    // 書き込みの失敗にする（#112 要件 20。confirmReservation が通信の失敗に変える）。
+    final rules = await ref
+        .read(storeSettingsRepositoryProvider)
+        .fetchBookingRules(storeId: storeId);
+    final now = ref.read(clockProvider).now();
+    final period = BookingPeriod.at(
+      now,
+      daysAhead: rules.bookingDaysAhead,
+      sameDayCutoffHours: rules.sameDayCutoffHours,
+    );
+    if (!period.acceptsStartAt(startAt)) {
+      throw const OutsideBookingPeriodRejection();
+    }
     final reservations = ref.read(reservationRepositoryProvider);
     final menus = ref.read(menuRepositoryProvider);
     final availability = ref.read(availabilityRepositoryProvider);

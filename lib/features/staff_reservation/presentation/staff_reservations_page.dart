@@ -78,7 +78,8 @@ abstract final class StaffReservationsKeys {
 }
 
 /// 日付を選ぶときに、今日から前後に選べる日数。スタッフの予約一覧は、過去の予約も
-/// 見返せるように前にも広く取る（予約できるのは 30 日先までなので、後ろは十分）。
+/// 見返せるように前にも広く取る（予約を受け付ける期間は長くても 90 日先までなので、
+/// 後ろは十分）。
 const staffDatePickerRangeDays = 365;
 
 /// スタッフの予約一覧（`/staff/reservations`、要件 44〜47・62、#100）。
@@ -128,6 +129,9 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
         hours: sources.hours,
         closedDates: sources.closedDates,
         occupiedSlotStarts: sources.occupiedSlotStarts,
+        // スタッフの予約一覧の「空き N枠」は、当日予約の締切によらず、今より後の
+        // 空いた予約枠を数える（#112 要件 18 の対象は、ホームと管理者のホームだけ）。
+        sameDayCutoffHours: null,
       ),
     );
     // 開いたまま時間がたったときに描き直す。次のうち、いちばん早いもの:

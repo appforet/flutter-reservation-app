@@ -30,7 +30,11 @@ WeekGrid _grid({
   int durationMinutes = 60,
   int weekIndex = 0,
 }) {
-  final period = BookingPeriod.from(today);
+  final period = BookingPeriod.at(
+    today.at(const JstTime(9, 0)),
+    daysAhead: 30,
+    sameDayCutoffHours: null,
+  );
   var week = BookingWeek.first(period);
   for (var i = 0; i < weekIndex; i++) {
     week = week.next;
@@ -238,7 +242,11 @@ void main() {
 
     test('期間の外の日（今日など）も、定休日ならお休み、営業する曜日ならお休みではない', () {
       // 今日は 2026-11-16（月、定休日）。12 日（木）も期間の外。
-      final period = BookingPeriod.from(const JstDate(2026, 11, 16));
+      final period = BookingPeriod.at(
+        const JstDate(2026, 11, 16).at(const JstTime(9, 0)),
+        daysAhead: 30,
+        sameDayCutoffHours: null,
+      );
       final availability = SlotAvailability(
         period: period,
         hours: _standardHours,

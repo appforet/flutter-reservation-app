@@ -1,10 +1,12 @@
 // ロボットテスト（#112 テスト方針 5）: スタッフが営業時間・予約枠の画面で予約の決まりを
 // 変える → お客さんの予約の流れ・予約詳細に、そのとおりに効く。
 //
-// この作業項目（#124）では、キャンセル受付期限を「前日12時」にすると、お客さんの
-// 確認の画面の 1 行と予約詳細の期限の案内がその時刻になり、前日の 12:00 を過ぎると
-// 「予約をキャンセルする」が期限を過ぎた案内に替わることを確かめる。#125・#126 で、
-// 予約枠の間隔・予約を受け付ける期間・当日予約の締切の流れを足す。
+// - キャンセル受付期限（#124）: 「前日12時」にすると、お客さんの確認の画面の 1 行と
+//   予約詳細の期限の案内がその時刻になり、前日の 12:00 を過ぎると「予約をキャンセル
+//   する」が期限を過ぎた案内に替わる。
+// - 当日予約の締切（#125）: 「開始1時間前」にすると、お客さんの日時選択に今日の列が
+//   出て、締切の後の今日の予約枠を予約できる。
+// #126 で、予約枠の間隔の流れを足す。
 //
 // 偽物のリポジトリと固定の時計で、アプリ全体を `flutter test` で動かす。操作の対象は
 // 文言の変更で壊れない Key で探す（store_settings_journey_test.dart と同じ形）。
@@ -24,6 +26,7 @@ import 'package:reservation_app/features/reservation/presentation/reservation_co
 import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 import 'package:reservation_app/features/staff_home/presentation/staff_home_page.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
 
 import '../support/app_harness.dart';
@@ -108,6 +111,53 @@ void main() {
         ReservationDetailKeys.cancelDeadlinePassedNotice(reservationId),
       ),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('スタッフが当日予約の締切を開始1時間前にすると、お客さんの日時選択に今日の列が出て、締切の後の今日の予約枠を予約できる', (
+    tester,
+  ) async {
+    // 今は 2026-11-12（木）9:00。開始1時間前なら、今日の 10:00 はちょうどなので
+    // 予約できず、10:30 から予約できる。
+    const today = JstDate(2026, 11, 12);
+    final app = await AppHarness.pump(tester);
+
+    // スタッフとして、営業時間・予約枠の画面で当日予約の締切を開始1時間前にする。
+    await app.openLogin();
+    await app.tap(LoginPage.tryAsStaffKey);
+    await app.tap(StaffHomeKeys.scheduleMenu);
+    await app.tap(ScheduleKeys.sameDayCutoff);
+    await app.tap(ScheduleKeys.sameDayCutoffOption(1));
+    expect(app.storeSettings.bookingRules.value.sameDayCutoffHours, 1);
+
+    await app.tap(AppTabKeys.staffHome);
+    await app.tap(StaffHomeKeys.logout);
+    await app.tap(LogoutDialog.confirmKey);
+    await app.openLogin();
+    await app.tap(LoginPage.tryAsCustomerKey);
+
+    // 日時選択の表は今日の列から始まり、案内はアプリで受け付ける締切になる。
+    await app.tap(AppTabKeys.customerReserve);
+    await app.tap(MenuSelectionKeys.card('zenshin-60'));
+    await app.tap(MenuSelectionKeys.next);
+    expect(find.byKey(WeekTableKeys.header(today)), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(DatetimeSelectionKeys.sameDayNotice)).data,
+      contains('1時間前'),
+    );
+
+    // 今日の 10:30 を予約できる。
+    await app.tap(WeekTableKeys.cell(today, const JstTime(10, 30)));
+    await app.tap(DatetimeSelectionKeys.next);
+    await app.tap(ReservationConfirmKeys.confirmButton);
+    expect(app.location, AppRoutes.reserveComplete);
+    expect(
+      app.reservations.created.values.single.startAt,
+      today.at(const JstTime(10, 30)),
+    );
+    expect(
+      BookingRules.defaults.copyWith(sameDayCutoffHours: 1),
+      app.storeSettings.bookingRules.value,
     );
   });
 }

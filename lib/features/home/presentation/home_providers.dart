@@ -55,7 +55,9 @@ void retryHomeHours(WidgetRef ref) {
 }
 
 /// ホームの今日の空き時間を読み直す（「再試行」）。[today] は日本時間の今日。
+/// 当日予約の締切（予約の決まりの設定）も読み直す。
 void retryTodaySlotSources(WidgetRef ref, JstDate today) => ref
+  ..invalidate(bookingRulesProvider)
   ..invalidate(businessHoursProvider)
   ..invalidate(todayClosedDatesSource(today))
   ..invalidate(assignedStaffMemberProvider)

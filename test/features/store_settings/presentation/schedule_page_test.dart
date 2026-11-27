@@ -73,18 +73,12 @@ void main() {
       expect(find.byKey(BusinessHoursKeys.save), findsOneWidget);
     });
 
-    testWidgets('後続の作業項目・Spec で足すもの（予約枠の間隔・受付の期間・締切・受付停止）は出さない', (
+    testWidgets('後続の作業項目・Spec で足すもの（予約枠の間隔・受付停止）は出さない', (
       tester,
     ) async {
       await _openSchedule(tester);
 
-      for (final text in [
-        '予約枠の間隔',
-        '予約を受け付ける期間',
-        '当日予約の締切',
-        '臨時休業・受付停止',
-        '休業日・停止時間を追加',
-      ]) {
+      for (final text in ['予約枠の間隔', '臨時休業・受付停止', '休業日・停止時間を追加']) {
         expect(find.text(text), findsNothing, reason: text);
       }
     });

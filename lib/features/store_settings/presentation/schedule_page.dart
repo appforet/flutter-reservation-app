@@ -42,8 +42,28 @@ abstract final class ScheduleKeys {
   /// 予約の決まりの行のカード（読み込み中・失敗もここに出す。#112）。
   static const bookingRules = Key('schedule.bookingRules');
 
-  /// 予約の決まりの保存中の進行表示（押した行の矢印の場所に出す）。
+  /// 予約の決まりの保存中の進行表示（保存している行の矢印の場所に出す）。
   static const bookingRulesSaving = Key('schedule.bookingRules.saving');
+
+  /// 予約を受け付ける期間の行。
+  static const bookingDaysAhead = Key('schedule.bookingDaysAhead');
+
+  /// 予約を受け付ける期間の行の今の値。
+  static const bookingDaysAheadValue = Key('schedule.bookingDaysAhead.value');
+
+  /// 予約を受け付ける期間の選択肢の行（[days] は 14・30・60・90）。
+  static Key bookingDaysAheadOption(int days) =>
+      ValueKey('schedule.bookingDaysAhead.option:$days');
+
+  /// 当日予約の締切の行。
+  static const sameDayCutoff = Key('schedule.sameDayCutoff');
+
+  /// 当日予約の締切の行の今の値。
+  static const sameDayCutoffValue = Key('schedule.sameDayCutoff.value');
+
+  /// 当日予約の締切の選択肢の行（[hours] は `null`（受け付けない）・1・2・3・6）。
+  static Key sameDayCutoffOption(int? hours) =>
+      ValueKey('schedule.sameDayCutoff.option:${hours ?? 'none'}');
 
   /// キャンセル受付期限の行。
   static const cancelDeadline = Key('schedule.cancelDeadline');

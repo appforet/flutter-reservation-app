@@ -18,9 +18,10 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 「予約枠の設定」の、予約の決まりの行のカード（#112 要件 1・3〜7）。
 ///
-/// 今は「キャンセル受付期限」の行だけを出す（「予約を受け付ける期間」「当日予約の締切」
-/// は #125・#126 で足す）。行を押すと選択肢のボトムシートを開き、選んだらすぐ保存する
-/// （休業日の追加・削除と同じ）。読み込み中・失敗は、このカードの場所に出す。
+/// 上から「予約を受け付ける期間」「当日予約の締切」「キャンセル受付期限」の行を出す
+/// （「予約枠の間隔」は #126 で足す）。行を押すと選択肢のボトムシートを開き、選んだら
+/// すぐ保存する（休業日の追加・削除と同じ）。保存中は、どの行も押せず、保存している
+/// 行に進行表示を出す。読み込み中・失敗は、このカードの場所に出す。
 ///
 /// デザイン案: docs/design/AdminSchedule.dc.html の「予約枠の設定」の 2 つ目のカード
 class BookingRulesSection extends ConsumerStatefulWidget {
@@ -31,40 +32,51 @@ class BookingRulesSection extends ConsumerStatefulWidget {
       _BookingRulesSectionState();
 }
 
+/// 予約の決まりの行。
+enum _RuleRowId { bookingDaysAhead, sameDayCutoff, cancelDeadline }
+
 class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
   /// シートを開いている間か。開いている間の二度押しで、シートを重ねて開かない。
   bool _choosing = false;
 
-  /// キャンセル受付期限を選ぶシートを開き、選んだら保存する。シートは [current]
-  /// （開いた時点の値）で開き、保存は保存の直前の値をもとにする。
-  Future<void> _chooseCancelDeadline(BookingRules current) async {
+  /// 保存している行（進行表示を出す行）。保存していなければ `null`。
+  _RuleRowId? _savingRow;
+
+  /// [row] の選択肢のシートを開き、選んだら保存する。
+  ///
+  /// シートは [current]（開いた時点の値）の [valueOf] で開く。保存は、保存の直前の
+  /// 値に、選んだ項目だけを [apply] で差し替えて書く（シートを開いている間に、ほかの
+  /// 端末でほかの設定が変わっていても元に戻さない）。今と同じ値なら書かない。
+  Future<void> _choose<T>(
+    BookingRules current, {
+    required _RuleRowId row,
+    required String title,
+    required List<AppOptionSheetItem<T>> options,
+    required T Function(BookingRules rules) valueOf,
+    required BookingRules Function(BookingRules rules, T value) apply,
+  }) async {
     if (_choosing || ref.read(bookingRulesEditorProvider).isLoading) return;
-    final l10n = AppLocalizations.of(context);
     _choosing = true;
-    final ({int value})? chosen;
+    final ({T value})? chosen;
     try {
-      chosen = await showAppOptionSheet<int>(
+      chosen = await showAppOptionSheet<T>(
         context,
-        title: l10n.scheduleCancelDeadlineLabel,
-        selected: current.customerCancelDeadlineHour,
-        options: [
-          for (final hour in BookingRules.customerCancelDeadlineHourOptions)
-            (
-              value: hour,
-              label: l10n.cancelDeadlineOption(hour),
-              key: ScheduleKeys.cancelDeadlineOption(hour),
-            ),
-        ],
+        title: title,
+        selected: valueOf(current),
+        options: options,
       );
     } finally {
       _choosing = false;
     }
     if (chosen == null || !mounted) return;
-    // シートを開いている間に、ほかの端末でほかの設定が変わっていることがあるので、
-    // 保存の直前の値に、選んだ項目だけを差し替えて書く（元に戻さない）。
     final latest = ref.read(bookingRulesProvider).value ?? current;
-    if (chosen.value == latest.customerCancelDeadlineHour) return;
-    await _save(latest.copyWith(customerCancelDeadlineHour: chosen.value));
+    if (chosen.value == valueOf(latest)) return;
+    setState(() => _savingRow = row);
+    try {
+      await _save(apply(latest, chosen.value));
+    } finally {
+      if (mounted) setState(() => _savingRow = null);
+    }
   }
 
   /// [rules] を保存し、結果を知らせる。
@@ -95,7 +107,10 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final saving = ref.watch(bookingRulesEditorProvider).isLoading;
+    final busy = ref.watch(bookingRulesEditorProvider).isLoading;
+    // 進行表示は、押した行に出す（保存の状態だけでは、どの行か分からないため）。
+    // 画面を開き直したあとなどで行が分からないときは、出さずに押せないだけにする。
+    _RuleRowId? savingRow() => busy ? _savingRow : null;
     return KeyedSubtree(
       key: ScheduleKeys.bookingRules,
       child: AsyncSection(
@@ -104,6 +119,60 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
         data: (rules) => ScheduleListCard(
           children: [
             _RuleRow(
+              rowKey: ScheduleKeys.bookingDaysAhead,
+              valueKey: ScheduleKeys.bookingDaysAheadValue,
+              glyph: AppIconGlyph.calendar,
+              label: l10n.scheduleBookingDaysAheadLabel,
+              value: l10n.bookingDaysAheadOption(rules.bookingDaysAhead),
+              enabled: !busy,
+              saving: savingRow() == _RuleRowId.bookingDaysAhead,
+              onTap: () => unawaited(
+                _choose<int>(
+                  rules,
+                  row: _RuleRowId.bookingDaysAhead,
+                  title: l10n.scheduleBookingDaysAheadLabel,
+                  options: [
+                    for (final days in BookingRules.bookingDaysAheadOptions)
+                      (
+                        value: days,
+                        label: l10n.bookingDaysAheadOption(days),
+                        key: ScheduleKeys.bookingDaysAheadOption(days),
+                      ),
+                  ],
+                  valueOf: (rules) => rules.bookingDaysAhead,
+                  apply: (rules, days) =>
+                      rules.copyWith(bookingDaysAhead: days),
+                ),
+              ),
+            ),
+            _RuleRow(
+              rowKey: ScheduleKeys.sameDayCutoff,
+              valueKey: ScheduleKeys.sameDayCutoffValue,
+              glyph: AppIconGlyph.clock,
+              label: l10n.scheduleSameDayCutoffLabel,
+              value: l10n.sameDayCutoffOption(rules.sameDayCutoffHours),
+              enabled: !busy,
+              saving: savingRow() == _RuleRowId.sameDayCutoff,
+              onTap: () => unawaited(
+                _choose<int?>(
+                  rules,
+                  row: _RuleRowId.sameDayCutoff,
+                  title: l10n.scheduleSameDayCutoffLabel,
+                  options: [
+                    for (final hours in BookingRules.sameDayCutoffHoursOptions)
+                      (
+                        value: hours,
+                        label: l10n.sameDayCutoffOption(hours),
+                        key: ScheduleKeys.sameDayCutoffOption(hours),
+                      ),
+                  ],
+                  valueOf: (rules) => rules.sameDayCutoffHours,
+                  apply: (rules, hours) =>
+                      rules.copyWith(sameDayCutoffHours: hours),
+                ),
+              ),
+            ),
+            _RuleRow(
               rowKey: ScheduleKeys.cancelDeadline,
               valueKey: ScheduleKeys.cancelDeadlineValue,
               glyph: AppIconGlyph.close,
@@ -111,8 +180,27 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
               value: l10n.cancelDeadlineOption(
                 rules.customerCancelDeadlineHour,
               ),
-              saving: saving,
-              onTap: () => unawaited(_chooseCancelDeadline(rules)),
+              enabled: !busy,
+              saving: savingRow() == _RuleRowId.cancelDeadline,
+              onTap: () => unawaited(
+                _choose<int>(
+                  rules,
+                  row: _RuleRowId.cancelDeadline,
+                  title: l10n.scheduleCancelDeadlineLabel,
+                  options: [
+                    for (final hour
+                        in BookingRules.customerCancelDeadlineHourOptions)
+                      (
+                        value: hour,
+                        label: l10n.cancelDeadlineOption(hour),
+                        key: ScheduleKeys.cancelDeadlineOption(hour),
+                      ),
+                  ],
+                  valueOf: (rules) => rules.customerCancelDeadlineHour,
+                  apply: (rules, hour) =>
+                      rules.copyWith(customerCancelDeadlineHour: hour),
+                ),
+              ),
             ),
           ],
         ),
@@ -121,9 +209,28 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
   }
 }
 
+/// 「予約を受け付ける期間」と「当日予約の締切」の値の文言（#112 要件 3）。
+extension on AppLocalizations {
+  /// 「2週間先まで」「1か月先まで」「2か月先まで」「3か月先まで」。
+  String bookingDaysAheadOption(int days) => switch (days) {
+    14 => bookingDaysAhead14,
+    30 => bookingDaysAhead30,
+    60 => bookingDaysAhead60,
+    90 => bookingDaysAhead90,
+    _ => throw ArgumentError.value(days, 'days', '選択肢にない日数'),
+  };
+
+  /// 「受け付けない」「開始{n}時間前」。
+  String sameDayCutoffOption(int? hours) => switch (hours) {
+    null => sameDayCutoffNone,
+    final hours => sameDayCutoffHoursBefore(hours),
+  };
+}
+
 /// 予約の決まりの行（アイコン・名前・今の値・右向きの矢印）。
 ///
-/// 保存中は押せず、矢印の場所に進行表示を出す。読み上げでは、名前と今の値を読む。
+/// 保存中は押せない。保存しているのがこの行なら、矢印の場所に進行表示を出す。
+/// 読み上げでは、名前と今の値を読む。
 ///
 /// デザイン案: `display:flex;align-items:center;gap:14px;min-height:56px;`
 /// `padding:0 16px`
@@ -134,6 +241,7 @@ class _RuleRow extends StatelessWidget {
     required this.glyph,
     required this.label,
     required this.value,
+    required this.enabled,
     required this.saving,
     required this.onTap,
   });
@@ -143,16 +251,21 @@ class _RuleRow extends StatelessWidget {
   final AppIconGlyph glyph;
   final String label;
   final String value;
+
+  /// 押せるか（どれかの行を保存している間は、どの行も押せない）。
+  final bool enabled;
+
+  /// この行を保存しているか（矢印の場所に進行表示を出す）。
   final bool saving;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final onTap = saving ? null : this.onTap;
+    final onTap = enabled ? this.onTap : null;
     return Semantics(
       key: rowKey,
       button: true,
-      enabled: !saving,
+      enabled: enabled,
       label: label,
       value: value,
       excludeSemantics: true,

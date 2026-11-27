@@ -43,6 +43,9 @@ abstract final class DatetimeSelectionKeys {
   static const noBookableDates = Key('datetime.noBookableDates');
   static const phoneLink = Key('datetime.phoneLink');
 
+  /// 当日の予約の案内（#112 要件 19）。
+  static const sameDayNotice = Key('datetime.sameDayNotice');
+
   /// 選んだメニューの欄の「変更」。
   static const changeMenu = Key('datetime.changeMenu');
 
@@ -66,7 +69,7 @@ class DatetimeSelectionPage extends ConsumerStatefulWidget {
   const DatetimeSelectionPage({this.initialDate, super.key});
 
   /// 最初に開く週に含める日。`null` なら、選んでいた日時の週、それもなければ
-  /// 最初の週（翌日から 7 日）を開く。確定の時点で埋まっていたとき（#33 要件 40）に、
+  /// 最初の週（予約できる期間の最初の日から 7 日）を開く。確定の時点で埋まっていたとき（#33 要件 40）に、
   /// その日を含む週を開くために使う。
   final JstDate? initialDate;
 
@@ -100,23 +103,34 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     final l10n = AppLocalizations.of(context);
     final draft = ref.watch(reservationFlowProvider);
     final menu = draft.menu;
-    final period = ref.watch(bookingPeriodProvider);
-    // 開いたまま日付が変わったら、予約できる期間を求め直す（要件 18。当日になった
-    // 日を ◎ のまま残さない）。
-    callOnDayChange(
-      today: period.today,
-      now: ref.read(clockProvider).now(),
-      onDayChange: () => ref.invalidate(bookingPeriodProvider),
-    );
-    final week = BookingWeek.containing(
-      period,
-      _weekStart ??=
-          widget.initialDate ??
-          switch (draft.startAt) {
-            final startAt? => JstDate.fromInstant(startAt),
-            null => period.first,
-          },
-    );
+    // 予約できる期間は、予約の決まりの設定から求める（#112 要件 9・10）。設定を
+    // 読めないときは、既定の値で表を作らず、本文の場所に読み込みの失敗と再試行を出す
+    // （#112 要件 20）。
+    final periodValue = ref.watch(bookingPeriodProvider);
+    final period = AsyncSection.showsData(periodValue)
+        ? periodValue.requireValue
+        : null;
+    final BookingWeek? week;
+    if (period == null) {
+      week = null;
+    } else {
+      // 開いたまま日付が変わったら、予約できる期間を求め直す（要件 18。当日になった
+      // 日を ◎ のまま残さない）。
+      callOnDayChange(
+        today: period.today,
+        now: ref.read(clockProvider).now(),
+        onDayChange: () => ref.invalidate(bookingPeriodProvider),
+      );
+      week = BookingWeek.containing(
+        period,
+        _weekStart ??=
+            widget.initialDate ??
+            switch (draft.startAt) {
+              final startAt? => JstDate.fromInstant(startAt),
+              null => period.first,
+            },
+      );
+    }
     return Scaffold(
       appBar: AppTopBar(
         title: l10n.reserveFlowTitle,
@@ -129,13 +143,20 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
           // メニューを選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
           if (menu != null)
             Expanded(
-              child: _Body(
-                menu: menu,
-                week: week,
-                onWeekChanged: (week) =>
-                    setState(() => _weekStart = week.dates.first),
-                onSelect: _select,
-              ),
+              child: period == null || week == null
+                  ? AsyncSection(
+                      value: periodValue,
+                      onRetry: () => ref.invalidate(bookingRulesProvider),
+                      data: (_) => const SizedBox.shrink(),
+                    )
+                  : _Body(
+                      menu: menu,
+                      week: week,
+                      sameDayCutoffHours: period.sameDayCutoffHours,
+                      onWeekChanged: (week) =>
+                          setState(() => _weekStart = week.dates.first),
+                      onSelect: _select,
+                    ),
             ),
         ],
       ),
@@ -166,12 +187,17 @@ class _Body extends ConsumerWidget {
   const _Body({
     required this.menu,
     required this.week,
+    required this.sameDayCutoffHours,
     required this.onWeekChanged,
     required this.onSelect,
   });
 
   final Menu menu;
   final BookingWeek week;
+
+  /// 当日予約の締切（`null` は受け付けない）。当日の案内の文言を切り替える。
+  final int? sameDayCutoffHours;
+
   final ValueChanged<BookingWeek> onWeekChanged;
   final void Function(JstDate date, JstTime time) onSelect;
 
@@ -217,9 +243,12 @@ class _Body extends ConsumerWidget {
           ),
           // 通知が出ている間も、当日の案内（電話番号）まで通知の上に出せる
           // （#56）。余白の前に列の間隔が入らないよう、当日の案内とまとめる。
-          const Column(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_SameDayNotice(), SnackBarInsetSpacer()],
+            children: [
+              _SameDayNotice(cutoffHours: sameDayCutoffHours),
+              const SnackBarInsetSpacer(),
+            ],
           ),
         ],
       ),
@@ -492,9 +521,16 @@ class _Legend extends StatelessWidget {
   }
 }
 
-/// 案内「当日のご予約は、お電話でお問い合わせください」と、電話番号のリンク（#33 要件 37）。
+/// 当日の予約の案内と、電話番号のリンク（#33 要件 37、#112 要件 19）。
+///
+/// 当日予約を受け付けないときは「当日のご予約は、お電話でお問い合わせください」、
+/// 受け付けるときは「当日のご予約は、開始の{n}時間前までアプリで受け付けます」。
+/// 電話番号のリンクは、どちらでも出す。
 class _SameDayNotice extends ConsumerWidget {
-  const _SameDayNotice();
+  const _SameDayNotice({required this.cutoffHours});
+
+  /// 当日予約の締切（`null` は受け付けない）。
+  final int? cutoffHours;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -505,7 +541,11 @@ class _SameDayNotice extends ConsumerWidget {
       spacing: 4,
       children: [
         Text(
-          l10n.sameDayReservationNotice,
+          switch (cutoffHours) {
+            null => l10n.sameDayReservationNotice,
+            final hours => l10n.sameDayReservationAcceptedNotice(hours),
+          },
+          key: DatetimeSelectionKeys.sameDayNotice,
           style: const TextStyle(
             fontSize: AppSizes.legendFontSize,
             color: AppColors.sub,
@@ -589,10 +629,14 @@ class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
 
 /// 空き枠の判定に使うものを、すべて読み直す（「再試行」）。
 void _retrySlotAvailability(WidgetRef ref) {
-  final period = ref.read(bookingPeriodProvider);
+  // 期間の範囲は、設定を読み直させる前に取り出しておく。
+  final range = ref.read(bookingPeriodProvider).value?.range;
   ref
+    ..invalidate(bookingRulesProvider)
     ..invalidate(businessHoursProvider)
-    ..invalidate(closedDatesProvider(period))
-    ..invalidate(assignedStaffMemberProvider)
-    ..invalidate(occupiedSlotsProvider(period));
+    ..invalidate(assignedStaffMemberProvider);
+  if (range == null) return;
+  ref
+    ..invalidate(closedDatesProvider(range))
+    ..invalidate(occupiedSlotsProvider(range));
 }
