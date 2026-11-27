@@ -113,6 +113,16 @@ describe('初期データの投入・リセット', () => {
         sunday: open,
       },
     );
+    // 予約の決まりの設定は既定の値（#112 技術的な決定 5）。
+    assert.deepEqual(
+      (await store.collection('settings').doc('bookingRules').get()).data(),
+      {
+        slotIntervalMinutes: 30,
+        bookingDaysAhead: 30,
+        sameDayCutoffHours: null,
+        customerCancelDeadlineHour: 24,
+      },
+    );
 
     const menus = await store.collection('menus').orderBy('createdAt').get();
     assert.deepEqual(
@@ -277,6 +287,12 @@ describe('初期データの投入・リセット', () => {
     });
     await store.collection('settings').doc('businessHours').update({
       'tuesday.isOpen': false,
+    });
+    await store.collection('settings').doc('bookingRules').set({
+      slotIntervalMinutes: 60,
+      bookingDaysAhead: 90,
+      sameDayCutoffHours: 3,
+      customerCancelDeadlineHour: 12,
     });
     await store.collection('staffMembers').doc('another').set({
       displayName: '別の担当者',

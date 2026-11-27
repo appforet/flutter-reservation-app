@@ -141,6 +141,10 @@
     "description": "匿名アカウントのお客さんと、匿名かどうか分からないときの、ログアウトの確認の本文（要件 10）。"
   },
   "back": "戻る",
+  "optionSheetCancel": "キャンセル",
+  "@optionSheetCancel": {
+    "description": "選択肢を開くボトムシートの下の枠線のボタン。何も変えずに閉じる（#112 要件 3、デザイン案 SheetsToasts）。"
+  },
   "@back": {
     "description": "確認のダイアログの、操作をやめる選択肢。"
   },
@@ -183,6 +187,19 @@
   "scheduleSlotsHeading": "予約枠の設定",
   "@scheduleSlotsHeading": {
     "description": "営業時間・予約枠の画面の、予約枠の設定の欄の見出し。"
+  },
+  "scheduleCancelDeadlineLabel": "キャンセル受付期限",
+  "@scheduleCancelDeadlineLabel": {
+    "description": "営業時間・予約枠の画面の「予約枠の設定」の行の名前と、選択肢のボトムシートの題名（#112 要件 3、用語集「キャンセル受付期限」）。"
+  },
+  "cancelDeadlineOption": "前日{hour}時",
+  "@cancelDeadlineOption": {
+    "description": "キャンセル受付期限の選択肢と、行の今の値（#112 要件 3）。hour は 12・15・18・21・24。",
+    "placeholders": {
+      "hour": {
+        "type": "int"
+      }
+    }
   },
   "scheduleCapacityLabel": "同時に受け付ける人数",
   "@scheduleCapacityLabel": {
@@ -931,9 +948,9 @@
   "@cancelReservationButton": {
     "description": "予約一覧の行の、予約をキャンセルするボタン（要件 34）。"
   },
-  "sameDayCancelNotice": "当日のキャンセルは、お店へお電話ください",
-  "@sameDayCancelNotice": {
-    "description": "予約詳細で、予約日の当日の予約に「予約をキャンセルする」の代わりに出す（要件 35）。"
+  "cancelDeadlinePassedNotice": "キャンセルの期限を過ぎました。お店へお電話ください",
+  "@cancelDeadlinePassedNotice": {
+    "description": "予約詳細で、キャンセル受付期限を過ぎた予約に「予約をキャンセルする」の代わりに出す（#112 要件 16）。期限が前日 24 時より早いときは、前日でも出る。"
   },
   "mypageTitle": "マイページ",
   "@mypageTitle": {
@@ -1068,13 +1085,22 @@
   "@reservationDetailStoreLabel": {
     "description": "予約詳細の、お店の行の名前。行の中身は店名と住所。"
   },
+  "confirmCancelDeadlineNote": "キャンセルは前日 {time} までアプリから行えます",
+  "@confirmCancelDeadlineNote": {
+    "description": "予約の内容の確認の画面の、予約の内容のカードの下の 1 行（#112 要件 17・21）。time はキャンセル受付期限の直前の時刻。例: キャンセルは前日 17:59 までアプリから行えます",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "cancelDeadlineNoticeLead": "変更・キャンセルは",
   "@cancelDeadlineNoticeLead": {
     "description": "予約詳細の期限の案内の、太字の期限の前の部分（デザイン案 ReservationDetail）。"
   },
   "cancelDeadlineNoticeDeadline": "前日 {time} まで",
   "@cancelDeadlineNoticeDeadline": {
-    "description": "予約詳細の期限の案内の、太字の期限（要件 35 のキャンセルの期限の直前の時刻）。例: 前日 23:59 まで",
+    "description": "予約詳細の期限の案内の、太字の期限（キャンセル受付期限の直前の時刻、#112 要件 21）。例: 前日 17:59 まで",
     "placeholders": {
       "time": {
         "type": "String"

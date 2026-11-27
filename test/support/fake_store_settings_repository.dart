@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 
 import 'fake_value_stream.dart';
@@ -19,7 +20,7 @@ final seedBusinessHours = BusinessHours(
   },
 );
 
-/// 手書きの偽物の店舗設定。営業時間と休業日を流し直せる。
+/// 手書きの偽物の店舗設定。営業時間・休業日・予約の決まりを流し直せる。
 ///
 /// 書き込みは、購読している全員に新しい値を流す（スタッフの保存が、お客さんの
 /// 日時選択にすぐ届くことの再現）。
@@ -27,11 +28,20 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
   FakeStoreSettingsRepository({
     BusinessHours? hours,
     Set<JstDate> closedDates = const {},
+    BookingRules rules = BookingRules.defaults,
   }) : businessHours = FakeValueStream(hours ?? seedBusinessHours),
-       closed = FakeValueStream(closedDates);
+       closed = FakeValueStream(closedDates),
+       bookingRules = FakeValueStream(rules);
 
   final FakeValueStream<BusinessHours> businessHours;
   final FakeValueStream<Set<JstDate>> closed;
+
+  /// 予約の決まりの設定。`error` を入れると、購読と 1 回の読み込み（[fetchBookingRules]）
+  /// の両方が失敗する。
+  final FakeValueStream<BookingRules> bookingRules;
+
+  /// [fetchBookingRules] が呼ばれた回数。
+  int bookingRulesFetchCount = 0;
 
   /// 呼ばれた書き込みの記録（`saveBusinessHours` など）。
   final writes = <String>[];
@@ -45,6 +55,27 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
   @override
   Stream<BusinessHours> watchBusinessHours({required String storeId}) =>
       businessHours.stream();
+
+  @override
+  Stream<BookingRules> watchBookingRules({required String storeId}) =>
+      bookingRules.stream();
+
+  @override
+  Future<BookingRules> fetchBookingRules({required String storeId}) {
+    bookingRulesFetchCount++;
+    final error = bookingRules.error;
+    if (error != null) return Future.error(error);
+    return Future.value(bookingRules.value);
+  }
+
+  @override
+  Future<void> saveBookingRules({
+    required String storeId,
+    required BookingRules rules,
+  }) async {
+    await _write('saveBookingRules');
+    bookingRules.emit(rules);
+  }
 
   @override
   Stream<Set<JstDate>> watchClosedDates({

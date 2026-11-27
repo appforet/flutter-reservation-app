@@ -15,10 +15,12 @@ import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/my_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
+import '../../../support/fake_store_settings_repository.dart';
 import '../../../support/session_expired.dart';
 
 const _customer = AuthUser(
@@ -92,6 +94,7 @@ Future<AppHarness> _openDetail(
   WidgetTester tester,
   String id, {
   FakeReservationRepository? reservations,
+  FakeStoreSettingsRepository? storeSettings,
   DateTime? now,
   bool settle = true,
 }) async {
@@ -99,6 +102,7 @@ Future<AppHarness> _openDetail(
     tester,
     size: const Size(390, 1200),
     auth: FakeAuthRepository(signedInUser: _customer),
+    storeSettings: storeSettings,
     reservations:
         reservations ??
         FakeReservationRepository(reservations: _sampleReservations()),
@@ -180,7 +184,7 @@ void main() {
       }
     });
 
-    testWidgets('予約日の当日は、「予約をキャンセルする」の代わりに「当日のキャンセルは、お店へお電話ください」が出る', (
+    testWidgets('予約日の当日は、「予約をキャンセルする」の代わりに「キャンセルの期限を過ぎました。お店へお電話ください」が出る', (
       tester,
     ) async {
       await _openDetail(tester, 'today');
@@ -193,7 +197,7 @@ void main() {
       expect(
         _textIn(
           ReservationDetailKeys.sameDayNotice('today'),
-          '当日のキャンセルは、お店へお電話ください',
+          'キャンセルの期限を過ぎました。お店へお電話ください',
         ),
         findsOneWidget,
       );
@@ -380,6 +384,145 @@ void main() {
 
       expect(
         find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('キャンセル受付期限の設定（#112 要件 16・20・21）', () {
+    FakeStoreSettingsRepository settingsWith(int hour) =>
+        FakeStoreSettingsRepository(
+          rules: BookingRules.defaults.copyWith(
+            customerCancelDeadlineHour: hour,
+          ),
+        );
+
+    for (final (hour, text) in [
+      (12, '前日 11:59 まで'),
+      (15, '前日 14:59 まで'),
+      (18, '前日 17:59 まで'),
+      (21, '前日 20:59 まで'),
+      (24, '前日 23:59 まで'),
+    ]) {
+      testWidgets('前日$hour時の設定なら、期限の案内は「$text」', (tester) async {
+        // 2026-11-20 15:00 の予約。どの設定でも、まだ期限の前。
+        await _openDetail(tester, 'later', storeSettings: settingsWith(hour));
+
+        expect(
+          find.descendant(
+            of: find.byKey(ReservationDetailKeys.deadlineNotice),
+            matching: find.text(
+              '変更・キャンセルは$textアプリから行えます。それ以降はお電話でご連絡ください。',
+              findRichText: true,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ReservationDetailKeys.cancel('later')),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('期限を過ぎた予約（前日12時で、前日の 14:00）は、キャンセルできず、期限を過ぎた案内が出る', (
+      tester,
+    ) async {
+      await _openDetail(tester, 'tomorrow', storeSettings: settingsWith(12));
+
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
+        findsNothing,
+      );
+      expect(
+        _textIn(
+          ReservationDetailKeys.sameDayNotice('tomorrow'),
+          'キャンセルの期限を過ぎました。お店へお電話ください',
+        ),
+        findsOneWidget,
+      );
+      // 期限の案内は出したまま（いつまでだったかが分かる）。
+      expect(
+        find.byKey(ReservationDetailKeys.deadlineNotice),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('開いたまま設定の時刻（前日18時）になると、「予約をキャンセルする」が期限を過ぎた案内に替わる', (
+      tester,
+    ) async {
+      final app = await _openDetail(
+        tester,
+        'tomorrow',
+        storeSettings: settingsWith(18),
+      );
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
+        findsOneWidget,
+      );
+
+      app.clock.current = DateTime.parse('2026-11-12T18:00:00+09:00');
+      await tester.pump(const Duration(hours: 4));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('開いている間にスタッフが設定を変えると、期限の案内とキャンセルの操作が替わる', (
+      tester,
+    ) async {
+      final storeSettings = settingsWith(24);
+      await _openDetail(tester, 'tomorrow', storeSettings: storeSettings);
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
+        findsOneWidget,
+      );
+
+      storeSettings.bookingRules.emit(
+        BookingRules.defaults.copyWith(customerCancelDeadlineHour: 12),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('設定を読めないときは、既定の値で動かず「再試行」を出し、再試行で読み直す', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.bookingRules.error = Exception('unavailable');
+      final app = await _openDetail(
+        tester,
+        'tomorrow',
+        storeSettings: storeSettings,
+      );
+
+      expect(find.byKey(AsyncSectionKeys.failed), findsOneWidget);
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
+        findsNothing,
+      );
+      expect(find.byKey(ReservationDetailKeys.deadlineNotice), findsNothing);
+
+      storeSettings.bookingRules.error = null;
+      await app.tap(AsyncSectionKeys.retry);
+
+      expect(
+        find.byKey(ReservationDetailKeys.cancel('tomorrow')),
         findsOneWidget,
       );
     });

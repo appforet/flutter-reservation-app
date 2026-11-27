@@ -6,13 +6,14 @@ import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/domain/closed_days.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'store_settings_repository.g.dart';
 
-/// 店舗設定（営業時間・休業日）の読み書き（Firestore）。
+/// 店舗設定（営業時間・休業日・予約の決まり）の読み書き（Firestore）。
 ///
 /// 書き込みは `runTransaction` で行い（技術的な決定 9）、失敗は
 /// `WriteException`（`lib/core/errors/write_exception.dart`）に変えて投げる（技術的な決定 52）。
@@ -53,6 +54,53 @@ class StoreSettingsRepository {
             ),
         onInvalid: _logger.error,
       );
+
+  /// 予約の決まりの設定を購読する。ドキュメントがなければ [BookingRules.defaults]。
+  ///
+  /// 通信できず、端末のキャッシュにもないときは、[BookingRulesUnavailableException]
+  /// を流す（営業時間と同じ。#112 要件 20）。
+  Stream<BookingRules> watchBookingRules({required String storeId}) =>
+      bookingRulesFromSnapshots(
+        _bookingRulesRef(storeId)
+            // 営業時間と同じく、読み込み元だけが変わったときも受け取る。
+            .snapshots(includeMetadataChanges: true)
+            .map(
+              (snapshot) => (
+                isFromCache: snapshot.metadata.isFromCache,
+                data: snapshot.data(),
+              ),
+            ),
+        onInvalid: _logger.error,
+      );
+
+  /// 予約の決まりの設定を 1 回だけ読む。お客さんのキャンセルの直前に、その時点の
+  /// キャンセル受付期限を確かめるために使う（#112 要件 14）。
+  ///
+  /// 読めなかったときは、Firestore の例外か [BookingRulesUnavailableException] を投げる。
+  Future<BookingRules> fetchBookingRules({required String storeId}) async {
+    final snapshot = await _bookingRulesRef(
+      storeId,
+    ).get().timeout(firestoreWriteTimeout);
+    return bookingRulesFromSnapshot(
+      isFromCache: snapshot.metadata.isFromCache,
+      data: snapshot.data(),
+      onInvalid: _logger.error,
+    );
+  }
+
+  /// 予約の決まりの設定を保存する。4 つのフィールドをまとめて書く（#112 技術的な決定 1）。
+  Future<void> saveBookingRules({
+    required String storeId,
+    required BookingRules rules,
+  }) {
+    final ref = _bookingRulesRef(storeId);
+    return _runTransaction(
+      (transaction) => transaction.set(ref, bookingRulesToFirestore(rules)),
+    );
+  }
+
+  DocumentReference<Map<String, Object?>> _bookingRulesRef(String storeId) =>
+      _firestore.doc('stores/$storeId/settings/bookingRules');
 
   /// [from]〜[to]（両端を含む）の休業日を購読する。
   Stream<Set<JstDate>> watchClosedDates({
@@ -266,6 +314,100 @@ DayHours? _dayHoursOrNull(Object? day) {
   return null;
 }
 
+/// 予約の決まりの設定を読めなかったこと（通信できず、端末のキャッシュにもない）。
+///
+/// お客さんの画面は、既定の値では動かずに、読み込みの失敗（再試行）を出す（#112 要件 20）。
+final class BookingRulesUnavailableException implements Exception {
+  const BookingRulesUnavailableException();
+
+  @override
+  String toString() => 'BookingRulesUnavailableException';
+}
+
+/// 予約の決まりの設定のドキュメントの読み込み結果（どこから読んだかと中身）。
+typedef BookingRulesSnapshot = ({bool isFromCache, Map<String, Object?>? data});
+
+/// 予約の決まりの設定の読み込み結果の流れを、[BookingRules] の流れにする
+/// （[businessHoursFromSnapshots] と同じ）。
+Stream<BookingRules> bookingRulesFromSnapshots(
+  Stream<BookingRulesSnapshot> snapshots, {
+  void Function(String message) onInvalid = _ignore,
+}) => snapshots.map(
+  (snapshot) => bookingRulesFromSnapshot(
+    isFromCache: snapshot.isFromCache,
+    data: snapshot.data,
+    onInvalid: onInvalid,
+  ),
+);
+
+/// 予約の決まりの設定のドキュメントの読み込み結果を [BookingRules] に変換する。
+///
+/// 端末のキャッシュから流れた「ドキュメントなし」は、[BookingRulesUnavailableException]
+/// を投げる（オフラインで、既定の値で動いてしまわないように。#112 要件 20）。
+/// サーバーで確かめた「ドキュメントなし」は、既定の値にする。
+BookingRules bookingRulesFromSnapshot({
+  required bool isFromCache,
+  required Map<String, Object?>? data,
+  void Function(String message) onInvalid = _ignore,
+}) {
+  if (isFromCache && data == null) {
+    throw const BookingRulesUnavailableException();
+  }
+  return bookingRulesFromFirestore(data, onInvalid: onInvalid);
+}
+
+/// Firestore の予約の決まりの設定のドキュメントを [BookingRules] に変換する。
+///
+/// ドキュメント・フィールドがなければ既定の値にする。選択肢の外の値や型の違う値は、
+/// そのフィールドだけ既定の値にして、[onInvalid] に知らせる（#112 要件 13・20）。
+BookingRules bookingRulesFromFirestore(
+  Map<String, Object?>? data, {
+  void Function(String message) onInvalid = _ignore,
+}) {
+  if (data == null) return BookingRules.defaults;
+  const defaults = BookingRules.defaults;
+  T pick<T>(String field, List<T> options, T fallback) {
+    if (!data.containsKey(field)) return fallback;
+    final value = data[field];
+    if (value is T && options.contains(value)) return value;
+    onInvalid('予約の決まりの $field の値 $value は選択肢にないので、既定の値 $fallback として扱います');
+    return fallback;
+  }
+
+  return BookingRules(
+    slotIntervalMinutes: pick(
+      'slotIntervalMinutes',
+      BookingRules.slotIntervalMinutesOptions,
+      defaults.slotIntervalMinutes,
+    ),
+    bookingDaysAhead: pick(
+      'bookingDaysAhead',
+      BookingRules.bookingDaysAheadOptions,
+      defaults.bookingDaysAhead,
+    ),
+    sameDayCutoffHours: pick(
+      'sameDayCutoffHours',
+      BookingRules.sameDayCutoffHoursOptions,
+      defaults.sameDayCutoffHours,
+    ),
+    customerCancelDeadlineHour: pick(
+      'customerCancelDeadlineHour',
+      BookingRules.customerCancelDeadlineHourOptions,
+      defaults.customerCancelDeadlineHour,
+    ),
+  );
+}
+
+/// [BookingRules] を、Firestore の予約の決まりの設定のドキュメントの形にする。
+/// 4 つのフィールドをすべて書く（当日予約の締切の `null` も書く）。ルールは 4 つが
+/// そろっていることを確かめる。
+Map<String, Object?> bookingRulesToFirestore(BookingRules rules) => {
+  'slotIntervalMinutes': rules.slotIntervalMinutes,
+  'bookingDaysAhead': rules.bookingDaysAhead,
+  'sameDayCutoffHours': rules.sameDayCutoffHours,
+  'customerCancelDeadlineHour': rules.customerCancelDeadlineHour,
+};
+
 /// Firestore の休業日のドキュメントから、休業日の集まりを作る。
 ///
 /// `date` が読めないときは、ドキュメントの ID（同じ yyyy-MM-dd の文字列）を使う。
@@ -328,6 +470,13 @@ Stream<Set<JstDate>> closedDates(Ref ref, BookingPeriod period) => ref
       from: period.first,
       to: BookingWeek.last(period).dates.last,
     );
+
+/// 予約の決まりの設定。スタッフの営業時間・予約枠の画面と、お客さんの予約詳細・
+/// 確認の画面が読む（#112）。
+@Riverpod(retry: noRetry)
+Stream<BookingRules> bookingRules(Ref ref) => ref
+    .watch(storeSettingsRepositoryProvider)
+    .watchBookingRules(storeId: ref.watch(storeIdProvider));
 
 /// [from]〜[to]（両端を含む）の休業日。お客さんのホーム（今日の空き時間を含む）・お店の画面が、今日〜今日の 30 日後を読む。
 @Riverpod(retry: noRetry)

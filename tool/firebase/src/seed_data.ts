@@ -27,6 +27,18 @@ export interface DayHours {
 /** `stores/{storeId}/settings/businessHours` */
 export type BusinessHours = Readonly<Record<Weekday, DayHours>>;
 
+/** `stores/{storeId}/settings/bookingRules`（#112 技術的な決定 1） */
+export interface BookingRules {
+  /** 予約枠の間隔（分）。30・60。 */
+  readonly slotIntervalMinutes: 30 | 60;
+  /** 予約を受け付ける期間（今日から何日後の日まで）。14・30・60・90。 */
+  readonly bookingDaysAhead: 14 | 30 | 60 | 90;
+  /** 当日予約の締切（開始の何時間前まで）。null は当日の予約を受け付けない。 */
+  readonly sameDayCutoffHours: null | 1 | 2 | 3 | 6;
+  /** キャンセル受付期限（予約日の前日の何時まで。日本時間）。24 は予約日の 0:00。 */
+  readonly customerCancelDeadlineHour: 12 | 15 | 18 | 21 | 24;
+}
+
 /** `stores/{storeId}/menus/{menuId}`（`isPublished`・`createdAt` は書き込むときに足す） */
 export interface SeedMenu {
   readonly id: string;
@@ -83,6 +95,17 @@ export const BUSINESS_HOURS: BusinessHours = {
   friday: OPEN_DAY,
   saturday: OPEN_DAY,
   sunday: OPEN_DAY,
+};
+
+/**
+ * 予約の決まりの設定: 既定の値（アプリの BookingRules.defaults と同じ。今までの決まり）。
+ * 毎日のリセットで、この値に戻す（#112 技術的な決定 5）。
+ */
+export const BOOKING_RULES: BookingRules = {
+  slotIntervalMinutes: 30,
+  bookingDaysAhead: 30,
+  sameDayCutoffHours: null,
+  customerCancelDeadlineHour: 24,
 };
 
 const ZENSHIN_60: SeedMenu = {

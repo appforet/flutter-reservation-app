@@ -400,6 +400,33 @@ abstract final class AppSizes {
   /// 同時に受け付ける人数の行の最小の高さ（`min-height:60px`）。
   static const double scheduleCapacityRowMinHeight = 60;
 
+  /// 予約の決まりの行の最小の高さ（`min-height:56px`）。
+  static const double scheduleRuleRowMinHeight = 56;
+
+  /// 予約の決まりの行の余白（`padding:0 16px`。文字を大きくしたときも上下に空ける）。
+  static const EdgeInsets scheduleRuleRowPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 8,
+  );
+
+  /// 予約の決まりの行の、アイコン・名前・値・矢印の間隔（`gap:14px`）。
+  static const double scheduleRuleRowGap = 14;
+
+  /// 予約の決まりの行のアイコンの大きさ（`svg width="22"`、pd）。
+  static const double scheduleRuleIconSize = 22;
+
+  /// 予約の決まりの行の今の値の文字の大きさ（`font-size:13px`、sub）。
+  static const double scheduleRuleValueFontSize = 13;
+
+  /// 予約の決まりの行の右向きの矢印の大きさ（`svg width="18"`、sub）。
+  static const double scheduleRuleChevronSize = 18;
+
+  /// 予約の決まりの行の、保存中の進行表示の大きさ（矢印の場所に出す）。
+  static const double scheduleRuleProgressSize = 18;
+
+  /// 予約の決まりの行の、保存中の進行表示の線の太さ。
+  static const double scheduleRuleProgressStrokeWidth = 2;
+
   /// 人数を増やす・減らすボタンの角丸（44×44・`border-radius:12px`）。
   static const double stepperButtonRadius = 12;
 
@@ -617,6 +644,16 @@ abstract final class AppSizes {
   /// 内容の確認の本文の部品の間隔（`gap:18px`）。
   static const double bookingConfirmGap = 18;
 
+  /// 内容の確認の、予約の内容のカードとキャンセル受付期限の 1 行の間隔（#112 要件 17。
+  /// デザイン案の「ご予約前の注意」の一覧は出さず、その文字の大きさに合わせる）。
+  static const double bookingConfirmNoteGap = 12;
+
+  /// 内容の確認のキャンセル受付期限の 1 行の文字の大きさ（`font-size:13px`、sub）。
+  static const double bookingConfirmNoteFontSize = 13;
+
+  /// 内容の確認のキャンセル受付期限の 1 行の行の高さ。
+  static const double bookingConfirmNoteLineHeight = 1.6;
+
   // 予約完了（docs/design/BookDone.dc.html）
 
   /// 予約完了の本文の余白（`padding:110px 24px 40px`。上は、上部の安全な領域の
@@ -722,6 +759,59 @@ abstract final class AppSizes {
 
   /// ダイアログのボタンの上の、ほかの間隔に足す空き（`margin-top:4px`）。
   static const double dialogButtonsTopMargin = 4;
+
+  // 選択肢のボトムシート（docs/design/SheetsToasts.dc.html の S-01。
+  // `padding:10px 16px 28px;border-radius:24px 24px 0 0;gap:12px`、
+  // つまみ 40×5・角丸 3、
+  // 題名 16px、選択肢の行 `min-height:56px;padding:0 6px;gap:14px;font-size:16px` と
+  // line の区切り、「キャンセル」`min-height:50px;border-radius:12px;font-size:15px`）
+
+  /// ボトムシートの上の角丸。
+  static const double sheetRadius = 24;
+
+  /// ボトムシートの余白。
+  static const EdgeInsets sheetPadding = EdgeInsets.fromLTRB(16, 10, 16, 28);
+
+  /// ボトムシートの中の、つまみ・題名・選択肢・ボタンの間隔。
+  static const double sheetGap = 12;
+
+  /// つまみの幅。
+  static const double sheetHandleWidth = 40;
+
+  /// つまみの高さ。
+  static const double sheetHandleHeight = 5;
+
+  /// つまみの角丸。
+  static const double sheetHandleRadius = 3;
+
+  /// 題名の文字の大きさ（h3 `font-size:16px`、Zen Maru Gothic 700）。
+  static const double sheetTitleFontSize = 16;
+
+  /// 選択肢の行の最小の高さ。
+  static const double sheetOptionMinHeight = 56;
+
+  /// 選択肢の行の左右の余白。
+  static const EdgeInsets sheetOptionPadding = EdgeInsets.symmetric(
+    horizontal: 6,
+  );
+
+  /// 選択肢の行の、文字とチェックの印の間隔。
+  static const double sheetOptionGap = 14;
+
+  /// 選択肢の行の文字の大きさ。
+  static const double sheetOptionFontSize = 16;
+
+  /// 選んでいる行のチェックの印の大きさ（行のアイコンと同じ 22）。
+  static const double sheetCheckIconSize = 22;
+
+  /// 「キャンセル」の最小の高さ。
+  static const double sheetCancelHeight = 50;
+
+  /// 「キャンセル」の角丸。
+  static const double sheetCancelRadius = 12;
+
+  /// 「キャンセル」の文字の大きさ（700）。
+  static const double sheetCancelFontSize = 15;
 
   // トースト（画面下部の通知。docs/design/SheetsToasts.dc.html の
   // `min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;gap:10px`）

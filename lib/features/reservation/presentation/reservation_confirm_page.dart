@@ -10,15 +10,18 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_reservation_steps.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
+import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
+import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
 import 'package:reservation_app/features/reservation/domain/new_reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
 import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
@@ -26,12 +29,16 @@ import 'package:reservation_app/features/reservation/presentation/reservation_co
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
 import 'package:reservation_app/features/reservation/presentation/slot_conflict_dialog.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 内容の確認の Key（文言の変更で壊れないもの）。
 abstract final class ReservationConfirmKeys {
   static const confirmButton = Key('confirm.submit');
   static const progress = Key('confirm.progress');
+
+  /// 予約の内容のカードの下の、キャンセル受付期限の 1 行（#112 要件 17）。
+  static const cancelDeadline = Key('confirm.cancelDeadline');
 }
 
 /// 予約の流れの 3: 内容の確認（`/reserve/confirm`、要件 25・27・30・31、#33 要件 26）。
@@ -115,6 +122,31 @@ class ReservationConfirmPage extends ConsumerWidget {
                       startAt: startAt,
                       showPrice: true,
                       customerName: customerName,
+                    ),
+                    const SizedBox(height: AppSizes.bookingConfirmNoteGap),
+                    // キャンセル受付期限の 1 行。設定を読めないときは、この場所だけに
+                    // 再試行を出す（既定の値の時刻は出さない。#112 要件 20）。
+                    AsyncSection(
+                      value: ref.watch(bookingRulesProvider),
+                      onRetry: () => ref.invalidate(bookingRulesProvider),
+                      data: (rules) => Text(
+                        l10n.confirmCancelDeadlineNote(
+                          formatTime(
+                            JstTime.fromInstant(
+                              customerCancelLastMinuteOf(
+                                startAt,
+                                deadlineHour: rules.customerCancelDeadlineHour,
+                              ),
+                            ),
+                          ),
+                        ),
+                        key: ReservationConfirmKeys.cancelDeadline,
+                        style: const TextStyle(
+                          fontSize: AppSizes.bookingConfirmNoteFontSize,
+                          height: AppSizes.bookingConfirmNoteLineHeight,
+                          color: AppColors.sub,
+                        ),
+                      ),
                     ),
                     // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
                     const SnackBarInsetSpacer(),

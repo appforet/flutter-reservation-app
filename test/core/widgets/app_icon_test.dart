@@ -30,6 +30,7 @@ void main() {
       // 半径 16 の弧のふくらみは、両端の (18, 21)・(3, 6) の内側に収まる。
       AppIconGlyph.phone: const Rect.fromLTRB(3, 4, 20, 21),
       AppIconGlyph.plus: const Rect.fromLTRB(5, 5, 19, 19),
+      AppIconGlyph.close: const Rect.fromLTRB(6, 6, 18, 18),
     };
     for (final glyph in AppIconGlyph.values) {
       test(glyph.name, () {

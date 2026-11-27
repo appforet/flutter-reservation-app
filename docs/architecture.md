@@ -201,6 +201,9 @@ erDiagram
     businessHours["営業時間"] {
         string id PK "businessHours の 1 件だけ"
     }
+    bookingRules["予約の決まりの設定"] {
+        string id PK "bookingRules の 1 件だけ"
+    }
     dateOverride["休業日"] {
         string date PK "日本時間の日付 yyyy-MM-dd"
     }
@@ -215,6 +218,7 @@ erDiagram
     store ||--o{ staffMember : "持つ"
     store ||--o{ menu : "持つ"
     store ||--o| businessHours : "持つ"
+    store ||--o| bookingRules : "持つ"
     store ||--o{ dateOverride : "持つ"
     store ||--o{ reservation : "持つ"
     staffMember ||--o{ slot : "30 分ごとに持つ"
@@ -318,6 +322,21 @@ ID は、その 30 分の開始時刻を Unix 時間の秒数で表した文字�
 | --- | --- |
 | 誰でも（ログインしていない人も。ログインしていない人のお店の画面に出すため。#87 要件 25） | 作成・変更: その店舗のスタッフ（月〜日のすべてがそろい、各曜日の時刻が `"HH:mm"` の形のものだけ。営業する曜日は、時刻が 30 分単位で、終了が開始より後）<br>削除: できない |
 
+#### 予約の決まりの設定 `stores/{storeId}/settings/bookingRules`（アプリでの実装: [store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart)。読み書き）
+
+予約の決まり（予約枠の間隔・予約を受け付ける期間・当日予約の締切・キャンセル受付期限）を、1 つのドキュメントに持ちます（#112 技術的な決定 1）。スタッフの営業時間・予約枠の画面の「予約枠の設定」で、行を選んだときにすぐ、4 つの項目をまとめて 1 回のトランザクションで書きます。ドキュメントや項目がないとき、値が選択肢の外のときは、アプリもルールも既定の値（下の表の「既定」）として扱います。既定の値は、設定を一度も触らない店舗の今までの決まりと同じです。ただし、通信できず端末のキャッシュにもないとき（キャッシュから「ドキュメントなし」が流れたとき）は、営業時間と同じく既定の値にせず、読めなかったことにします（お客さんの画面は再試行を出す。#112 要件 20。[store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart) の `bookingRulesFromSnapshot`）。今、アプリが使っているのはキャンセル受付期限で、予約詳細の期限の案内とキャンセルのボタン、確認の画面の 1 行、キャンセルの直前の確かめ（予約のサービスが 1 回読み直す）に使います。
+
+| 項目 | 型 | 説明 |
+| --- | --- | --- |
+| `slotIntervalMinutes` | number | 予約枠の間隔（分）。`30`・`60`。既定は `30` |
+| `bookingDaysAhead` | number | 予約を受け付ける期間（今日から何日後の日まで）。`14`・`30`・`60`・`90`。既定は `30` |
+| `sameDayCutoffHours` | number または null | 当日予約の締切（開始の何時間前まで）。`1`・`2`・`3`・`6`。`null` は当日の予約を受け付けない（既定） |
+| `customerCancelDeadlineHour` | number | キャンセル受付期限（予約日の前日の何時まで。日本時間）。`12`・`15`・`18`・`21`・`24`。`24` は予約日の 0:00。既定は `24` |
+
+| 誰が読める | 誰が書ける |
+| --- | --- |
+| ログインしている人（お客さん・スタッフ） | 作成・変更: その店舗のスタッフ（4 つの項目がそろい、どれも選択肢の値のものだけ）<br>削除: できない |
+
 #### 休業日 `stores/{storeId}/dateOverrides/{yyyy-MM-dd}`（アプリでの実装: [store_settings_repository.dart](../lib/features/store_settings/data/store_settings_repository.dart)。読み書き）
 
 ID は日本時間の日付です。日時選択は予約できる期間（翌日〜今日の 30 日後）の分を、お客さんのホーム・お店（ログインしていない人のお店を含む）は今日〜今日の 30 日後の分を（ホームの今日の空き時間も同じ購読を使います）、スタッフの営業時間・予約枠の画面は今日以降の分を、スタッフの予約一覧は選んだ日を含む週（月曜〜日曜）の分を、`date` の範囲で購読します。将来「特定の日だけ営業時間を変える」ときは、同じドキュメントに項目を足します（技術的な決定 47）。スタッフの営業時間・予約枠の画面は、休業日を 1 日ずつ、押したときに 1 回のトランザクションで追加・削除します。過去の日付（日本時間の今日より前）を追加できないことは、アプリとルールの両方で確かめます。ルールは、端末の時計とサーバーの時刻のずれで拒否しないよう、1 時間前の時刻の日付を「今日」とします（日本時間の 0:00〜1:00 は前日も追加できます）。
@@ -365,7 +384,7 @@ ID は日本時間の日付です。日時選択は予約できる期間（翌�
 
 | 誰が読める | 誰が書ける |
 | --- | --- |
-| お客さん（自分の予約だけ）<br>その店舗のスタッフ（すべての予約） | 作成: お客さん（スタッフのアカウントではない）が自分の予約だけ。`status` が `booked`、`menuName`・`durationMinutes`・`priceYen` がメニューと同じでメニューが公開中、担当者が存在して `isActive` が true、`endAt` が `startAt` に所要時間を足した値、所要時間ぶんの占有の記録が同じ書き込みの中で作られてこの予約を指す（技術的な決定 50）。項目は上の表の `cancelledAt`・`cancelledBy` を除くものだけ<br>キャンセル（変更）: `status` を `booked` から `cancelled` にし、`cancelledAt`（サーバーの時刻）と `cancelledBy` を書くことだけ（ほかの項目は変えられない）。お客さんは自分の予約を予約日の 0:00（日本時間）より前まで `cancelledBy: customer` で、その店舗のスタッフは開始時刻より前まで `cancelledBy: staff` で（技術的な決定 51）<br>削除: できない |
+| お客さん（自分の予約だけ）<br>その店舗のスタッフ（すべての予約） | 作成: お客さん（スタッフのアカウントではない）が自分の予約だけ。`status` が `booked`、`menuName`・`durationMinutes`・`priceYen` がメニューと同じでメニューが公開中、担当者が存在して `isActive` が true、`endAt` が `startAt` に所要時間を足した値、所要時間ぶんの占有の記録が同じ書き込みの中で作られてこの予約を指す（技術的な決定 50）。項目は上の表の `cancelledAt`・`cancelledBy` を除くものだけ<br>キャンセル（変更）: `status` を `booked` から `cancelled` にし、`cancelledAt`（サーバーの時刻）と `cancelledBy` を書くことだけ（ほかの項目は変えられない）。お客さんは自分の予約をキャンセル受付期限（予約日の前日の `customerCancelDeadlineHour` 時、日本時間。設定がなければ予約日の 0:00）より前まで `cancelledBy: customer` で、その店舗のスタッフは開始時刻より前まで `cancelledBy: staff` で（技術的な決定 51）<br>削除: できない |
 
 ## 4. シーケンス図
 
@@ -420,7 +439,7 @@ sequenceDiagram
 
 ### 予約のキャンセル
 
-この図で分かること: お客さんが予約詳細で「キャンセルする」を押すと、予約の状態の変更と占有の記録の削除が 1 回の書き込みで行われ、その時間がすぐに空き枠に戻ること（要件 40、技術的な決定 4）。
+この図で分かること: お客さんが予約詳細で「キャンセルする」を押すと、その時点のキャンセル受付期限の設定を読み直して期限を確かめ、予約の状態の変更と占有の記録の削除が 1 回の書き込みで行われ、その時間がすぐに空き枠に戻ること（要件 40、技術的な決定 4、#112 要件 12〜14）。
 
 ```mermaid
 sequenceDiagram
@@ -430,24 +449,32 @@ sequenceDiagram
     participant FS as Firestore（トランザクション）
     participant R as セキュリティルール
 
-    U->>App: 前日までの予約の「予約をキャンセルする」を押す
+    U->>App: キャンセル受付期限の前の予約の「予約をキャンセルする」を押す
     App-->>U: 「この予約をキャンセルしますか？」
     U->>App: 「キャンセルする」を押す
-    Note over App: 端末の時計で、予約日の 0:00（日本時間）より前かを確かめる。<br/>過ぎていたら何も書かず、「当日のキャンセルは、お店へお電話ください」に替える
+    App->>FS: 予約の決まりの設定（settings/bookingRules）を 1 回読む
+    alt 読めない（通信できない・キャッシュにもない）
+        FS-->>App: 失敗
+        Note over App: 既定の値では動かず、何も書かずに<br/>「保存できませんでした。…」（要件 59、#112 要件 20）
+    else 読めた（ドキュメントがなければ前日 24 時）
+        FS-->>App: キャンセル受付期限（前日の何時まで）
+    end
+    Note over App: 端末の時計で、キャンセル受付期限（予約日の前日の設定の時刻、日本時間）より前かを確かめる。<br/>過ぎていたら何も書かず、「キャンセルの期限を過ぎました。お店へお電話ください」に替える
     App->>FS: トランザクションを始め、予約本体を読む
     FS-->>App: 予約済み（担当者・開始時刻・所要時間）
     App->>FS: 所要時間ぶんの占有の記録を読む
     FS-->>App: この予約を指す占有の記録
     App->>FS: 予約を「キャンセル済み」にし（cancelledAt・cancelledBy: customer）、<br/>この予約を指す占有の記録を消す。1 回で書く
     FS->>R: 書き込んでよいか
-    alt 予約日の 0:00 より前で、自分の予約
+    Note over R: 予約の決まりの設定を読み、キャンセル受付期限を求める<br/>（ドキュメントがない・値が選択肢の外なら前日 24 時）
+    alt キャンセル受付期限より前で、自分の予約
         R-->>FS: よい（変えたのは 3 つの項目だけ。消す記録が、この書き込みでキャンセル済みになる予約を指す）
         FS-->>App: 成功
         Note over App: 元の画面のまま「キャンセルしました」。<br/>予約の印は「キャンセル」になり、マイページでは「予約履歴」に移る
-    else 予約日の 0:00 を過ぎていた（端末の時計の遅れなど）
+    else キャンセル受付期限を過ぎていた（端末の時計の遅れ、書き込みの間にスタッフが期限を早めたなど）
         R-->>FS: だめ
         FS-->>App: 拒否（permission-denied）。何も書かない
-        alt 端末の時計で、期限まで 1 分以内か、もう過ぎている
+        alt 端末の時計で、期限まで 1 分以内か、もう過ぎている（設定を読み直した期限でも確かめる）
             Note over App: 期限を過ぎたための失敗として、画面を移動せずに<br/>「保存できませんでした。…」（要件 59）
         else 期限まで 1 分より前（端末の時計が大きく遅れているなど）
             Note over App: 認証の失効として「もう一度ログインしてください」のダイアログ（D-11）を出し、<br/>「ログイン画面へ」でログアウトしてログイン画面に移す（技術的な決定 52）
@@ -459,6 +486,7 @@ sequenceDiagram
 - 消すのは、読んだ占有の記録のうち、この予約を指すものだけです。占有の記録は同時に読みます。
 - スタッフのキャンセル（スタッフの予約一覧）も、同じ確認のダイアログと、予約のサービスのキャンセルの手順を `cancelledBy: staff` で使います。アプリとルールの両方で、開始時刻より前（当日も可）かを確かめます。お客さんへの通知は送りません（要件 47）。確認の間にお客さんがキャンセルしていたときは、上と同じく失敗として出します。期限の近くでルールに拒否されたときの扱い（図の最後の分かれ道）も、お客さんと同じで、期限を開始時刻として判定します。
 - 失敗・15 秒のタイムアウトでは、画面を移動せずに「保存できませんでした。…」を出します（要件 59）。
+- キャンセル受付期限は、予約したときではなく、キャンセルしようとした時点の設定で決めます（#112 要件 14）。予約詳細は設定を購読していて、開いている間にスタッフが変えると、期限の案内とボタンもすぐ替わります。開いたまま期限の時刻になったときも、描き直して「予約をキャンセルする」を消します。設定を読めないときは、予約詳細全体に再試行を出し、既定の値では動きません（#112 要件 20）。
 - ルールは、書き込みが届いた時点のサーバーの時刻で期限を確かめるので、端末の時計で期限の前に押しても、届いた時点で過ぎていれば拒否されます（`permission-denied`）。拒否は技術的な決定 52 では認証の失効ですが、端末の時計で期限まで 1 分以内（またはもう過ぎている）のときは、期限を過ぎたための失敗とみなして「保存できませんでした。…」を出します（[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart) の `isNearCancelDeadline`）。1 分は、15 秒のタイムアウトと端末の時計の少しのずれを見込んだ幅です。「予約をキャンセルする」は、端末の時計で期限を過ぎた時点で消えます。
 
 関係するコード: [reservation_detail_page.dart](../lib/features/reservation/presentation/reservation_detail_page.dart)（確認と結果の表示）・[staff_reservations_page.dart](../lib/features/staff_reservation/presentation/staff_reservations_page.dart)（スタッフの確認と結果の表示）・[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)（期限の確かめと書き込みと、期限の近くの拒否の扱い。お客さんとスタッフで共通）・[customer_reservation_cancel_controller.dart](../lib/features/reservation/presentation/customer_reservation_cancel_controller.dart)・[staff_reservation_cancel_controller.dart](../lib/features/staff_reservation/presentation/staff_reservation_cancel_controller.dart)（予約詳細とスタッフの予約一覧のキャンセルの状態）・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)（キャンセルの期限）・[reservation_repository.dart](../lib/features/reservation/data/reservation_repository.dart)（トランザクション）・[firestore.rules](../firestore.rules)（`reservations` の `update` と `slots` の `delete`）
@@ -544,7 +572,7 @@ sequenceDiagram
         loop 消すものが残っていないことを確かめられるまで（全部で 5 回まで）
             S->>FS: 店舗のデータのうち、初期データにないものを消す<br/>（予約・占有の記録・休業日・追加されたメニューや担当者・ほかのメンバー）
         end
-        S->>FS: 初期データ（店舗・スタッフの役割・営業時間・初期のメニューと担当者）を、1 回の書き込みで上書きする
+        S->>FS: 初期データ（店舗・スタッフの役割・営業時間・予約の決まりの設定（既定の値）・初期のメニューと担当者）を、1 回の書き込みで上書きする
         opt 消すものが残っていないことを確かめられたとき
             S->>FS: サンプル予約 4 件と占有の記録を、まだないことを条件に 1 回で書く
             FS-->>S: 成功（同じ時間に訪問者の予約があれば、全体が失敗する）
