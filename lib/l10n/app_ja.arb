@@ -20,17 +20,9 @@
   "@passwordLabel": {
     "description": "ログイン・新規登録の入力欄の名前。"
   },
-  "nameLabel": "お名前",
-  "@nameLabel": {
-    "description": "新規登録の入力欄の名前。"
-  },
   "emailHint": "example@mail.com",
   "@emailHint": {
     "description": "ログイン・新規登録の、メールアドレスの入力欄の中の例。"
-  },
-  "nameHint": "山田花子",
-  "@nameHint": {
-    "description": "新規登録の、お名前の入力欄の中の例。"
   },
   "showPassword": "パスワードを表示",
   "@showPassword": {
@@ -96,13 +88,45 @@
   "@signupTitle": {
     "description": "新規登録画面の上部バーの見出し。"
   },
-  "signupLead": "ご予約に必要な情報を登録してください。",
+  "signupLead": "ご予約に必要な情報を登録してください。\n登録した情報は予約確認のご連絡にのみ使用します。",
   "@signupLead": {
-    "description": "新規登録画面の上の説明。"
+    "description": "新規登録画面の上の説明（#134 要件 14。デザイン案のとおり 2 文を改行でつなぐ）。"
   },
-  "signupNameNote": "お名前は、予約したときにスタッフの予約一覧に表示されます。",
-  "@signupNameNote": {
-    "description": "新規登録画面の、お名前の入力欄の下の補足の文。"
+  "signupLastNameHint": "山田",
+  "@signupLastNameHint": {
+    "description": "新規登録の、姓の入力欄の中の例（#134 要件 14）。"
+  },
+  "signupFirstNameHint": "花子",
+  "@signupFirstNameHint": {
+    "description": "新規登録の、名の入力欄の中の例（#134 要件 14）。"
+  },
+  "signupLastNameKanaHint": "ヤマダ",
+  "@signupLastNameKanaHint": {
+    "description": "新規登録の、セイの入力欄の中の例（#134 要件 14）。"
+  },
+  "signupFirstNameKanaHint": "ハナコ",
+  "@signupFirstNameKanaHint": {
+    "description": "新規登録の、メイの入力欄の中の例（#134 要件 14）。"
+  },
+  "signupPhoneNumberHint": "090-1234-5678",
+  "@signupPhoneNumberHint": {
+    "description": "新規登録の、電話番号の入力欄の中の例（#134 要件 14）。"
+  },
+  "signupPhoneNumberNote": "当日の急な連絡にのみ使用します",
+  "@signupPhoneNumberNote": {
+    "description": "新規登録の、電話番号の入力欄の下の補足の文（#134 要件 14）。"
+  },
+  "signupPasswordHint": "8文字以上の英数字",
+  "@signupPasswordHint": {
+    "description": "新規登録の、パスワードの入力欄の中の例（#134 要件 14）。"
+  },
+  "signupBirthDateHint": "1980/01/01",
+  "@signupBirthDateHint": {
+    "description": "新規登録の、生年月日の入力欄の中の例（#134 要件 14）。"
+  },
+  "signupBirthDateNote": "任意",
+  "@signupBirthDateNote": {
+    "description": "新規登録の、生年月日の入力欄の下の補足の文（#134 要件 15。デザイン案の「お誕生月の特典」の文は使わない）。"
   },
   "signupButton": "登録する",
   "@signupButton": {

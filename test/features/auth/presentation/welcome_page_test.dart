@@ -154,6 +154,9 @@ void main() {
         ..nextError = const AuthNetworkException();
       final app = await AppHarness.pump(tester, auth: auth);
       await app.tap(open);
+      // 新規登録の画面では、お試しのボタンは下のほうにある。
+      await tester.ensureVisible(find.byKey(tryAsCustomer));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(tryAsCustomer));
       await tester.pump();
 
