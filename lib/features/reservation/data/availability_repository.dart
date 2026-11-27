@@ -74,7 +74,8 @@ Stream<StaffMember?> assignedStaffMember(Ref ref) => ref
 Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingPeriod period) async* {
   final repository = ref.watch(availabilityRepositoryProvider);
   final storeId = ref.watch(storeIdProvider);
-  final staff = await ref.watch(assignedStaffMemberProvider.future);
+  final staff = await _assignedStaffMemberOrNull(ref);
+  if (!ref.mounted) return;
   if (staff == null) {
     yield const [];
     return;
@@ -95,7 +96,8 @@ Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingPeriod period) async* {
 Stream<List<OccupiedSlot>> occupiedSlotsOn(Ref ref, JstDate date) async* {
   final repository = ref.watch(availabilityRepositoryProvider);
   final storeId = ref.watch(storeIdProvider);
-  final staff = await ref.watch(assignedStaffMemberProvider.future);
+  final staff = await _assignedStaffMemberOrNull(ref);
+  if (!ref.mounted) return;
   if (staff == null) {
     yield const [];
     return;
@@ -106,6 +108,20 @@ Stream<List<OccupiedSlot>> occupiedSlotsOn(Ref ref, JstDate date) async* {
     from: date.at(const JstTime(0, 0)),
     to: date.addDays(1).at(const JstTime(0, 0)),
   );
+}
+
+/// 担当者を待つ。待っている間に呼び出し元の購読が終わる（画面を離れた）と、
+/// 担当者のプロバイダーも捨てられ、`.future` は値を出さないまま StateError で終わる
+/// （#127）。呼び出し元が捨てられたあとは誰も結果を受け取らないので、エラーを捨てて
+/// `null` を返す（呼び出し元は `ref.mounted` を見て何も出さずに終わる）。
+/// 呼び出し元がまだ使われているときのエラーは、今のとおり投げ直す（読み込みの失敗になる）。
+Future<StaffMember?> _assignedStaffMemberOrNull(Ref ref) async {
+  try {
+    return await ref.watch(assignedStaffMemberProvider.future);
+  } on Object {
+    if (ref.mounted) rethrow;
+    return null;
+  }
 }
 
 /// `isActive` の担当者のドキュメントから、予約を受け付ける担当者を選ぶ。
