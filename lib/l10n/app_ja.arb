@@ -141,12 +141,12 @@
     "description": "匿名アカウントのお客さんと、匿名かどうか分からないときの、ログアウトの確認の本文（要件 10）。"
   },
   "back": "戻る",
+  "@back": {
+    "description": "確認のダイアログの、操作をやめる選択肢。"
+  },
   "optionSheetCancel": "キャンセル",
   "@optionSheetCancel": {
     "description": "選択肢を開くボトムシートの下の枠線のボタン。何も変えずに閉じる（#112 要件 3、デザイン案 SheetsToasts）。"
-  },
-  "@back": {
-    "description": "確認のダイアログの、操作をやめる選択肢。"
   },
   "requiredMark": "必須",
   "@requiredMark": {

@@ -11,6 +11,7 @@ import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/application/reservation_service.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 
 import '../../../support/app_harness.dart';
@@ -303,16 +304,58 @@ void main() {
         expect(reservations.cancelCalls, isEmpty);
       });
 
-      test('設定を読めなければ、既定の値では動かず、通信の失敗にして記録する', () async {
-        clock.current = deadline.subtract(const Duration(hours: 1));
-        storeSettings.bookingRules.error = StateError('読めない');
+      for (final (name, error) in [
+        ('キャッシュにもない', const BookingRulesUnavailableException()),
+        (
+          'Firestore の失敗・時間切れ',
+          BookingRulesUnavailableException(TimeoutException('読み込み')),
+        ),
+      ]) {
+        test('設定を読めなければ（$name）、既定の値では動かず、通信の失敗にして記録する', () async {
+          clock.current = deadline.subtract(const Duration(hours: 1));
+          storeSettings.bookingRules.error = error;
 
-        await expectLater(
-          service().cancelReservation(tomorrow, by: CancelledBy.customer),
-          throwsA(isA<WriteNetworkException>()),
+          await expectLater(
+            service().cancelReservation(tomorrow, by: CancelledBy.customer),
+            throwsA(isA<WriteNetworkException>()),
+          );
+          expect(reservations.cancelCalls, isEmpty);
+          expect(logger.errors, hasLength(1));
+        });
+      }
+
+      test(
+        '設定の読み込みで、通信と関係のない失敗（プログラムの誤り）は、通信の失敗に変えずに投げ直し、記録する（PR #129 のレビュー）',
+        () async {
+          clock.current = deadline.subtract(const Duration(hours: 1));
+          storeSettings.bookingRules.error = StateError('誤り');
+
+          await expectLater(
+            service().cancelReservation(tomorrow, by: CancelledBy.customer),
+            throwsA(isA<StateError>()),
+          );
+          expect(reservations.cancelCalls, isEmpty);
+          expect(logger.errors, hasLength(1));
+        },
+      );
+
+      test('予約済みでない予約は、設定を読まずに false を返す（PR #129 のレビュー）', () async {
+        clock.current = deadline.subtract(const Duration(hours: 1));
+        // 読めば失敗する状態でも、読まないので通信の失敗にならない。
+        storeSettings.bookingRules.error = TimeoutException('読み込み');
+
+        expect(
+          await service().cancelReservation(
+            tomorrow.copyWith(
+              status: ReservationStatus.cancelled,
+              cancelledBy: CancelledBy.staff,
+            ),
+            by: CancelledBy.customer,
+          ),
+          isFalse,
         );
+        expect(storeSettings.bookingRulesFetchCount, 0);
         expect(reservations.cancelCalls, isEmpty);
-        expect(logger.errors, hasLength(1));
       });
 
       test('スタッフのキャンセルは、設定を読まない（期限は開始時刻のまま）', () async {

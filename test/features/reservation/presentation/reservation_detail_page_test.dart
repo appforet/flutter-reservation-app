@@ -196,7 +196,7 @@ void main() {
       expect(find.byKey(ReservationDetailKeys.cancel('today')), findsNothing);
       expect(
         _textIn(
-          ReservationDetailKeys.sameDayNotice('today'),
+          ReservationDetailKeys.cancelDeadlinePassedNotice('today'),
           'キャンセルの期限を過ぎました。お店へお電話ください',
         ),
         findsOneWidget,
@@ -219,7 +219,7 @@ void main() {
         expect(find.byKey(ReservationDetailKeys.deadlineNotice), findsNothing);
         expect(find.byKey(ReservationDetailKeys.cancel(id)), findsNothing);
         expect(
-          find.byKey(ReservationDetailKeys.sameDayNotice(id)),
+          find.byKey(ReservationDetailKeys.cancelDeadlinePassedNotice(id)),
           findsNothing,
         );
       });
@@ -343,7 +343,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.byKey(ReservationDetailKeys.sameDayNotice('today')),
+        find.byKey(ReservationDetailKeys.cancelDeadlinePassedNotice('today')),
         findsNothing,
       );
     });
@@ -366,7 +366,9 @@ void main() {
         findsNothing,
       );
       expect(
-        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        find.byKey(
+          ReservationDetailKeys.cancelDeadlinePassedNotice('tomorrow'),
+        ),
         findsOneWidget,
       );
     });
@@ -383,7 +385,9 @@ void main() {
       await tester.pump();
 
       expect(
-        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        find.byKey(
+          ReservationDetailKeys.cancelDeadlinePassedNotice('tomorrow'),
+        ),
         findsOneWidget,
       );
     });
@@ -436,7 +440,7 @@ void main() {
       );
       expect(
         _textIn(
-          ReservationDetailKeys.sameDayNotice('tomorrow'),
+          ReservationDetailKeys.cancelDeadlinePassedNotice('tomorrow'),
           'キャンセルの期限を過ぎました。お店へお電話ください',
         ),
         findsOneWidget,
@@ -470,7 +474,9 @@ void main() {
         findsNothing,
       );
       expect(
-        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        find.byKey(
+          ReservationDetailKeys.cancelDeadlinePassedNotice('tomorrow'),
+        ),
         findsOneWidget,
       );
     });
@@ -495,7 +501,9 @@ void main() {
         findsNothing,
       );
       expect(
-        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        find.byKey(
+          ReservationDetailKeys.cancelDeadlinePassedNotice('tomorrow'),
+        ),
         findsOneWidget,
       );
     });
@@ -733,7 +741,7 @@ void main() {
       expect(reservations.cancelCalls, hasLength(1));
       expect(find.byType(SnackBar), findsNothing);
       expect(
-        find.byKey(ReservationDetailKeys.sameDayNotice('later')),
+        find.byKey(ReservationDetailKeys.cancelDeadlinePassedNotice('later')),
         findsOneWidget,
       );
     });
@@ -864,7 +872,9 @@ void main() {
       expect(reservations.cancelCalls, isEmpty);
       expect(find.byType(SnackBar), findsNothing);
       expect(
-        find.byKey(ReservationDetailKeys.sameDayNotice('tomorrow')),
+        find.byKey(
+          ReservationDetailKeys.cancelDeadlinePassedNotice('tomorrow'),
+        ),
         findsOneWidget,
       );
     });

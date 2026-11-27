@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
@@ -79,6 +81,61 @@ void main() {
         () => bookingRulesFromSnapshot(isFromCache: true, data: null),
         throwsA(isA<BookingRulesUnavailableException>()),
       );
+    });
+  });
+
+  group('購読の流れ（PR #129 のレビュー）', () {
+    /// [snapshots] を順に流し、届いた値とエラーを返す。
+    Future<List<Object>> eventsOf(List<BookingRulesSnapshot> snapshots) async {
+      final controller = StreamController<BookingRulesSnapshot>();
+      final events = <Object>[];
+      final subscription = bookingRulesFromSnapshots(
+        controller.stream,
+      ).listen(events.add, onError: events.add);
+      snapshots.forEach(controller.add);
+      await pumpEventQueue();
+      await subscription.cancel();
+      return events;
+    }
+
+    test('サーバーで「ドキュメントなし」と確かめたあとに、キャッシュから「なし」が届いても（通信が切れた）、既定の値のまま', () async {
+      expect(
+        await eventsOf([
+          (isFromCache: false, data: null),
+          (isFromCache: true, data: null),
+        ]),
+        [BookingRules.defaults, BookingRules.defaults],
+      );
+    });
+
+    test('サーバーで確かめる前のキャッシュの「なし」は読めなかったことにし、そのあとサーバーの「なし」が届けば既定の値', () async {
+      final events = await eventsOf([
+        (isFromCache: true, data: null),
+        (isFromCache: false, data: null),
+      ]);
+
+      expect(events.first, isA<BookingRulesUnavailableException>());
+      expect(events.last, BookingRules.defaults);
+    });
+
+    test('サーバーから値を読んだあとに、キャッシュから「なし」が届いても、既定の値として扱う（エラーにしない）', () async {
+      final events = await eventsOf([
+        (isFromCache: false, data: {'customerCancelDeadlineHour': 18}),
+        (isFromCache: true, data: null),
+      ]);
+
+      expect(events, [
+        BookingRules.defaults.copyWith(customerCancelDeadlineHour: 18),
+        BookingRules.defaults,
+      ]);
+    });
+
+    test('購読ごとに、サーバーで確かめたかを覚える（別の購読の結果を持ち込まない）', () async {
+      await eventsOf([(isFromCache: false, data: null)]);
+
+      final events = await eventsOf([(isFromCache: true, data: null)]);
+
+      expect(events.single, isA<BookingRulesUnavailableException>());
     });
   });
 

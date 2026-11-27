@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:reservation_app/core/async/no_retry.dart';
 import 'package:reservation_app/core/firebase/firestore_write.dart';
@@ -76,11 +78,20 @@ class StoreSettingsRepository {
   /// 予約の決まりの設定を 1 回だけ読む。お客さんのキャンセルの直前に、その時点の
   /// キャンセル受付期限を確かめるために使う（#112 要件 14）。
   ///
-  /// 読めなかったときは、Firestore の例外か [BookingRulesUnavailableException] を投げる。
+  /// 読めなかった（Firestore の失敗・[bookingRulesFetchTimeout] の時間切れ・
+  /// 通信できずキャッシュにもない）ときは、[BookingRulesUnavailableException] を投げる
+  /// （Firebase の例外をそのまま外に出さない。技術的な決定 52 と同じ考え方）。
   Future<BookingRules> fetchBookingRules({required String storeId}) async {
-    final snapshot = await _bookingRulesRef(
-      storeId,
-    ).get().timeout(firestoreWriteTimeout);
+    final DocumentSnapshot<Map<String, Object?>> snapshot;
+    try {
+      snapshot = await _bookingRulesRef(
+        storeId,
+      ).get().timeout(bookingRulesFetchTimeout);
+    } on FirebaseException catch (error) {
+      throw BookingRulesUnavailableException(error);
+    } on TimeoutException catch (error) {
+      throw BookingRulesUnavailableException(error);
+    }
     return bookingRulesFromSnapshot(
       isFromCache: snapshot.metadata.isFromCache,
       data: snapshot.data(),
@@ -314,11 +325,19 @@ DayHours? _dayHoursOrNull(Object? day) {
   return null;
 }
 
+/// キャンセルの直前の、予約の決まりの設定の 1 回の読み込み（[StoreSettingsRepository.fetchBookingRules]）
+/// を待つ時間。書き込み（`firestoreWriteTimeout`）とは別に決める。キャンセル全体では、
+/// この読み込みと書き込みの待ち時間を足した長さまで待つことがある。
+const bookingRulesFetchTimeout = Duration(seconds: 10);
+
 /// 予約の決まりの設定を読めなかったこと（通信できず、端末のキャッシュにもない）。
 ///
 /// お客さんの画面は、既定の値では動かずに、読み込みの失敗（再試行）を出す（#112 要件 20）。
 final class BookingRulesUnavailableException implements Exception {
-  const BookingRulesUnavailableException();
+  const BookingRulesUnavailableException([this.cause]);
+
+  /// 元になった例外（Firestore の失敗・時間切れ）。キャッシュにもないときは `null`。
+  final Object? cause;
 
   @override
   String toString() => 'BookingRulesUnavailableException';
@@ -327,18 +346,28 @@ final class BookingRulesUnavailableException implements Exception {
 /// 予約の決まりの設定のドキュメントの読み込み結果（どこから読んだかと中身）。
 typedef BookingRulesSnapshot = ({bool isFromCache, Map<String, Object?>? data});
 
-/// 予約の決まりの設定の読み込み結果の流れを、[BookingRules] の流れにする
-/// （[businessHoursFromSnapshots] と同じ）。
+/// 予約の決まりの設定の読み込み結果の流れを、[BookingRules] の流れにする。
+///
+/// 1 つずつ [bookingRulesFromSnapshot] で変換する。ただし、この購読でサーバーの結果を
+/// 一度でも受け取ったあとは、キャッシュから届いた「ドキュメントなし」も既定の値にする
+/// （エラーにしない）。営業時間と違い、設定は「ドキュメントなし」（既定の値）がふつうの
+/// 状態なので、サーバーで確かめて既定の値で出したあとに通信が切れたとき、画面を読み込みの
+/// 失敗に替えないためである（PR #129 のレビュー）。サーバーで確かめる前のキャッシュの
+/// 「なし」だけは、読めなかったことにする（#112 要件 20）。
 Stream<BookingRules> bookingRulesFromSnapshots(
   Stream<BookingRulesSnapshot> snapshots, {
   void Function(String message) onInvalid = _ignore,
-}) => snapshots.map(
-  (snapshot) => bookingRulesFromSnapshot(
-    isFromCache: snapshot.isFromCache,
-    data: snapshot.data,
-    onInvalid: onInvalid,
-  ),
-);
+}) {
+  var heardFromServer = false;
+  return snapshots.map((snapshot) {
+    if (!snapshot.isFromCache) heardFromServer = true;
+    return bookingRulesFromSnapshot(
+      isFromCache: snapshot.isFromCache && !heardFromServer,
+      data: snapshot.data,
+      onInvalid: onInvalid,
+    );
+  });
+}
 
 /// 予約の決まりの設定のドキュメントの読み込み結果を [BookingRules] に変換する。
 ///

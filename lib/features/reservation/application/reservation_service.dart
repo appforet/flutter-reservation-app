@@ -175,6 +175,9 @@ class ReservationService {
     final repository = ref.read(reservationRepositoryProvider);
     final storeId = ref.read(storeIdProvider);
     final logger = ref.read(appLoggerProvider);
+    // 予約済みでない（ほかの端末でキャンセル済みになった）予約は、設定を読まずに
+    // 何もしない（電波が悪いときに、要らない読み込みで失敗を出さない）。
+    if (reservation.status != ReservationStatus.booked) return false;
     final deadline = await _cancelDeadline(reservation, by: by);
     if (!canCancelBefore(reservation, deadline: deadline, now: clock.now())) {
       return false;
@@ -208,8 +211,12 @@ class ReservationService {
   }
 
   /// [by] の役割の人が [reservation] をキャンセルできる期限。お客さんは、いまの
-  /// キャンセル受付期限の設定を読んで求める。読めなければ記録して、
-  /// [WriteNetworkException] を投げる。
+  /// キャンセル受付期限の設定を読んで求める。
+  ///
+  /// 読めなかった（リポジトリが [BookingRulesUnavailableException] を投げた。Firestore の
+  /// 失敗・時間切れ・キャッシュにもない）ときは記録して、[WriteNetworkException] を
+  /// 投げる。それ以外の失敗（プログラムの誤りなど）は、通信の失敗に見せかけず、記録して
+  /// そのまま投げ直す。
   Future<DateTime> _cancelDeadline(
     Reservation reservation, {
     required CancelledBy by,
@@ -233,7 +240,13 @@ class ReservationService {
             error: error,
             stackTrace: stackTrace,
           );
-      Error.throwWithStackTrace(WriteNetworkException(error), stackTrace);
+      if (error is BookingRulesUnavailableException) {
+        Error.throwWithStackTrace(
+          WriteNetworkException(error.cause ?? error),
+          stackTrace,
+        );
+      }
+      rethrow;
     }
   }
 

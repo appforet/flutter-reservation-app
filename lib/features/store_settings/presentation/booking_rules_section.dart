@@ -35,7 +35,8 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
   /// シートを開いている間か。開いている間の二度押しで、シートを重ねて開かない。
   bool _choosing = false;
 
-  /// キャンセル受付期限を選ぶシートを開き、選んだら保存する。
+  /// キャンセル受付期限を選ぶシートを開き、選んだら保存する。シートは [current]
+  /// （開いた時点の値）で開き、保存は保存の直前の値をもとにする。
   Future<void> _chooseCancelDeadline(BookingRules current) async {
     if (_choosing || ref.read(bookingRulesEditorProvider).isLoading) return;
     final l10n = AppLocalizations.of(context);
@@ -59,8 +60,11 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection> {
       _choosing = false;
     }
     if (chosen == null || !mounted) return;
-    if (chosen.value == current.customerCancelDeadlineHour) return;
-    await _save(current.copyWith(customerCancelDeadlineHour: chosen.value));
+    // シートを開いている間に、ほかの端末でほかの設定が変わっていることがあるので、
+    // 保存の直前の値に、選んだ項目だけを差し替えて書く（元に戻さない）。
+    final latest = ref.read(bookingRulesProvider).value ?? current;
+    if (chosen.value == latest.customerCancelDeadlineHour) return;
+    await _save(latest.copyWith(customerCancelDeadlineHour: chosen.value));
   }
 
   /// [rules] を保存し、結果を知らせる。

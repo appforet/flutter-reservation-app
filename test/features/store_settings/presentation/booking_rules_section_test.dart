@@ -232,6 +232,31 @@ void main() {
       expect(storeSettings.writes, isNot(contains('saveBusinessHours')));
     });
 
+    testWidgets(
+      'シートを開いている間にほかの設定が変わっても、保存の直前の値に、キャンセル受付期限だけを差し替えて書く（PR #129 のレビュー）',
+      (
+        tester,
+      ) async {
+        final storeSettings = _settingsWith(24);
+        final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+        await app.tap(ScheduleKeys.cancelDeadline);
+        // 別の端末で、ほかの 3 つが変わった（間隔 60→30、期間 90→14、締切 3→なし）。
+        const changed = BookingRules(
+          bookingDaysAhead: 14,
+          customerCancelDeadlineHour: 21,
+        );
+        storeSettings.bookingRules.emit(changed);
+        await tester.pumpAndSettle();
+        await app.tap(ScheduleKeys.cancelDeadlineOption(18));
+
+        expect(
+          storeSettings.bookingRules.value,
+          changed.copyWith(customerCancelDeadlineHour: 18),
+        );
+      },
+    );
+
     testWidgets('今と同じ値を選んだら、何も書かずに閉じる', (tester) async {
       final storeSettings = _settingsWith(24);
       final app = await _openSchedule(tester, storeSettings: storeSettings);

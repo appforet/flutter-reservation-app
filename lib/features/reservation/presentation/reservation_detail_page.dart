@@ -33,7 +33,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約詳細の Key（文言の変更で壊れないもの）。
 ///
-/// 前の予約一覧（`/reservations`）から役割が残る部品（キャンセルの操作と当日の案内）は、
+/// 前の予約一覧（`/reservations`）から役割が残る部品（キャンセルの操作）は、
 /// 前の Key の値のままにする（技術的な決定 4）。
 abstract final class ReservationDetailKeys {
   static const deadlineNotice = Key('reservationDetail.deadlineNotice');
@@ -56,9 +56,9 @@ abstract final class ReservationDetailKeys {
       ValueKey('customerReservations.cancelling:$reservationId');
 
   /// [reservationId] の予約の「キャンセルの期限を過ぎました。お店へお電話ください」
-  /// （前の「当日のキャンセルは、…」の Key の値のまま）。
-  static Key sameDayNotice(String reservationId) =>
-      ValueKey('customerReservations.sameDayNotice:$reservationId');
+  /// （キャンセル受付期限を過ぎた予約に出す。期限によっては前日にも出る。#112 要件 16）。
+  static Key cancelDeadlinePassedNotice(String reservationId) =>
+      ValueKey('reservationDetail.cancelDeadlinePassedNotice:$reservationId');
 }
 
 /// 予約詳細（`/mypage/reservations/:reservationId`、技術的な決定 5・8）。
@@ -319,7 +319,7 @@ class _Detail extends StatelessWidget {
             else if (upcoming)
               Text(
                 l10n.cancelDeadlinePassedNotice,
-                key: ReservationDetailKeys.sameDayNotice(id),
+                key: ReservationDetailKeys.cancelDeadlinePassedNotice(id),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: ReservationDetailSizes.noticeFontSize,

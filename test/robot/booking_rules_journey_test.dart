@@ -104,7 +104,9 @@ void main() {
       findsNothing,
     );
     expect(
-      find.byKey(ReservationDetailKeys.sameDayNotice(reservationId)),
+      find.byKey(
+        ReservationDetailKeys.cancelDeadlinePassedNotice(reservationId),
+      ),
       findsOneWidget,
     );
   });
