@@ -47,4 +47,14 @@ void main() {
       isNull,
     );
   });
+
+  test('予約枠の間隔が占有の記録の 30 分を割り切るなら（15 分）、30 分のときと同じ', () {
+    expect(
+      lastReceptionMinutesBeforeClose(
+        [_menu('a', 60), _menu('b', 30)],
+        slotIntervalMinutes: 15,
+      ),
+      30,
+    );
+  });
 }

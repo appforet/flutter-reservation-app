@@ -355,6 +355,27 @@ void main() {
       expect(app.location, '/shop');
     });
 
+    testWidgets('営業時間と予約の決まりの読み込みに失敗したあと、再試行で最終受付の注記も戻る', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.businessHours.error = Exception('offline');
+      storeSettings.bookingRules.error = Exception('offline');
+      await _openShop(tester, storeSettings: storeSettings);
+
+      expect(_inHours(find.text('読み込めませんでした')), findsOneWidget);
+
+      storeSettings.businessHours.error = null;
+      storeSettings.bookingRules.error = null;
+      final retry = _inHours(find.byKey(AsyncSectionKeys.retry));
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(
+        _text(tester, ShopKeys.hours),
+        '火・水・木・金・土・日　10:00〜19:00\n（最終受付は終了30分前）',
+      );
+    });
+
     testWidgets('休業日の読み込みに失敗したときも「読み込めませんでした」を出し、再試行で読み直す', (tester) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25});
       storeSettings.closed.error = Exception('offline');

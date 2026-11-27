@@ -47,9 +47,11 @@ AsyncValue<HomeHours> homeHours(Ref ref) {
 }
 
 /// お店の画面の営業時間・臨時休業の部分を読み直す（「再試行」）。
+/// 最終受付の注記に使う予約の決まりの設定（予約枠の間隔）も読み直す。
 void retryHomeHours(WidgetRef ref) {
   final range = ref.read(homeClosedDaysRangeProvider);
   ref
+    ..invalidate(bookingRulesProvider)
     ..invalidate(businessHoursProvider)
     ..invalidate(closedDatesBetweenProvider(range.from, range.to));
 }
