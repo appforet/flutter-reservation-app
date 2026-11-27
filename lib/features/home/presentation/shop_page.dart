@@ -22,6 +22,7 @@ import 'package:reservation_app/features/home/domain/last_reception.dart';
 import 'package:reservation_app/features/home/domain/weekly_hours.dart';
 import 'package:reservation_app/features/home/presentation/home_providers.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
+import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// お店の画面の Key（文言の変更で壊れないもの）。
@@ -53,7 +54,9 @@ abstract final class ShopKeys {
 /// 営業時間・休業日は [homeHoursProvider] で読み、
 /// 読めないときはエラーと「再試行」を出す（#87 要件 25 の後半）。
 /// 最終受付の注記は、公開中のメニュー（ホームと同じ [publishedMenusProvider]）の
-/// いちばん短い所要時間から求め、メニューが読めるまでは出さない。
+/// いちばん短い所要時間から求め、メニューが読めるまでは出さない。予約枠の間隔
+/// （[bookingRulesProvider]）が 60 分のときと、予約の決まりが読めるまでも出さない
+/// （[lastReceptionMinutesBeforeClose]、#132）。
 /// 「予約する」はメニュー選択（`/reserve`）に進む。
 ///
 /// デザイン案: docs/design/ShopInfo.dc.html
@@ -76,8 +79,17 @@ class _ShopPageState extends ConsumerState<ShopPage>
       now: ref.read(clockProvider).now(),
       onDayChange: () => ref.invalidate(homeClosedDaysRangeProvider),
     );
-    final lastReceptionMinutes = switch (ref.watch(publishedMenusProvider)) {
-      AsyncData(:final value) => lastReceptionMinutesBeforeClose(value),
+    // 予約枠の間隔（#126）も見る。間隔が 60 分のときと、メニュー・予約の決まりが
+    // 読めるまでは、注記を出さない（#132。誤った最終受付を出さない）。
+    final lastReceptionMinutes = switch ((
+      ref.watch(publishedMenusProvider),
+      ref.watch(bookingRulesProvider),
+    )) {
+      (AsyncData(value: final menus), AsyncData(value: final rules)) =>
+        lastReceptionMinutesBeforeClose(
+          menus,
+          slotIntervalMinutes: rules.slotIntervalMinutes,
+        ),
       _ => null,
     };
     return Scaffold(

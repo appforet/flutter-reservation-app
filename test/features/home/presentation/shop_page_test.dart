@@ -11,6 +11,7 @@ import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -260,6 +261,38 @@ void main() {
       expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
     });
 
+    testWidgets('予約枠の間隔が 60 分のときは、最終受付の注記を出さない（#132）', (tester) async {
+      await _openShop(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          rules: const BookingRules(slotIntervalMinutes: 60),
+        ),
+      );
+
+      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
+    });
+
+    testWidgets('予約枠の間隔を 30 分から 60 分に変えると、最終受付の注記が消える', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      await _openShop(tester, storeSettings: storeSettings);
+      expect(_text(tester, ShopKeys.hours), endsWith('（最終受付は終了30分前）'));
+
+      storeSettings.bookingRules.emit(
+        const BookingRules(slotIntervalMinutes: 60),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
+    });
+
+    testWidgets('予約の決まりを読めないときは、最終受付の注記を出さない（営業時間は出す）', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.bookingRules.error = Exception('offline');
+      await _openShop(tester, storeSettings: storeSettings);
+
+      expect(_text(tester, ShopKeys.hours), '火・水・木・金・土・日　10:00〜19:00');
+    });
+
     testWidgets('電話番号は ARB の店舗の電話番号', (tester) async {
       await _openShop(tester);
 
@@ -320,6 +353,27 @@ void main() {
       expect(_text(tester, ShopKeys.closedWeekdays), '月曜日');
       expect(storeSettings.businessHours.listenCount, listened + 1);
       expect(app.location, '/shop');
+    });
+
+    testWidgets('営業時間と予約の決まりの読み込みに失敗したあと、再試行で最終受付の注記も戻る', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.businessHours.error = Exception('offline');
+      storeSettings.bookingRules.error = Exception('offline');
+      await _openShop(tester, storeSettings: storeSettings);
+
+      expect(_inHours(find.text('読み込めませんでした')), findsOneWidget);
+
+      storeSettings.businessHours.error = null;
+      storeSettings.bookingRules.error = null;
+      final retry = _inHours(find.byKey(AsyncSectionKeys.retry));
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(
+        _text(tester, ShopKeys.hours),
+        '火・水・木・金・土・日　10:00〜19:00\n（最終受付は終了30分前）',
+      );
     });
 
     testWidgets('休業日の読み込みに失敗したときも「読み込めませんでした」を出し、再試行で読み直す', (tester) async {
