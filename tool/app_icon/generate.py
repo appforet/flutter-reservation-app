@@ -144,8 +144,9 @@ def text_image(text: str, font_file: str, font_size: int, spacing_em: float, col
 
 
 def make_splash() -> Image.Image:
-    """スプラッシュの中央のまとまりを splash.png に書き、Web 用に点を除いたものを返す。デザイン案では flex の縦並びで、間隔は 22（地と文字）、
-    8（店名とローマ字）、22 + 40（文字と点）。まとまりが画面の上下の中央に来るので、
+    """スプラッシュの中央のまとまりを splash.png に書き、Web 用に点を除いたものを返す。
+    デザイン案では flex の縦並びで、間隔は 22（地と文字）、8（店名とローマ字）、
+    22 + 40（文字と点）。まとまりが画面の上下の中央に来るので、
     画像の上下の余白を同じにして、画像の中央とまとまりの中央をそろえる。"""
     s = SPLASH_SCALE
     card = logo_card(s)
@@ -179,6 +180,9 @@ def make_splash() -> Image.Image:
     y += romaji.height + (22 + 40) * s
 
     # Web の起動画面は、点を web/index.html の CSS で描いて動かすので、点のない画像を使う。
+    # 点の位置と大きさは web/index.html の .splash-dots にも書いてある（画像の左上から 130・336、
+    # 直径 8、間隔 8）。ロゴ・文字・間隔を変えて点の位置や画像の大きさが変わったら、
+    # 下に出す値に合わせて web/index.html の .splash-dots と <img> の width・height も直す。
     without_dots = splash.copy()
 
     draw = ImageDraw.Draw(splash)
@@ -187,6 +191,11 @@ def make_splash() -> Image.Image:
     for opacity in (1.0, 0.6, 0.3):
         draw.ellipse((x, y, x + dot - 1, y + dot - 1), fill=ONP + f"{round(255 * opacity):02X}")
         x += dot + 8 * s
+
+    print(
+        f"Web の起動画面: 画像 {width // s}×{height // s}、"
+        f"点の左上 {(width - dots_width) // 2 / s:g}・{y / s:g}（web/index.html の .splash-dots と <img> に合わせる）"
+    )
 
     splash.save(OUT_DIR / "splash.png")
     return without_dots
