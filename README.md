@@ -13,7 +13,7 @@
 
 - 登録は要りません。最初の画面（ようこそ）の「ログイン」で開くログイン画面の「お客さんとして試す」で、自分専用の匿名アカウント（例: ゲスト-A1B2）が作られます。「スタッフとして試す」は、共用のデモ用スタッフアカウントで入ります。
 - 毎日、夜中から朝のあいだ（日本時間）に、アカウント・予約・プロフィール・設定が初期状態に戻ります（[毎日のリセット](#毎日のリセットを有効にする)）。お客さんとして試すと、プロフィール編集でお名前・電話番号・生年月日・お身体についてを保存できますが、デモ用スタッフアカウントから読めるので、本物の情報は入れないでください（画面にも注意書きを出しています）。
-- お客さま向けの説明資料: [仕様の説明資料](https://flutter-reservation-app-cfe3b.web.app/client/reservation-overview.html)・[画面遷移図](https://flutter-reservation-app-cfe3b.web.app/client/screen-flow.html)（[クライアント向けの資料](#クライアント向けの資料)）
+- 画面遷移図: [docs/screen-flow.md](docs/screen-flow.md)（[クライアント向けの資料](#クライアント向けの資料)）
 
 ## 2. スクリーンショット
 
@@ -479,22 +479,20 @@ MVP は 1 店舗・担当者 1 人ですが、データの形とコードの構�
 
 ### クライアント向けの資料
 
-仕様の説明資料・画面遷移図・画面のデザイン案は、このリポジトリを正本として管理し、Firebase Hosting で公開します。
-Claude の Artifact は作業用で、アカウントに属するため、担当者が替わると URL が変わります。お客さまに渡す URL は Hosting のものにしてください。
+仕様の説明資料・画面遷移図・画面のデザイン案は、このリポジトリを正本として管理します。Firebase Hosting には上げません（Hosting に公開するのは、アプリの Web 版だけです）。ただし、このリポジトリは公開しているので、`docs/` の中身は GitHub で誰でも読めます。見せてはいけない内容は置かないでください。
+Claude の Artifact は作業用で、アカウントに属するため、担当者が替わると URL が変わります。お客さまには Artifact の URL を渡さないでください。
 
-| 資料 | 元データ | 公開される場所 |
+| 資料 | 置き場所 | 見方 |
 | --- | --- | --- |
-| 入口のページ | `web/client/index.html` | `/client/` |
-| 仕様の説明資料 | `web/client/reservation-overview.html` | `/client/reservation-overview.html` |
-| 画面遷移図 | `docs/design/` と `tool/design_preview/build.mjs` の画面のつながりの定義（生成元） | `/client/screen-flow.html` |
-| 画面のデザイン案（一覧） | `docs/design/`（生成元） | `/client/design/` |
-| 画面のデザイン案（1 画面ずつ） | `docs/design/*.dc.html`（生成元） | `/client/design/screens/<画面名>.html` |
+| 画面遷移図（Markdown と画像） | [docs/screen-flow.md](docs/screen-flow.md) と `docs/screen-flow/` | GitHub の上でそのまま読める |
+| 入口のページ | `docs/client/index.html` | clone して手元のブラウザで開く（GitHub の上で開くと HTML のソースが出る） |
+| 仕様の説明資料 | `docs/client/reservation-overview.html` | 同上 |
+| 画面遷移図（HTML） | `docs/client/screen-flow.html`（生成） | 同上 |
+| 画面のデザイン案（一覧・1 画面ずつ） | `docs/client/design/`（生成） | 同上（一覧は `design/index.html`） |
 
-`web/` の中身は `flutter build web` で `build/web` にコピーされ、アプリと一緒に Hosting へ公開されます。
-
-画面遷移図は、公開しなくても GitHub の上で読めるように、Markdown と画像の版も [docs/screen-flow.md](docs/screen-flow.md) に置いています。
-中身は `/client/screen-flow.html` と同じ定義から作り、画像は `/client/screen-flow.html` と各画面をブラウザで撮ったものです。
-お客さまや引き継ぎ先に、Hosting の URL を使わずに渡すときは、こちらを使えます。
+- **お客さまや引き継ぎ先に渡すとき**は、`docs/screen-flow.md` と `docs/screen-flow/` を渡します（GitHub の [docs/screen-flow.md](https://github.com/appforet/flutter-reservation-app/blob/main/docs/screen-flow.md) の URL を伝えるか、2 つをまとめて渡す）。HTML の資料も渡すなら、`docs/client/` をフォルダごと渡し、ブラウザで `index.html` を開いてもらいます（フォントを読むので、ネットにつながっている必要があります）。
+- `docs/client/` は `web/` の外にあるので、`flutter build web` のビルドには入らず、Hosting にも上がりません。
+- 以前 Hosting に置いていた `/client/` の URL を開くと、GitHub の `docs/screen-flow.md` に移ります（`firebase.json` の `redirects`。アプリの URL の書き換え（`rewrites`）より先に効くので、アプリは開きません）。
 
 #### 画面のデザイン案
 
@@ -503,14 +501,14 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
   - `*.dc.html`: 1 ファイル 1 画面（28 枚。起動・アカウント、ホーム・お店・マイページ、予約の流れ、管理者の画面、配色の候補とアプリのアイコンの案、ダイアログ・ボトムシート・トーストの一覧）
   - 各画面の「カラーパターン」の調整項目（4 つの配色）は Artifact のまま残しています。アプリは「森グリーン」だけを使い、生成するプレビューも既定の森グリーンで描きます。
 - `*.dc.html` は Design 専用の書き方（`{{ }}`・`<sc-for>`・`<sc-if>`）を含むため、そのままではブラウザで正しく表示できません。
-  次のスクリプトで、誰でも見られる静的な HTML を `web/client/design/` に、画面遷移図を `web/client/screen-flow.html` に生成します（Node.js 18 以上、依存パッケージなし）。
+  次のスクリプトで、ブラウザで見られる静的な HTML を `docs/client/design/` に、画面遷移図を `docs/client/screen-flow.html` に生成します（Node.js 18 以上、依存パッケージなし）。
 
   ```sh
   node tool/design_preview/build.mjs          # 生成する
   node tool/design_preview/build.mjs --check  # 生成結果が元データと一致しているか確かめる（make check-design と同じ。CI でも実行する）
   ```
 
-  一覧ページと画面遷移図のレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。`web/client/design/` と `web/client/screen-flow.html` は直接編集しないでください。
+  一覧ページと画面遷移図のレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。`docs/client/design/` と `docs/client/screen-flow.html` は直接編集しないでください。
 - 画面遷移図の Markdown 版（`docs/screen-flow.md`）も、`build.mjs` が同じ定義から生成します。直接編集しないでください。
   そこに貼る画像（`docs/screen-flow/` の PNG）は、生成のあとに次のスクリプトで撮り直します（Node.js 22 以上と Google Chrome が要ります。依存パッケージなし。フォントを読むのでネットにつないで実行します）。
 
@@ -523,7 +521,7 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
   画面遷移図では、どの画面も 390×844 の端末で開いたときの見た目にして縮小して並べます。縦に長い画面は、上のバーと下のタブ・ボタンを残して、間の中身が切れます（`build.mjs` の `PHONE_FRAME_HEAD`）。「実物の大きさで開く」と一覧ページでは、画面の全体を表示します。
 - 画面遷移図に載せる画面・つながり・矢印の言葉は、`tool/design_preview/build.mjs` の `SCREEN_FLOW` に書きます（`canvas.json` は Artifact から書き戻すと上書きされるため、そこには書きません）。
   デザイン案に画面を足したり名前を変えたりしたときは、`SCREEN_FLOW` の載せる画面か載せない画面のどちらかに入れます。どちらにもない画面があると、生成と `--check` が失敗します。
-- 仕様の説明資料の画面の例は、`web/client/design/screens/` の画面をそのまま埋め込んでいます。デザインを直して生成し直すと、説明資料の画面も変わります。
+- 仕様の説明資料の画面の例は、`docs/client/design/screens/` の画面をそのまま埋め込んでいます。デザインを直して生成し直すと、説明資料の画面も変わります。
 
 #### デザインを更新する手順
 
@@ -532,5 +530,5 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
 2. Artifact で画面を直します。
 3. 直した `canvas.json` と `*.dc.html` を `docs/design/` に書き戻します。
 4. `node tool/design_preview/build.mjs` を実行し、続けて `node tool/design_preview/capture.mjs` で画面遷移図の画像を撮り直して、生成結果と画像も一緒にコミットします。
-5. Hosting にデプロイすると、お客さまに渡した URL の内容が新しくなります。
+5. お客さまや引き継ぎ先に渡しているときは、新しい `docs/screen-flow.md` と `docs/screen-flow/`（HTML の資料も渡しているなら `docs/client/`）を渡し直します。
 

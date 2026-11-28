@@ -145,7 +145,7 @@ test-integration: node-modules ## 統合テスト（Web とエミュレータ）
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に。ルールやスクリプトを変えたときは check-firebase も）
 
 # Node.js だけを使う（Flutter や依存パッケージは不要）。make check には入れない（Flutter だけの作業に Node.js を求めないため）。
-check-design: ## 画面のデザイン案と画面遷移図（web/client/・docs/screen-flow.md）の生成結果が元データと一致しているか確かめる（CI の check ジョブでも実行する）
+check-design: ## 画面のデザイン案と画面遷移図（docs/client/・docs/screen-flow.md）の生成結果が元データと一致しているか確かめる（CI の check ジョブでも実行する）
 	node tool/design_preview/build.mjs --check
 
 # Google Chrome とネットの接続が要るので、CI では実行しない（check-design は、画像がそろっているかだけを見る）。

@@ -6,7 +6,7 @@
 
 | 知りたいこと | 読む資料 |
 | --- | --- |
-| アプリの使い方（どんな画面で、どう予約するか） | `/client/` の 2 つの資料: [仕様の説明資料](../web/client/reservation-overview.html)（Hosting の `/client/reservation-overview.html`）と [画面遷移図](../web/client/screen-flow.html)（Hosting の `/client/screen-flow.html`。GitHub の上で読める版は [docs/screen-flow.md](screen-flow.md)） |
+| アプリの使い方（どんな画面で、どう予約するか） | [画面遷移図](screen-flow.md)（GitHub の上で読める）と、仕様の説明資料 `docs/client/reservation-overview.html`（clone して手元のブラウザで開く。Hosting には上げていない） |
 | 今の要件 | [docs/prd.md](prd.md)（要件定義） |
 | 要件を決めた理由・経緯 | 仕様書の Issue（`spec` のラベル。最初は [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1)。一覧は [docs/prd.md の変更の履歴](prd.md#変更の履歴仕様書)） |
 | 公開とリセットの運用の手順 | README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う)・[毎日のリセットを有効にする](../README.md#毎日のリセットを有効にする)・[割り切った点](../README.md#割り切った点) |
@@ -14,7 +14,7 @@
 
 - この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。仕様書の Issue と食い違ったときは、コードに合っているほうを正とします。
 - 決めた理由は書き写しません。仕様書の番号付きの項目を、仕様書の番号と項目の番号で示します（例: 「#134 技術的な決定 5」）。仕様書の番号がないもの（例: 「技術的な決定 4」）は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の項目です。
-- 画面遷移図は、この資料には載せません。上の [画面遷移図](../web/client/screen-flow.html) のページか、[docs/screen-flow.md](screen-flow.md) を見てください。
+- 画面遷移図は、この資料には載せません。上の [docs/screen-flow.md](screen-flow.md) を見てください。
 
 ## 2. 全体の構成とデータの流れ
 
@@ -41,7 +41,7 @@ flowchart LR
     end
 
     subgraph Firebase["Firebase（無料プランのまま）"]
-        Hosting["Hosting<br/>Web 版とクライアント向けの資料を配信する"]
+        Hosting["Hosting<br/>Web 版を配信する"]
         Auth["Auth<br/>メールアドレスとパスワード・匿名"]
         subgraph Firestore["Firestore"]
             Rules["セキュリティルール"]
@@ -171,7 +171,7 @@ flowchart LR
 - CI の `firebase`・`integration` のジョブは、ジョブの中でエミュレータを起動して確かめます。本物の Firebase には接続しません。
 - フォントのサブセットを作るスクリプト（`python3 tool/fonts/subset_fonts.py`）は、フォントを変えるときや、文言に新しい文字を足したときだけ手元で実行し、できたファイル（`assets/fonts/`）をコミットします。アプリは実行時にフォントを取りに行きません（#87 技術的な決定 2）。ARB の文字がフォントにないときは、テスト（`test/core/theme/app_fonts_test.dart`）が失敗します。
 - アプリのアイコンと起動画面の画像を作るスクリプト（`sh tool/app_icon/regenerate.sh`）は、デザイン案のアイコン・スプラッシュを変えるときだけ手元で実行し、できたファイル（`ios/`・`android/`・`web/` の画像と設定）をコミットします。デザイン案の寸法・色から元画像を作り（`tool/app_icon/generate.py`）、`flutter_launcher_icons` と `flutter_native_splash` で各プラットフォームの画像にします。この 2 つのツールは、アプリの依存に入れると開発用の依存の版が下がるので、`tool/app_icon/pubspec.yaml` で版を固定しています（#91）。
-- デザイン案と画面遷移図を生成するスクリプト（`node tool/design_preview/build.mjs`）は、デザイン案（`docs/design/`）か画面のつながりを変えるときに手元で実行し、できたファイル（`web/client/design/`・`web/client/screen-flow.html`・`docs/screen-flow.md`）をコミットします。続けて、画面遷移図の画像を撮るスクリプト（`node tool/design_preview/capture.mjs`・`make capture-design`）でヘッドレスの Chrome から `docs/screen-flow/` の PNG を撮り直し、一緒にコミットします。CI の `check` ジョブは `make check-design` で、生成結果が元データと一致しているかと、画像がそろっているかを確かめます（画像の中身は比べません）。
+- デザイン案と画面遷移図を生成するスクリプト（`node tool/design_preview/build.mjs`）は、デザイン案（`docs/design/`）か画面のつながりを変えるときに手元で実行し、できたファイル（`docs/client/design/`・`docs/client/screen-flow.html`・`docs/screen-flow.md`）をコミットします。続けて、画面遷移図の画像を撮るスクリプト（`node tool/design_preview/capture.mjs`・`make capture-design`）でヘッドレスの Chrome から `docs/screen-flow/` の PNG を撮り直し、一緒にコミットします。CI の `check` ジョブは `make check-design` で、生成結果が元データと一致しているかと、画像がそろっているかを確かめます（画像の中身は比べません）。
 - 開発者用スクリプトは、ふだんはエミュレータに向けて実行します。本番を指定したときは、鍵ファイルではなく、開発者の Google アカウントの認証情報で接続します（技術的な決定 14・20）。
 - 毎日のリセットは、Workload Identity 連携で、GitHub の ID トークンを短時間だけ有効な認証情報に替えて接続します（技術的な決定 22）。順番は、下の[毎日のリセット](#毎日のリセット)のシーケンス図にあります。
 
@@ -439,7 +439,7 @@ ID は日本時間の日付です。日時選択は予約できる期間（予�
 
 ### 予約の確定と二重予約の防止
 
-この図で分かること: A さんと B さんがほぼ同時に同じ時間を確定しても、予約が入るのは先に書き込めた A さんだけで、B さんは「枠の競合」のダイアログを閉じると日時選択に戻ること。場面は [仕様の説明資料](../web/client/reservation-overview.html) の「同時に同じ時間が予約されたら」と同じです。
+この図で分かること: A さんと B さんがほぼ同時に同じ時間を確定しても、予約が入るのは先に書き込めた A さんだけで、B さんは「枠の競合」のダイアログを閉じると日時選択に戻ること。場面は、仕様の説明資料（`docs/client/reservation-overview.html`。手元のブラウザで開く）の「同時に同じ時間が予約されたら」と同じです。
 
 ```mermaid
 sequenceDiagram

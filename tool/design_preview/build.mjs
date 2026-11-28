@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // デザインの元データ（docs/design/）から、誰でも見られる静的なプレビューを生成する。
 //
-//   node tool/design_preview/build.mjs          生成する（web/client/design/ を作り直す）
+//   node tool/design_preview/build.mjs          生成する（docs/client/design/ を作り直す）
 //   node tool/design_preview/build.mjs --check  生成結果がコミット済みのものと同じか確かめる
 //
 // 入力:
@@ -9,9 +9,9 @@
 //   docs/design/*.dc.html     Artifact の Design 形式の画面（1 ファイル 1 画面）
 //   このファイルの SCREEN_FLOW  画面遷移図に載せる画面・つながり・矢印の言葉
 // 出力:
-//   web/client/design/index.html          画面一覧（canvas.json の並びどおり）
-//   web/client/design/screens/<名前>.html  画面ごとの静的 HTML（単体で開ける）
-//   web/client/screen-flow.html           画面遷移図（素人向けのページ。SCREEN_FLOW から作る）
+//   docs/client/design/index.html          画面一覧（canvas.json の並びどおり）
+//   docs/client/design/screens/<名前>.html  画面ごとの静的 HTML（単体で開ける）
+//   docs/client/screen-flow.html           画面遷移図（素人向けのページ。SCREEN_FLOW から作る）
 //   docs/screen-flow.md                   画面遷移図の Markdown 版（GitHub の上で読める。SCREEN_FLOW から作る）
 //
 // docs/screen-flow.md に貼る画像（docs/screen-flow/ の PNG）は、ブラウザで撮るので、このスクリプトでは作らない。
@@ -20,7 +20,7 @@
 //
 // 一覧ページのレイアウトはこのスクリプトだけで決まる。生成のたびに形が変わることはない。
 // 出力ファイルは直接編集せず、元データを直してから生成し直すこと。
-// web/client/design/ は丸ごと作り直すが、web/client/ の直下は screen-flow.html だけを書く
+// docs/client/design/ は丸ごと作り直すが、docs/client/ の直下は screen-flow.html だけを書く
 // （手書きの index.html と reservation-overview.html には触らない）。
 // 依存パッケージなし（Node.js 18 以上）。
 
@@ -31,8 +31,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC_DIR = path.join(ROOT, 'docs/design');
-const OUT_DIR = path.join(ROOT, 'web/client/design');
-const FLOW_FILE = path.join(ROOT, 'web/client/screen-flow.html');
+const OUT_DIR = path.join(ROOT, 'docs/client/design');
+const FLOW_FILE = path.join(ROOT, 'docs/client/screen-flow.html');
 /** GitHub の上でそのまま読める画面遷移図（Markdown）と、そこに貼る画像のフォルダ。画像は capture.mjs が撮る。 */
 const FLOW_DOC_FILE = path.join(ROOT, 'docs/screen-flow.md');
 const FLOW_IMAGE_DIR = path.join(ROOT, 'docs/screen-flow');
@@ -368,7 +368,7 @@ ${sections}
 }
 
 // ---------------------------------------------------------------------------
-// 画面遷移図（web/client/screen-flow.html）
+// 画面遷移図（docs/client/screen-flow.html）
 // ---------------------------------------------------------------------------
 
 /**
@@ -781,7 +781,7 @@ ${d.notes.map((t) => `      <li>${escapeHtml(t)}</li>`).join('\n')}
   });
 
   // 見た目の値（色・フォント・文字の大きさ・余白・本文の幅・暗い表示）は、
-  // web/client/reservation-overview.html の <style> から写したもの。共有の CSS ファイルには切り出していない。
+  // docs/client/reservation-overview.html の <style> から写したもの。共有の CSS ファイルには切り出していない。
   // 説明資料の見た目を変えたときは、ここも手で合わせること（逆に、ここだけを変えて説明資料とずらさない）。
   return `<!doctype html>
 <!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。 -->
@@ -888,7 +888,7 @@ ${diagrams.map((d) => `.flow-${d.id} { container: flow-${d.id} / inline-size; }\
     <span class="eyebrow">画面遷移図</span>
     <h1>画面のつながり</h1>
     <p class="lead">お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案をつないだ図で示します。画面を押すと、その画面を実物の大きさで開けます。</p>
-    <p class="back"><a href="reservation-overview.html">仕様の説明資料へ戻る</a><a href="./">資料の一覧へ</a></p>
+    <p class="back"><a href="reservation-overview.html">仕様の説明資料へ戻る</a><a href="index.html">資料の一覧へ</a></p>
   </header>
 ${diagrams.map((d) => d.html).join('\n')}
 
@@ -1004,7 +1004,7 @@ function buildScreenFlowMarkdown() {
 お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案で示します。
 画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
 
-- 図の画像は、[web/client/screen-flow.html](../web/client/screen-flow.html)（ブラウザで見る版）を撮ったものです。
+- 図の画像は、\`docs/client/screen-flow.html\`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
 - 「つながり」の図（Mermaid）と「手順で見る」は、画像と同じ定義から作っているので、文字で追えます。
 - 直し方は、[README の「デザインを更新する手順」](../README.md#デザインを更新する手順)を見てください。
 
@@ -1069,8 +1069,8 @@ const printImages = (log) => {
 };
 
 if (process.argv.includes('--check')) {
-  // web/client/design/ は、中の不要なファイルも検査する。
-  // screen-flow.html は 1 ファイルだけを比べる（web/client/ の直下のほかのファイルは見ない）。
+  // docs/client/design/ は、中の不要なファイルも検査する。
+  // screen-flow.html は 1 ファイルだけを比べる（docs/client/ の直下のほかのファイルは見ない）。
   const existing = listFiles(OUT_DIR).sort();
   const expected = [...files.keys()].sort();
   const stale = expected.filter((rel) => {
@@ -1089,8 +1089,8 @@ if (process.argv.includes('--check')) {
         ? '生成結果が元データと一致しません。node tool/design_preview/build.mjs で生成し直してください:'
         : '画面遷移図の画像がそろっていません。node tool/design_preview/capture.mjs で撮り直してください:',
     );
-    for (const rel of stale) console.error(`  更新が必要: web/client/design/${rel}`);
-    for (const rel of extra) console.error(`  不要なファイル: web/client/design/${rel}`);
+    for (const rel of stale) console.error(`  更新が必要: docs/client/design/${rel}`);
+    for (const rel of extra) console.error(`  不要なファイル: docs/client/design/${rel}`);
     if (flowStale) console.error(`  更新が必要: ${FLOW_REL}`);
     if (flowDocStale) console.error(`  更新が必要: ${FLOW_DOC_REL}`);
     if (imagesStale) {
@@ -1099,7 +1099,7 @@ if (process.argv.includes('--check')) {
     }
     process.exit(1);
   }
-  console.log(`web/client/design/（${files.size} ファイル）・${FLOW_REL}・${FLOW_DOC_REL} は最新で、${FLOW_IMAGE_REL}/ の画像もそろっています（画像の中身は比べていません）`);
+  console.log(`docs/client/design/（${files.size} ファイル）・${FLOW_REL}・${FLOW_DOC_REL} は最新で、${FLOW_IMAGE_REL}/ の画像もそろっています（画像の中身は比べていません）`);
 } else {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   for (const [rel, content] of files) {
@@ -1109,7 +1109,7 @@ if (process.argv.includes('--check')) {
   }
   fs.writeFileSync(FLOW_FILE, flow);
   fs.writeFileSync(FLOW_DOC_FILE, flowDoc);
-  console.log(`web/client/design/ に ${files.size} ファイルと、${FLOW_REL}・${FLOW_DOC_REL} を生成しました`);
+  console.log(`docs/client/design/ に ${files.size} ファイルと、${FLOW_REL}・${FLOW_DOC_REL} を生成しました`);
   console.log(`画像は撮り直していません。デザインやつながりを変えたときは node tool/design_preview/capture.mjs を実行してください`);
   if (images.missing.length || images.extra.length) printImages(console.log);
 }
