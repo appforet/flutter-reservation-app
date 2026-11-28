@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>お知らせ</title>
-<style>html.phone body > :first-child { height: 100vh !important; } html.notabs body > :first-child > nav { display: none !important; }</style>
+<style>html.phone body > :first-child { height: 100vh !important; } html.phone body > :first-child > [style*="overflow-y:auto"] > * { flex-shrink: 0 !important; } html.notabs body > :first-child > nav { display: none !important; }</style>
 <script>if (location.hash === '#phone' || location.hash === '#phone-notabs') document.documentElement.classList.add('phone'); if (location.hash === '#phone-notabs') document.documentElement.classList.add('notabs');</script>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
 <style>

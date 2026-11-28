@@ -63,3 +63,6 @@ app.*.map.json
 
 # git worktree の作業ディレクトリ（/act-git-worktree が作る。行の形はスクリプトが足すものに合わせている）
 worktrees
+
+# 画面遷移図の画像を撮っている途中の一時フォルダ（tool/design_preview/capture.mjs。Ctrl+C で止めると残ることがある）
+docs/.screen-flow-capturing/

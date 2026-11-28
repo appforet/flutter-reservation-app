@@ -12,6 +12,11 @@
 //   web/client/design/index.html          画面一覧（canvas.json の並びどおり）
 //   web/client/design/screens/<名前>.html  画面ごとの静的 HTML（単体で開ける）
 //   web/client/screen-flow.html           画面遷移図（素人向けのページ。SCREEN_FLOW から作る）
+//   docs/screen-flow.md                   画面遷移図の Markdown 版（GitHub の上で読める。SCREEN_FLOW から作る）
+//
+// docs/screen-flow.md に貼る画像（docs/screen-flow/ の PNG）は、ブラウザで撮るので、このスクリプトでは作らない。
+// capture.mjs で撮り直す。--check では、画像の中身は比べず、要る画像がそろっているか・要らない画像がないかだけを見る
+// （PNG はフォントや OS で 1 ピクセル単位に変わるので、撮り直して同じかは比べられない）。
 //
 // 一覧ページのレイアウトはこのスクリプトだけで決まる。生成のたびに形が変わることはない。
 // 出力ファイルは直接編集せず、元データを直してから生成し直すこと。
@@ -28,6 +33,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC_DIR = path.join(ROOT, 'docs/design');
 const OUT_DIR = path.join(ROOT, 'web/client/design');
 const FLOW_FILE = path.join(ROOT, 'web/client/screen-flow.html');
+/** GitHub の上でそのまま読める画面遷移図（Markdown）と、そこに貼る画像のフォルダ。画像は capture.mjs が撮る。 */
+const FLOW_DOC_FILE = path.join(ROOT, 'docs/screen-flow.md');
+const FLOW_IMAGE_DIR = path.join(ROOT, 'docs/screen-flow');
 const GENERATED_NOTE =
   '<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ から作成。直接編集しないこと。 -->';
 
@@ -40,6 +48,8 @@ const GENERATED_NOTE =
  * （iframe）の高さにする。どの画面も「上のバー・中身（flex:1; overflow-y:auto; min-height:0）・
  * 下のタブやボタン」の縦の並びなので、端末で開いたときと同じく、中身だけが縮んで切れる。
  * 印のないとき（一覧・説明資料・「実物の大きさで開く」）は、今までどおり全体を描く。
+ * 縮める中身は縦の flex なので、そのままだと中の行（例: スタッフの予約一覧の日付の行・絞り込みの行）が
+ * スクロールせずに縮んで潰れる。中の行は縮めず（flex-shrink: 0）、はみ出た分を中身のスクロールで隠す。
  */
 const PHONE_FRAME_HASH = '#phone';
 /**
@@ -47,7 +57,7 @@ const PHONE_FRAME_HASH = '#phone';
  * お店の画面がなく、タブのあるお店（ShopInfo）を使い回すので、その図にだけ付ける（SCREEN_FLOW の hideTabs）。
  */
 const PHONE_FRAME_NO_TABS_HASH = '#phone-notabs';
-const PHONE_FRAME_HEAD = `<style>html.phone body > :first-child { height: 100vh !important; } html.notabs body > :first-child > nav { display: none !important; }</style>
+const PHONE_FRAME_HEAD = `<style>html.phone body > :first-child { height: 100vh !important; } html.phone body > :first-child > [style*="overflow-y:auto"] > * { flex-shrink: 0 !important; } html.notabs body > :first-child > nav { display: none !important; }</style>
 <script>if (location.hash === '${PHONE_FRAME_HASH}' || location.hash === '${PHONE_FRAME_NO_TABS_HASH}') document.documentElement.classList.add('phone'); if (location.hash === '${PHONE_FRAME_NO_TABS_HASH}') document.documentElement.classList.add('notabs');</script>`;
 
 // ---------------------------------------------------------------------------
@@ -415,112 +425,32 @@ const SCREEN_FLOW = {
   },
   diagrams: [
     {
-      id: 'customer',
-      heading: 'お客さんの画面のつながり',
-      notes: [
-        'ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
-        'ホームの「今日の空き時間」には、メニューを選ばずに数えた今日の空きの時刻が出ます。時刻と「すべて見る」はメニュー選択に進みます（日時選択はメニューを選んでから開くため）。',
-        '完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。',
-        '下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。',
-        'お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。',
-        'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
-        'マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
-        'マイページの「プロフィール編集」で、お名前・フリガナ・電話番号・生年月日・お身体についてを直せます。「保存する」でマイページに戻り、直したお名前がすぐに出ます。保存せずに戻ろうとしたときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
-        'ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。',
-      ],
-      flow: {
-        screen: 'Welcome.dc.html',
-        next: [{ action: { button: 'ログイン' }, to: {
-          screen: 'Login.dc.html',
-          next: [{ action: { button: 'お客さんとして試す' }, to: {
-            screen: 'Home.dc.html',
-            next: [
-              { action: { act: '下のタブの「予約する」を押す' }, to: {
-                screen: 'BookMenu.dc.html',
-                next: [{ action: { act: 'メニューを選んで「日時を選ぶ」を押す' }, to: {
-                  screen: 'BookDate.dc.html',
-                  next: [{ action: { act: '空いている時間（◎）を選んで「確認画面へ」を押す' }, to: {
-                    screen: 'BookConfirm.dc.html',
-                    next: [{ action: { button: '予約を確定する' }, to: {
-                      screen: 'BookDone.dc.html',
-                      next: [{ action: { button: 'ホームに戻る' }, to: { screen: 'Home.dc.html' } }],
-                    } }],
-                  } }],
-                } }],
-              } },
-              { action: { act: 'メニューのカードを押す' }, to: { screen: 'BookDate.dc.html' } },
-              { action: { act: '「予約する」・今日の空き時間・メニューの「一覧」を押す' }, to: { screen: 'BookMenu.dc.html' } },
-              { action: { button: '予約内容を確認' }, to: { screen: 'ReservationDetail.dc.html' } },
-              { action: { act: '「お店の情報・アクセス」を押す' }, to: { screen: 'ShopInfo.dc.html' } },
-              { action: { act: '下のタブの「お店」を押す' }, to: {
-                screen: 'ShopInfo.dc.html',
-                next: [{ action: { button: '予約する' }, to: { screen: 'BookMenu.dc.html' } }],
-              } },
-              { action: { act: '下のタブの「マイページ」を押す' }, to: {
-                screen: 'MyPage.dc.html',
-                next: [
-                  { action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } },
-                  { action: { act: '「プロフィール編集」を押す' }, to: {
-                    screen: 'ProfileEdit.dc.html',
-                    next: [{ action: { button: '保存する' }, to: { screen: 'MyPage.dc.html' } }],
-                  } },
-                ],
-              } },
-            ],
-          } }],
-        } }],
-      },
-    },
-    {
-      id: 'staff',
-      heading: 'スタッフの画面のつながり',
-      notes: [
-        'スタッフとしてログインすると、管理者のホームが開きます。本日・今週の予約の件数、本日の空きの枠数、本日のスケジュールを見られます。',
-        '下のタブ（「ホーム」「予約」「メニュー」「店舗」）で、いつでも行き来できます。「店舗」のタブでは、営業時間・予約枠が開きます。',
-        '図の画面はデザイン案なので、営業時間・予約枠とメニュー登録には下のタブがありません。アプリでは、これらの画面でも下のタブが出ます。',
-        '営業時間・予約枠の「戻る」で、管理者のホームに戻ります。',
-        'ログアウトは、管理者のホームの右上にあります。ログアウトすると、ようこそに戻ります。',
-        'スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。',
-      ],
-      flow: {
-        screen: 'Welcome.dc.html',
-        next: [{ action: { button: 'ログイン' }, to: {
-          screen: 'Login.dc.html',
-          next: [{ action: { button: 'スタッフとして試す' }, to: {
-            screen: 'AdminDashboard.dc.html',
-            next: [
-              { action: { act: '「予約一覧」か、下のタブの「予約」を押す' }, to: { screen: 'AdminReservations.dc.html' } },
-              { action: { act: '「営業時間・予約枠」か、下のタブの「店舗」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
-              { action: { act: '「メニューを登録」か、下のタブの「メニュー」を押す' }, to: {
-                screen: 'AdminMenu.dc.html',
-                next: [{ action: { act: 'メニューを選ぶか、「新しいメニューを登録」を押す' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
-              } },
-            ],
-          } }],
-        } }],
-      },
-    },
-    {
-      id: 'signup',
-      heading: 'ログインしていない人の画面のつながり',
+      id: 'start',
+      heading: 'はじめに: ログインとアカウント登録',
       notes: [
         'アプリを開くと、ようこそが開きます。ログインしていない人がほかの画面の URL を開いたときも、ようこそに移ります。',
+        'お客さんとしてログインするとホームが、スタッフとしてログインすると管理者のホームが開きます。そこから先は、下の図を見てください。',
+        '「お客さんとして試す」「スタッフとして試す」は、公開デモでアカウントを作らずに試すためのボタンで、アプリのログイン画面（とアカウント登録の画面の「お客さんとして試す」）にだけあります。お店で使うアプリにはないボタンなので、デザイン案の画面には描いていません。',
         '「登録せずにお店の情報を見る」で、ログインしなくても、お店の営業時間・定休日・電話番号を見られます。下のタブはなく、「戻る」でようこそに戻ります。「電話する」はログインしなくても使え、「予約する」はログイン画面に進みます。',
-        'ログイン画面とアカウント登録の画面の「戻る」で、ようこそに戻ります。',
+        'ログイン画面とアカウント登録の画面の「戻る」で、ようこそに戻ります。ログイン画面の「新規登録」でも、アカウント登録の画面が開きます。',
         '公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。',
         '開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。',
         'ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。',
+        'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
       ],
       flow: {
         screen: 'Welcome.dc.html',
         next: [
+          { action: { button: 'ログイン' }, to: {
+            screen: 'Login.dc.html',
+            next: [
+              { action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } },
+              { action: { button: 'スタッフとして試す' }, to: { screen: 'AdminDashboard.dc.html' } },
+            ],
+          } },
           { action: { button: 'アカウントを作成' }, to: {
             screen: 'SignUp.dc.html',
             next: [{ action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } }],
-          } },
-          { action: { button: 'ログイン' }, to: {
-            screen: 'Login.dc.html',
-            next: [{ action: { button: '新規登録' }, to: { screen: 'SignUp.dc.html' } }],
           } },
           { action: { button: '登録せずにお店の情報を見る' }, to: {
             screen: 'ShopInfo.dc.html',
@@ -530,17 +460,105 @@ const SCREEN_FLOW = {
         ],
       },
     },
+    {
+      id: 'customer',
+      heading: 'お客さん: 予約する',
+      notes: [
+        'ホームの「予約する」・「今日の空き時間」の時刻と「すべて見る」・メニューの「一覧」と、下のタブの「予約する」は、どれもメニュー選択に進みます（日時選択はメニューを選んでから開くため）。',
+        'ホームの「今日の空き時間」には、メニューを選ばずに数えた今日の空きの時刻が出ます。',
+        'ホームのメニューのカードを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
+        '完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。',
+        '下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。',
+      ],
+      flow: {
+        screen: 'Home.dc.html',
+        next: [{ action: { act: '「予約する」か、下のタブの「予約する」を押す' }, to: {
+          screen: 'BookMenu.dc.html',
+          next: [{ action: { act: 'メニューを選んで「日時を選ぶ」を押す' }, to: {
+            screen: 'BookDate.dc.html',
+            next: [{ action: { act: '空いている時間（◎）を選んで「確認画面へ」を押す' }, to: {
+              screen: 'BookConfirm.dc.html',
+              next: [{ action: { button: '予約を確定する' }, to: {
+                screen: 'BookDone.dc.html',
+                next: [{ action: { button: 'ホームに戻る' }, to: { screen: 'Home.dc.html' } }],
+              } }],
+            } }],
+          } }],
+        } }],
+      },
+    },
+    {
+      id: 'mypage',
+      heading: 'お客さん: 予約を確かめる・プロフィールを直す',
+      notes: [
+        'ホームの「予約内容を確認」でも、次の予約の予約詳細が開きます。',
+        '予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
+        'プロフィール編集では、お名前・フリガナ・電話番号・生年月日・お身体についてを直せます。「保存する」でマイページに戻り、直したお名前がすぐに出ます。保存せずに戻ろうとしたときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
+        'ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。',
+      ],
+      flow: {
+        screen: 'Home.dc.html',
+        next: [{ action: { act: '下のタブの「マイページ」を押す' }, to: {
+          screen: 'MyPage.dc.html',
+          next: [
+            { action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } },
+            { action: { act: '「プロフィール編集」を押す' }, to: {
+              screen: 'ProfileEdit.dc.html',
+              next: [{ action: { button: '保存する' }, to: { screen: 'MyPage.dc.html' } }],
+            } },
+          ],
+        } }],
+      },
+    },
+    {
+      id: 'shop',
+      heading: 'お客さん: お店の情報を見る',
+      notes: [
+        'お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。',
+      ],
+      flow: {
+        screen: 'Home.dc.html',
+        next: [{ action: { act: '「お店の情報・アクセス」か、下のタブの「お店」を押す' }, to: {
+          screen: 'ShopInfo.dc.html',
+          next: [{ action: { button: '予約する' }, to: { screen: 'BookMenu.dc.html' } }],
+        } }],
+      },
+    },
+    {
+      id: 'staff',
+      heading: 'スタッフ: お店を管理する',
+      notes: [
+        'スタッフとしてログインすると、管理者のホームが開きます。本日・今週の予約の件数、本日の空きの枠数、本日のスケジュールを見られます。',
+        '下のタブ（「ホーム」「予約」「メニュー」「店舗」）で、いつでも行き来できます。「店舗」のタブでは、営業時間・予約枠が開きます。',
+        '図の画面はデザイン案なので、営業時間・予約枠とメニュー登録には下のタブがありません。アプリでは、これらの画面でも下のタブが出ます。',
+        '営業時間・予約枠の「戻る」で、管理者のホームに戻ります。',
+        'ログアウトは、管理者のホームの右上にあります。ログアウトすると、ようこそに戻ります。',
+      ],
+      flow: {
+        screen: 'AdminDashboard.dc.html',
+        next: [
+          { action: { act: '「予約一覧」か、下のタブの「予約」を押す' }, to: { screen: 'AdminReservations.dc.html' } },
+          { action: { act: '「営業時間・予約枠」か、下のタブの「店舗」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
+          { action: { act: '「メニューを登録」か、下のタブの「メニュー」を押す' }, to: {
+            screen: 'AdminMenu.dc.html',
+            next: [{ action: { act: 'メニューを選ぶか、「新しいメニューを登録」を押す' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
+          } },
+        ],
+      },
+    },
   ],
 };
 
 /**
- * 図の寸法（px）。お客さん用の横 1 列が 7 枚（矢印 6 本・枝分かれ 1 か所）のときに、
- * 説明資料の本文の幅（1040px）に収まるように決めた。予約詳細を足して 8 枚になったので、
- * いまは本文の幅を超え、図は横にスクロールする（狭いときと同じく、ヒントを出す）。
+ * 図の寸法（px）。本文の幅（1040px）に収めることはやめ、矢印の言葉が読めることを優先する。
+ * 前は 7 枚を本文の幅に収めるため矢印を 46px にしていて、言葉が 1 行 3〜4 文字で縦に長く折り返し、読めなかった。
+ * いまは、いちばん長い言葉（空いている時間（◎）を選んで「確認画面へ」を押す）が 2 行に収まる幅にしている。
+ * 図は本文の幅を超えるので、横にスクロールして見る（狭いときと同じく、ヒントを出す）。
+ * docs/screen-flow/ の図の画像は、スクロールを止めて全体を撮る（capture.mjs）。
  */
 const FLOW_SIZE = {
-  screen: 104, // 縮小した画面の幅（実物 390px の約 27%。ホームを足して 7 枚になったので、128px から小さくした）
-  arrow: 46, // 矢印 1 本の幅
+  screen: 150, // 縮小した画面の幅（実物 390px の約 38%）
+  arrow: 168, // 矢印 1 本の幅（12px の文字で 1 行 13 文字ほど）
   fork: 16, // 枝分かれの縦線までの幅
   caption: 28, // 画面の名前の行の高さ
   pad: 8, // 図のまわりの余白（キーボードで移動したときの枠が切れないようにする）
@@ -647,7 +665,9 @@ function validatePhoneFrames(screens) {
     } else {
       const style = (attrs) => (attrs.match(/\sstyle="([^"]*)"/) ?? [, ''])[1].replace(/\s/g, '');
       const scrolls = frame.children.some((c) =>
-        ['flex:1', 'overflow-y:auto', 'min-height:0'].every((d) => style(c.attrs).includes(d)),
+        ['flex:1', 'overflow-y:auto', 'min-height:0'].every((d) => style(c.attrs).includes(d)) &&
+        // PHONE_FRAME_HEAD の [style*="overflow-y:auto"] が当たるように、空白なしで書かれていることも確かめる
+        c.attrs.includes('overflow-y:auto'),
       );
       if (screen.height > FLOW_VIEWPORT.height && !scrolls) {
         errors.push(
@@ -855,7 +875,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 .branch::before { content: ""; position: absolute; left: 0; width: 2px; top: 0; bottom: 0; background: var(--muted); }
 .branch:first-child::before { top: calc(50% + var(--cap) / 2 - 1px); }
 .branch:last-child::before { bottom: calc(50% - var(--cap) / 2 - 1px); }
-.branch > .arrow { padding-left: 6px; }
+.branch > .arrow { padding-left: 0; } /* 縦線から、すき間なく矢印を出す */
+.branch > .arrow .label { padding-left: 6px; }
 .steps { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; font-size: 15px; }
 .notes { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
 ${diagrams.map((d) => `.flow-${d.id} { container: flow-${d.id} / inline-size; }\n${d.css}`).join('\n')}
@@ -879,6 +900,135 @@ ${diagrams.map((d) => d.html).join('\n')}
 }
 
 // ---------------------------------------------------------------------------
+// 画面遷移図の Markdown 版（docs/screen-flow.md）
+// ---------------------------------------------------------------------------
+
+/** 画面の画像の名前（docs/screen-flow/screens/ の中）。capture.mjs も、同じ決まりで名前を付ける。 */
+const screenImage = (file, hideTabs) => `${file.replace(/\.dc\.html$/, '')}${hideTabs ? '-notabs' : ''}.png`;
+
+/** docs/screen-flow.md に貼る画像の一覧（docs/screen-flow/ からの相対パス）。 */
+function flowImages() {
+  const images = new Set();
+  const visit = (node) => {
+    images.add(`screens/${screenImage(node.screen, node.hideTabs)}`);
+    for (const e of node.next ?? []) visit(e.to);
+  };
+  for (const d of SCREEN_FLOW.diagrams) {
+    images.add(`${d.id}.png`);
+    visit(d.flow);
+  }
+  return [...images].sort();
+}
+
+/** 図に出てくる画面を、出発点から順に重ねずに並べる（同じ画面でも、下のタブを隠すものは別に数える）。 */
+function flowScreens(node, seen = new Map()) {
+  const key = screenImage(node.screen, node.hideTabs);
+  if (!seen.has(key)) seen.set(key, { file: node.screen, hideTabs: Boolean(node.hideTabs), image: key });
+  for (const e of node.next ?? []) flowScreens(e.to, seen);
+  return [...seen.values()];
+}
+
+/** 図と画面の表に出す画面の名前。下のタブを隠した画面は、そう分かる名前にする。 */
+const screenName = (file, hideTabs) => `${SCREEN_FLOW.screens[file]}${hideTabs ? '（下のタブなし）' : ''}`;
+
+/**
+ * Mermaid の図。箱は画面、矢印の言葉は HTML 版と同じ（arrowText）。同じ矢印が 2 回出てきたら 1 本にする。
+ * 下のタブを隠した画面は、同じデザイン案でも別の画面として、別の箱にする（画像の名前と同じ決まり）。
+ */
+function flowMermaid(d) {
+  const id = (node) => screenImage(node.screen, node.hideTabs).replace(/\.png$/, '').replace(/-/g, '_');
+  const quote = (text) => `"${text.replace(/"/g, '#quot;')}"`;
+  const nodes = new Map();
+  const edges = new Set();
+  const visit = (node) => {
+    nodes.set(id(node), screenName(node.screen, node.hideTabs));
+    for (const e of node.next ?? []) {
+      edges.add(`  ${id(node)} -->|${quote(arrowText(e.action))}| ${id(e.to)}`);
+      visit(e.to);
+    }
+  };
+  visit(d.flow);
+  return [
+    '```mermaid',
+    'flowchart LR',
+    ...[...nodes].map(([key, name]) => `  ${key}[${quote(name)}]`),
+    ...edges,
+    '```',
+  ].join('\n');
+}
+
+/** 画面の画像を、4 枚ずつの行の表にする。高さの違う画像を上にそろえるため、Markdown の表ではなく HTML の表にする。 */
+function flowGallery(d) {
+  const cells = flowScreens(d.flow).map(({ file, hideTabs, image }) => {
+    const name = screenName(file, hideTabs);
+    return `<td valign="top" align="center">${escapeHtml(name)}<br><img src="screen-flow/screens/${image}" alt="${escapeHtml(name)}の画面" width="180"></td>`;
+  });
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 4) rows.push(`<tr>\n${cells.slice(i, i + 4).join('\n')}\n</tr>`);
+  return `<table>\n${rows.join('\n')}\n</table>`;
+}
+
+function buildScreenFlowMarkdown() {
+  const sections = SCREEN_FLOW.diagrams.map((d) =>
+    [
+      `## ${d.heading}`,
+      '',
+      `![${d.heading}の図](screen-flow/${d.id}.png)`,
+      '',
+      '### つながり',
+      '',
+      flowMermaid(d),
+      '',
+      '### 画面',
+      '',
+      '上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。',
+      '',
+      flowGallery(d),
+      '',
+      '### 手順で見る',
+      '',
+      ...flowSteps(d.flow).map((t, i) => `${i + 1}. ${t}`),
+      '',
+      '### 補足',
+      '',
+      ...d.notes.map((t) => `- ${t}`),
+    ].join('\n'),
+  );
+  const excluded = Object.entries(SCREEN_FLOW.excluded).map(
+    ([file, reason]) => `| ${file.replace(/\.dc\.html$/, '')} | ${reason} |`,
+  );
+  return `<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。画像は tool/design_preview/capture.mjs で撮り直す。 -->
+
+# 画面遷移図
+
+お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案で示します。
+画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
+
+- 図の画像は、[web/client/screen-flow.html](../web/client/screen-flow.html)（ブラウザで見る版）を撮ったものです。
+- 「つながり」の図（Mermaid）と「手順で見る」は、画像と同じ定義から作っているので、文字で追えます。
+- 直し方は、[README の「デザインを更新する手順」](../README.md#デザインを更新する手順)を見てください。
+
+${sections.join('\n\n')}
+
+## 載せていないデザイン案
+
+| デザイン案 | 理由 |
+| --- | --- |
+${excluded.join('\n')}
+`;
+}
+
+/** docs/screen-flow/ の画像の、足りないもの・要らないもの。 */
+function checkFlowImages() {
+  const expected = flowImages();
+  const existing = listFiles(FLOW_IMAGE_DIR).filter((f) => f.endsWith('.png')).sort();
+  return {
+    missing: expected.filter((f) => !existing.includes(f)),
+    extra: existing.filter((f) => !expected.includes(f)),
+  };
+}
+
+// ---------------------------------------------------------------------------
 
 function build() {
   const canvas = JSON.parse(fs.readFileSync(path.join(SRC_DIR, 'canvas.json'), 'utf8'));
@@ -897,7 +1047,7 @@ function build() {
   files.set('index.html', buildIndex(canvas, screens));
   validateScreenFlow(canvas);
   validatePhoneFrames(screens);
-  return { files, flow: buildScreenFlow(screens) };
+  return { files, flow: buildScreenFlow(screens), flowDoc: buildScreenFlowMarkdown() };
 }
 
 function listFiles(dir, base = dir) {
@@ -908,8 +1058,15 @@ function listFiles(dir, base = dir) {
   });
 }
 
-const { files, flow } = build();
+const { files, flow, flowDoc } = build();
 const FLOW_REL = path.relative(ROOT, FLOW_FILE);
+const FLOW_DOC_REL = path.relative(ROOT, FLOW_DOC_FILE);
+const FLOW_IMAGE_REL = path.relative(ROOT, FLOW_IMAGE_DIR);
+const images = checkFlowImages();
+const printImages = (log) => {
+  for (const rel of images.missing) log(`  足りない画像: ${FLOW_IMAGE_REL}/${rel}`);
+  for (const rel of images.extra) log(`  要らない画像: ${FLOW_IMAGE_REL}/${rel}`);
+};
 
 if (process.argv.includes('--check')) {
   // web/client/design/ は、中の不要なファイルも検査する。
@@ -922,14 +1079,27 @@ if (process.argv.includes('--check')) {
   });
   const extra = existing.filter((rel) => !files.has(rel));
   const flowStale = !fs.existsSync(FLOW_FILE) || fs.readFileSync(FLOW_FILE, 'utf8') !== flow;
-  if (stale.length || extra.length || flowStale) {
-    console.error('生成結果が元データと一致しません。node tool/design_preview/build.mjs で生成し直してください:');
+  const flowDocStale = !fs.existsSync(FLOW_DOC_FILE) || fs.readFileSync(FLOW_DOC_FILE, 'utf8') !== flowDoc;
+  const imagesStale = images.missing.length > 0 || images.extra.length > 0;
+  const generatedStale = stale.length || extra.length || flowStale || flowDocStale;
+  if (generatedStale || imagesStale) {
+    // 画像だけがずれているときは、build.mjs では直らないので、先頭から capture.mjs を案内する
+    console.error(
+      generatedStale
+        ? '生成結果が元データと一致しません。node tool/design_preview/build.mjs で生成し直してください:'
+        : '画面遷移図の画像がそろっていません。node tool/design_preview/capture.mjs で撮り直してください:',
+    );
     for (const rel of stale) console.error(`  更新が必要: web/client/design/${rel}`);
     for (const rel of extra) console.error(`  不要なファイル: web/client/design/${rel}`);
     if (flowStale) console.error(`  更新が必要: ${FLOW_REL}`);
+    if (flowDocStale) console.error(`  更新が必要: ${FLOW_DOC_REL}`);
+    if (imagesStale) {
+      printImages(console.error);
+      if (generatedStale) console.error('  画像は、生成し直したあとに node tool/design_preview/capture.mjs で撮り直してください');
+    }
     process.exit(1);
   }
-  console.log(`web/client/design/（${files.size} ファイル）と ${FLOW_REL} は最新です`);
+  console.log(`web/client/design/（${files.size} ファイル）・${FLOW_REL}・${FLOW_DOC_REL} は最新で、${FLOW_IMAGE_REL}/ の画像もそろっています（画像の中身は比べていません）`);
 } else {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   for (const [rel, content] of files) {
@@ -938,5 +1108,8 @@ if (process.argv.includes('--check')) {
     fs.writeFileSync(p, content);
   }
   fs.writeFileSync(FLOW_FILE, flow);
-  console.log(`web/client/design/ に ${files.size} ファイルと、${FLOW_REL} を生成しました`);
+  fs.writeFileSync(FLOW_DOC_FILE, flowDoc);
+  console.log(`web/client/design/ に ${files.size} ファイルと、${FLOW_REL}・${FLOW_DOC_REL} を生成しました`);
+  console.log(`画像は撮り直していません。デザインやつながりを変えたときは node tool/design_preview/capture.mjs を実行してください`);
+  if (images.missing.length || images.extra.length) printImages(console.log);
 }
