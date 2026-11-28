@@ -48,7 +48,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design test-integration build-web deploy-web deploy-rules preview preview-list preview-close
+.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design capture-design test-integration build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -145,8 +145,12 @@ test-integration: node-modules ## 統合テスト（Web とエミュレータ）
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に。ルールやスクリプトを変えたときは check-firebase も）
 
 # Node.js だけを使う（Flutter や依存パッケージは不要）。make check には入れない（Flutter だけの作業に Node.js を求めないため）。
-check-design: ## 画面のデザイン案と画面遷移図（web/client/）の生成結果が元データと一致しているか確かめる（CI の check ジョブでも実行する）
+check-design: ## 画面のデザイン案と画面遷移図（web/client/・docs/screen-flow.md）の生成結果が元データと一致しているか確かめる（CI の check ジョブでも実行する）
 	node tool/design_preview/build.mjs --check
+
+# Google Chrome とネットの接続が要るので、CI では実行しない（check-design は、画像がそろっているかだけを見る）。
+capture-design: ## 画面遷移図の画像（docs/screen-flow/ の PNG）を、ヘッドレスの Chrome で撮り直す（先に node tool/design_preview/build.mjs で生成する）
+	node tool/design_preview/capture.mjs
 
 check-firebase: typecheck-node test-firebase ## ルールと開発者用のスクリプトの型の検査・テストをまとめて実行する（CI の firebase ジョブと同じ）
 

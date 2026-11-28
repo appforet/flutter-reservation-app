@@ -491,6 +491,10 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
 
 `web/` の中身は `flutter build web` で `build/web` にコピーされ、アプリと一緒に Hosting へ公開されます。
 
+画面遷移図は、公開しなくても GitHub の上で読めるように、Markdown と画像の版も [docs/screen-flow.md](docs/screen-flow.md) に置いています。
+中身は `/client/screen-flow.html` と同じ定義から作り、画像は `/client/screen-flow.html` と各画面をブラウザで撮ったものです。
+お客さまや引き継ぎ先に、Hosting の URL を使わずに渡すときは、こちらを使えます。
+
 #### 画面のデザイン案
 
 - `docs/design/` は、Claude の Artifact の Design 形式の元データです。
@@ -506,6 +510,15 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
   ```
 
   一覧ページと画面遷移図のレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。`web/client/design/` と `web/client/screen-flow.html` は直接編集しないでください。
+- 画面遷移図の Markdown 版（`docs/screen-flow.md`）も、`build.mjs` が同じ定義から生成します。直接編集しないでください。
+  そこに貼る画像（`docs/screen-flow/` の PNG）は、生成のあとに次のスクリプトで撮り直します（Node.js 22 以上と Google Chrome が要ります。依存パッケージなし。フォントを読むのでネットにつないで実行します）。
+
+  ```sh
+  node tool/design_preview/capture.mjs  # 画像を撮り直す（make capture-design と同じ）
+  ```
+
+  PNG はフォントや OS で細かく変わるので、`--check` は画像の中身を比べません。要る画像がそろっているか・要らない画像がないかだけを確かめます。
+  画面やつながりを変えたのに撮り直し忘れても CI は落ちないので、デザインを直したときは必ず撮り直してください。
   画面遷移図では、どの画面も 390×844 の端末で開いたときの見た目にして縮小して並べます。縦に長い画面は、上のバーと下のタブ・ボタンを残して、間の中身が切れます（`build.mjs` の `PHONE_FRAME_HEAD`）。「実物の大きさで開く」と一覧ページでは、画面の全体を表示します。
 - 画面遷移図に載せる画面・つながり・矢印の言葉は、`tool/design_preview/build.mjs` の `SCREEN_FLOW` に書きます（`canvas.json` は Artifact から書き戻すと上書きされるため、そこには書きません）。
   デザイン案に画面を足したり名前を変えたりしたときは、`SCREEN_FLOW` の載せる画面か載せない画面のどちらかに入れます。どちらにもない画面があると、生成と `--check` が失敗します。
@@ -517,6 +530,6 @@ Claude の Artifact は作業用で、アカウントに属するため、担当
    Artifact が手元にない場合は、Claude に「`docs/design/` から Design の Artifact を作って」と頼むと、同じ内容の Artifact を作り直せます。
 2. Artifact で画面を直します。
 3. 直した `canvas.json` と `*.dc.html` を `docs/design/` に書き戻します。
-4. `node tool/design_preview/build.mjs` を実行して、生成結果も一緒にコミットします。
+4. `node tool/design_preview/build.mjs` を実行し、続けて `node tool/design_preview/capture.mjs` で画面遷移図の画像を撮り直して、生成結果と画像も一緒にコミットします。
 5. Hosting にデプロイすると、お客さまに渡した URL の内容が新しくなります。
 

@@ -12,6 +12,11 @@
 //   web/client/design/index.html          画面一覧（canvas.json の並びどおり）
 //   web/client/design/screens/<名前>.html  画面ごとの静的 HTML（単体で開ける）
 //   web/client/screen-flow.html           画面遷移図（素人向けのページ。SCREEN_FLOW から作る）
+//   docs/screen-flow.md                   画面遷移図の Markdown 版（GitHub の上で読める。SCREEN_FLOW から作る）
+//
+// docs/screen-flow.md に貼る画像（docs/screen-flow/ の PNG）は、ブラウザで撮るので、このスクリプトでは作らない。
+// capture.mjs で撮り直す。--check では、画像の中身は比べず、要る画像がそろっているか・要らない画像がないかだけを見る
+// （PNG はフォントや OS で 1 ピクセル単位に変わるので、撮り直して同じかは比べられない）。
 //
 // 一覧ページのレイアウトはこのスクリプトだけで決まる。生成のたびに形が変わることはない。
 // 出力ファイルは直接編集せず、元データを直してから生成し直すこと。
@@ -28,6 +33,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC_DIR = path.join(ROOT, 'docs/design');
 const OUT_DIR = path.join(ROOT, 'web/client/design');
 const FLOW_FILE = path.join(ROOT, 'web/client/screen-flow.html');
+/** GitHub の上でそのまま読める画面遷移図（Markdown）と、そこに貼る画像のフォルダ。画像は capture.mjs が撮る。 */
+const FLOW_DOC_FILE = path.join(ROOT, 'docs/screen-flow.md');
+const FLOW_IMAGE_DIR = path.join(ROOT, 'docs/screen-flow');
 const GENERATED_NOTE =
   '<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ から作成。直接編集しないこと。 -->';
 
@@ -879,6 +887,127 @@ ${diagrams.map((d) => d.html).join('\n')}
 }
 
 // ---------------------------------------------------------------------------
+// 画面遷移図の Markdown 版（docs/screen-flow.md）
+// ---------------------------------------------------------------------------
+
+/** 画面の画像の名前（docs/screen-flow/screens/ の中）。capture.mjs も、同じ決まりで名前を付ける。 */
+const screenImage = (file, hideTabs) => `${file.replace(/\.dc\.html$/, '')}${hideTabs ? '-notabs' : ''}.png`;
+
+/** docs/screen-flow.md に貼る画像の一覧（docs/screen-flow/ からの相対パス）。 */
+function flowImages() {
+  const images = new Set();
+  const visit = (node) => {
+    images.add(`screens/${screenImage(node.screen, node.hideTabs)}`);
+    for (const e of node.next ?? []) visit(e.to);
+  };
+  for (const d of SCREEN_FLOW.diagrams) {
+    images.add(`${d.id}.png`);
+    visit(d.flow);
+  }
+  return [...images].sort();
+}
+
+/** 図に出てくる画面を、出発点から順に重ねずに並べる（同じ画面でも、下のタブを隠すものは別に数える）。 */
+function flowScreens(node, seen = new Map()) {
+  const key = screenImage(node.screen, node.hideTabs);
+  if (!seen.has(key)) seen.set(key, { file: node.screen, hideTabs: Boolean(node.hideTabs), image: key });
+  for (const e of node.next ?? []) flowScreens(e.to, seen);
+  return [...seen.values()];
+}
+
+/** Mermaid の図。箱は画面、矢印の言葉は HTML 版と同じ（arrowText）。同じ矢印が 2 回出てきたら 1 本にする。 */
+function flowMermaid(d) {
+  const id = (file) => file.replace(/\.dc\.html$/, '');
+  const quote = (text) => `"${text.replace(/"/g, '#quot;')}"`;
+  const nodes = new Map();
+  const edges = new Set();
+  const visit = (node) => {
+    nodes.set(id(node.screen), SCREEN_FLOW.screens[node.screen]);
+    for (const e of node.next ?? []) {
+      edges.add(`  ${id(node.screen)} -->|${quote(arrowText(e.action))}| ${id(e.to.screen)}`);
+      visit(e.to);
+    }
+  };
+  visit(d.flow);
+  return [
+    '```mermaid',
+    'flowchart LR',
+    ...[...nodes].map(([key, name]) => `  ${key}[${quote(name)}]`),
+    ...edges,
+    '```',
+  ].join('\n');
+}
+
+/** 画面の画像を、4 枚ずつの行の表にする。高さの違う画像を上にそろえるため、Markdown の表ではなく HTML の表にする。 */
+function flowGallery(d) {
+  const cells = flowScreens(d.flow).map(({ file, hideTabs, image }) => {
+    const name = `${SCREEN_FLOW.screens[file]}${hideTabs ? '（下のタブなし）' : ''}`;
+    return `<td valign="top" align="center">${escapeHtml(name)}<br><img src="screen-flow/screens/${image}" alt="${escapeHtml(name)}の画面" width="180"></td>`;
+  });
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 4) rows.push(`<tr>\n${cells.slice(i, i + 4).join('\n')}\n</tr>`);
+  return `<table>\n${rows.join('\n')}\n</table>`;
+}
+
+function buildScreenFlowMarkdown() {
+  const sections = SCREEN_FLOW.diagrams.map((d) =>
+    [
+      `## ${d.heading}`,
+      '',
+      `![${d.heading}の図](screen-flow/${d.id}.png)`,
+      '',
+      '### つながり',
+      '',
+      flowMermaid(d),
+      '',
+      '### 画面',
+      '',
+      flowGallery(d),
+      '',
+      '### 手順で見る',
+      '',
+      ...flowSteps(d.flow).map((t, i) => `${i + 1}. ${t}`),
+      '',
+      '### 補足',
+      '',
+      ...d.notes.map((t) => `- ${t}`),
+    ].join('\n'),
+  );
+  const excluded = Object.entries(SCREEN_FLOW.excluded).map(
+    ([file, reason]) => `| ${file.replace(/\.dc\.html$/, '')} | ${reason} |`,
+  );
+  return `<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。画像は tool/design_preview/capture.mjs で撮り直す。 -->
+
+# 画面遷移図
+
+お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案で示します。
+画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
+
+- 図の画像は、[web/client/screen-flow.html](../web/client/screen-flow.html)（ブラウザで見る版）を撮ったものです。
+- 「つながり」の図（Mermaid）と「手順で見る」は、画像と同じ定義から作っているので、文字で追えます。
+- 直し方は、[README の「デザインを更新する手順」](../README.md#デザインを更新する手順)を見てください。
+
+${sections.join('\n\n')}
+
+## 載せていないデザイン案
+
+| デザイン案 | 理由 |
+| --- | --- |
+${excluded.join('\n')}
+`;
+}
+
+/** docs/screen-flow/ の画像の、足りないもの・要らないもの。 */
+function checkFlowImages() {
+  const expected = flowImages();
+  const existing = listFiles(FLOW_IMAGE_DIR).filter((f) => f.endsWith('.png')).sort();
+  return {
+    missing: expected.filter((f) => !existing.includes(f)),
+    extra: existing.filter((f) => !expected.includes(f)),
+  };
+}
+
+// ---------------------------------------------------------------------------
 
 function build() {
   const canvas = JSON.parse(fs.readFileSync(path.join(SRC_DIR, 'canvas.json'), 'utf8'));
@@ -897,7 +1026,7 @@ function build() {
   files.set('index.html', buildIndex(canvas, screens));
   validateScreenFlow(canvas);
   validatePhoneFrames(screens);
-  return { files, flow: buildScreenFlow(screens) };
+  return { files, flow: buildScreenFlow(screens), flowDoc: buildScreenFlowMarkdown() };
 }
 
 function listFiles(dir, base = dir) {
@@ -908,8 +1037,15 @@ function listFiles(dir, base = dir) {
   });
 }
 
-const { files, flow } = build();
+const { files, flow, flowDoc } = build();
 const FLOW_REL = path.relative(ROOT, FLOW_FILE);
+const FLOW_DOC_REL = path.relative(ROOT, FLOW_DOC_FILE);
+const FLOW_IMAGE_REL = path.relative(ROOT, FLOW_IMAGE_DIR);
+const images = checkFlowImages();
+const printImages = (log) => {
+  for (const rel of images.missing) log(`  足りない画像: ${FLOW_IMAGE_REL}/${rel}`);
+  for (const rel of images.extra) log(`  要らない画像: ${FLOW_IMAGE_REL}/${rel}`);
+};
 
 if (process.argv.includes('--check')) {
   // web/client/design/ は、中の不要なファイルも検査する。
@@ -922,14 +1058,21 @@ if (process.argv.includes('--check')) {
   });
   const extra = existing.filter((rel) => !files.has(rel));
   const flowStale = !fs.existsSync(FLOW_FILE) || fs.readFileSync(FLOW_FILE, 'utf8') !== flow;
-  if (stale.length || extra.length || flowStale) {
+  const flowDocStale = !fs.existsSync(FLOW_DOC_FILE) || fs.readFileSync(FLOW_DOC_FILE, 'utf8') !== flowDoc;
+  const imagesStale = images.missing.length > 0 || images.extra.length > 0;
+  if (stale.length || extra.length || flowStale || flowDocStale || imagesStale) {
     console.error('生成結果が元データと一致しません。node tool/design_preview/build.mjs で生成し直してください:');
     for (const rel of stale) console.error(`  更新が必要: web/client/design/${rel}`);
     for (const rel of extra) console.error(`  不要なファイル: web/client/design/${rel}`);
     if (flowStale) console.error(`  更新が必要: ${FLOW_REL}`);
+    if (flowDocStale) console.error(`  更新が必要: ${FLOW_DOC_REL}`);
+    if (imagesStale) {
+      printImages(console.error);
+      console.error('  画像は node tool/design_preview/capture.mjs で撮り直してください（生成のあとに実行する）');
+    }
     process.exit(1);
   }
-  console.log(`web/client/design/（${files.size} ファイル）と ${FLOW_REL} は最新です`);
+  console.log(`web/client/design/（${files.size} ファイル）・${FLOW_REL}・${FLOW_DOC_REL} は最新で、${FLOW_IMAGE_REL}/ の画像もそろっています（画像の中身は比べていません）`);
 } else {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   for (const [rel, content] of files) {
@@ -938,5 +1081,8 @@ if (process.argv.includes('--check')) {
     fs.writeFileSync(p, content);
   }
   fs.writeFileSync(FLOW_FILE, flow);
-  console.log(`web/client/design/ に ${files.size} ファイルと、${FLOW_REL} を生成しました`);
+  fs.writeFileSync(FLOW_DOC_FILE, flowDoc);
+  console.log(`web/client/design/ に ${files.size} ファイルと、${FLOW_REL}・${FLOW_DOC_REL} を生成しました`);
+  console.log(`画像は撮り直していません。デザインやつながりを変えたときは node tool/design_preview/capture.mjs を実行してください`);
+  if (images.missing.length || images.extra.length) printImages(console.log);
 }
