@@ -34,6 +34,8 @@ flowchart LR
 
 ### 画面
 
+上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
+
 <table>
 <tr>
 <td valign="top" align="center">ようこそ<br><img src="screen-flow/screens/Welcome.png" alt="ようこその画面" width="180"></td>
@@ -90,6 +92,8 @@ flowchart LR
 
 ### 画面
 
+上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
+
 <table>
 <tr>
 <td valign="top" align="center">ホーム<br><img src="screen-flow/screens/Home.png" alt="ホームの画面" width="180"></td>
@@ -138,6 +142,8 @@ flowchart LR
 
 ### 画面
 
+上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
+
 <table>
 <tr>
 <td valign="top" align="center">ホーム<br><img src="screen-flow/screens/Home.png" alt="ホームの画面" width="180"></td>
@@ -178,6 +184,8 @@ flowchart LR
 
 ### 画面
 
+上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
+
 <table>
 <tr>
 <td valign="top" align="center">ホーム<br><img src="screen-flow/screens/Home.png" alt="ホームの画面" width="180"></td>
@@ -215,6 +223,8 @@ flowchart LR
 ```
 
 ### 画面
+
+上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
 
 <table>
 <tr>

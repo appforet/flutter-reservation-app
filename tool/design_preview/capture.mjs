@@ -6,7 +6,7 @@
 //
 // 撮るもの（どちらも web/client/screen-flow.html から読み取る）:
 //   docs/screen-flow/<図の id>.png              図ごとの全体（画面と矢印）。画面遷移図のページの図の部分を撮る
-//   docs/screen-flow/screens/<画面>.png         画面 1 枚ずつ（390×844 の端末で開いたときの見た目）
+//   docs/screen-flow/screens/<画面>.png         画面 1 枚ずつ（幅 390px で、スクロールで隠れる部分も含めた全体）
 //   docs/screen-flow/screens/<画面>-notabs.png  下のタブを隠した画面（SCREEN_FLOW の hideTabs）
 // 画像の名前の決まりは build.mjs の screenImage と同じ。docs/screen-flow/ は丸ごと作り直す。
 //
@@ -197,16 +197,30 @@ async function main() {
     fs.rmSync(OUT_DIR, { recursive: true, force: true });
     fs.mkdirSync(path.join(OUT_DIR, 'screens'), { recursive: true });
 
-    // 画面 1 枚ずつ（画面遷移図と同じ #phone の印を付けて、端末の大きさで開く）
+    // 画面 1 枚ずつ。図の中の画面は端末の大きさで切れるので、こちらはスクロールで隠れる部分も含めた全体を撮る。
+    // 印（#phone）を付けずに開き、外枠の高さを外して中身を最後まで描く。下のタブを隠す画面は、notabs だけを付ける。
     const page = await openPage(cdp);
-    await page.send('Emulation.setDeviceMetricsOverride', { ...PHONE, deviceScaleFactor: 1, mobile: false });
     for (const src of shots) {
       const [file, hash] = src.replace('design/screens/', '').split('#');
-      const name = `${file.replace(/\.html$/, '')}${hash === 'phone-notabs' ? '-notabs' : ''}.png`;
-      await page.navigate(`${base}/${src}`);
+      const notabs = hash === 'phone-notabs';
+      const name = `${file.replace(/\.html$/, '')}${notabs ? '-notabs' : ''}.png`;
+      await page.send('Emulation.setDeviceMetricsOverride', { ...PHONE, deviceScaleFactor: 1, mobile: false });
+      await page.navigate(`${base}/design/screens/${file}`);
+      if (notabs) await page.evaluate(`document.documentElement.classList.add('notabs')`);
+      // デザイン案の画面の高さ（canvas.json の h）より中身が長い画面もある（例: お店）。外枠の高さを外し、
+      // スクロールする中身を伸ばして、最後まで見えるようにする。下のタブは、中身の下に続けて出る。
+      await page.evaluate(`(() => {
+        const s = document.createElement('style');
+        // 中身が短い画面は、デザイン案の高さのまま（下に寄せたボタンなどの位置を変えない）。min-height で残す
+        const frame = document.body.firstElementChild;
+        s.textContent = 'body > :first-child { height: auto !important; min-height: ' + frame.offsetHeight + 'px; } body > :first-child > [style*="overflow-y:auto"] { flex: 1 0 auto !important; overflow: visible !important; }';
+        document.head.append(s);
+      })()`);
+      const height = await page.evaluate('Math.ceil(document.body.firstElementChild.getBoundingClientRect().height)');
+      await page.send('Emulation.setDeviceMetricsOverride', { width: PHONE.width, height, deviceScaleFactor: 1, mobile: false });
       await page.evaluate(SETTLED);
-      fs.writeFileSync(path.join(OUT_DIR, 'screens', name), await screenshot(page, { x: 0, y: 0, ...PHONE, scale: 1 }));
-      console.log(`  screens/${name}`);
+      fs.writeFileSync(path.join(OUT_DIR, 'screens', name), await screenshot(page, { x: 0, y: 0, width: PHONE.width, height, scale: 1 }));
+      console.log(`  screens/${name}（高さ ${height}px）`);
     }
 
     // 図ごとの全体（横のスクロールを止めて、はみ出した図も切らずに撮る）

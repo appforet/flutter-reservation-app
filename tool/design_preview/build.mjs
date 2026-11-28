@@ -48,6 +48,8 @@ const GENERATED_NOTE =
  * （iframe）の高さにする。どの画面も「上のバー・中身（flex:1; overflow-y:auto; min-height:0）・
  * 下のタブやボタン」の縦の並びなので、端末で開いたときと同じく、中身だけが縮んで切れる。
  * 印のないとき（一覧・説明資料・「実物の大きさで開く」）は、今までどおり全体を描く。
+ * 縮める中身は縦の flex なので、そのままだと中の行（例: スタッフの予約一覧の日付の行・絞り込みの行）が
+ * スクロールせずに縮んで潰れる。中の行は縮めず（flex-shrink: 0）、はみ出た分を中身のスクロールで隠す。
  */
 const PHONE_FRAME_HASH = '#phone';
 /**
@@ -55,7 +57,7 @@ const PHONE_FRAME_HASH = '#phone';
  * お店の画面がなく、タブのあるお店（ShopInfo）を使い回すので、その図にだけ付ける（SCREEN_FLOW の hideTabs）。
  */
 const PHONE_FRAME_NO_TABS_HASH = '#phone-notabs';
-const PHONE_FRAME_HEAD = `<style>html.phone body > :first-child { height: 100vh !important; } html.notabs body > :first-child > nav { display: none !important; }</style>
+const PHONE_FRAME_HEAD = `<style>html.phone body > :first-child { height: 100vh !important; } html.phone body > :first-child > [style*="overflow-y:auto"] > * { flex-shrink: 0 !important; } html.notabs body > :first-child > nav { display: none !important; }</style>
 <script>if (location.hash === '${PHONE_FRAME_HASH}' || location.hash === '${PHONE_FRAME_NO_TABS_HASH}') document.documentElement.classList.add('phone'); if (location.hash === '${PHONE_FRAME_NO_TABS_HASH}') document.documentElement.classList.add('notabs');</script>`;
 
 // ---------------------------------------------------------------------------
@@ -662,7 +664,9 @@ function validatePhoneFrames(screens) {
     } else {
       const style = (attrs) => (attrs.match(/\sstyle="([^"]*)"/) ?? [, ''])[1].replace(/\s/g, '');
       const scrolls = frame.children.some((c) =>
-        ['flex:1', 'overflow-y:auto', 'min-height:0'].every((d) => style(c.attrs).includes(d)),
+        ['flex:1', 'overflow-y:auto', 'min-height:0'].every((d) => style(c.attrs).includes(d)) &&
+        // PHONE_FRAME_HEAD の [style*="overflow-y:auto"] が当たるように、空白なしで書かれていることも確かめる
+        c.attrs.includes('overflow-y:auto'),
       );
       if (screen.height > FLOW_VIEWPORT.height && !scrolls) {
         errors.push(
@@ -969,6 +973,8 @@ function buildScreenFlowMarkdown() {
       flowMermaid(d),
       '',
       '### 画面',
+      '',
+      '上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。',
       '',
       flowGallery(d),
       '',
