@@ -13,7 +13,7 @@
 | 実際の案件でのリリースと鍵の管理の設計 | [docs/release-operations.md](release-operations.md)（このプロジェクトでは実施していない） |
 
 - この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。仕様書の Issue と食い違ったときは、コードに合っているほうを正とします。
-- 決めた理由は書き写しません。[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の番号付きの項目を「技術的な決定 4」のように番号で示します。
+- 決めた理由は書き写しません。仕様書の番号付きの項目を、仕様書の番号と項目の番号で示します（例: 「#134 技術的な決定 5」）。仕様書の番号がないもの（例: 「技術的な決定 4」）は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の項目です。
 - 画面遷移図は、この資料には載せません。上の [画面遷移図](../web/client/screen-flow.html) のページか、[docs/screen-flow.md](screen-flow.md) を見てください。
 
 ## 2. 全体の構成とデータの流れ
