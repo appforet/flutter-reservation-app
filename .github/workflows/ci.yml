@@ -63,6 +63,9 @@ jobs:
           path: coverage/lcov.info
           if-no-files-found: error
 
+      # make build-web は、中でもう一度パッケージの取得（--enforce-lockfile）とコード生成（build_runner）を
+      # 行う（手元で生成を忘れたまま make deploy-web をしても失敗しないように）。上の「Flutter の準備」と
+      # 2 回になるが、2 回目は生成ファイルがそろっているので短く済むため、CI だけ省く仕組みは作っていない。
       - name: Web 版をビルドする
         run: make build-web
 

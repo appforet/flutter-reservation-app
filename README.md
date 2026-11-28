@@ -323,9 +323,11 @@ fvm flutter drive --driver=test_driver/integration_test.dart --target=integratio
 
 ```sh
 make deploy-rules   # ルールとインデックスだけを反映する（firebase deploy --only firestore）
-make deploy-web     # パッケージの取得とコード生成をしてから、Web 版をビルドして公開する（firebase deploy --only hosting）
+make deploy-web     # Web 版をビルドして公開する（firebase deploy --only hosting）
 make preview        # 公開中のデモを置き換えずに、7 日間有効なプレビュー用 URL に公開する
 ```
+
+`make deploy-web` と `make preview` は、どちらもビルドの前にパッケージの取得（`pubspec.lock` のとおり）とコード生成を行います。main を取り込んだあとに `make gen` を忘れても、生成ファイルが足りずに失敗することはありません。`pubspec.lock` と `pubspec.yaml` が食い違っているときは、ロックと違う版で公開しないよう、ビルドの前に止まります（`make setup` で解決し直してから実行します）。
 
 ルールを変えたときは、アプリより先にルールを反映します（新しいアプリが、古いルールで拒否される書き込みをしないように）。
 
