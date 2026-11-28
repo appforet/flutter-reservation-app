@@ -7,11 +7,12 @@
 | 知りたいこと | 読む資料 |
 | --- | --- |
 | アプリの使い方（どんな画面で、どう予約するか） | `/client/` の 2 つの資料: [仕様の説明資料](../web/client/reservation-overview.html)（Hosting の `/client/reservation-overview.html`）と [画面遷移図](../web/client/screen-flow.html)（Hosting の `/client/screen-flow.html`。GitHub の上で読める版は [docs/screen-flow.md](screen-flow.md)） |
-| 要件と、決めた理由 | [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1) |
+| 今の要件 | [docs/prd.md](prd.md)（要件定義） |
+| 要件を決めた理由・経緯 | 仕様書の Issue（`spec` のラベル。最初は [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1)。一覧は [docs/prd.md の変更の履歴](prd.md#変更の履歴仕様書)） |
 | 公開とリセットの運用の手順 | README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う)・[毎日のリセットを有効にする](../README.md#毎日のリセットを有効にする)・[割り切った点](../README.md#割り切った点) |
 | 実際の案件でのリリースと鍵の管理の設計 | [docs/release-operations.md](release-operations.md)（このプロジェクトでは実施していない） |
 
-- この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。Issue #1 と食い違ったときは、コードに合っているほうを正とします。
+- この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。仕様書の Issue と食い違ったときは、コードに合っているほうを正とします。
 - 決めた理由は書き写しません。[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の番号付きの項目を「技術的な決定 4」のように番号で示します。
 - 画面遷移図は、この資料には載せません。上の [画面遷移図](../web/client/screen-flow.html) のページか、[docs/screen-flow.md](screen-flow.md) を見てください。
 
