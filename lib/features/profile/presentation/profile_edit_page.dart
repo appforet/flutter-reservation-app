@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
@@ -36,6 +37,7 @@ abstract final class ProfileEditKeys {
   static const birthDateClear = Key('profileEdit.birthDateClear');
   static const save = Key('profileEdit.save');
   static const saving = Key('profileEdit.saving');
+  static const demoNotice = Key('profileEdit.demoNotice');
 
   /// [field] の入力欄。
   static Key field(ProfileDraftField field) =>
@@ -55,6 +57,8 @@ abstract final class ProfileEditKeys {
 /// - 変更がなければ、書き込まずにマイページに戻る。保存できたら、マイページに戻って
 ///   「保存しました」と出す。保存の処理中は、入力と戻るを止める（#134 要件 39・40）。
 /// - 保存の失敗は、画面にとどまって通知を出す（認証の失効なら D-11。#134 要件 41）。
+/// - 公開デモのビルドでは、入力欄の上に、本物の情報を入れないよう注意書きを出す
+///   （デモ用スタッフアカウントは公開していて、スタッフはプロフィールを読めるため）。
 /// - 入力が開いたときの値から変わっていれば、上部のバーの戻る・端末の戻る・下のタブで
 ///   離れる前に D-09 を出す（#134 要件 42）。Web 版のブラウザの戻るなどでは出さない。
 ///
@@ -373,6 +377,18 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         spacing: AppSizes.formGap,
         children: [
           if (loadFailed) LoadFailedSection(onRetry: _retry),
+          // 公開デモでは、デモ用スタッフアカウントを公開していて、スタッフはプロフィールを
+          // 読めるので、本物の情報を入れないよう注意を出す。
+          if (!ref.watch(appEnvironmentProvider).useEmulator)
+            Text(
+              l10n.profileDemoNotice,
+              key: ProfileEditKeys.demoNotice,
+              style: const TextStyle(
+                fontSize: AppSizes.leadFontSize,
+                height: AppSizes.leadLineHeight,
+                color: AppColors.sub,
+              ),
+            ),
           ProfileFieldPair(
             first: text(
               ProfileDraftField.lastName,
