@@ -25,7 +25,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CLIENT_DIR = path.join(ROOT, 'web/client');
 const OUT_DIR = path.join(ROOT, 'docs/screen-flow');
-/** 撮っている途中の画像を置くフォルダ。全部撮れたら OUT_DIR と入れ替える（同じ docs/ の中なので、名前の変更で済む）。 */
+/**
+ * 撮っている途中の画像を置くフォルダ。全部撮れたら OUT_DIR と入れ替える（同じ docs/ の中なので、名前の変更で済む）。
+ * Ctrl+C で止めると finally が走らずに残るので、.gitignore に入れてある。
+ */
 const WORK_DIR = path.join(ROOT, 'docs/.screen-flow-capturing');
 const CHROME = [
   process.env.CHROME,
@@ -198,11 +201,16 @@ const SETTLED = `(async () => {
     await Promise.all(docs.flatMap((d) => [...d.images].map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }))));
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   };
-  const timeout = new Promise((_, reject) => setTimeout(() => {
+  let timer;
+  const timeout = new Promise((_, reject) => timer = setTimeout(() => {
     const waiting = frames.filter((f) => !loaded(f)).map((f) => f.getAttribute('src'));
     reject(new Error('${SETTLE_TIMEOUT / 1000} 秒待っても読み込みが終わりません' + (waiting.length ? '（読み込まれていない画面: ' + waiting.join(', ') + '）' : '（フォントか画像を待っています）')));
   }, ${SETTLE_TIMEOUT}));
-  await Promise.race([settle(), timeout]);
+  try {
+    await Promise.race([settle(), timeout]);
+  } finally {
+    clearTimeout(timer); // 先に読み込みが終わったら、時間切れの失敗をページに残さない
+  }
   return frames.length;
 })()`;
 
