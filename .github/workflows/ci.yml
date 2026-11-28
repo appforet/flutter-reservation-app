@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # 画面のデザイン案と画面遷移図（web/client/・docs/screen-flow.md）が、元データから生成し直したものと一致しているか確かめる。
+      # 画面のデザイン案と画面遷移図（docs/client/・docs/screen-flow.md）が、元データから生成し直したものと一致しているか確かめる。
       # docs/screen-flow/ の画像は、中身は比べず、そろっているかだけを見る（撮るには Chrome が要るため）。
       # ランナーに入っている Node.js（18 以上）で動く。依存パッケージはない。make check には含まれないので、個別に呼ぶ。
       - name: デザイン案と画面遷移図の生成結果を確かめる
