@@ -150,7 +150,14 @@ check-design: ## 画面のデザイン案と画面遷移図（web/client/）の�
 
 check-firebase: typecheck-node test-firebase ## ルールと開発者用のスクリプトの型の検査・テストをまとめて実行する（CI の firebase ジョブと同じ）
 
-build-web: ## 本物の Firebase に接続する Web 版をビルドする（build/web）
+# main を取り込んだあとにコード生成を忘れると、生成ファイル（*.g.dart・*.freezed.dart）が足りずに
+# ビルドが失敗するので、先にパッケージの取得とコード生成を行う。言葉のファイル（lib/l10n/gen/）は、
+# flutter build が自分で生成し直す。
+# 本番に公開するビルド（deploy-web）にも使うので、パッケージの取得は CI と同じく --enforce-lockfile にする。
+# pubspec.lock と pubspec.yaml が食い違っていたら、黙って解決し直さず（ロックと違う版で公開せず）に止まる。
+build-web: ## 本物の Firebase に接続する Web 版をビルドする（build/web）。先にパッケージの取得（ロックどおり）とコード生成を行う
+	$(FLUTTER) pub get --enforce-lockfile
+	$(DART) run build_runner build -d
 	$(FLUTTER) build web
 
 # 本番への反映は、開発者が手元で実行する（CI からは実行しない）。
