@@ -323,7 +323,7 @@ fvm flutter drive --driver=test_driver/integration_test.dart --target=integratio
 
 ```sh
 make deploy-rules   # ルールとインデックスだけを反映する（firebase deploy --only firestore）
-make deploy-web     # Web 版をビルドして公開する（firebase deploy --only hosting）
+make deploy-web     # パッケージの取得とコード生成をしてから、Web 版をビルドして公開する（firebase deploy --only hosting）
 make preview        # 公開中のデモを置き換えずに、7 日間有効なプレビュー用 URL に公開する
 ```
 
