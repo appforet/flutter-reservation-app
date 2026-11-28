@@ -21,9 +21,9 @@
   --accent-soft: #e4ecf6;
   --font-display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
   --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
-  --sw: 104px;
-  --sh: 225px;
-  --aw: 46px;
+  --sw: 150px;
+  --sh: 325px;
+  --aw: 168px;
   --fork: 16px;
   --cap: 28px;
   --pad: 8px;
@@ -74,7 +74,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 .node { position: relative; margin: 0; width: var(--sw); }
 .node figcaption { height: var(--cap); line-height: var(--cap); font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shot { position: relative; width: var(--sw); height: var(--sh); overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #FBFDFF; box-shadow: 0 10px 24px -18px rgba(0,0,0,.35); }
-.shot iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; transform: scale(calc(104 / var(--w))); pointer-events: none; }
+.shot iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; transform: scale(calc(150 / var(--w))); pointer-events: none; }
 /* 縮小した画面そのものをリンクにする（iframe は a の中に入れられないので、上に重ねる） */
 .open { position: absolute; inset: 0; border-radius: 12px; }
 .node:hover .shot { border-color: var(--accent); }
@@ -94,11 +94,11 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 .steps { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; font-size: 15px; }
 .notes { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
 .flow-customer { container: flow-customer / inline-size; }
-@container flow-customer (max-width: 1185px) { .flow-customer .hint { display: block; } }
+@container flow-customer (max-width: 2407px) { .flow-customer .hint { display: block; } }
 .flow-staff { container: flow-staff / inline-size; }
-@container flow-staff (max-width: 735px) { .flow-staff .hint { display: block; } }
+@container flow-staff (max-width: 1453px) { .flow-staff .hint { display: block; } }
 .flow-signup { container: flow-signup / inline-size; }
-@container flow-signup (max-width: 435px) { .flow-signup .hint { display: block; } }
+@container flow-signup (max-width: 817px) { .flow-signup .hint { display: block; } }
 </style>
 </head>
 <body>
