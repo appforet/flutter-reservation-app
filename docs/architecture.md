@@ -7,12 +7,13 @@
 | 知りたいこと | 読む資料 |
 | --- | --- |
 | アプリの使い方（どんな画面で、どう予約するか） | `/client/` の 2 つの資料: [仕様の説明資料](../web/client/reservation-overview.html)（Hosting の `/client/reservation-overview.html`）と [画面遷移図](../web/client/screen-flow.html)（Hosting の `/client/screen-flow.html`。GitHub の上で読める版は [docs/screen-flow.md](screen-flow.md)） |
-| 要件と、決めた理由 | [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1) |
+| 今の要件 | [docs/prd.md](prd.md)（要件定義） |
+| 要件を決めた理由・経緯 | 仕様書の Issue（`spec` のラベル。最初は [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1)。一覧は [docs/prd.md の変更の履歴](prd.md#変更の履歴仕様書)） |
 | 公開とリセットの運用の手順 | README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う)・[毎日のリセットを有効にする](../README.md#毎日のリセットを有効にする)・[割り切った点](../README.md#割り切った点) |
 | 実際の案件でのリリースと鍵の管理の設計 | [docs/release-operations.md](release-operations.md)（このプロジェクトでは実施していない） |
 
-- この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。Issue #1 と食い違ったときは、コードに合っているほうを正とします。
-- 決めた理由は書き写しません。[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の番号付きの項目を「技術的な決定 4」のように番号で示します。
+- この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。仕様書の Issue と食い違ったときは、コードに合っているほうを正とします。
+- 決めた理由は書き写しません。仕様書の番号付きの項目を、仕様書の番号と項目の番号で示します（例: 「#134 技術的な決定 5」）。仕様書の番号がないもの（例: 「技術的な決定 4」）は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の項目です。
 - 画面遷移図は、この資料には載せません。上の [画面遷移図](../web/client/screen-flow.html) のページか、[docs/screen-flow.md](screen-flow.md) を見てください。
 
 ## 2. 全体の構成とデータの流れ
@@ -619,7 +620,7 @@ sequenceDiagram
 - プロフィールの確かめと作成は、uid ごとに 1 つだけ走らせます。走っている間にログイン状態が流れ直しても（表示名の変更でも流れる）、新しく始めずに今のものを待ちます。15 秒で終わらないとき、通信できないときは、セッションの失敗の画面（再試行・ログアウト）を出し、再試行でログイン状態・役割と一緒にプロフィールの確かめと作成もやり直します（#134 要件 27〜29、技術的な決定 5・6）。
 - 匿名でログインすると、表示名を保存する前にログイン状態が流れます。アカウント登録でも、作ったアカウントの uid と登録の入力を覚える前にログイン状態が流れることがあります。プロフィールは表示名か登録の入力から作るので、アカウントを作っている途中（表示名の保存、または登録の入力を覚えるところが終わるまで）は、作るのを待ちます（[auth_repository.dart](../lib/features/auth/data/auth_repository.dart) の `waitForAccountSetup`）。
 - 登録の入力は、ログインしたアカウントの uid が登録で作ったアカウントと同じときだけ使います。登録が失敗したとき・ログアウトしたとき（別のアカウントに切り替わったときも）・プロフィールを作り終わったときに捨て、作れなかったときは残して、セッションの失敗の画面の再試行でも使います（#134 要件 27・29、技術的な決定 6。[signup_profile_input.dart](../lib/features/auth/application/signup_profile_input.dart)）。
-- 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の要件 66 の表と、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面は、#33 要件 7 でお客さんのホームになりました）。
+- 行き先の振り分けは、ルーターの 1 か所（`redirect`）で行います。お客さんがスタッフの URL を開いたとき、スタッフがお客さんの URL を開いたとき、一覧にない URL を開いたときの移り先は、[docs/prd.md](prd.md) の「ようこそ・ログイン・アカウント登録」と「画面に共通の決まり」、コードの [app_redirect.dart](../lib/core/routing/app_redirect.dart) に従います（お客さんの最初の画面はホーム、スタッフは管理者のホーム、ログインしていない人はようこそ）。
 - 古い URL は、役割による振り分けの前に新しい URL に置き換えます。`/staff/settings`・`/staff/settings/hours`・`/staff/settings/closed-days` は `/staff/schedule` に、`/staff/settings/menus` の下は `/staff/menus` の下にします（問い合わせの引数は残す）。置き換えたあとの URL で、上の振り分けを行います（#87 技術的な決定 5、[app_redirect.dart](../lib/core/routing/app_redirect.dart) の `legacyRedirectFor`）。
 - ログインしていない人が URL を直接開いたときはようこそに移し（#87 要件 15）、ログインのあとは役割ごとの最初の画面に進みます。開こうとしていた URL には戻しません（要件 68）。ログインしていない人が開けるのは、ようこそ・ログインしていない人のお店（`/welcome/shop`）・ログイン・新規登録だけです。ログアウトしたときと、ログインの状態がなくなったときも、ようこそに戻ります。ただし、書き込みで認証の失効が分かり、D-11 の「ログイン画面へ」でログアウトしたときだけは、ボタンの名前のとおりログイン画面に移します（#87 要件 36。[signed_out_landing.dart](../lib/core/routing/signed_out_landing.dart)）。
 - 予約の流れの 2〜4 の画面を URL から直接開いたときは、メニュー選択に戻します（要件 67）。

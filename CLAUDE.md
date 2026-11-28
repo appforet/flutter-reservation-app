@@ -14,6 +14,7 @@ ACT workflow semantics, Workflow Storage selection, artifact vocabulary, and dom
 - コミットメッセージは Conventional Commits 形式。種類（feat/fix など）とスコープは英語、要約と本文は日本語で書く
 - 検証コマンド: fvm flutter analyze / fvm flutter test（Flutter の版は `.fvmrc` で 3.47.5 に固定している。fvm を通さない `flutter` では動かない）
 - firebase deploy などの本番反映は実行しない（ユーザーが行う）
+- 要件を変えるとき（実装・レビューとも）は、同じ PR で [docs/prd.md](docs/prd.md)（今の要件の正本）を直す。置き換えた要件は消して今の形だけを書き、節の「出どころ」に仕様書の番号を足す。新しい仕様書を作るときは、docs/prd.md を今の要件として読む
 - データの形・処理の順番・構成・画面のつながりを変えるとき（実装・レビューとも）は、[docs/architecture.md](docs/architecture.md) の「図を直すルール」に従い、同じ PR で該当する図を直す
 
 ## PR のレビューのルール
