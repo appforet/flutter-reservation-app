@@ -928,16 +928,22 @@ function flowScreens(node, seen = new Map()) {
   return [...seen.values()];
 }
 
-/** Mermaid の図。箱は画面、矢印の言葉は HTML 版と同じ（arrowText）。同じ矢印が 2 回出てきたら 1 本にする。 */
+/** 図と画面の表に出す画面の名前。下のタブを隠した画面は、そう分かる名前にする。 */
+const screenName = (file, hideTabs) => `${SCREEN_FLOW.screens[file]}${hideTabs ? '（下のタブなし）' : ''}`;
+
+/**
+ * Mermaid の図。箱は画面、矢印の言葉は HTML 版と同じ（arrowText）。同じ矢印が 2 回出てきたら 1 本にする。
+ * 下のタブを隠した画面は、同じデザイン案でも別の画面として、別の箱にする（画像の名前と同じ決まり）。
+ */
 function flowMermaid(d) {
-  const id = (file) => file.replace(/\.dc\.html$/, '');
+  const id = (node) => screenImage(node.screen, node.hideTabs).replace(/\.png$/, '').replace(/-/g, '_');
   const quote = (text) => `"${text.replace(/"/g, '#quot;')}"`;
   const nodes = new Map();
   const edges = new Set();
   const visit = (node) => {
-    nodes.set(id(node.screen), SCREEN_FLOW.screens[node.screen]);
+    nodes.set(id(node), screenName(node.screen, node.hideTabs));
     for (const e of node.next ?? []) {
-      edges.add(`  ${id(node.screen)} -->|${quote(arrowText(e.action))}| ${id(e.to.screen)}`);
+      edges.add(`  ${id(node)} -->|${quote(arrowText(e.action))}| ${id(e.to)}`);
       visit(e.to);
     }
   };
@@ -954,7 +960,7 @@ function flowMermaid(d) {
 /** 画面の画像を、4 枚ずつの行の表にする。高さの違う画像を上にそろえるため、Markdown の表ではなく HTML の表にする。 */
 function flowGallery(d) {
   const cells = flowScreens(d.flow).map(({ file, hideTabs, image }) => {
-    const name = `${SCREEN_FLOW.screens[file]}${hideTabs ? '（下のタブなし）' : ''}`;
+    const name = screenName(file, hideTabs);
     return `<td valign="top" align="center">${escapeHtml(name)}<br><img src="screen-flow/screens/${image}" alt="${escapeHtml(name)}の画面" width="180"></td>`;
   });
   const rows = [];
@@ -1075,15 +1081,21 @@ if (process.argv.includes('--check')) {
   const flowStale = !fs.existsSync(FLOW_FILE) || fs.readFileSync(FLOW_FILE, 'utf8') !== flow;
   const flowDocStale = !fs.existsSync(FLOW_DOC_FILE) || fs.readFileSync(FLOW_DOC_FILE, 'utf8') !== flowDoc;
   const imagesStale = images.missing.length > 0 || images.extra.length > 0;
-  if (stale.length || extra.length || flowStale || flowDocStale || imagesStale) {
-    console.error('生成結果が元データと一致しません。node tool/design_preview/build.mjs で生成し直してください:');
+  const generatedStale = stale.length || extra.length || flowStale || flowDocStale;
+  if (generatedStale || imagesStale) {
+    // 画像だけがずれているときは、build.mjs では直らないので、先頭から capture.mjs を案内する
+    console.error(
+      generatedStale
+        ? '生成結果が元データと一致しません。node tool/design_preview/build.mjs で生成し直してください:'
+        : '画面遷移図の画像がそろっていません。node tool/design_preview/capture.mjs で撮り直してください:',
+    );
     for (const rel of stale) console.error(`  更新が必要: web/client/design/${rel}`);
     for (const rel of extra) console.error(`  不要なファイル: web/client/design/${rel}`);
     if (flowStale) console.error(`  更新が必要: ${FLOW_REL}`);
     if (flowDocStale) console.error(`  更新が必要: ${FLOW_DOC_REL}`);
     if (imagesStale) {
       printImages(console.error);
-      console.error('  画像は node tool/design_preview/capture.mjs で撮り直してください（生成のあとに実行する）');
+      if (generatedStale) console.error('  画像は、生成し直したあとに node tool/design_preview/capture.mjs で撮り直してください');
     }
     process.exit(1);
   }

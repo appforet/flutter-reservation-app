@@ -170,10 +170,11 @@ flowchart LR
 - CI の `firebase`・`integration` のジョブは、ジョブの中でエミュレータを起動して確かめます。本物の Firebase には接続しません。
 - フォントのサブセットを作るスクリプト（`python3 tool/fonts/subset_fonts.py`）は、フォントを変えるときや、文言に新しい文字を足したときだけ手元で実行し、できたファイル（`assets/fonts/`）をコミットします。アプリは実行時にフォントを取りに行きません（#87 技術的な決定 2）。ARB の文字がフォントにないときは、テスト（`test/core/theme/app_fonts_test.dart`）が失敗します。
 - アプリのアイコンと起動画面の画像を作るスクリプト（`sh tool/app_icon/regenerate.sh`）は、デザイン案のアイコン・スプラッシュを変えるときだけ手元で実行し、できたファイル（`ios/`・`android/`・`web/` の画像と設定）をコミットします。デザイン案の寸法・色から元画像を作り（`tool/app_icon/generate.py`）、`flutter_launcher_icons` と `flutter_native_splash` で各プラットフォームの画像にします。この 2 つのツールは、アプリの依存に入れると開発用の依存の版が下がるので、`tool/app_icon/pubspec.yaml` で版を固定しています（#91）。
+- デザイン案と画面遷移図を生成するスクリプト（`node tool/design_preview/build.mjs`）は、デザイン案（`docs/design/`）か画面のつながりを変えるときに手元で実行し、できたファイル（`web/client/design/`・`web/client/screen-flow.html`・`docs/screen-flow.md`）をコミットします。続けて、画面遷移図の画像を撮るスクリプト（`node tool/design_preview/capture.mjs`・`make capture-design`）でヘッドレスの Chrome から `docs/screen-flow/` の PNG を撮り直し、一緒にコミットします。CI の `check` ジョブは `make check-design` で、生成結果が元データと一致しているかと、画像がそろっているかを確かめます（画像の中身は比べません）。
 - 開発者用スクリプトは、ふだんはエミュレータに向けて実行します。本番を指定したときは、鍵ファイルではなく、開発者の Google アカウントの認証情報で接続します（技術的な決定 14・20）。
 - 毎日のリセットは、Workload Identity 連携で、GitHub の ID トークンを短時間だけ有効な認証情報に替えて接続します（技術的な決定 22）。順番は、下の[毎日のリセット](#毎日のリセット)のシーケンス図にあります。
 
-関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）・[tool/fonts/](../tool/fonts/)（同梱のフォントのサブセットを作るスクリプト）・[tool/app_icon/](../tool/app_icon/)（アプリのアイコンと起動画面の画像を作るスクリプト）
+関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）・[tool/fonts/](../tool/fonts/)（同梱のフォントのサブセットを作るスクリプト）・[tool/app_icon/](../tool/app_icon/)（アプリのアイコンと起動画面の画像を作るスクリプト）・[tool/design_preview/](../tool/design_preview/)（デザイン案と画面遷移図を生成し、画面遷移図の画像を撮るスクリプト）
 
 ## 3. データモデル
 

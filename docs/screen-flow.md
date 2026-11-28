@@ -22,14 +22,14 @@ flowchart LR
   Home["ホーム"]
   AdminDashboard["管理者のホーム"]
   SignUp["アカウント登録"]
-  ShopInfo["お店"]
+  ShopInfo_notabs["お店（下のタブなし）"]
   Welcome -->|"「ログイン」"| Login
   Login -->|"「お客さんとして試す」"| Home
   Login -->|"「スタッフとして試す」"| AdminDashboard
   Welcome -->|"「アカウントを作成」"| SignUp
   SignUp -->|"「お客さんとして試す」"| Home
-  Welcome -->|"「登録せずにお店の情報を見る」"| ShopInfo
-  ShopInfo -->|"「予約する」"| Login
+  Welcome -->|"「登録せずにお店の情報を見る」"| ShopInfo_notabs
+  ShopInfo_notabs -->|"「予約する」"| Login
 ```
 
 ### 画面

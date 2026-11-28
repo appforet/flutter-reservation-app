@@ -25,10 +25,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CLIENT_DIR = path.join(ROOT, 'web/client');
 const OUT_DIR = path.join(ROOT, 'docs/screen-flow');
-const CHROME =
-  process.env.CHROME ??
-  ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium']
-    .find((p) => fs.existsSync(p));
+/** 撮っている途中の画像を置くフォルダ。全部撮れたら OUT_DIR と入れ替える（同じ docs/ の中なので、名前の変更で済む）。 */
+const WORK_DIR = path.join(ROOT, 'docs/.screen-flow-capturing');
+const CHROME = [
+  process.env.CHROME,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+].find((p) => p && fs.existsSync(p));
 
 /** 画面 1 枚の大きさ（build.mjs の FLOW_VIEWPORT と同じ）。 */
 const PHONE = { width: 390, height: 844 };
@@ -36,7 +40,12 @@ const PHONE = { width: 390, height: 844 };
 const DIAGRAM_SCALE = 2;
 /** 図を撮るときの画面の幅。図が横にはみ出しても切れないように、横のスクロールは止めて撮る。 */
 const PAGE_WIDTH = 1100;
+/** 読み込みとフォントを待つ時間の上限（ミリ秒）。これを過ぎたら、待っていたものの名前を出して止める。 */
+const SETTLE_TIMEOUT = 30_000;
 
+if (process.env.CHROME && !fs.existsSync(process.env.CHROME)) {
+  throw new Error(`CHROME 環境変数の場所に Chrome がありません: ${process.env.CHROME}`);
+}
 if (!CHROME) throw new Error('Google Chrome が見つかりません。CHROME 環境変数で場所を指定してください');
 if (typeof WebSocket === 'undefined') throw new Error('Node.js 22 以上で実行してください（WebSocket を使います）');
 
@@ -48,9 +57,17 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg'
 
 function serve() {
   const server = http.createServer((req, res) => {
-    const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let rel;
+    try {
+      rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    } catch {
+      res.writeHead(400).end(); // 壊れた URL（例: /%E0）
+      return;
+    }
     const file = path.join(CLIENT_DIR, rel.endsWith('/') ? `${rel}index.html` : rel);
-    if (!file.startsWith(CLIENT_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    // web/client/ の外（名前の頭が同じ web/client-x なども）は読ませない
+    const inside = path.relative(CLIENT_DIR, file);
+    if (inside.startsWith('..') || path.isAbsolute(inside) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404).end();
       return;
     }
@@ -84,11 +101,20 @@ function launchChrome() {
       if (m) resolve(m[1]);
     });
     chrome.on('exit', (code) => reject(new Error(`Chrome が終了しました（${code}）:\n${log}`)));
+    chrome.on('error', (error) => reject(new Error(`Chrome を起動できません（${CHROME}）: ${error.message}`)));
   });
-  // Chrome が終わってからでないと、一時的なプロファイルのフォルダに書き込みが残っていて消せない
-  const exited = new Promise((resolve) => chrome.once('exit', resolve));
+  // Chrome が終わってからでないと、一時的なプロファイルのフォルダに書き込みが残っていて消せない。
+  // 起動できなかったとき（'error'）は exit が来ないので、そちらでも終わったことにする。
+  let started = true;
+  const exited = new Promise((resolve) => {
+    chrome.once('exit', resolve);
+    chrome.once('error', () => {
+      started = false;
+      resolve();
+    });
+  });
   const close = async () => {
-    if (chrome.exitCode === null) chrome.kill();
+    if (started && chrome.exitCode === null) chrome.kill();
     await exited;
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
   };
@@ -158,20 +184,26 @@ async function openPage(cdp) {
 
 /**
  * ページと、その中の iframe（画面遷移図の縮小した画面）が、すべて読み込まれてフォントもそろうまで待つ。
- * iframe は loading="lazy" なので、画面の高さをページ全体にしてから呼ぶ（見えていない iframe は読み込まれない）。
+ * iframe は loading="lazy" で、画面の外にあると読み込まれないことがあるので、先に eager にする。
+ * SETTLE_TIMEOUT を過ぎたら、読み込まれていない iframe の名前を出して止める（何も出さずに止まったままにしない）。
  */
 const SETTLED = `(async () => {
-  const docs = [document];
-  for (const f of document.querySelectorAll('iframe')) {
-    if (!f.contentDocument || f.contentDocument.readyState !== 'complete' || f.contentDocument.URL === 'about:blank') {
-      await new Promise((r) => f.addEventListener('load', r, { once: true }));
-    }
-    docs.push(f.contentDocument);
-  }
-  await Promise.all(docs.map((d) => d.fonts.ready));
-  await Promise.all(docs.flatMap((d) => [...d.images].map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }))));
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  return docs.length;
+  const frames = [...document.querySelectorAll('iframe')];
+  for (const f of frames) f.loading = 'eager';
+  const loaded = (f) => f.contentDocument && f.contentDocument.readyState === 'complete' && f.contentDocument.URL !== 'about:blank';
+  const settle = async () => {
+    await Promise.all(frames.map((f) => loaded(f) ? null : new Promise((r) => f.addEventListener('load', r, { once: true }))));
+    const docs = [document, ...frames.map((f) => f.contentDocument)];
+    await Promise.all(docs.map((d) => d.fonts.ready));
+    await Promise.all(docs.flatMap((d) => [...d.images].map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }))));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  };
+  const timeout = new Promise((_, reject) => setTimeout(() => {
+    const waiting = frames.filter((f) => !loaded(f)).map((f) => f.getAttribute('src'));
+    reject(new Error('${SETTLE_TIMEOUT / 1000} 秒待っても読み込みが終わりません' + (waiting.length ? '（読み込まれていない画面: ' + waiting.join(', ') + '）' : '（フォントか画像を待っています）')));
+  }, ${SETTLE_TIMEOUT}));
+  await Promise.race([settle(), timeout]);
+  return frames.length;
 })()`;
 
 async function screenshot(page, clip) {
@@ -194,8 +226,9 @@ async function main() {
   let cdp;
   try {
     cdp = await connect(await chrome.url);
-    fs.rmSync(OUT_DIR, { recursive: true, force: true });
-    fs.mkdirSync(path.join(OUT_DIR, 'screens'), { recursive: true });
+    // 一時フォルダに撮り、全部撮れてから入れ替える（途中で失敗しても、今の画像を消したままにしない）
+    fs.rmSync(WORK_DIR, { recursive: true, force: true });
+    fs.mkdirSync(path.join(WORK_DIR, 'screens'), { recursive: true });
 
     // 画面 1 枚ずつ。図の中の画面は端末の大きさで切れるので、こちらはスクロールで隠れる部分も含めた全体を撮る。
     // 印（#phone）を付けずに開き、外枠の高さを外して中身を最後まで描く。下のタブを隠す画面は、notabs だけを付ける。
@@ -216,10 +249,12 @@ async function main() {
         s.textContent = 'body > :first-child { height: auto !important; min-height: ' + frame.offsetHeight + 'px; } body > :first-child > [style*="overflow-y:auto"] { flex: 1 0 auto !important; overflow: visible !important; }';
         document.head.append(s);
       })()`);
+      // フォントが届くと文字の折り返しが変わって高さも変わるので、そろうのを待ってから測る
+      await page.evaluate(SETTLED);
       const height = await page.evaluate('Math.ceil(document.body.firstElementChild.getBoundingClientRect().height)');
       await page.send('Emulation.setDeviceMetricsOverride', { width: PHONE.width, height, deviceScaleFactor: 1, mobile: false });
       await page.evaluate(SETTLED);
-      fs.writeFileSync(path.join(OUT_DIR, 'screens', name), await screenshot(page, { x: 0, y: 0, width: PHONE.width, height, scale: 1 }));
+      fs.writeFileSync(path.join(WORK_DIR, 'screens', name), await screenshot(page, { x: 0, y: 0, width: PHONE.width, height, scale: 1 }));
       console.log(`  screens/${name}（高さ ${height}px）`);
     }
 
@@ -241,12 +276,15 @@ async function main() {
         return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
       })()`);
       const clip = { x: box.x - pad, y: box.y - pad, width: Math.ceil(box.width + pad * 2), height: Math.ceil(box.height + pad * 2), scale: 1 };
-      fs.writeFileSync(path.join(OUT_DIR, `${id}.png`), await screenshot(page, clip));
+      fs.writeFileSync(path.join(WORK_DIR, `${id}.png`), await screenshot(page, clip));
       console.log(`  ${id}.png`);
     }
     await page.close();
+    fs.rmSync(OUT_DIR, { recursive: true, force: true });
+    fs.renameSync(WORK_DIR, OUT_DIR);
     console.log(`docs/screen-flow/ に、図 ${diagrams.length} 枚と画面 ${shots.length} 枚を撮りました`);
   } finally {
+    fs.rmSync(WORK_DIR, { recursive: true, force: true });
     cdp?.close();
     await chrome.close();
     server.close();
