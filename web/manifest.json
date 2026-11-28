@@ -1,11 +1,11 @@
 {
-    "name": "reservation_app",
-    "short_name": "reservation_app",
+    "name": "予約アプリ",
+    "short_name": "予約アプリ",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#3D7A5A",
     "theme_color": "#3D7A5A",
-    "description": "A new Flutter project.",
+    "description": "ななかまど整体の予約アプリ",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -23,7 +23,8 @@ rsvg-convert（`brew install librsvg`）。
                          地は透明で、4 倍の解像度。iOS と Android 11 までの起動画面に使う
   splash_android12.png   1152×1152 の透明の地に、白い角丸の地とロゴだけ。Android 12 からの起動画面は
                          中央の丸（直径 768）に切り抜いたアイコンしか出せないため、店名などは出せない
-  web/splash/splash-{1,2,3,4}x.png  splash.png を 1〜4 倍にしたもの（web/index.html が使う）
+  web/splash/splash-{1,2,3,4}x.png  splash.png から 3 つの点を除き、1〜4 倍にしたもの（web/index.html が使う）。
+                         点は、読み込み中と分かるよう web/index.html の CSS で描いて動かす
 
 文字は、同梱のフォント（assets/fonts/）で直接描く（rsvg-convert は同梱のフォントを見つけられず、
 別の書体に置き換えてしまうため）。CSS の letter-spacing は、最後の文字の後ろにも間隔が付くので、
@@ -143,7 +144,7 @@ def text_image(text: str, font_file: str, font_size: int, spacing_em: float, col
 
 
 def make_splash() -> Image.Image:
-    """スプラッシュの中央のまとまり。デザイン案では flex の縦並びで、間隔は 22（地と文字）、
+    """スプラッシュの中央のまとまりを splash.png に書き、Web 用に点を除いたものを返す。デザイン案では flex の縦並びで、間隔は 22（地と文字）、
     8（店名とローマ字）、22 + 40（文字と点）。まとまりが画面の上下の中央に来るので、
     画像の上下の余白を同じにして、画像の中央とまとまりの中央をそろえる。"""
     s = SPLASH_SCALE
@@ -177,6 +178,9 @@ def make_splash() -> Image.Image:
     splash.alpha_composite(romaji, ((width - romaji.width) // 2, y))
     y += romaji.height + (22 + 40) * s
 
+    # Web の起動画面は、点を web/index.html の CSS で描いて動かすので、点のない画像を使う。
+    without_dots = splash.copy()
+
     draw = ImageDraw.Draw(splash)
     dots_width = dot * 3 + 8 * s * 2
     x = (width - dots_width) // 2
@@ -185,7 +189,7 @@ def make_splash() -> Image.Image:
         x += dot + 8 * s
 
     splash.save(OUT_DIR / "splash.png")
-    return splash
+    return without_dots
 
 
 def make_splash_android12() -> None:
