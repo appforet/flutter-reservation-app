@@ -423,117 +423,122 @@ const SCREEN_FLOW = {
   },
   diagrams: [
     {
-      id: 'customer',
-      heading: 'お客さんの画面のつながり',
+      id: 'start',
+      heading: 'はじめに: ログインとアカウント登録',
       notes: [
-        'ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
-        'ホームの「今日の空き時間」には、メニューを選ばずに数えた今日の空きの時刻が出ます。時刻と「すべて見る」はメニュー選択に進みます（日時選択はメニューを選んでから開くため）。',
-        '完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。',
-        '下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。',
-        'お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。',
+        'アプリを開くと、ようこそが開きます。ログインしていない人がほかの画面の URL を開いたときも、ようこそに移ります。',
+        'お客さんとしてログインするとホームが、スタッフとしてログインすると管理者のホームが開きます。そこから先は、下の図を見てください。',
+        '「登録せずにお店の情報を見る」で、ログインしなくても、お店の営業時間・定休日・電話番号を見られます。下のタブはなく、「戻る」でようこそに戻ります。「電話する」はログインしなくても使え、「予約する」はログイン画面に進みます。',
+        'ログイン画面とアカウント登録の画面の「戻る」で、ようこそに戻ります。ログイン画面の「新規登録」でも、アカウント登録の画面が開きます。',
+        '公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。',
+        '開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。',
+        'ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。',
         'お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。',
-        'マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
-        'マイページの「プロフィール編集」で、お名前・フリガナ・電話番号・生年月日・お身体についてを直せます。「保存する」でマイページに戻り、直したお名前がすぐに出ます。保存せずに戻ろうとしたときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
-        'ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。',
       ],
       flow: {
         screen: 'Welcome.dc.html',
-        next: [{ action: { button: 'ログイン' }, to: {
-          screen: 'Login.dc.html',
-          next: [{ action: { button: 'お客さんとして試す' }, to: {
-            screen: 'Home.dc.html',
+        next: [
+          { action: { button: 'ログイン' }, to: {
+            screen: 'Login.dc.html',
             next: [
-              { action: { act: '下のタブの「予約する」を押す' }, to: {
-                screen: 'BookMenu.dc.html',
-                next: [{ action: { act: 'メニューを選んで「日時を選ぶ」を押す' }, to: {
-                  screen: 'BookDate.dc.html',
-                  next: [{ action: { act: '空いている時間（◎）を選んで「確認画面へ」を押す' }, to: {
-                    screen: 'BookConfirm.dc.html',
-                    next: [{ action: { button: '予約を確定する' }, to: {
-                      screen: 'BookDone.dc.html',
-                      next: [{ action: { button: 'ホームに戻る' }, to: { screen: 'Home.dc.html' } }],
-                    } }],
-                  } }],
-                } }],
-              } },
-              { action: { act: 'メニューのカードを押す' }, to: { screen: 'BookDate.dc.html' } },
-              { action: { act: '「予約する」・今日の空き時間・メニューの「一覧」を押す' }, to: { screen: 'BookMenu.dc.html' } },
-              { action: { button: '予約内容を確認' }, to: { screen: 'ReservationDetail.dc.html' } },
-              { action: { act: '「お店の情報・アクセス」を押す' }, to: { screen: 'ShopInfo.dc.html' } },
-              { action: { act: '下のタブの「お店」を押す' }, to: {
-                screen: 'ShopInfo.dc.html',
-                next: [{ action: { button: '予約する' }, to: { screen: 'BookMenu.dc.html' } }],
-              } },
-              { action: { act: '下のタブの「マイページ」を押す' }, to: {
-                screen: 'MyPage.dc.html',
-                next: [
-                  { action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } },
-                  { action: { act: '「プロフィール編集」を押す' }, to: {
-                    screen: 'ProfileEdit.dc.html',
-                    next: [{ action: { button: '保存する' }, to: { screen: 'MyPage.dc.html' } }],
-                  } },
-                ],
-              } },
+              { action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } },
+              { action: { button: 'スタッフとして試す' }, to: { screen: 'AdminDashboard.dc.html' } },
             ],
+          } },
+          { action: { button: 'アカウントを作成' }, to: {
+            screen: 'SignUp.dc.html',
+            next: [{ action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } }],
+          } },
+          { action: { button: '登録せずにお店の情報を見る' }, to: {
+            screen: 'ShopInfo.dc.html',
+            hideTabs: true, // ログインしていない人のお店には下のタブがない
+            next: [{ action: { button: '予約する' }, to: { screen: 'Login.dc.html' } }],
+          } },
+        ],
+      },
+    },
+    {
+      id: 'customer',
+      heading: 'お客さん: 予約する',
+      notes: [
+        'ホームの「予約する」・「今日の空き時間」の時刻と「すべて見る」・メニューの「一覧」と、下のタブの「予約する」は、どれもメニュー選択に進みます（日時選択はメニューを選んでから開くため）。',
+        'ホームの「今日の空き時間」には、メニューを選ばずに数えた今日の空きの時刻が出ます。',
+        'ホームのメニューのカードを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。',
+        '完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。',
+        '下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。',
+      ],
+      flow: {
+        screen: 'Home.dc.html',
+        next: [{ action: { act: '「予約する」か、下のタブの「予約する」を押す' }, to: {
+          screen: 'BookMenu.dc.html',
+          next: [{ action: { act: 'メニューを選んで「日時を選ぶ」を押す' }, to: {
+            screen: 'BookDate.dc.html',
+            next: [{ action: { act: '空いている時間（◎）を選んで「確認画面へ」を押す' }, to: {
+              screen: 'BookConfirm.dc.html',
+              next: [{ action: { button: '予約を確定する' }, to: {
+                screen: 'BookDone.dc.html',
+                next: [{ action: { button: 'ホームに戻る' }, to: { screen: 'Home.dc.html' } }],
+              } }],
+            } }],
           } }],
         } }],
       },
     },
     {
+      id: 'mypage',
+      heading: 'お客さん: 予約を確かめる・プロフィールを直す',
+      notes: [
+        'ホームの「予約内容を確認」でも、次の予約の予約詳細が開きます。',
+        '予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
+        'プロフィール編集では、お名前・フリガナ・電話番号・生年月日・お身体についてを直せます。「保存する」でマイページに戻り、直したお名前がすぐに出ます。保存せずに戻ろうとしたときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。',
+        'ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。',
+      ],
+      flow: {
+        screen: 'Home.dc.html',
+        next: [{ action: { act: '下のタブの「マイページ」を押す' }, to: {
+          screen: 'MyPage.dc.html',
+          next: [
+            { action: { act: '予約を押す' }, to: { screen: 'ReservationDetail.dc.html' } },
+            { action: { act: '「プロフィール編集」を押す' }, to: {
+              screen: 'ProfileEdit.dc.html',
+              next: [{ action: { button: '保存する' }, to: { screen: 'MyPage.dc.html' } }],
+            } },
+          ],
+        } }],
+      },
+    },
+    {
+      id: 'shop',
+      heading: 'お客さん: お店の情報を見る',
+      notes: [
+        'お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。',
+      ],
+      flow: {
+        screen: 'Home.dc.html',
+        next: [{ action: { act: '「お店の情報・アクセス」か、下のタブの「お店」を押す' }, to: {
+          screen: 'ShopInfo.dc.html',
+          next: [{ action: { button: '予約する' }, to: { screen: 'BookMenu.dc.html' } }],
+        } }],
+      },
+    },
+    {
       id: 'staff',
-      heading: 'スタッフの画面のつながり',
+      heading: 'スタッフ: お店を管理する',
       notes: [
         'スタッフとしてログインすると、管理者のホームが開きます。本日・今週の予約の件数、本日の空きの枠数、本日のスケジュールを見られます。',
         '下のタブ（「ホーム」「予約」「メニュー」「店舗」）で、いつでも行き来できます。「店舗」のタブでは、営業時間・予約枠が開きます。',
         '図の画面はデザイン案なので、営業時間・予約枠とメニュー登録には下のタブがありません。アプリでは、これらの画面でも下のタブが出ます。',
         '営業時間・予約枠の「戻る」で、管理者のホームに戻ります。',
         'ログアウトは、管理者のホームの右上にあります。ログアウトすると、ようこそに戻ります。',
-        'スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。',
       ],
       flow: {
-        screen: 'Welcome.dc.html',
-        next: [{ action: { button: 'ログイン' }, to: {
-          screen: 'Login.dc.html',
-          next: [{ action: { button: 'スタッフとして試す' }, to: {
-            screen: 'AdminDashboard.dc.html',
-            next: [
-              { action: { act: '「予約一覧」か、下のタブの「予約」を押す' }, to: { screen: 'AdminReservations.dc.html' } },
-              { action: { act: '「営業時間・予約枠」か、下のタブの「店舗」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
-              { action: { act: '「メニューを登録」か、下のタブの「メニュー」を押す' }, to: {
-                screen: 'AdminMenu.dc.html',
-                next: [{ action: { act: 'メニューを選ぶか、「新しいメニューを登録」を押す' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
-              } },
-            ],
-          } }],
-        } }],
-      },
-    },
-    {
-      id: 'signup',
-      heading: 'ログインしていない人の画面のつながり',
-      notes: [
-        'アプリを開くと、ようこそが開きます。ログインしていない人がほかの画面の URL を開いたときも、ようこそに移ります。',
-        '「登録せずにお店の情報を見る」で、ログインしなくても、お店の営業時間・定休日・電話番号を見られます。下のタブはなく、「戻る」でようこそに戻ります。「電話する」はログインしなくても使え、「予約する」はログイン画面に進みます。',
-        'ログイン画面とアカウント登録の画面の「戻る」で、ようこそに戻ります。',
-        '公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。',
-        '開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。',
-        'ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。',
-      ],
-      flow: {
-        screen: 'Welcome.dc.html',
+        screen: 'AdminDashboard.dc.html',
         next: [
-          { action: { button: 'アカウントを作成' }, to: {
-            screen: 'SignUp.dc.html',
-            next: [{ action: { button: 'お客さんとして試す' }, to: { screen: 'Home.dc.html' } }],
-          } },
-          { action: { button: 'ログイン' }, to: {
-            screen: 'Login.dc.html',
-            next: [{ action: { button: '新規登録' }, to: { screen: 'SignUp.dc.html' } }],
-          } },
-          { action: { button: '登録せずにお店の情報を見る' }, to: {
-            screen: 'ShopInfo.dc.html',
-            hideTabs: true, // ログインしていない人のお店には下のタブがない
-            next: [{ action: { button: '予約する' }, to: { screen: 'Login.dc.html' } }],
+          { action: { act: '「予約一覧」か、下のタブの「予約」を押す' }, to: { screen: 'AdminReservations.dc.html' } },
+          { action: { act: '「営業時間・予約枠」か、下のタブの「店舗」を押す' }, to: { screen: 'AdminSchedule.dc.html' } },
+          { action: { act: '「メニューを登録」か、下のタブの「メニュー」を押す' }, to: {
+            screen: 'AdminMenu.dc.html',
+            next: [{ action: { act: 'メニューを選ぶか、「新しいメニューを登録」を押す' }, to: { screen: 'AdminMenuEdit.dc.html' } }],
           } },
         ],
       },
@@ -865,7 +870,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 .branch::before { content: ""; position: absolute; left: 0; width: 2px; top: 0; bottom: 0; background: var(--muted); }
 .branch:first-child::before { top: calc(50% + var(--cap) / 2 - 1px); }
 .branch:last-child::before { bottom: calc(50% - var(--cap) / 2 - 1px); }
-.branch > .arrow { padding-left: 6px; }
+.branch > .arrow { padding-left: 0; } /* 縦線から、すき間なく矢印を出す */
+.branch > .arrow .label { padding-left: 6px; }
 .steps { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; font-size: 15px; }
 .notes { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
 ${diagrams.map((d) => `.flow-${d.id} { container: flow-${d.id} / inline-size; }\n${d.css}`).join('\n')}

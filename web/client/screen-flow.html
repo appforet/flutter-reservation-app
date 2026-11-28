@@ -90,15 +90,20 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 .branch::before { content: ""; position: absolute; left: 0; width: 2px; top: 0; bottom: 0; background: var(--muted); }
 .branch:first-child::before { top: calc(50% + var(--cap) / 2 - 1px); }
 .branch:last-child::before { bottom: calc(50% - var(--cap) / 2 - 1px); }
-.branch > .arrow { padding-left: 6px; }
+.branch > .arrow { padding-left: 0; } /* 縦線から、すき間なく矢印を出す */
+.branch > .arrow .label { padding-left: 6px; }
 .steps { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; font-size: 15px; }
 .notes { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
+.flow-start { container: flow-start / inline-size; }
+@container flow-start (max-width: 833px) { .flow-start .hint { display: block; } }
 .flow-customer { container: flow-customer / inline-size; }
-@container flow-customer (max-width: 2407px) { .flow-customer .hint { display: block; } }
+@container flow-customer (max-width: 1755px) { .flow-customer .hint { display: block; } }
+.flow-mypage { container: flow-mypage / inline-size; }
+@container flow-mypage (max-width: 1135px) { .flow-mypage .hint { display: block; } }
+.flow-shop { container: flow-shop / inline-size; }
+@container flow-shop (max-width: 801px) { .flow-shop .hint { display: block; } }
 .flow-staff { container: flow-staff / inline-size; }
-@container flow-staff (max-width: 1453px) { .flow-staff .hint { display: block; } }
-.flow-signup { container: flow-signup / inline-size; }
-@container flow-signup (max-width: 817px) { .flow-signup .hint { display: block; } }
+@container flow-staff (max-width: 817px) { .flow-staff .hint { display: block; } }
 </style>
 </head>
 <body>
@@ -109,315 +114,11 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <p class="lead">お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案をつないだ図で示します。画面を押すと、その画面を実物の大きさで開けます。</p>
     <p class="back"><a href="reservation-overview.html">仕様の説明資料へ戻る</a><a href="./">資料の一覧へ</a></p>
   </header>
-  <section id="customer" aria-labelledby="customer-heading">
+  <section id="start" aria-labelledby="start-heading">
     <div class="sec-head">
-      <h2 id="customer-heading">お客さんの画面のつながり</h2>
+      <h2 id="start-heading">はじめに: ログインとアカウント登録</h2>
     </div>
-    <div class="flow flow-customer">
-      <p class="hint">横に動かして見られます</p>
-      <div class="flow-scroll">
-        <div class="diagram">
-          <div class="row">
-            <figure class="node">
-              <figcaption>ようこそ</figcaption>
-              <div class="shot" style="--w: 390"><iframe src="design/screens/Welcome.html#phone" title="ようこその画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-              <a class="open" href="design/screens/Welcome.html" aria-label="ようこその画面を実物の大きさで開く"></a>
-            </figure>
-            <div class="arrow"><span class="label">「ログイン」</span><span class="line" aria-hidden="true"></span></div>
-            <div class="row">
-              <figure class="node">
-                <figcaption>ログイン</figcaption>
-                <div class="shot" style="--w: 390"><iframe src="design/screens/Login.html#phone" title="ログインの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                <a class="open" href="design/screens/Login.html" aria-label="ログインの画面を実物の大きさで開く"></a>
-              </figure>
-              <div class="arrow"><span class="label">「お客さんとして試す」</span><span class="line" aria-hidden="true"></span></div>
-              <div class="row">
-                <figure class="node">
-                  <figcaption>ホーム</figcaption>
-                  <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html#phone" title="ホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                  <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
-                </figure>
-                <div class="branches">
-                  <div class="branch">
-                    <div class="arrow"><span class="label">下のタブの「予約する」を押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>メニュー選択</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/BookMenu.html#phone" title="メニュー選択の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/BookMenu.html" aria-label="メニュー選択の画面を実物の大きさで開く"></a>
-                      </figure>
-                      <div class="arrow"><span class="label">メニューを選んで「日時を選ぶ」を押す</span><span class="line" aria-hidden="true"></span></div>
-                      <div class="row">
-                        <figure class="node">
-                          <figcaption>日時選択</figcaption>
-                          <div class="shot" style="--w: 390"><iframe src="design/screens/BookDate.html#phone" title="日時選択の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                          <a class="open" href="design/screens/BookDate.html" aria-label="日時選択の画面を実物の大きさで開く"></a>
-                        </figure>
-                        <div class="arrow"><span class="label">空いている時間（◎）を選んで「確認画面へ」を押す</span><span class="line" aria-hidden="true"></span></div>
-                        <div class="row">
-                          <figure class="node">
-                            <figcaption>内容の確認</figcaption>
-                            <div class="shot" style="--w: 390"><iframe src="design/screens/BookConfirm.html#phone" title="内容の確認の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                            <a class="open" href="design/screens/BookConfirm.html" aria-label="内容の確認の画面を実物の大きさで開く"></a>
-                          </figure>
-                          <div class="arrow"><span class="label">「予約を確定する」</span><span class="line" aria-hidden="true"></span></div>
-                          <div class="row">
-                            <figure class="node">
-                              <figcaption>完了</figcaption>
-                              <div class="shot" style="--w: 390"><iframe src="design/screens/BookDone.html#phone" title="完了の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                              <a class="open" href="design/screens/BookDone.html" aria-label="完了の画面を実物の大きさで開く"></a>
-                            </figure>
-                            <div class="arrow"><span class="label">「ホームに戻る」</span><span class="line" aria-hidden="true"></span></div>
-                            <div class="row">
-                              <figure class="node">
-                                <figcaption>ホーム</figcaption>
-                                <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html#phone" title="ホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                                <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
-                              </figure>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="branch">
-                    <div class="arrow"><span class="label">メニューのカードを押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>日時選択</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/BookDate.html#phone" title="日時選択の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/BookDate.html" aria-label="日時選択の画面を実物の大きさで開く"></a>
-                      </figure>
-                    </div>
-                  </div>
-                  <div class="branch">
-                    <div class="arrow"><span class="label">「予約する」・今日の空き時間・メニューの「一覧」を押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>メニュー選択</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/BookMenu.html#phone" title="メニュー選択の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/BookMenu.html" aria-label="メニュー選択の画面を実物の大きさで開く"></a>
-                      </figure>
-                    </div>
-                  </div>
-                  <div class="branch">
-                    <div class="arrow"><span class="label">「予約内容を確認」</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>予約詳細</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/ReservationDetail.html#phone" title="予約詳細の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/ReservationDetail.html" aria-label="予約詳細の画面を実物の大きさで開く"></a>
-                      </figure>
-                    </div>
-                  </div>
-                  <div class="branch">
-                    <div class="arrow"><span class="label">「お店の情報・アクセス」を押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>お店</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/ShopInfo.html#phone" title="お店の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/ShopInfo.html" aria-label="お店の画面を実物の大きさで開く"></a>
-                      </figure>
-                    </div>
-                  </div>
-                  <div class="branch">
-                    <div class="arrow"><span class="label">下のタブの「お店」を押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>お店</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/ShopInfo.html#phone" title="お店の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/ShopInfo.html" aria-label="お店の画面を実物の大きさで開く"></a>
-                      </figure>
-                      <div class="arrow"><span class="label">「予約する」</span><span class="line" aria-hidden="true"></span></div>
-                      <div class="row">
-                        <figure class="node">
-                          <figcaption>メニュー選択</figcaption>
-                          <div class="shot" style="--w: 390"><iframe src="design/screens/BookMenu.html#phone" title="メニュー選択の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                          <a class="open" href="design/screens/BookMenu.html" aria-label="メニュー選択の画面を実物の大きさで開く"></a>
-                        </figure>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="branch">
-                    <div class="arrow"><span class="label">下のタブの「マイページ」を押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>マイページ</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html#phone" title="マイページの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/MyPage.html" aria-label="マイページの画面を実物の大きさで開く"></a>
-                      </figure>
-                      <div class="branches">
-                        <div class="branch">
-                          <div class="arrow"><span class="label">予約を押す</span><span class="line" aria-hidden="true"></span></div>
-                          <div class="row">
-                            <figure class="node">
-                              <figcaption>予約詳細</figcaption>
-                              <div class="shot" style="--w: 390"><iframe src="design/screens/ReservationDetail.html#phone" title="予約詳細の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                              <a class="open" href="design/screens/ReservationDetail.html" aria-label="予約詳細の画面を実物の大きさで開く"></a>
-                            </figure>
-                          </div>
-                        </div>
-                        <div class="branch">
-                          <div class="arrow"><span class="label">「プロフィール編集」を押す</span><span class="line" aria-hidden="true"></span></div>
-                          <div class="row">
-                            <figure class="node">
-                              <figcaption>プロフィール編集</figcaption>
-                              <div class="shot" style="--w: 390"><iframe src="design/screens/ProfileEdit.html#phone" title="プロフィール編集の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                              <a class="open" href="design/screens/ProfileEdit.html" aria-label="プロフィール編集の画面を実物の大きさで開く"></a>
-                            </figure>
-                            <div class="arrow"><span class="label">「保存する」</span><span class="line" aria-hidden="true"></span></div>
-                            <div class="row">
-                              <figure class="node">
-                                <figcaption>マイページ</figcaption>
-                                <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html#phone" title="マイページの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                                <a class="open" href="design/screens/MyPage.html" aria-label="マイページの画面を実物の大きさで開く"></a>
-                              </figure>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <h3>手順で見る</h3>
-      <ol class="steps">
-        <li>ようこその画面で、「ログイン」を押す → ログイン</li>
-        <li>ログインの画面で、「お客さんとして試す」を押す → ホーム</li>
-        <li>ホームの画面で、下のタブの「予約する」を押す → メニュー選択</li>
-        <li>メニュー選択の画面で、メニューを選んで「日時を選ぶ」を押す → 日時選択</li>
-        <li>日時選択の画面で、空いている時間（◎）を選んで「確認画面へ」を押す → 内容の確認</li>
-        <li>内容の確認の画面で、「予約を確定する」を押す → 完了</li>
-        <li>完了の画面で、「ホームに戻る」を押す → ホーム</li>
-        <li>ホームの画面で、メニューのカードを押す → 日時選択</li>
-        <li>ホームの画面で、「予約する」・今日の空き時間・メニューの「一覧」を押す → メニュー選択</li>
-        <li>ホームの画面で、「予約内容を確認」を押す → 予約詳細</li>
-        <li>ホームの画面で、「お店の情報・アクセス」を押す → お店</li>
-        <li>ホームの画面で、下のタブの「お店」を押す → お店</li>
-        <li>お店の画面で、「予約する」を押す → メニュー選択</li>
-        <li>ホームの画面で、下のタブの「マイページ」を押す → マイページ</li>
-        <li>マイページの画面で、予約を押す → 予約詳細</li>
-        <li>マイページの画面で、「プロフィール編集」を押す → プロフィール編集</li>
-        <li>プロフィール編集の画面で、「保存する」を押す → マイページ</li>
-      </ol>
-    </div>
-    <ul class="notes">
-      <li>ホームのメニューを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。</li>
-      <li>ホームの「今日の空き時間」には、メニューを選ばずに数えた今日の空きの時刻が出ます。時刻と「すべて見る」はメニュー選択に進みます（日時選択はメニューを選んでから開くため）。</li>
-      <li>完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。</li>
-      <li>下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。</li>
-      <li>お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。</li>
-      <li>お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。</li>
-      <li>マイページの予約を押すと、予約詳細が開きます。予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
-      <li>マイページの「プロフィール編集」で、お名前・フリガナ・電話番号・生年月日・お身体についてを直せます。「保存する」でマイページに戻り、直したお名前がすぐに出ます。保存せずに戻ろうとしたときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
-      <li>ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。</li>
-    </ul>
-  </section>
-  <section id="staff" aria-labelledby="staff-heading">
-    <div class="sec-head">
-      <h2 id="staff-heading">スタッフの画面のつながり</h2>
-    </div>
-    <div class="flow flow-staff">
-      <p class="hint">横に動かして見られます</p>
-      <div class="flow-scroll">
-        <div class="diagram">
-          <div class="row">
-            <figure class="node">
-              <figcaption>ようこそ</figcaption>
-              <div class="shot" style="--w: 390"><iframe src="design/screens/Welcome.html#phone" title="ようこその画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-              <a class="open" href="design/screens/Welcome.html" aria-label="ようこその画面を実物の大きさで開く"></a>
-            </figure>
-            <div class="arrow"><span class="label">「ログイン」</span><span class="line" aria-hidden="true"></span></div>
-            <div class="row">
-              <figure class="node">
-                <figcaption>ログイン</figcaption>
-                <div class="shot" style="--w: 390"><iframe src="design/screens/Login.html#phone" title="ログインの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                <a class="open" href="design/screens/Login.html" aria-label="ログインの画面を実物の大きさで開く"></a>
-              </figure>
-              <div class="arrow"><span class="label">「スタッフとして試す」</span><span class="line" aria-hidden="true"></span></div>
-              <div class="row">
-                <figure class="node">
-                  <figcaption>管理者のホーム</figcaption>
-                  <div class="shot" style="--w: 390"><iframe src="design/screens/AdminDashboard.html#phone" title="管理者のホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                  <a class="open" href="design/screens/AdminDashboard.html" aria-label="管理者のホームの画面を実物の大きさで開く"></a>
-                </figure>
-                <div class="branches">
-                  <div class="branch">
-                    <div class="arrow"><span class="label">「予約一覧」か、下のタブの「予約」を押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>スタッフの予約一覧</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/AdminReservations.html#phone" title="スタッフの予約一覧の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/AdminReservations.html" aria-label="スタッフの予約一覧の画面を実物の大きさで開く"></a>
-                      </figure>
-                    </div>
-                  </div>
-                  <div class="branch">
-                    <div class="arrow"><span class="label">「営業時間・予約枠」か、下のタブの「店舗」を押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>営業時間・予約枠</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/AdminSchedule.html#phone" title="営業時間・予約枠の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/AdminSchedule.html" aria-label="営業時間・予約枠の画面を実物の大きさで開く"></a>
-                      </figure>
-                    </div>
-                  </div>
-                  <div class="branch">
-                    <div class="arrow"><span class="label">「メニューを登録」か、下のタブの「メニュー」を押す</span><span class="line" aria-hidden="true"></span></div>
-                    <div class="row">
-                      <figure class="node">
-                        <figcaption>メニュー管理</figcaption>
-                        <div class="shot" style="--w: 390"><iframe src="design/screens/AdminMenu.html#phone" title="メニュー管理の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                        <a class="open" href="design/screens/AdminMenu.html" aria-label="メニュー管理の画面を実物の大きさで開く"></a>
-                      </figure>
-                      <div class="arrow"><span class="label">メニューを選ぶか、「新しいメニューを登録」を押す</span><span class="line" aria-hidden="true"></span></div>
-                      <div class="row">
-                        <figure class="node">
-                          <figcaption>メニュー登録</figcaption>
-                          <div class="shot" style="--w: 390"><iframe src="design/screens/AdminMenuEdit.html#phone" title="メニュー登録の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                          <a class="open" href="design/screens/AdminMenuEdit.html" aria-label="メニュー登録の画面を実物の大きさで開く"></a>
-                        </figure>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <h3>手順で見る</h3>
-      <ol class="steps">
-        <li>ようこその画面で、「ログイン」を押す → ログイン</li>
-        <li>ログインの画面で、「スタッフとして試す」を押す → 管理者のホーム</li>
-        <li>管理者のホームの画面で、「予約一覧」か、下のタブの「予約」を押す → スタッフの予約一覧</li>
-        <li>管理者のホームの画面で、「営業時間・予約枠」か、下のタブの「店舗」を押す → 営業時間・予約枠</li>
-        <li>管理者のホームの画面で、「メニューを登録」か、下のタブの「メニュー」を押す → メニュー管理</li>
-        <li>メニュー管理の画面で、メニューを選ぶか、「新しいメニューを登録」を押す → メニュー登録</li>
-      </ol>
-    </div>
-    <ul class="notes">
-      <li>スタッフとしてログインすると、管理者のホームが開きます。本日・今週の予約の件数、本日の空きの枠数、本日のスケジュールを見られます。</li>
-      <li>下のタブ（「ホーム」「予約」「メニュー」「店舗」）で、いつでも行き来できます。「店舗」のタブでは、営業時間・予約枠が開きます。</li>
-      <li>図の画面はデザイン案なので、営業時間・予約枠とメニュー登録には下のタブがありません。アプリでは、これらの画面でも下のタブが出ます。</li>
-      <li>営業時間・予約枠の「戻る」で、管理者のホームに戻ります。</li>
-      <li>ログアウトは、管理者のホームの右上にあります。ログアウトすると、ようこそに戻ります。</li>
-      <li>スタッフはお客さんの画面を開けず、お客さんはスタッフの画面を開けません。</li>
-    </ul>
-  </section>
-  <section id="signup" aria-labelledby="signup-heading">
-    <div class="sec-head">
-      <h2 id="signup-heading">ログインしていない人の画面のつながり</h2>
-    </div>
-    <div class="flow flow-signup">
+    <div class="flow flow-start">
       <p class="hint">横に動かして見られます</p>
       <div class="flow-scroll">
         <div class="diagram">
@@ -428,6 +129,38 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
               <a class="open" href="design/screens/Welcome.html" aria-label="ようこその画面を実物の大きさで開く"></a>
             </figure>
             <div class="branches">
+              <div class="branch">
+                <div class="arrow"><span class="label">「ログイン」</span><span class="line" aria-hidden="true"></span></div>
+                <div class="row">
+                  <figure class="node">
+                    <figcaption>ログイン</figcaption>
+                    <div class="shot" style="--w: 390"><iframe src="design/screens/Login.html#phone" title="ログインの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                    <a class="open" href="design/screens/Login.html" aria-label="ログインの画面を実物の大きさで開く"></a>
+                  </figure>
+                  <div class="branches">
+                    <div class="branch">
+                      <div class="arrow"><span class="label">「お客さんとして試す」</span><span class="line" aria-hidden="true"></span></div>
+                      <div class="row">
+                        <figure class="node">
+                          <figcaption>ホーム</figcaption>
+                          <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html#phone" title="ホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                          <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
+                        </figure>
+                      </div>
+                    </div>
+                    <div class="branch">
+                      <div class="arrow"><span class="label">「スタッフとして試す」</span><span class="line" aria-hidden="true"></span></div>
+                      <div class="row">
+                        <figure class="node">
+                          <figcaption>管理者のホーム</figcaption>
+                          <div class="shot" style="--w: 390"><iframe src="design/screens/AdminDashboard.html#phone" title="管理者のホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                          <a class="open" href="design/screens/AdminDashboard.html" aria-label="管理者のホームの画面を実物の大きさで開く"></a>
+                        </figure>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
               <div class="branch">
                 <div class="arrow"><span class="label">「アカウントを作成」</span><span class="line" aria-hidden="true"></span></div>
                 <div class="row">
@@ -442,24 +175,6 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
                       <figcaption>ホーム</figcaption>
                       <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html#phone" title="ホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
                       <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
-                    </figure>
-                  </div>
-                </div>
-              </div>
-              <div class="branch">
-                <div class="arrow"><span class="label">「ログイン」</span><span class="line" aria-hidden="true"></span></div>
-                <div class="row">
-                  <figure class="node">
-                    <figcaption>ログイン</figcaption>
-                    <div class="shot" style="--w: 390"><iframe src="design/screens/Login.html#phone" title="ログインの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                    <a class="open" href="design/screens/Login.html" aria-label="ログインの画面を実物の大きさで開く"></a>
-                  </figure>
-                  <div class="arrow"><span class="label">「新規登録」</span><span class="line" aria-hidden="true"></span></div>
-                  <div class="row">
-                    <figure class="node">
-                      <figcaption>アカウント登録</figcaption>
-                      <div class="shot" style="--w: 390"><iframe src="design/screens/SignUp.html#phone" title="アカウント登録の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
-                      <a class="open" href="design/screens/SignUp.html" aria-label="アカウント登録の画面を実物の大きさで開く"></a>
                     </figure>
                   </div>
                 </div>
@@ -490,21 +205,292 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <div class="card">
       <h3>手順で見る</h3>
       <ol class="steps">
+        <li>ようこその画面で、「ログイン」を押す → ログイン</li>
+        <li>ログインの画面で、「お客さんとして試す」を押す → ホーム</li>
+        <li>ログインの画面で、「スタッフとして試す」を押す → 管理者のホーム</li>
         <li>ようこその画面で、「アカウントを作成」を押す → アカウント登録</li>
         <li>アカウント登録の画面で、「お客さんとして試す」を押す → ホーム</li>
-        <li>ようこその画面で、「ログイン」を押す → ログイン</li>
-        <li>ログインの画面で、「新規登録」を押す → アカウント登録</li>
         <li>ようこその画面で、「登録せずにお店の情報を見る」を押す → お店</li>
         <li>お店の画面で、「予約する」を押す → ログイン</li>
       </ol>
     </div>
     <ul class="notes">
       <li>アプリを開くと、ようこそが開きます。ログインしていない人がほかの画面の URL を開いたときも、ようこそに移ります。</li>
+      <li>お客さんとしてログインするとホームが、スタッフとしてログインすると管理者のホームが開きます。そこから先は、下の図を見てください。</li>
       <li>「登録せずにお店の情報を見る」で、ログインしなくても、お店の営業時間・定休日・電話番号を見られます。下のタブはなく、「戻る」でようこそに戻ります。「電話する」はログインしなくても使え、「予約する」はログイン画面に進みます。</li>
-      <li>ログイン画面とアカウント登録の画面の「戻る」で、ようこそに戻ります。</li>
+      <li>ログイン画面とアカウント登録の画面の「戻る」で、ようこそに戻ります。ログイン画面の「新規登録」でも、アカウント登録の画面が開きます。</li>
       <li>公開デモでは、アカウント登録の画面で入力はできますが、「登録する」は押せません。その下の「お客さんとして試す」から、ログイン画面と同じお客さんのお試しで入れます。</li>
       <li>開発環境（Firebase のエミュレータに接続したもの）では、「登録する」で登録でき、そのままホームに進みます。</li>
       <li>ログイン画面の「Appleでサインイン」「Googleでログイン」は準備中で、押すと「準備中です」と出ます（画面は移動しないので、矢印にはしていません）。</li>
+      <li>お客さんはスタッフの画面を開けず、スタッフはお客さんの画面を開けません。</li>
+    </ul>
+  </section>
+  <section id="customer" aria-labelledby="customer-heading">
+    <div class="sec-head">
+      <h2 id="customer-heading">お客さん: 予約する</h2>
+    </div>
+    <div class="flow flow-customer">
+      <p class="hint">横に動かして見られます</p>
+      <div class="flow-scroll">
+        <div class="diagram">
+          <div class="row">
+            <figure class="node">
+              <figcaption>ホーム</figcaption>
+              <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html#phone" title="ホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+              <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
+            </figure>
+            <div class="arrow"><span class="label">「予約する」か、下のタブの「予約する」を押す</span><span class="line" aria-hidden="true"></span></div>
+            <div class="row">
+              <figure class="node">
+                <figcaption>メニュー選択</figcaption>
+                <div class="shot" style="--w: 390"><iframe src="design/screens/BookMenu.html#phone" title="メニュー選択の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                <a class="open" href="design/screens/BookMenu.html" aria-label="メニュー選択の画面を実物の大きさで開く"></a>
+              </figure>
+              <div class="arrow"><span class="label">メニューを選んで「日時を選ぶ」を押す</span><span class="line" aria-hidden="true"></span></div>
+              <div class="row">
+                <figure class="node">
+                  <figcaption>日時選択</figcaption>
+                  <div class="shot" style="--w: 390"><iframe src="design/screens/BookDate.html#phone" title="日時選択の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                  <a class="open" href="design/screens/BookDate.html" aria-label="日時選択の画面を実物の大きさで開く"></a>
+                </figure>
+                <div class="arrow"><span class="label">空いている時間（◎）を選んで「確認画面へ」を押す</span><span class="line" aria-hidden="true"></span></div>
+                <div class="row">
+                  <figure class="node">
+                    <figcaption>内容の確認</figcaption>
+                    <div class="shot" style="--w: 390"><iframe src="design/screens/BookConfirm.html#phone" title="内容の確認の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                    <a class="open" href="design/screens/BookConfirm.html" aria-label="内容の確認の画面を実物の大きさで開く"></a>
+                  </figure>
+                  <div class="arrow"><span class="label">「予約を確定する」</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="row">
+                    <figure class="node">
+                      <figcaption>完了</figcaption>
+                      <div class="shot" style="--w: 390"><iframe src="design/screens/BookDone.html#phone" title="完了の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                      <a class="open" href="design/screens/BookDone.html" aria-label="完了の画面を実物の大きさで開く"></a>
+                    </figure>
+                    <div class="arrow"><span class="label">「ホームに戻る」</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="row">
+                      <figure class="node">
+                        <figcaption>ホーム</figcaption>
+                        <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html#phone" title="ホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                        <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
+                      </figure>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>手順で見る</h3>
+      <ol class="steps">
+        <li>ホームの画面で、「予約する」か、下のタブの「予約する」を押す → メニュー選択</li>
+        <li>メニュー選択の画面で、メニューを選んで「日時を選ぶ」を押す → 日時選択</li>
+        <li>日時選択の画面で、空いている時間（◎）を選んで「確認画面へ」を押す → 内容の確認</li>
+        <li>内容の確認の画面で、「予約を確定する」を押す → 完了</li>
+        <li>完了の画面で、「ホームに戻る」を押す → ホーム</li>
+      </ol>
+    </div>
+    <ul class="notes">
+      <li>ホームの「予約する」・「今日の空き時間」の時刻と「すべて見る」・メニューの「一覧」と、下のタブの「予約する」は、どれもメニュー選択に進みます（日時選択はメニューを選んでから開くため）。</li>
+      <li>ホームの「今日の空き時間」には、メニューを選ばずに数えた今日の空きの時刻が出ます。</li>
+      <li>ホームのメニューのカードを押すと、メニュー選択を飛ばして、そのメニューの日時選択が開きます。日時選択で「戻る」を押すと、メニュー選択に戻ります。</li>
+      <li>完了の画面からは、ホームに戻ることも、下のタブの「予約する」から続けて次の予約をすることもできます。</li>
+      <li>下のタブ（「ホーム」「予約する」「お店」「マイページ」）で、いつでも行き来できます。</li>
+    </ul>
+  </section>
+  <section id="mypage" aria-labelledby="mypage-heading">
+    <div class="sec-head">
+      <h2 id="mypage-heading">お客さん: 予約を確かめる・プロフィールを直す</h2>
+    </div>
+    <div class="flow flow-mypage">
+      <p class="hint">横に動かして見られます</p>
+      <div class="flow-scroll">
+        <div class="diagram">
+          <div class="row">
+            <figure class="node">
+              <figcaption>ホーム</figcaption>
+              <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html#phone" title="ホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+              <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
+            </figure>
+            <div class="arrow"><span class="label">下のタブの「マイページ」を押す</span><span class="line" aria-hidden="true"></span></div>
+            <div class="row">
+              <figure class="node">
+                <figcaption>マイページ</figcaption>
+                <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html#phone" title="マイページの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                <a class="open" href="design/screens/MyPage.html" aria-label="マイページの画面を実物の大きさで開く"></a>
+              </figure>
+              <div class="branches">
+                <div class="branch">
+                  <div class="arrow"><span class="label">予約を押す</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="row">
+                    <figure class="node">
+                      <figcaption>予約詳細</figcaption>
+                      <div class="shot" style="--w: 390"><iframe src="design/screens/ReservationDetail.html#phone" title="予約詳細の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                      <a class="open" href="design/screens/ReservationDetail.html" aria-label="予約詳細の画面を実物の大きさで開く"></a>
+                    </figure>
+                  </div>
+                </div>
+                <div class="branch">
+                  <div class="arrow"><span class="label">「プロフィール編集」を押す</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="row">
+                    <figure class="node">
+                      <figcaption>プロフィール編集</figcaption>
+                      <div class="shot" style="--w: 390"><iframe src="design/screens/ProfileEdit.html#phone" title="プロフィール編集の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                      <a class="open" href="design/screens/ProfileEdit.html" aria-label="プロフィール編集の画面を実物の大きさで開く"></a>
+                    </figure>
+                    <div class="arrow"><span class="label">「保存する」</span><span class="line" aria-hidden="true"></span></div>
+                    <div class="row">
+                      <figure class="node">
+                        <figcaption>マイページ</figcaption>
+                        <div class="shot" style="--w: 390"><iframe src="design/screens/MyPage.html#phone" title="マイページの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                        <a class="open" href="design/screens/MyPage.html" aria-label="マイページの画面を実物の大きさで開く"></a>
+                      </figure>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>手順で見る</h3>
+      <ol class="steps">
+        <li>ホームの画面で、下のタブの「マイページ」を押す → マイページ</li>
+        <li>マイページの画面で、予約を押す → 予約詳細</li>
+        <li>マイページの画面で、「プロフィール編集」を押す → プロフィール編集</li>
+        <li>プロフィール編集の画面で、「保存する」を押す → マイページ</li>
+      </ol>
+    </div>
+    <ul class="notes">
+      <li>ホームの「予約内容を確認」でも、次の予約の予約詳細が開きます。</li>
+      <li>予約詳細で予約をキャンセルするときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
+      <li>プロフィール編集では、お名前・フリガナ・電話番号・生年月日・お身体についてを直せます。「保存する」でマイページに戻り、直したお名前がすぐに出ます。保存せずに戻ろうとしたときは、確認の表示が出ます（画面は移動しないので、矢印にはしていません）。</li>
+      <li>ログアウトは、マイページの下にあります。ログアウトすると、ようこそに戻ります。</li>
+    </ul>
+  </section>
+  <section id="shop" aria-labelledby="shop-heading">
+    <div class="sec-head">
+      <h2 id="shop-heading">お客さん: お店の情報を見る</h2>
+    </div>
+    <div class="flow flow-shop">
+      <p class="hint">横に動かして見られます</p>
+      <div class="flow-scroll">
+        <div class="diagram">
+          <div class="row">
+            <figure class="node">
+              <figcaption>ホーム</figcaption>
+              <div class="shot" style="--w: 390"><iframe src="design/screens/Home.html#phone" title="ホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+              <a class="open" href="design/screens/Home.html" aria-label="ホームの画面を実物の大きさで開く"></a>
+            </figure>
+            <div class="arrow"><span class="label">「お店の情報・アクセス」か、下のタブの「お店」を押す</span><span class="line" aria-hidden="true"></span></div>
+            <div class="row">
+              <figure class="node">
+                <figcaption>お店</figcaption>
+                <div class="shot" style="--w: 390"><iframe src="design/screens/ShopInfo.html#phone" title="お店の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                <a class="open" href="design/screens/ShopInfo.html" aria-label="お店の画面を実物の大きさで開く"></a>
+              </figure>
+              <div class="arrow"><span class="label">「予約する」</span><span class="line" aria-hidden="true"></span></div>
+              <div class="row">
+                <figure class="node">
+                  <figcaption>メニュー選択</figcaption>
+                  <div class="shot" style="--w: 390"><iframe src="design/screens/BookMenu.html#phone" title="メニュー選択の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                  <a class="open" href="design/screens/BookMenu.html" aria-label="メニュー選択の画面を実物の大きさで開く"></a>
+                </figure>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>手順で見る</h3>
+      <ol class="steps">
+        <li>ホームの画面で、「お店の情報・アクセス」か、下のタブの「お店」を押す → お店</li>
+        <li>お店の画面で、「予約する」を押す → メニュー選択</li>
+      </ol>
+    </div>
+    <ul class="notes">
+      <li>お店では、営業時間・定休日・電話番号を見られます。「電話する」でお店に電話をかけ、「予約する」でメニュー選択に進みます。</li>
+    </ul>
+  </section>
+  <section id="staff" aria-labelledby="staff-heading">
+    <div class="sec-head">
+      <h2 id="staff-heading">スタッフ: お店を管理する</h2>
+    </div>
+    <div class="flow flow-staff">
+      <p class="hint">横に動かして見られます</p>
+      <div class="flow-scroll">
+        <div class="diagram">
+          <div class="row">
+            <figure class="node">
+              <figcaption>管理者のホーム</figcaption>
+              <div class="shot" style="--w: 390"><iframe src="design/screens/AdminDashboard.html#phone" title="管理者のホームの画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+              <a class="open" href="design/screens/AdminDashboard.html" aria-label="管理者のホームの画面を実物の大きさで開く"></a>
+            </figure>
+            <div class="branches">
+              <div class="branch">
+                <div class="arrow"><span class="label">「予約一覧」か、下のタブの「予約」を押す</span><span class="line" aria-hidden="true"></span></div>
+                <div class="row">
+                  <figure class="node">
+                    <figcaption>スタッフの予約一覧</figcaption>
+                    <div class="shot" style="--w: 390"><iframe src="design/screens/AdminReservations.html#phone" title="スタッフの予約一覧の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                    <a class="open" href="design/screens/AdminReservations.html" aria-label="スタッフの予約一覧の画面を実物の大きさで開く"></a>
+                  </figure>
+                </div>
+              </div>
+              <div class="branch">
+                <div class="arrow"><span class="label">「営業時間・予約枠」か、下のタブの「店舗」を押す</span><span class="line" aria-hidden="true"></span></div>
+                <div class="row">
+                  <figure class="node">
+                    <figcaption>営業時間・予約枠</figcaption>
+                    <div class="shot" style="--w: 390"><iframe src="design/screens/AdminSchedule.html#phone" title="営業時間・予約枠の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                    <a class="open" href="design/screens/AdminSchedule.html" aria-label="営業時間・予約枠の画面を実物の大きさで開く"></a>
+                  </figure>
+                </div>
+              </div>
+              <div class="branch">
+                <div class="arrow"><span class="label">「メニューを登録」か、下のタブの「メニュー」を押す</span><span class="line" aria-hidden="true"></span></div>
+                <div class="row">
+                  <figure class="node">
+                    <figcaption>メニュー管理</figcaption>
+                    <div class="shot" style="--w: 390"><iframe src="design/screens/AdminMenu.html#phone" title="メニュー管理の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                    <a class="open" href="design/screens/AdminMenu.html" aria-label="メニュー管理の画面を実物の大きさで開く"></a>
+                  </figure>
+                  <div class="arrow"><span class="label">メニューを選ぶか、「新しいメニューを登録」を押す</span><span class="line" aria-hidden="true"></span></div>
+                  <div class="row">
+                    <figure class="node">
+                      <figcaption>メニュー登録</figcaption>
+                      <div class="shot" style="--w: 390"><iframe src="design/screens/AdminMenuEdit.html#phone" title="メニュー登録の画面" width="390" height="844" loading="lazy" tabindex="-1" inert></iframe></div>
+                      <a class="open" href="design/screens/AdminMenuEdit.html" aria-label="メニュー登録の画面を実物の大きさで開く"></a>
+                    </figure>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>手順で見る</h3>
+      <ol class="steps">
+        <li>管理者のホームの画面で、「予約一覧」か、下のタブの「予約」を押す → スタッフの予約一覧</li>
+        <li>管理者のホームの画面で、「営業時間・予約枠」か、下のタブの「店舗」を押す → 営業時間・予約枠</li>
+        <li>管理者のホームの画面で、「メニューを登録」か、下のタブの「メニュー」を押す → メニュー管理</li>
+        <li>メニュー管理の画面で、メニューを選ぶか、「新しいメニューを登録」を押す → メニュー登録</li>
+      </ol>
+    </div>
+    <ul class="notes">
+      <li>スタッフとしてログインすると、管理者のホームが開きます。本日・今週の予約の件数、本日の空きの枠数、本日のスケジュールを見られます。</li>
+      <li>下のタブ（「ホーム」「予約」「メニュー」「店舗」）で、いつでも行き来できます。「店舗」のタブでは、営業時間・予約枠が開きます。</li>
+      <li>図の画面はデザイン案なので、営業時間・予約枠とメニュー登録には下のタブがありません。アプリでは、これらの画面でも下のタブが出ます。</li>
+      <li>営業時間・予約枠の「戻る」で、管理者のホームに戻ります。</li>
+      <li>ログアウトは、管理者のホームの右上にあります。ログアウトすると、ようこそに戻ります。</li>
     </ul>
   </section>
 
