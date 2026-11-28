@@ -76,6 +76,7 @@ Future<AppHarness> _openEditor(
   CustomerProfile profile = _profile,
   FakeProfileRepository? profiles,
   double textScale = 1,
+  bool useEmulator = false,
 }) async {
   final app = await AppHarness.pump(
     tester,
@@ -83,6 +84,7 @@ Future<AppHarness> _openEditor(
     profiles: profiles ?? FakeProfileRepository(profiles: {_uid: profile}),
     now: _now,
     textScale: textScale,
+    useEmulator: useEmulator,
   );
   await app.open(AppRoutes.mypage);
   await app.tap(MyPageKeys.profileEdit);
@@ -762,5 +764,38 @@ void main() {
     );
     await app.tap(ProfileEditKeys.save);
     expect(app.location, AppRoutes.mypage);
+  });
+
+  group('公開デモのビルドの注意書き', () {
+    const notice =
+        'このデモでは、本物のお名前・電話番号・お身体のことは入力しないでください。'
+        '入力した内容は、ほかの方から見られることがあります（毎日リセットされます）';
+
+    testWidgets('公開デモのビルドでは、入力欄の上に、本物の情報を入れないよう注意書きを出す', (
+      tester,
+    ) async {
+      await _openEditor(tester);
+
+      final shown = find.byKey(ProfileEditKeys.demoNotice);
+      expect(
+        find.descendant(
+          of: shown,
+          matching: find.text(notice),
+          matchRoot: true,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getBottomLeft(shown).dy,
+        lessThan(tester.getTopLeft(_field(ProfileDraftField.lastName)).dy),
+      );
+    });
+
+    testWidgets('エミュレータに接続したビルドでは、注意書きを出さない', (tester) async {
+      await _openEditor(tester, useEmulator: true);
+
+      expect(find.byKey(ProfileEditKeys.demoNotice), findsNothing);
+      expect(find.text(notice), findsNothing);
+    });
   });
 }
