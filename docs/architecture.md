@@ -6,7 +6,7 @@
 
 | 知りたいこと | 読む資料 |
 | --- | --- |
-| アプリの使い方（どんな画面で、どう予約するか） | [画面遷移図](screen-flow.md)（GitHub の上で読める）と、手元のブラウザで開く [仕様の説明資料](client/reservation-overview.html)（`docs/client/`。公開はしていない） |
+| アプリの使い方（どんな画面で、どう予約するか） | [画面遷移図](screen-flow.md)（GitHub の上で読める）と、仕様の説明資料 `docs/client/reservation-overview.html`（clone して手元のブラウザで開く。Hosting には上げていない） |
 | 今の要件 | [docs/prd.md](prd.md)（要件定義） |
 | 要件を決めた理由・経緯 | 仕様書の Issue（`spec` のラベル。最初は [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1)。一覧は [docs/prd.md の変更の履歴](prd.md#変更の履歴仕様書)） |
 | 公開とリセットの運用の手順 | README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う)・[毎日のリセットを有効にする](../README.md#毎日のリセットを有効にする)・[割り切った点](../README.md#割り切った点) |
@@ -439,7 +439,7 @@ ID は日本時間の日付です。日時選択は予約できる期間（予�
 
 ### 予約の確定と二重予約の防止
 
-この図で分かること: A さんと B さんがほぼ同時に同じ時間を確定しても、予約が入るのは先に書き込めた A さんだけで、B さんは「枠の競合」のダイアログを閉じると日時選択に戻ること。場面は [仕様の説明資料](client/reservation-overview.html) の「同時に同じ時間が予約されたら」と同じです。
+この図で分かること: A さんと B さんがほぼ同時に同じ時間を確定しても、予約が入るのは先に書き込めた A さんだけで、B さんは「枠の競合」のダイアログを閉じると日時選択に戻ること。場面は、仕様の説明資料（`docs/client/reservation-overview.html`。手元のブラウザで開く）の「同時に同じ時間が予約されたら」と同じです。
 
 ```mermaid
 sequenceDiagram

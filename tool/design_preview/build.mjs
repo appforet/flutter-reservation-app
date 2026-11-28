@@ -888,7 +888,7 @@ ${diagrams.map((d) => `.flow-${d.id} { container: flow-${d.id} / inline-size; }\
     <span class="eyebrow">画面遷移図</span>
     <h1>画面のつながり</h1>
     <p class="lead">お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案をつないだ図で示します。画面を押すと、その画面を実物の大きさで開けます。</p>
-    <p class="back"><a href="reservation-overview.html">仕様の説明資料へ戻る</a><a href="./">資料の一覧へ</a></p>
+    <p class="back"><a href="reservation-overview.html">仕様の説明資料へ戻る</a><a href="index.html">資料の一覧へ</a></p>
   </header>
 ${diagrams.map((d) => d.html).join('\n')}
 
@@ -1004,7 +1004,7 @@ function buildScreenFlowMarkdown() {
 お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案で示します。
 画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
 
-- 図の画像は、[docs/client/screen-flow.html](client/screen-flow.html)（手元のブラウザで見る版。公開はしていない）を撮ったものです。
+- 図の画像は、\`docs/client/screen-flow.html\`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
 - 「つながり」の図（Mermaid）と「手順で見る」は、画像と同じ定義から作っているので、文字で追えます。
 - 直し方は、[README の「デザインを更新する手順」](../README.md#デザインを更新する手順)を見てください。
 

@@ -479,19 +479,20 @@ MVP は 1 店舗・担当者 1 人ですが、データの形とコードの構�
 
 ### クライアント向けの資料
 
-仕様の説明資料・画面遷移図・画面のデザイン案は、このリポジトリを正本として管理します。どこにも公開しません（Firebase Hosting に公開するのは、アプリの Web 版だけです）。
+仕様の説明資料・画面遷移図・画面のデザイン案は、このリポジトリを正本として管理します。Firebase Hosting には上げません（Hosting に公開するのは、アプリの Web 版だけです）。ただし、このリポジトリは公開しているので、`docs/` の中身は GitHub で誰でも読めます。見せてはいけない内容は置かないでください。
 Claude の Artifact は作業用で、アカウントに属するため、担当者が替わると URL が変わります。お客さまには Artifact の URL を渡さないでください。
 
 | 資料 | 置き場所 | 見方 |
 | --- | --- | --- |
 | 画面遷移図（Markdown と画像） | [docs/screen-flow.md](docs/screen-flow.md) と `docs/screen-flow/` | GitHub の上でそのまま読める |
-| 入口のページ | `docs/client/index.html` | 手元のブラウザで開く |
-| 仕様の説明資料 | `docs/client/reservation-overview.html` | 手元のブラウザで開く |
-| 画面遷移図（HTML） | `docs/client/screen-flow.html`（生成） | 手元のブラウザで開く |
-| 画面のデザイン案（一覧・1 画面ずつ） | `docs/client/design/`（生成） | 手元のブラウザで開く |
+| 入口のページ | `docs/client/index.html` | clone して手元のブラウザで開く（GitHub の上で開くと HTML のソースが出る） |
+| 仕様の説明資料 | `docs/client/reservation-overview.html` | 同上 |
+| 画面遷移図（HTML） | `docs/client/screen-flow.html`（生成） | 同上 |
+| 画面のデザイン案（一覧・1 画面ずつ） | `docs/client/design/`（生成） | 同上（一覧は `design/index.html`） |
 
-- **お客さまや引き継ぎ先に渡すとき**は、`docs/screen-flow.md` と `docs/screen-flow/` を渡します（リポジトリへのアクセスを渡すか、2 つをまとめて渡す）。HTML の資料も渡すなら、`docs/client/` をフォルダごと渡し、ブラウザで `index.html` を開いてもらいます（フォントを読むので、ネットにつながっている必要があります）。
+- **お客さまや引き継ぎ先に渡すとき**は、`docs/screen-flow.md` と `docs/screen-flow/` を渡します（GitHub の [docs/screen-flow.md](https://github.com/appforet/flutter-reservation-app/blob/main/docs/screen-flow.md) の URL を伝えるか、2 つをまとめて渡す）。HTML の資料も渡すなら、`docs/client/` をフォルダごと渡し、ブラウザで `index.html` を開いてもらいます（フォントを読むので、ネットにつながっている必要があります）。
 - `docs/client/` は `web/` の外にあるので、`flutter build web` のビルドには入らず、Hosting にも上がりません。
+- 以前 Hosting に置いていた `/client/` の URL を開くと、GitHub の `docs/screen-flow.md` に移ります（`firebase.json` の `redirects`。アプリの URL の書き換え（`rewrites`）より先に効くので、アプリは開きません）。
 
 #### 画面のデザイン案
 
