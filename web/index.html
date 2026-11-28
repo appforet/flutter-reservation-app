@@ -25,23 +25,28 @@
   -->
   <meta flt-viewport name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="ななかまど整体の予約アプリ">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="reservation_app">
+  <meta name="apple-mobile-web-app-title" content="予約アプリ">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>reservation_app</title>
+  <title>予約アプリ</title>
   <link rel="manifest" href="manifest.json">
 
   <!--
     起動画面（要件 6）。デザイン案の「スプラッシュ」（docs/design/Main.dc.html）。
     画像は tool/app_icon/generate.py で作る。Flutter の最初のフレームが出たら消す。
+    Web は Flutter の読み込みに時間がかかり、そのあいだタップしても進まないので、読み込み中と分かるよう、
+    下の 3 つの点だけを画像から外してここで描き、順に明るくする。点の位置と大きさは、generate.py が画像に
+    描いていたときと同じ（画像の左上から 130・336、直径 8、間隔 8）。画像が届く前から点が正しい位置に出るよう、
+    <img> に画像の大きさ（300×392）を書いておく。動きは opacity と transform だけにして、
+    Flutter の起動でページの処理が詰まっているあいだも止まらないようにする（ブラウザが別のスレッドで描く）。
   -->
   <style>
     html, body {
@@ -58,17 +63,78 @@
       background-color: #3D7A5A;
     }
 
+    #splash .splash-content {
+      position: relative;
+    }
+
     #splash img {
+      display: block;
       width: 300px;
       height: auto;
+    }
+
+    #splash .splash-dots {
+      position: absolute;
+      top: 336px;
+      left: 130px;
+      display: flex;
+      gap: 8px;
+    }
+
+    #splash .splash-dots span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #FFFFFF;
+      opacity: 0.3;
+      animation: splash-dot 1.2s ease-in-out infinite;
+    }
+
+    #splash .splash-dots span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    #splash .splash-dots span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    /*
+      視差効果を減らす設定のときは動かさず、デザイン案と同じ濃さ（1.0・0.6・0.3）で止めておく。
+    */
+    @media (prefers-reduced-motion: reduce) {
+      #splash .splash-dots span {
+        animation: none;
+      }
+
+      #splash .splash-dots span:nth-child(1) {
+        opacity: 1;
+      }
+
+      #splash .splash-dots span:nth-child(2) {
+        opacity: 0.6;
+      }
+    }
+
+    @keyframes splash-dot {
+      0%, 60%, 100% {
+        opacity: 0.3;
+        transform: scale(1);
+      }
+      30% {
+        opacity: 1;
+        transform: scale(1.25);
+      }
     }
   </style>
 </head>
 <body>
   <div id="splash" aria-hidden="true">
-    <img src="splash/splash-1x.png"
-         srcset="splash/splash-1x.png 1x, splash/splash-2x.png 2x, splash/splash-3x.png 3x, splash/splash-4x.png 4x"
-         alt="">
+    <div class="splash-content">
+      <img src="splash/splash-1x.png"
+           srcset="splash/splash-1x.png 1x, splash/splash-2x.png 2x, splash/splash-3x.png 3x, splash/splash-4x.png 4x"
+           width="300" height="392" alt="">
+      <div class="splash-dots"><span></span><span></span><span></span></div>
+    </div>
   </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {
