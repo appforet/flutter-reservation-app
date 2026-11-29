@@ -548,6 +548,32 @@ void main() {
     );
   });
 
+  testWidgets('読み上げ: 地図・写真の代わりの枠は読まず、院長紹介の文字は 1 つにまとめて読む', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _openShop(tester);
+    await tester.ensureVisible(find.byKey(ShopKeys.interior));
+    await tester.pumpAndSettle();
+
+    for (final label in ['地図（Googleマップ埋め込み）', '院長写真', '施術室', '待合スペース', '外観']) {
+      expect(find.bySemanticsLabel(label), findsNothing, reason: label);
+    }
+    final director = tester.getSemantics(find.text('[院長名]'));
+    expect(
+      director.label,
+      allOf(
+        contains('院長'),
+        contains('[院長名]'),
+        contains('[保有資格・経歴・ひとことメッセージ]'),
+      ),
+    );
+    expect(director.label, isNot(contains('院長写真')));
+    // 見出しは読む。
+    for (final heading in ['地図', '院長紹介', '院内の様子']) {
+      expect(find.bySemanticsLabel(heading), findsOneWidget, reason: heading);
+    }
+    semantics.dispose();
+  });
+
   testWidgets('いちばん下までスクロールすると、院内の様子と下のタブの間に、ほかの画面より広い余白（48）がある', (
     tester,
   ) async {

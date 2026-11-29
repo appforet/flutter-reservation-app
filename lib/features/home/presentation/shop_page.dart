@@ -14,6 +14,7 @@ import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/core/widgets/app_placeholder_box.dart';
 import 'package:reservation_app/core/widgets/app_section_header.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -346,10 +347,11 @@ class ShopInfoView extends ConsumerWidget {
               ),
               _HeadedSection(
                 title: l10n.shopMapHeading,
-                child: _ShopPlaceholder(
+                child: AppPlaceholderBox(
                   key: ShopKeys.mapPlaceholder,
                   glyph: AppIconGlyph.mapPin,
                   label: l10n.shopMapPlaceholder,
+                  iconSize: ShopSizes.placeholderIconSize,
                   fontSize: ShopSizes.mapPlaceholderFontSize,
                   height: ShopSizes.mapHeight,
                   borderRadius: BorderRadius.circular(AppSizes.cardRadius),
@@ -549,7 +551,7 @@ class ShopInfoRow extends StatelessWidget {
   );
 }
 
-/// 見出しの付いた欄（「地図」「院長紹介」）。
+/// 見出しの付いた欄（「地図」「院長紹介」「院内の様子」）。
 ///
 /// デザイン案: docs/design/ShopInfo.dc.html の `section`（`gap:12px`、見出しは h2 18px）
 class _HeadedSection extends StatelessWidget {
@@ -566,67 +568,6 @@ class _HeadedSection extends StatelessWidget {
       AppSectionHeader(title: title),
       child,
     ],
-  );
-}
-
-/// まだ中身のないものの代わりに出す枠（地図・院長の写真・院内の様子の写真）。メインの薄い色の地に、
-/// アイコンと文字を置く（メニューの画像の枠 `MenuImagePlaceholder` と同じ見た目）。
-/// 飾りなので、読み上げでは文字だけを読む（アイコンは読まない）。
-///
-/// デザイン案: docs/design/ShopInfo.dc.html の `background:soft;color:pd;gap:6px` の枠
-class _ShopPlaceholder extends StatelessWidget {
-  const _ShopPlaceholder({
-    required this.glyph,
-    required this.label,
-    required this.fontSize,
-    required this.height,
-    required this.borderRadius,
-    this.width,
-    super.key,
-  });
-
-  final AppIconGlyph glyph;
-  final String label;
-  final double fontSize;
-  final double height;
-  final BorderRadius borderRadius;
-
-  /// 枠の幅。`null` なら横いっぱい。
-  final double? width;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      color: AppColors.soft,
-      borderRadius: borderRadius,
-    ),
-    padding: const EdgeInsets.all(AppSizes.placeholderPadding),
-    // 文字を大きくしても枠からはみ出さないよう、収まる大きさまで縮める。
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: ShopSizes.placeholderGap,
-        children: [
-          AppIcon(
-            glyph,
-            size: ShopSizes.placeholderIconSize,
-            color: AppColors.pd,
-          ),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w500,
-              color: AppColors.pd,
-            ),
-          ),
-        ],
-      ),
-    ),
   );
 }
 
@@ -652,9 +593,10 @@ class _DirectorCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: ShopSizes.directorCardGap,
           children: [
-            _ShopPlaceholder(
+            AppPlaceholderBox(
               glyph: AppIconGlyph.person,
               label: l10n.shopDirectorPhotoPlaceholder,
+              iconSize: ShopSizes.placeholderIconSize,
               fontSize: ShopSizes.directorPhotoFontSize,
               width: ShopSizes.directorPhotoSize,
               height: ShopSizes.directorPhotoSize,
@@ -662,37 +604,40 @@ class _DirectorCard extends StatelessWidget {
                 ShopSizes.directorPhotoSize / 2,
               ),
             ),
+            // 「院長」・名前・紹介文は、読み上げで 1 つにまとめて読む（写真の枠は読まない）。
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: ShopSizes.directorTextGap,
-                children: [
-                  Text(
-                    l10n.shopDirectorRole,
-                    style: const TextStyle(
-                      fontSize: ShopSizes.directorRoleFontSize,
-                      color: AppColors.sub,
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: ShopSizes.directorTextGap,
+                  children: [
+                    Text(
+                      l10n.shopDirectorRole,
+                      style: const TextStyle(
+                        fontSize: ShopSizes.directorRoleFontSize,
+                        color: AppColors.sub,
+                      ),
                     ),
-                  ),
-                  Text(
-                    l10n.shopDirectorNamePlaceholder,
-                    style: const TextStyle(
-                      fontFamily: AppFonts.heading,
-                      fontFamilyFallback: AppFonts.headingFallback,
-                      fontSize: ShopSizes.directorNameFontSize,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                    Text(
+                      l10n.shopDirectorNamePlaceholder,
+                      style: const TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontFamilyFallback: AppFonts.headingFallback,
+                        fontSize: ShopSizes.directorNameFontSize,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
                     ),
-                  ),
-                  Text(
-                    l10n.shopDirectorProfilePlaceholder,
-                    style: const TextStyle(
-                      fontSize: ShopSizes.directorProfileFontSize,
-                      height: ShopSizes.directorProfileLineHeight,
-                      color: AppColors.ink,
+                    Text(
+                      l10n.shopDirectorProfilePlaceholder,
+                      style: const TextStyle(
+                        fontSize: ShopSizes.directorProfileFontSize,
+                        height: ShopSizes.directorProfileLineHeight,
+                        color: AppColors.ink,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -722,9 +667,10 @@ class _InteriorTiles extends StatelessWidget {
           l10n.shopInteriorExterior,
         ])
           Expanded(
-            child: _ShopPlaceholder(
+            child: AppPlaceholderBox(
               glyph: AppIconGlyph.image,
               label: label,
+              iconSize: ShopSizes.placeholderIconSize,
               fontSize: ShopSizes.interiorTileFontSize,
               height: ShopSizes.interiorTileHeight,
               borderRadius: BorderRadius.circular(ShopSizes.interiorTileRadius),

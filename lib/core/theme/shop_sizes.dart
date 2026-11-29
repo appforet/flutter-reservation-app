@@ -46,17 +46,14 @@ abstract final class ShopSizes {
   /// 欄の行の間の線の太さ。
   static const double dividerThickness = 1;
 
-  /// 「地図」「院長紹介」の欄の、見出しと中身の間隔（`section` の `gap:12px`）。
+  /// 「地図」「院長紹介」「院内の様子」の欄の、見出しと中身の間隔（`section` の `gap:12px`）。
   static const double headedSectionGap = 12;
 
   /// 地図の代わりの枠の高さ（`height:180px`）。角丸は `AppSizes.cardRadius`（16）。
   static const double mapHeight = 180;
 
-  /// 仮の枠（地図・院長の写真）のアイコンの大きさ（`svg width="26"`）。
+  /// 仮の枠（地図・院長の写真・院内の様子）のアイコンの大きさ（`svg width="26"`）。
   static const double placeholderIconSize = 26;
-
-  /// 仮の枠のアイコンと文字の間隔（`gap:6px`）。
-  static const double placeholderGap = 6;
 
   /// 地図の代わりの枠の文字の大きさ（`font-size:12px`）。
   static const double mapPlaceholderFontSize = 12;
