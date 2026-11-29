@@ -68,6 +68,20 @@ class BookingPeriod {
   /// 日付の範囲（[first]〜[last]）。
   BookingDateRange get range => (first: first, last: last);
 
+  /// 日時選択の表に出す最初の日。当日予約を受け付けないときも今日にする（今日の
+  /// 空き状況を見られるように。今日の予約はお電話で受ける）。予約できるかは、
+  /// [first]・[acceptsStartAt] で決める。
+  JstDate get shownFirst => today;
+
+  /// 日時選択の表に出す日付の範囲（[shownFirst]〜[last]）。週の区切りと、占有の
+  /// 記録・休業日の購読の鍵に使う。
+  BookingDateRange get shownRange => (first: shownFirst, last: last);
+
+  /// [date] が、当日予約を受け付けないときの今日（表には出すが、予約はお電話で
+  /// 受ける日）か。
+  bool isCallOnlyDay(JstDate date) =>
+      sameDayCutoffHours == null && date == today;
+
   bool contains(JstDate date) => !date.isBefore(first) && !date.isAfter(last);
 
   /// 開始時刻が [startAt] の予約枠を予約できるか。期間の日で、今日なら、開始時刻が

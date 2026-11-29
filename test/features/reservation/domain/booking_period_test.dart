@@ -37,6 +37,50 @@ void main() {
     });
   });
 
+  group('表に出す日（当日予約を受け付けないときも今日から）', () {
+    test('受け付けないときは、表は今日からだが、予約できる期間は翌日から', () {
+      final period = BookingPeriod.at(
+        _jst('2026-11-19T13:10'),
+        daysAhead: 30,
+        sameDayCutoffHours: null,
+      );
+
+      expect(period.shownFirst, const JstDate(2026, 11, 19));
+      expect(period.shownRange, (
+        first: const JstDate(2026, 11, 19),
+        last: const JstDate(2026, 12, 19),
+      ));
+      expect(period.range, (
+        first: const JstDate(2026, 11, 20),
+        last: const JstDate(2026, 12, 19),
+      ));
+    });
+
+    test('受け付けないときは、今日だけがお電話の日', () {
+      final period = BookingPeriod.at(
+        _jst('2026-11-19T13:10'),
+        daysAhead: 30,
+        sameDayCutoffHours: null,
+      );
+
+      expect(period.isCallOnlyDay(const JstDate(2026, 11, 19)), isTrue);
+      expect(period.isCallOnlyDay(const JstDate(2026, 11, 20)), isFalse);
+      expect(period.isCallOnlyDay(const JstDate(2026, 11, 18)), isFalse);
+    });
+
+    test('受け付けるときは、表も期間も今日からで、お電話の日はない', () {
+      final period = BookingPeriod.at(
+        _jst('2026-11-19T13:10'),
+        daysAhead: 30,
+        sameDayCutoffHours: 2,
+      );
+
+      expect(period.shownFirst, const JstDate(2026, 11, 19));
+      expect(period.shownRange, period.range);
+      expect(period.isCallOnlyDay(const JstDate(2026, 11, 19)), isFalse);
+    });
+  });
+
   group('予約を受け付ける期間の最後の日（#112 要件 9、テスト方針 1）', () {
     for (final (daysAhead, last) in [
       (14, const JstDate(2026, 12, 3)),

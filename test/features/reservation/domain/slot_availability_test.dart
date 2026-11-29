@@ -4,7 +4,8 @@ import 'package:reservation_app/features/reservation/domain/booking_period.dart'
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 
-// 今日は 2026-11-19（木）。期間は 11-20（金）〜12-19（土）。
+// 今日は 2026-11-19（木）。期間は 11-20（金）〜12-19（土）。当日予約は受け付けない
+// （表には今日も出し、今日の空きはお電話で受ける）。
 const _today = JstDate(2026, 11, 19);
 const _friday = JstDate(2026, 11, 20);
 const _monday = JstDate(2026, 11, 23);
@@ -35,9 +36,10 @@ SlotAvailability _availability({
   List<DateTime> occupied = const [],
   BusinessHours? hours,
   int slotIntervalMinutes = 30,
+  JstTime now = const JstTime(9, 0),
 }) => SlotAvailability(
   period: BookingPeriod.at(
-    _today.at(const JstTime(9, 0)),
+    _today.at(now),
     daysAhead: 30,
     sameDayCutoffHours: null,
   ),
@@ -136,10 +138,10 @@ void main() {
       );
     });
 
-    test('期間の外（当日・31 日後）は -。翌日と 30 日後ちょうどの日は受け付ける', () {
+    test('31 日後は -、当日は ○ にしない。翌日と 30 日後ちょうどの日は受け付ける', () {
       final availability = _availability();
       const time = JstTime(10, 0);
-      expect(availability.markAt(_today, time), SlotMark.notAccepting);
+      expect(availability.markAt(_today, time), isNot(SlotMark.available));
       expect(availability.markAt(_friday, time), SlotMark.available);
       expect(
         availability.markAt(const JstDate(2026, 12, 19), time),
@@ -311,11 +313,167 @@ void main() {
       expect(sameDay().allAvailableSlots().first, _at(_today, 16, 30));
     });
 
-    test('受け付けないときは、今日の予約枠はすべて「-」', () {
+    test('締切があれば、今予約できるいちばん早い予約枠（16:30）の締切（13:30）に印が変わる', () {
+      expect(sameDay().nextTodayChangeAt(), _at(_today, 13, 30));
+    });
+
+    test('受け付けるときは、今日の予約枠に電話の印を出さない', () {
+      final availability = sameDay();
+      for (final time in availability.slotTimesOf(_today)) {
+        expect(
+          availability.markAt(_today, time),
+          isNot(SlotMark.callToBook),
+        );
+      }
+    });
+  });
+
+  group('当日予約を受け付けないときの今日（お電話で受ける）', () {
+    // 今は 2026-11-19（木）13:10。
+
+    test('今より後に始まる、空いている予約枠は電話の印', () {
+      final availability = _availability(now: const JstTime(13, 10));
       expect(
-        _availability().markAt(_today, const JstTime(18, 0)),
+        availability.markAt(_today, const JstTime(13, 30)),
+        SlotMark.callToBook,
+      );
+      expect(
+        availability.markAt(_today, const JstTime(18, 0)),
+        SlotMark.callToBook,
+      );
+    });
+
+    test('今より前・今ちょうどに始まる予約枠は「-」', () {
+      final availability = _availability(now: const JstTime(13, 0));
+      expect(
+        availability.markAt(_today, const JstTime(10, 0)),
         SlotMark.notAccepting,
       );
+      expect(
+        availability.markAt(_today, const JstTime(13, 0)),
+        SlotMark.notAccepting,
+      );
+      expect(
+        availability.markAt(_today, const JstTime(13, 30)),
+        SlotMark.callToBook,
+      );
+    });
+
+    test('埋まっている予約枠と、閉店までに収まらない予約枠は ×', () {
+      final availability = _availability(
+        now: const JstTime(13, 10),
+        occupied: [_at(_today, 15)],
+      );
+      expect(
+        availability.markAt(_today, const JstTime(15, 0)),
+        SlotMark.unavailable,
+      );
+      expect(
+        availability.markAt(_today, const JstTime(14, 30)),
+        SlotMark.unavailable,
+      );
+      expect(
+        availability.markAt(_today, const JstTime(18, 30)),
+        SlotMark.unavailable,
+      );
+    });
+
+    test('休業日・定休日・営業時間外は「-」で、休業日・定休日はお休みの日', () {
+      final closed = _availability(closedDates: {_today});
+      expect(
+        closed.markAt(_today, const JstTime(10, 0)),
+        SlotMark.notAccepting,
+      );
+      expect(closed.isClosedOn(_today), isTrue);
+      expect(closed.shownHoursOf(_today), isNull);
+
+      // 今日（木曜）を定休日にする。
+      final weekdayOff = _availability(
+        hours: BusinessHours(
+          byWeekday: {
+            for (
+              var weekday = DateTime.monday;
+              weekday <= DateTime.sunday;
+              weekday++
+            )
+              weekday: DayHours(
+                isOpen: weekday != DateTime.thursday,
+                openTime: const JstTime(10, 0),
+                closeTime: const JstTime(19, 0),
+              ),
+          },
+        ),
+      );
+      expect(
+        weekdayOff.markAt(_today, const JstTime(10, 0)),
+        SlotMark.notAccepting,
+      );
+      expect(weekdayOff.isClosedOn(_today), isTrue);
+
+      expect(
+        _availability().markAt(_today, const JstTime(19, 0)),
+        SlotMark.notAccepting,
+      );
+    });
+
+    test('表に出す営業時間には今日も入るが、予約できる営業時間には入らない', () {
+      final availability = _availability();
+      expect(availability.shownHoursOf(_today)?.openTime, const JstTime(10, 0));
+      expect(availability.acceptingHoursOf(_today), isNull);
+      expect(availability.slotTimesOf(_today), isEmpty);
+    });
+
+    test('電話の印は空き枠に数えない（空き枠の一覧・空きがあるか）', () {
+      // 期間の日（翌日〜）を全部休業日にして、今日だけ空きがある。
+      final availability = _availability(
+        now: const JstTime(13, 10),
+        closedDates: {
+          for (var i = 1; i <= 30; i++) _today.addDays(i),
+        },
+      );
+      expect(
+        availability.markAt(_today, const JstTime(13, 30)),
+        SlotMark.callToBook,
+      );
+      expect(availability.allAvailableSlots(), isEmpty);
+      expect(availability.hasAnyAvailable, isFalse);
+      expect(availability.hasAvailableIn([_today]), isFalse);
+    });
+
+    test('今より後に始まるいちばん早い予約枠の開始時刻に、印が変わる', () {
+      expect(
+        _availability(now: const JstTime(13, 10)).nextTodayChangeAt(),
+        _at(_today, 13, 30),
+      );
+      // ちょうど開始時刻なら、その次の予約枠。
+      expect(
+        _availability(now: const JstTime(13, 30)).nextTodayChangeAt(),
+        _at(_today, 14),
+      );
+      // 開店前（既定の 9:00）なら、開店の時刻。
+      expect(
+        _availability().nextTodayChangeAt(),
+        _at(_today, 10),
+      );
+    });
+
+    test('埋まっている予約枠の開始時刻でも、印が変わる時刻にする', () {
+      // × から − に変わる時刻も、求め直しの時刻に入る。
+      expect(
+        _availability(
+          now: const JstTime(13, 10),
+          occupied: [_at(_today, 13, 30)],
+        ).nextTodayChangeAt(),
+        _at(_today, 13, 30),
+      );
+    });
+
+    test('今日に、今より後に始まる予約枠がなければ null', () {
+      expect(
+        _availability(now: const JstTime(18, 40)).nextTodayChangeAt(),
+        isNull,
+      );
+      expect(_availability(closedDates: {_today}).nextTodayChangeAt(), isNull);
     });
   });
 

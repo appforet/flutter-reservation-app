@@ -13,8 +13,12 @@ enum SlotMark {
   unavailable,
 
   /// -: 定休日・休業日・営業時間外・予約できる期間の外・当日予約の締切を過ぎた
-  /// 今日の予約枠。
+  /// 今日の予約枠・過ぎた時刻。
   notAccepting,
+
+  /// 電話の印: 当日予約を受け付けないときの今日の予約枠で、[available] と同じく
+  /// 空いているもの。アプリでは予約できず、押すとお電話での予約を案内する。
+  callToBook,
 }
 
 /// 空き枠の判定（要件 14〜18、技術的な決定 55）。
@@ -58,6 +62,15 @@ class SlotAvailability {
     return hours.of(date);
   }
 
+  /// [date] の、日時選択の表に出す営業時間。予約できる期間の日（[acceptingHoursOf]）
+  /// に加えて、当日予約を受け付けないときの今日（[BookingPeriod.isCallOnlyDay]）も
+  /// 返す。定休日・休業日は `null`。
+  DayHours? shownHoursOf(JstDate date) {
+    if (!period.isCallOnlyDay(date)) return acceptingHoursOf(date);
+    if (closedDates.contains(date)) return null;
+    return hours.of(date);
+  }
+
   /// [date] がお休み（定休日・休業日）か。日時選択の表で、その日の列を「休」にする。
   ///
   /// 予約できる期間の外の日（今日など）も、曜日の営業時間と休業日で決める。
@@ -66,8 +79,12 @@ class SlotAvailability {
       closedDates.contains(date) || hours.of(date) == null;
 
   /// [date] の [time] から予約できるかの印。
+  ///
+  /// 当日予約を受け付けないときの今日は、開始時刻が今より後で空いている予約枠を
+  /// [SlotMark.callToBook] にする（予約済みは ×、過ぎた時刻は −）。
   SlotMark markAt(JstDate date, JstTime time) {
-    final dayHours = acceptingHoursOf(date);
+    final callOnly = period.isCallOnlyDay(date);
+    final dayHours = shownHoursOf(date);
     if (dayHours == null) return SlotMark.notAccepting;
     final open = dayHours.openTime.minutesSinceMidnight;
     final close = dayHours.closeTime.minutesSinceMidnight;
@@ -82,13 +99,44 @@ class SlotAvailability {
     // 間隔を変える前に入った、予約枠に当たらない時刻の予約も、占有の記録で
     // 時間を押さえたまま（#112 要件 14）。
     // 今日の予約枠は、当日予約の締切より後のものだけ（#112 要件 10・15）。
-    if (!period.acceptsStartAt(date.at(time))) return SlotMark.notAccepting;
+    final startAt = date.at(time);
+    if (callOnly
+        ? !startAt.isAfter(period.now)
+        : !period.acceptsStartAt(startAt)) {
+      return SlotMark.notAccepting;
+    }
     final end = start + durationMinutes;
     if (end > close) return SlotMark.unavailable;
     final overlaps = (_occupiedByDate[date] ?? const <int>[]).any(
       (occupied) => occupied < end && start < occupied + slotMinutes,
     );
-    return overlaps ? SlotMark.unavailable : SlotMark.available;
+    if (overlaps) return SlotMark.unavailable;
+    return callOnly ? SlotMark.callToBook : SlotMark.available;
+  }
+
+  /// 今日の予約枠の印が、時間がたって「−」に変わるいちばん早い時刻。日時選択は、
+  /// この時刻に予約できる期間を求め直させる（#112 要件 15）。
+  ///
+  /// 当日予約を受け付けるときは、今予約できるいちばん早い予約枠の締切（開始時刻の
+  /// 締切の時間前）。受け付けないときは、今より後に始まるいちばん早い予約枠の開始
+  /// 時刻（電話の印を、過ぎた時刻に残さない）。今日に変わる予約枠がなければ `null`。
+  DateTime? nextTodayChangeAt() {
+    final today = period.today;
+    final dayHours = shownHoursOf(today);
+    if (dayHours == null) return null;
+    final starts = slotStartsBetween(
+      dayHours.openTime,
+      dayHours.closeTime,
+      intervalMinutes: slotIntervalMinutes,
+    ).map(today.at);
+    final cutoffHours = period.sameDayCutoffHours;
+    if (cutoffHours == null) {
+      return starts.where((start) => start.isAfter(period.now)).firstOrNull;
+    }
+    return starts
+        .where(period.acceptsStartAt)
+        .firstOrNull
+        ?.subtract(Duration(hours: cutoffHours));
   }
 
   /// [date] の予約枠の開始時刻（営業時間の開始時刻から、予約枠の間隔おき）。

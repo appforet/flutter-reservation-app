@@ -592,6 +592,9 @@ abstract final class AppSizes {
   /// 凡例の ◎ の大きさ。
   static const double legendAvailableMarkFontSize = 16;
 
+  /// 凡例の電話の印（デザイン案 案 B の `width:15px`）。
+  static const double legendCallIconSize = 15;
+
   /// 凡例の × の大きさ。
   static const double legendUnavailableMarkFontSize = 15;
 
@@ -630,6 +633,10 @@ abstract final class AppSizes {
 
   /// 週の表の ◎ の大きさ（`font-size:18px`）。
   static const double weekTableAvailableMarkFontSize = 18;
+
+  /// 日時選択の表の電話の印（当日予約を受け付けないときの今日の空き。デザイン案
+  /// 案 B の `width:18px`）。
+  static const double weekTableCallIconSize = 18;
 
   /// 週の表の × の大きさ（`font-size:16px`）。
   static const double weekTableUnavailableMarkFontSize = 16;
@@ -757,6 +764,13 @@ abstract final class AppSizes {
 
   /// ダイアログの本文の行の高さ。
   static const double dialogMessageLineHeight = 1.75;
+
+  /// ダイアログの内容の箱の下の一言（`font-size:12px;line-height:1.6`、sub。
+  /// 当日の電話のダイアログ）。
+  static const double dialogNoteFontSize = 12;
+
+  /// ダイアログの内容の箱の下の一言の行の高さ。
+  static const double dialogNoteLineHeight = 1.6;
 
   /// ダイアログの内容の箱の余白（`padding:12px 14px;border-radius:12px`、bg の地）。
   static const EdgeInsets dialogDetailsPadding = EdgeInsets.symmetric(

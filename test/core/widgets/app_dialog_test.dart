@@ -247,6 +247,83 @@ void main() {
     expect(find.byKey(_confirmKey), findsOneWidget);
   });
 
+  testWidgets('一言を渡すと、内容の箱とボタンの間に sub の色で置く', (tester) async {
+    await _pumpOpener(
+      tester,
+      dialog: const AppDialog(
+        title: '当日のご予約は、お電話で承ります',
+        details: [(label: 'メニュー', value: '全身整体（60分）')],
+        note: '空き状況は、お電話の時点で変わっていることがあります。',
+        confirmLabel: '電話する',
+        cancelLabel: '閉じる',
+        confirmKey: _confirmKey,
+        cancelKey: _cancelKey,
+      ),
+      results: [],
+    );
+
+    final note = find.text('空き状況は、お電話の時点で変わっていることがあります。');
+    expect(note, findsOneWidget);
+    expect(tester.widget<Text>(note).style?.color, AppColors.sub);
+    expect(
+      tester.getRect(find.text('メニュー')).bottom,
+      lessThanOrEqualTo(tester.getRect(note).top),
+    );
+    expect(
+      tester.getRect(note).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byKey(_confirmKey)).top),
+    );
+  });
+
+  testWidgets('主ボタンのアイコンを渡すと、主ボタンの中に置き、渡さなければ置かない', (tester) async {
+    await _pumpOpener(
+      tester,
+      dialog: const AppDialog(
+        title: '当日のご予約は、お電話で承ります',
+        confirmGlyph: AppIconGlyph.phone,
+        confirmLabel: '電話する',
+        cancelLabel: '閉じる',
+        confirmKey: _confirmKey,
+        cancelKey: _cancelKey,
+      ),
+      results: [],
+    );
+
+    final glyph = find.descendant(
+      of: find.byKey(_confirmKey),
+      matching: find.byType(AppIcon),
+    );
+    expect(glyph, findsOneWidget);
+    expect(tester.widget<AppIcon>(glyph).glyph, AppIconGlyph.phone);
+    expect(
+      find.descendant(
+        of: find.byKey(_cancelKey),
+        matching: find.byType(AppIcon),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('一言と主ボタンのアイコンは、渡さなければ置かない', (tester) async {
+    await _pumpOpener(tester, dialog: _dialog(icon: null), results: []);
+
+    expect(
+      find.descendant(
+        of: find.byKey(_confirmKey),
+        matching: find.byType(AppIcon),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.style?.fontSize == AppSizes.dialogNoteFontSize,
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('上のボタンは true、下のボタン・外・端末の戻るは false で閉じる', (tester) async {
     final results = <bool>[];
     await _pumpOpener(tester, dialog: _dialog(), results: results);

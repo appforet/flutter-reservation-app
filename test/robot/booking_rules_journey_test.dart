@@ -115,7 +115,7 @@ void main() {
     );
   });
 
-  testWidgets('スタッフが当日予約の締切を開始1時間前にすると、お客さんの日時選択に今日の列が出て、締切の後の今日の予約枠を予約できる', (
+  testWidgets('スタッフが当日予約の締切を開始1時間前にすると、お客さんの日時選択で、締切の後の今日の予約枠を予約できる', (
     tester,
   ) async {
     // 今は 2026-11-12（木）9:00。開始1時間前なら、今日の 10:00 はちょうどなので
@@ -137,7 +137,8 @@ void main() {
     await app.openLogin();
     await app.tap(LoginPage.tryAsCustomerKey);
 
-    // 日時選択の表は今日の列から始まり、案内はアプリで受け付ける締切になる。
+    // 日時選択の表は今日の列から始まり（当日予約を受け付けないときと同じ）、案内は
+    // アプリで受け付ける締切になる。
     await app.tap(AppTabKeys.customerReserve);
     await app.tap(MenuSelectionKeys.card('zenshin-60'));
     await app.tap(MenuSelectionKeys.next);

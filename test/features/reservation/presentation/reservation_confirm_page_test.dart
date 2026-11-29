@@ -221,11 +221,11 @@ void main() {
     });
 
     testWidgets('予約日の年が今年と違うときは、日時に年を付ける（年をまたぐ予約）', (tester) async {
-      // 日本時間 2026-12-25 0:00。最初の週は 12-26〜2027-01-01。
+      // 日本時間 2026-12-26 0:00。最初の週は今日（12-26）〜2027-01-01。
       final app = await AppHarness.pump(
         tester,
         auth: FakeAuthRepository(signedInUser: _customer),
-        now: DateTime.utc(2026, 12, 24, 15),
+        now: DateTime.utc(2026, 12, 25, 15),
       );
       await app.open('/reserve');
       await app.tap(MenuSelectionKeys.card('zenshin-60'));
@@ -689,8 +689,19 @@ void main() {
     expect(app.location, '/reserve/datetime');
     expect(_snackBar(tester).text, _outsideBookingPeriod);
     expect(_snackBar(tester).color, _errorColor(tester));
-    // 期間を求め直した 1 週目（14 日から）が開く。
-    expect(find.byKey(WeekTableKeys.header(_friday)), findsNothing);
+    // 期間を求め直した 1 週目（今日の 13 日から）が開き、13 日の枠は ◎ ではない。
+    expect(
+      find.byKey(WeekTableKeys.header(const JstDate(2026, 11, 12))),
+      findsNothing,
+    );
+    expect(find.byKey(WeekTableKeys.header(_friday)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(WeekTableKeys.cell(_friday, _ten)),
+        matching: find.text('◎'),
+      ),
+      findsNothing,
+    );
     expect(
       find.byKey(WeekTableKeys.header(const JstDate(2026, 11, 14))),
       findsOneWidget,

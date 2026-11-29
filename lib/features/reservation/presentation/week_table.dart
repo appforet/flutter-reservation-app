@@ -6,6 +6,7 @@ import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/week_grid.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -28,6 +29,8 @@ abstract final class WeekTableKeys {
 ///
 /// ◎ は予約できる枠、× は予約できない枠、「休」はお休み（定休日・休業日）の日、
 /// 「−」は営業時間外・予約できる期間の外。◎ を押すと [onSelect] を呼ぶ。
+/// 当日予約を受け付けないときの今日の列は、見出しを「今日」にし、空いている枠を
+/// 電話の印にする。電話の印を押すと [onCall] を呼ぶ（デザイン案 案 B）。
 /// 選んでいる枠（[selected]）はメインの色の地にし、その日の見出しを薄い地にする。
 ///
 /// 横には並べきり（横スクロールなし）、縦は営業時間のすべての行を並べる。表の中では
@@ -38,6 +41,7 @@ class WeekTable extends StatelessWidget {
   const WeekTable({
     required this.grid,
     required this.onSelect,
+    required this.onCall,
     this.selected,
     super.key,
   });
@@ -46,6 +50,9 @@ class WeekTable extends StatelessWidget {
 
   /// ◎ のますを押したとき。
   final void Function(JstDate date, JstTime time) onSelect;
+
+  /// 電話の印のますを押したとき。
+  final void Function(JstDate date, JstTime time) onCall;
 
   /// 選んでいる枠の開始時刻（UTC）。予約できる枠のときだけ渡す。
   final DateTime? selected;
@@ -116,6 +123,7 @@ class WeekTable extends StatelessWidget {
                 ),
                 child: _HeaderRow(
                   dates: grid.dates,
+                  callOnlyDays: grid.callOnlyDays,
                   selectedDate: selectedDate,
                   timeColumnWidth: timeColumnWidth,
                   height: _headerHeightOf(scaler),
@@ -158,6 +166,10 @@ class WeekTable extends StatelessWidget {
                                     grid.dates[col],
                                     grid.times[row],
                                   ),
+                                  onCall: () => onCall(
+                                    grid.dates[col],
+                                    grid.times[row],
+                                  ),
                                 ),
                               ),
                           ],
@@ -177,12 +189,16 @@ class WeekTable extends StatelessWidget {
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
     required this.dates,
+    required this.callOnlyDays,
     required this.selectedDate,
     required this.timeColumnWidth,
     required this.height,
   });
 
   final List<JstDate> dates;
+
+  /// 列の日が、当日予約を受け付けないときの今日か（[WeekGrid.callOnlyDays]）。
+  final List<bool> callOnlyDays;
   final JstDate? selectedDate;
   final double timeColumnWidth;
   final double height;
@@ -213,7 +229,7 @@ class _HeaderRow extends StatelessWidget {
               ),
             ),
           ),
-          for (final date in dates)
+          for (final (index, date) in dates.indexed)
             Expanded(
               child: Semantics(
                 key: WeekTableKeys.header(date),
@@ -223,7 +239,11 @@ class _HeaderRow extends StatelessWidget {
                 excludeSemantics: true,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: date == selectedDate ? AppColors.soft : null,
+                    color: date == selectedDate
+                        ? AppColors.soft
+                        : callOnlyDays[index]
+                        ? AppColors.bg
+                        : null,
                     borderRadius: BorderRadius.circular(
                       AppSizes.weekTableCellRadius,
                     ),
@@ -231,12 +251,14 @@ class _HeaderRow extends StatelessWidget {
                   alignment: Alignment.center,
                   child: DefaultTextStyle.merge(
                     style: TextStyle(
-                      // 土曜は青、日曜は赤（#33 要件 31）。
-                      color: switch (date.weekday) {
-                        DateTime.saturday => AppColors.saturday,
-                        DateTime.sunday => AppColors.sunday,
-                        _ => AppColors.ink,
-                      },
+                      // 土曜は青、日曜は赤（#33 要件 31）。電話で受ける今日は sub。
+                      color: callOnlyDays[index]
+                          ? AppColors.sub
+                          : switch (date.weekday) {
+                              DateTime.saturday => AppColors.saturday,
+                              DateTime.sunday => AppColors.sunday,
+                              _ => AppColors.ink,
+                            },
                       height: WeekTable._headerLineHeight,
                     ),
                     child: Column(
@@ -244,7 +266,9 @@ class _HeaderRow extends StatelessWidget {
                       children: [
                         _Fit(
                           child: Text(
-                            l10n.weekdayOf(date),
+                            callOnlyDays[index]
+                                ? l10n.weekTableToday
+                                : l10n.weekdayOf(date),
                             style: const TextStyle(
                               fontSize: AppSizes.weekTableWeekdayFontSize,
                               fontWeight: FontWeight.w700,
@@ -300,7 +324,7 @@ class _TimeCell extends StatelessWidget {
   }
 }
 
-/// ます目。◎ のますだけを押せる対象にする（#33 要件 42）。
+/// ます目。◎ と電話の印のますだけを押せる対象にする（#33 要件 42）。
 class _MarkCell extends StatelessWidget {
   const _MarkCell({
     required this.mark,
@@ -309,6 +333,7 @@ class _MarkCell extends StatelessWidget {
     required this.label,
     required this.time,
     required this.onTap,
+    required this.onCall,
     super.key,
   });
 
@@ -325,10 +350,41 @@ class _MarkCell extends StatelessWidget {
   final JstTime time;
   final VoidCallback onTap;
 
+  /// 電話の印を押したとき。
+  final VoidCallback onCall;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final timeText = formatTime(time);
+    if (mark == SlotMark.callToBook) {
+      return Semantics(
+        label: l10n.slotCallToBookLabel(label, timeText),
+        button: true,
+        excludeSemantics: true,
+        onTap: onCall,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSizes.weekTableCellPadding),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(AppSizes.weekTableCellRadius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onCall,
+              child: const Center(
+                child: _Fit(
+                  child: AppIcon(
+                    AppIconGlyph.phone,
+                    size: AppSizes.weekTableCallIconSize,
+                    color: AppColors.pd,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     const closedStyle = TextStyle(
       fontSize: AppSizes.weekTableClosedMarkFontSize,
       fontWeight: FontWeight.w700,
@@ -361,7 +417,7 @@ class _MarkCell extends StatelessWidget {
         AppColors.bg,
         l10n.slotClosedLabel(label, timeText),
       ),
-      SlotMark.notAccepting => (
+      SlotMark.notAccepting || SlotMark.callToBook => (
         l10n.slotMarkNotAccepting,
         closedStyle,
         AppColors.bg,

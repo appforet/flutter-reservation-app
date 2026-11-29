@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
@@ -28,7 +30,9 @@ import '../../../support/fake_store_settings_repository.dart';
 
 const _customer = AuthUser(uid: 'c1', isAnonymous: true, displayName: 'ゲスト');
 
-// 既定の今日は 2026-11-12（木）。表は 13 日（金）〜19 日（木）、16 日（月）は定休日。
+// 既定の今は 2026-11-12（木）9:00。当日予約は受け付けないが、表は今日の 12 日（木）
+// 〜18 日（水）。予約できるのは 13 日（金）から。16 日（月）は定休日。
+const _today = JstDate(2026, 11, 12);
 const _friday = JstDate(2026, 11, 13);
 const _saturday = JstDate(2026, 11, 14);
 const _sunday = JstDate(2026, 11, 15);
@@ -167,6 +171,19 @@ Offset _visibleCenter(WidgetTester tester, Finder finder) {
   return tester.getRect(finder).intersect(visible).center;
 }
 
+/// [date] の [time] のます目の印の文字（◎・×・休・−）。
+String _markText(WidgetTester tester, JstDate date, JstTime time) => tester
+    .widget<Text>(
+      find.descendant(of: _cell(date, time), matching: find.byType(Text)),
+    )
+    .data!;
+
+/// [date] の [time] のます目が電話の印か。
+bool _isPhone(WidgetTester tester, JstDate date, JstTime time) => find
+    .descendant(of: _cell(date, time), matching: find.byType(AppIcon))
+    .evaluate()
+    .isNotEmpty;
+
 /// 上部バーの「戻る」を押す。
 Future<void> _back(WidgetTester tester) async {
   await tester.tap(find.byKey(AppTopBarKeys.back));
@@ -191,14 +208,14 @@ void main() {
   });
 
   group('週の表', () {
-    testWidgets('最初に翌日から 7 日の表が出る（当日は出ない）', (tester) async {
+    testWidgets('当日予約を受け付けないときも、最初に今日から 7 日の表が出る', (tester) async {
       await _openDatetime(tester);
 
-      expect(_header(const JstDate(2026, 11, 12)), findsNothing);
       for (var i = 0; i < 7; i++) {
-        expect(_header(_friday.addDays(i)), findsOneWidget);
+        expect(_header(_today.addDays(i)), findsOneWidget);
       }
-      expect(_yearMonth(tester), '2026年 11月13日〜19日');
+      expect(_header(_today.addDays(7)), findsNothing);
+      expect(_yearMonth(tester), '2026年 11月12日〜18日');
     });
 
     testWidgets('列の見出しは曜日と日付の 2 段で、土曜は青・日曜は赤', (tester) async {
@@ -228,17 +245,17 @@ void main() {
       expect(_enabled(tester, next), isTrue);
 
       await app.tap(next);
-      expect(_header(const JstDate(2026, 11, 20)), findsOneWidget);
-      expect(_header(_friday), findsNothing);
+      expect(_header(const JstDate(2026, 11, 19)), findsOneWidget);
+      expect(_header(_today), findsNothing);
       expect(_enabled(tester, previous), isTrue);
 
       await app.tap(next);
-      expect(_yearMonth(tester), '2026年 11月27日〜12月3日');
+      expect(_yearMonth(tester), '2026年 11月26日〜12月2日');
 
       await app.tap(next);
       await app.tap(next);
-      // 5 週目は 12-11〜12-17。30 日後（12-12）までが期間で、それより後は「−」。
-      expect(_header(const JstDate(2026, 12, 11)), findsOneWidget);
+      // 5 週目は 12-10〜12-16。30 日後（12-12）までが期間で、それより後は「−」。
+      expect(_header(const JstDate(2026, 12, 10)), findsOneWidget);
       expect(_enabled(tester, next), isFalse);
       expect(
         tester.getSemantics(_cell(const JstDate(2026, 12, 12), _ten)),
@@ -250,12 +267,12 @@ void main() {
       );
 
       await app.tap(previous);
-      expect(_header(const JstDate(2026, 12, 4)), findsOneWidget);
+      expect(_header(const JstDate(2026, 12, 3)), findsOneWidget);
     });
 
     testWidgets('年をまたぐ週は「2026年 12月26日〜2027年 1月1日」', (tester) async {
-      // 日本時間 2026-12-25 0:00。最初の週は 12-26〜2027-01-01。
-      await _openDatetime(tester, now: DateTime.utc(2026, 12, 24, 15));
+      // 日本時間 2026-12-26 0:00。最初の週は今日（12-26）〜2027-01-01。
+      await _openDatetime(tester, now: DateTime.utc(2026, 12, 25, 15));
 
       expect(_yearMonth(tester), '2026年 12月26日〜2027年 1月1日');
     });
@@ -391,7 +408,7 @@ void main() {
       expect(markAt(_friday, const JstTime(11, 0)), '◎');
       expect(markAt(_monday, _ten), '休');
 
-      // 5 週目（12-11〜12-17）の、期間（12-12 まで）の外の営業日は「−」。
+      // 5 週目（12-10〜12-16）の、期間（12-12 まで）の外の営業日は「−」。
       for (var i = 0; i < 4; i++) {
         await tester.tap(find.byKey(DatetimeSelectionKeys.nextWeek));
         await tester.pumpAndSettle();
@@ -406,7 +423,7 @@ void main() {
       await _openDatetime(
         tester,
         storeSettings: FakeStoreSettingsRepository(
-          closedDates: {const JstDate(2026, 12, 17)},
+          closedDates: {const JstDate(2026, 12, 16)},
         ),
       );
       for (var i = 0; i < 4; i++) {
@@ -416,12 +433,12 @@ void main() {
       final mark = tester
           .widget<Text>(
             find.descendant(
-              of: _cell(const JstDate(2026, 12, 17), _ten),
+              of: _cell(const JstDate(2026, 12, 16), _ten),
               matching: find.byType(Text),
             ),
           )
           .data;
-      expect(mark, '休', reason: '12-17 は期間（12-12 まで）の外の木曜');
+      expect(mark, '休', reason: '12-16 は期間（12-12 まで）の外の水曜');
     });
 
     testWidgets('休・− のますは、画面の地の色にする（× のますと見分ける、#33 要件 35）', (
@@ -541,24 +558,29 @@ void main() {
     expect(app.location, '/reserve/datetime');
   });
 
-  testWidgets('開いている間に日付が変わると、予約できる期間を求め直す（当日の列を ◎ のまま残さない）', (
+  testWidgets('開いている間に日付が変わると、予約できる期間を求め直す（当日になった列を ◎ のまま残さない）', (
     tester,
   ) async {
-    // 日本時間 2026-11-12 23:50。表は 13 日〜19 日。
+    // 日本時間 2026-11-12 23:50。表は 12 日〜18 日で、13 日の 10:00 は ◎。
     final app = await _openDatetime(
       tester,
       now: DateTime.utc(2026, 11, 12, 14, 50),
     );
-    expect(_header(_friday), findsOneWidget);
+    expect(_header(_today), findsOneWidget);
+    expect(_markText(tester, _friday, _ten), '◎');
 
-    // 日本時間 11-13 0:00 を過ぎた。13 日は当日なので、表は 14 日からになる。
+    // 日本時間 11-13 0:00 を過ぎた。表は 13 日からになり、当日の 13 日は電話の印。
     app.clock.current = DateTime.utc(2026, 11, 12, 15, 0, 1);
     await tester.pump(const Duration(minutes: 10));
     await tester.pumpAndSettle();
 
-    expect(_header(_friday), findsNothing);
-    expect(_header(_saturday), findsOneWidget);
-    expect(_cell(_friday, _ten), findsNothing);
+    expect(_header(_today), findsNothing);
+    expect(
+      find.descendant(of: _header(_friday), matching: find.text('今日')),
+      findsOneWidget,
+    );
+    expect(_isPhone(tester, _friday, _ten), isTrue);
+    expect(_header(const JstDate(2026, 11, 19)), findsOneWidget);
   });
 
   group('予約の決まりの設定（#112 要件 9・10・15・19・20）', () {
@@ -579,10 +601,17 @@ void main() {
         .widget<Text>(find.byKey(DatetimeSelectionKeys.sameDayNotice))
         .data!;
 
-    testWidgets('当日予約を受け付けない（既定）ときは、今日の列を出さず、お電話の案内を出す', (tester) async {
+    testWidgets('当日予約を受け付けない（既定）ときは、今日の列に ◎ を出さず、お電話の案内を出す', (tester) async {
       await _openDatetime(tester);
 
-      expect(_header(today), findsNothing);
+      expect(_header(today), findsOneWidget);
+      for (var hour = 10; hour <= 18; hour++) {
+        final time = JstTime(hour, 0);
+        expect(
+          find.descendant(of: _cell(today, time), matching: find.text('◎')),
+          findsNothing,
+        );
+      }
       expect(notice(tester), '当日のご予約は、お電話でお問い合わせください');
       expect(find.byKey(DatetimeSelectionKeys.phoneLink), findsOneWidget);
     });
@@ -607,7 +636,7 @@ void main() {
       expect(find.byKey(DatetimeSelectionKeys.phoneLink), findsOneWidget);
     });
 
-    testWidgets('予約を受け付ける期間（2週間先まで）の最後の日（11/26）までを出し、その先の週には進めない', (
+    testWidgets('予約を受け付ける期間（2週間先まで）の最後の日（11/26）まで予約でき、その先の週には進めない', (
       tester,
     ) async {
       final app = await _openDatetime(
@@ -618,12 +647,14 @@ void main() {
       );
 
       await app.tap(DatetimeSelectionKeys.nextWeek);
+      await app.tap(DatetimeSelectionKeys.nextWeek);
       expect(_header(const JstDate(2026, 11, 26)), findsOneWidget);
       await _revealTableBody(tester);
 
       expect(mark(tester, const JstDate(2026, 11, 26), _ten), '◎');
-      // 最後の週は 11/20〜11/26 で、その先の日は表に出ない。
-      expect(_header(const JstDate(2026, 11, 27)), findsNothing);
+      // 最後の週は 11/26〜12/2 で、11/27 からは期間の外なので「−」。
+      expect(mark(tester, const JstDate(2026, 11, 27), _ten), '−');
+      expect(_header(const JstDate(2026, 12, 3)), findsNothing);
       expect(_enabled(tester, DatetimeSelectionKeys.nextWeek), isFalse);
     });
 
@@ -756,8 +787,9 @@ void main() {
       storeSettings.bookingRules.emit(BookingRules.defaults);
       await tester.pumpAndSettle();
 
-      // 明日（11/13）からの表の 2 週目（11/20〜11/26）になる。1 週目には戻らない。
-      expect(_header(const JstDate(2026, 11, 20)), findsOneWidget);
+      // 受け付けないときも表は今日からなので、2 週目（11/19〜11/25）のまま。1 週目には
+      // 戻らない。
+      expect(_header(const JstDate(2026, 11, 19)), findsOneWidget);
       expect(_header(const JstDate(2026, 11, 13)), findsNothing);
       expect(_enabled(tester, DatetimeSelectionKeys.previousWeek), isTrue);
     });
@@ -795,24 +827,241 @@ void main() {
       expect(_cell(_friday, const JstTime(10, 30)), findsOneWidget);
     });
 
-    testWidgets('開いている間にスタッフが当日予約を受け付けるようにすると、今日の列が出る', (tester) async {
+    testWidgets('開いている間にスタッフが当日予約を受け付けるようにすると、今日の電話の印が ◎ になる', (
+      tester,
+    ) async {
       final storeSettings = FakeStoreSettingsRepository();
       await _openDatetime(tester, storeSettings: storeSettings);
-      expect(_header(today), findsNothing);
+      await _revealTableBody(tester);
+      expect(_isPhone(tester, today, const JstTime(12, 0)), isTrue);
 
       storeSettings.bookingRules.emit(
         BookingRules.defaults.copyWith(sameDayCutoffHours: 1),
       );
       await tester.pumpAndSettle();
 
-      expect(_header(today), findsOneWidget);
+      expect(_isPhone(tester, today, const JstTime(12, 0)), isFalse);
+      expect(mark(tester, today, const JstTime(12, 0)), '◎');
+    });
+  });
+
+  group('当日予約を受け付けないときの今日の列（お電話で受ける）', () {
+    // 既定の今は 2026-11-12（木）9:00。今日は 10:00〜19:00 に営業する。
+    const noon = JstTime(12, 0);
+
+    Finder inDialog(String text) =>
+        find.descendant(of: find.byType(AppDialog), matching: find.text(text));
+
+    /// 今日の [time] の電話の印を押して、ダイアログを開く。
+    Future<void> openCallDialog(
+      WidgetTester tester,
+      AppHarness app,
+      JstTime time,
+    ) async {
+      await _revealTableBody(tester);
+      await app.tap(WeekTableKeys.cell(_today, time));
+    }
+
+    testWidgets('見出しは曜日の代わりに「今日」を sub の色で出し、ほかの列は曜日のまま', (tester) async {
+      await _openDatetime(tester);
+
+      expect(
+        find.descendant(of: _header(_today), matching: find.text('今日')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _header(_today), matching: find.text('木')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: _header(_today), matching: find.text('11/12')),
+        findsOneWidget,
+      );
+      expect(_headerTextColor(tester, _today), AppColors.sub);
+      expect(
+        find.descendant(of: _header(_friday), matching: find.text('金')),
+        findsOneWidget,
+      );
+      expect(find.text('今日'), findsOneWidget);
+    });
+
+    testWidgets('今日の空いている枠は電話の印で、読み上げは「空きがあります。当日のご予約はお電話で」', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _openDatetime(
+        tester,
+        availability: FakeAvailabilityRepository()..book(_today.at(noon), 60),
+      );
+      await _revealTableBody(tester);
+
+      expect(_isPhone(tester, _today, _ten), isTrue);
+      expect(
+        tester.getSemantics(_cell(_today, _ten)),
+        isSemantics(
+          label: '11月12日（木）10:00、空きがあります。当日のご予約はお電話で',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      // 予約済みの枠は ×、翌日からの枠は ◎ のまま。
+      expect(_isPhone(tester, _today, noon), isFalse);
+      expect(_markText(tester, _today, noon), '×');
+      expect(_isPhone(tester, _friday, _ten), isFalse);
+      expect(_markText(tester, _friday, _ten), '◎');
+      semantics.dispose();
+    });
+
+    testWidgets('電話の印を押すと、メニューと時間と一言を出したダイアログを開き、日時は選ばない', (
+      tester,
+    ) async {
+      final app = await _openDatetime(tester);
+
+      await openCallDialog(tester, app, const JstTime(14, 0));
+
+      expect(find.byType(AppDialog), findsOneWidget);
+      for (final text in [
+        '当日のご予約は、お電話で承ります',
+        'お電話で、下のメニューとご希望の時間をお伝えください。',
+        'メニュー',
+        '全身整体（60分）',
+        'ご希望の時間',
+        '11月12日（木）14:00〜',
+        '空き状況は、お電話の時点で変わっていることがあります。',
+        '電話する 00-0000-0000',
+        '閉じる',
+      ]) {
+        expect(inDialog(text), findsOneWidget, reason: text);
+      }
+      expect(app.location, '/reserve/datetime');
+      expect(app.container.read(reservationFlowProvider).startAt, isNull);
+    });
+
+    testWidgets('「閉じる」で、電話をかけずに閉じ、日時は未選択のまま', (tester) async {
+      final app = await _openDatetime(tester);
+      await openCallDialog(tester, app, _ten);
+
+      await app.tap(DatetimeSelectionKeys.callDialogClose);
+
+      expect(find.byType(AppDialog), findsNothing);
+      expect(app.urlOpener.opened, isEmpty);
+      expect(_selectedText(tester), '未選択');
+      expect(_enabled(tester, DatetimeSelectionKeys.next), isFalse);
+      expect(app.container.read(reservationFlowProvider).startAt, isNull);
+    });
+
+    testWidgets('「電話する」で、店舗の電話番号の tel: の URL を開き、日時は未選択のまま', (
+      tester,
+    ) async {
+      final app = await _openDatetime(tester);
+      await openCallDialog(tester, app, _ten);
+
+      await app.tap(DatetimeSelectionKeys.callDialogCall);
+
+      expect(find.byType(AppDialog), findsNothing);
+      expect(app.urlOpener.opened, [Uri.parse('tel:0000000000')]);
+      expect(_selectedText(tester), '未選択');
+      expect(app.location, '/reserve/datetime');
+    });
+
+    testWidgets('今日の × と − は、押しても何もしない', (tester) async {
+      // 日本時間 12:10。今日の 12:00 より前は −、14:00 は予約済みで ×。
+      final app = await _openDatetime(
+        tester,
+        now: DateTime.utc(2026, 11, 12, 3, 10),
+        availability: FakeAvailabilityRepository()
+          ..book(_today.at(const JstTime(14, 0)), 60),
+      );
+      await _revealTableBody(tester);
+      expect(_markText(tester, _today, noon), '−');
+      expect(_markText(tester, _today, const JstTime(14, 0)), '×');
+
+      for (final time in [noon, const JstTime(14, 0)]) {
+        await tester.tap(_cell(_today, time));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppDialog), findsNothing);
+      }
+      expect(app.urlOpener.opened, isEmpty);
+      expect(_selectedText(tester), '未選択');
+    });
+
+    testWidgets('凡例の「空きあり（お電話で）」は、今日を含む週だけに出す', (tester) async {
+      final app = await _openDatetime(tester);
+
+      expect(
+        find.byKey(DatetimeSelectionKeys.legendCallToBook),
+        findsOneWidget,
+      );
+      expect(find.text('空きあり（お電話で）'), findsOneWidget);
+
+      await app.tap(DatetimeSelectionKeys.nextWeek);
+      expect(find.byKey(DatetimeSelectionKeys.legendCallToBook), findsNothing);
+
+      await app.tap(DatetimeSelectionKeys.previousWeek);
+      expect(
+        find.byKey(DatetimeSelectionKeys.legendCallToBook),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('開いたまま電話の印の開始時刻になると、その枠を「−」にする', (tester) async {
+      // 9:00 に開くと、今日の 10:00 の開始時刻にタイマーを仕掛ける。
+      final app = await _openDatetime(tester);
+      await _revealTableBody(tester);
+      expect(_isPhone(tester, _today, _ten), isTrue);
+
+      app.clock.current = _today.at(_ten);
+      await tester.pump(const Duration(hours: 1));
+      await tester.pumpAndSettle();
+      await _revealTableBody(tester);
+
+      expect(_markText(tester, _today, _ten), '−');
+      expect(_isPhone(tester, _today, const JstTime(10, 30)), isTrue);
+
+      // 次は 10:30 に「−」になる。
+      app.clock.current = _today.at(const JstTime(10, 30));
+      await tester.pump(const Duration(minutes: 30));
+      await tester.pumpAndSettle();
+
+      expect(_markText(tester, _today, const JstTime(10, 30)), '−');
+      expect(_isPhone(tester, _today, const JstTime(11, 0)), isTrue);
+    });
+
+    testWidgets('当日予約を受け付ける（開始2時間前）ときは、電話の印・「今日」の見出し・凡例を出さない', (
+      tester,
+    ) async {
+      await _openDatetime(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          rules: BookingRules.defaults.copyWith(sameDayCutoffHours: 2),
+        ),
+      );
+      await _revealTableBody(tester);
+
+      expect(find.byType(WeekTable), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(WeekTable),
+          matching: find.byType(AppIcon),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(DatetimeSelectionKeys.legendCallToBook), findsNothing);
+      expect(
+        find.descendant(of: _header(_today), matching: find.text('木')),
+        findsOneWidget,
+      );
+      expect(find.text('今日'), findsNothing);
+      // 9:00 の 2 時間後の 11:00 より後の枠は ◎。
+      expect(_markText(tester, _today, const JstTime(11, 30)), '◎');
     });
   });
 
   group('空きがないとき', () {
     testWidgets('その 7 日に ○ がないとき、表を出したまま「この週は空きがありません」', (tester) async {
+      // 最初の週（今日から 7 日）を、今日の分（電話の印）も含めて埋める。
       final availability = FakeAvailabilityRepository();
-      for (var i = 0; i < 7; i++) {
+      for (var i = -1; i < 6; i++) {
         availability.book(_friday.addDays(i).at(_ten), 9 * 60);
       }
       final app = await _openDatetime(tester, availability: availability);
@@ -831,6 +1080,22 @@ void main() {
       // 次の週には ○ があるので、案内は消える。
       await app.tap(DatetimeSelectionKeys.nextWeek);
       expect(find.text('この週は空きがありません'), findsNothing);
+    });
+
+    testWidgets('その 7 日の空きが今日の電話の印だけのときは「この週は空きがありません」を出さない', (
+      tester,
+    ) async {
+      final availability = FakeAvailabilityRepository();
+      for (var i = 0; i < 6; i++) {
+        availability.book(_friday.addDays(i).at(_ten), 9 * 60);
+      }
+      await _openDatetime(tester, availability: availability);
+
+      expect(find.text('この週は空きがありません'), findsNothing);
+      expect(
+        find.byKey(DatetimeSelectionKeys.legendCallToBook),
+        findsOneWidget,
+      );
     });
 
     testWidgets('期間の全部で ○ がないとき「現在予約できる日がありません」', (tester) async {
@@ -997,7 +1262,7 @@ void main() {
       expect(table.right, lessThanOrEqualTo(390));
 
       for (var i = 0; i < 7; i++) {
-        final date = _friday.addDays(i);
+        final date = _today.addDays(i);
         final header = tester.getRect(_header(date));
         expect(header.right, lessThanOrEqualTo(table.right));
         final texts = find.descendant(
@@ -1012,11 +1277,16 @@ void main() {
           expect(rect.right, lessThanOrEqualTo(header.right + 0.01));
         }
         final cell = tester.getRect(_cell(date, _ten));
+        // 今日の列は電話の印、ほかの列は文字の印。
         final mark = tester.getRect(
-          find.descendant(
-            of: _cell(date, _ten),
-            matching: find.byType(RichText),
-          ),
+          find
+              .descendant(
+                of: _cell(date, _ten),
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is RichText || widget is AppIcon,
+                ),
+              )
+              .first,
         );
         expect(cell.contains(mark.topLeft), isTrue);
         expect(
@@ -1238,8 +1508,9 @@ void main() {
     testWidgets('縦の短い画面で、空きなしの案内が出ても、表はすべての行を並べる', (
       tester,
     ) async {
+      // 最初の週（今日から 7 日）を、今日の分（電話の印）も含めて埋める。
       final availability = FakeAvailabilityRepository();
-      for (var i = 0; i < 7; i++) {
+      for (var i = -1; i < 6; i++) {
         availability.book(_friday.addDays(i).at(_ten), 9 * 60);
       }
       await _openDatetime(

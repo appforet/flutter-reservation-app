@@ -51,7 +51,8 @@ typedef AppDialogDetail = ({String label, String value});
 /// 共通の確認のダイアログ（要件 31、技術的な決定 10）。
 ///
 /// 上から、アイコンの丸（[icon] があるとき）・題名・本文（[message] があるとき）・
-/// 内容の箱（[details] があるとき）・ボタン 2 つ（上が主ボタン、下が枠線のボタン。
+/// 内容の箱（[details] があるとき）・一言（[note] があるとき）・ボタン 2 つ（上が
+/// 主ボタン、下が枠線のボタン。
 /// [cancelLabel] が `null` なら主ボタンだけ）を
 /// 中央にそろえて縦に並べる。文字の大きさを上げたときや縦の短い画面では、中が縦に
 /// 動き、ボタンまで届く。
@@ -70,6 +71,8 @@ class AppDialog extends StatelessWidget {
     this.icon,
     this.message,
     this.details = const [],
+    this.note,
+    this.confirmGlyph,
     this.confirmKey,
     this.cancelKey,
     super.key,
@@ -88,6 +91,13 @@ class AppDialog extends StatelessWidget {
   /// 内容の箱の行。空なら内容の箱を置かない。
   final List<AppDialogDetail> details;
 
+  /// 内容の箱の下の小さな一言（sub の 12）。`null` なら置かない（当日の電話の
+  /// ダイアログ）。
+  final String? note;
+
+  /// 上の主ボタンの、文字の前のアイコン。`null` なら置かない。
+  final AppIconGlyph? confirmGlyph;
+
   /// 上の主ボタンの文字。
   final String confirmLabel;
 
@@ -105,6 +115,7 @@ class AppDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final icon = this.icon;
     final message = this.message;
+    final note = this.note;
     final cancelLabel = this.cancelLabel;
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -170,6 +181,17 @@ class AppDialog extends StatelessWidget {
                       ),
                     ),
                   if (details.isNotEmpty) _Details(details: details),
+                  if (note != null)
+                    Text(
+                      note,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: AppFonts.body,
+                        fontSize: AppSizes.dialogNoteFontSize,
+                        height: AppSizes.dialogNoteLineHeight,
+                        color: AppColors.sub,
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.only(
                       top: AppSizes.dialogButtonsTopMargin,
@@ -194,6 +216,7 @@ class AppDialog extends StatelessWidget {
                           AppPrimaryButton(
                             key: confirmKey,
                             label: confirmLabel,
+                            glyph: confirmGlyph,
                             backgroundColor: tone == AppDialogTone.danger
                                 ? AppColors.danger
                                 : AppColors.primary,

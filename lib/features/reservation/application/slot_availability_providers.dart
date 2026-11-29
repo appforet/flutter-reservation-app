@@ -41,8 +41,9 @@ AsyncValue<BookingPeriod> bookingPeriod(Ref ref) {
 @riverpod
 AsyncValue<SlotAvailability> slotAvailability(Ref ref, int durationMinutes) {
   final period = ref.watch(bookingPeriodProvider);
-  // 期間が決まるまでは、占有の記録・休業日の範囲も決まらない。
-  final range = period.value?.range;
+  // 期間が決まるまでは、占有の記録・休業日の範囲も決まらない。範囲は表に出す日
+  // （当日予約を受け付けないときも今日から）。
+  final range = period.value?.shownRange;
   if (period.hasError && !period.isLoading) {
     return AsyncError(period.error!, period.stackTrace ?? StackTrace.empty);
   }
