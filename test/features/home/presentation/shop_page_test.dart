@@ -561,7 +561,8 @@ void main() {
     expect(
       director.label,
       allOf(
-        contains('院長'),
+        // 役職の「院長」が先頭（[院長名] の「院長」と見分けるため、頭で確かめる）。
+        startsWith('院長\n'),
         contains('[院長名]'),
         contains('[保有資格・経歴・ひとことメッセージ]'),
       ),
