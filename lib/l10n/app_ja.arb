@@ -435,7 +435,7 @@
   },
   "weekTableToday": "今日",
   "@weekTableToday": {
-    "description": "日時選択の表の見出しの、当日予約を受け付けないときの今日の列の曜日の代わり（デザイン案 案 B）。"
+    "description": "日時選択の表の見出しの、当日予約を受け付けないときの今日の列の曜日の代わり（#152 のデザイン案 案 B）。"
   },
   "slotMarkAvailable": "◎",
   "@slotMarkAvailable": {
@@ -463,7 +463,7 @@
   },
   "legendCallToBook": "空きあり（お電話で）",
   "@legendCallToBook": {
-    "description": "凡例の電話の印の説明。当日予約を受け付けないときに、今日を含む週だけ出す（デザイン案 案 B）。"
+    "description": "凡例の電話の印の説明。表に電話の印（当日予約を受け付けないときの今日の空き）があるときだけ出す（#152 のデザイン案 案 B）。"
   },
   "legendLabel": "印の意味",
   "@legendLabel": {
