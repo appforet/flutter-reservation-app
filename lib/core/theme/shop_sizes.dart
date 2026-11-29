@@ -82,4 +82,16 @@ abstract final class ShopSizes {
 
   /// 院長の紹介文の行の高さ（`line-height:1.75`）。
   static const double directorProfileLineHeight = 1.75;
+
+  /// 院内の様子の、写真の代わりの枠の間隔（`grid` の `gap:8px`。3 列）。
+  static const double interiorGap = 8;
+
+  /// 院内の様子の、写真の代わりの枠の高さ（`height:104px`）。
+  static const double interiorTileHeight = 104;
+
+  /// 院内の様子の、写真の代わりの枠の角丸（`border-radius:12px`）。
+  static const double interiorTileRadius = 12;
+
+  /// 院内の様子の、写真の代わりの枠の文字の大きさ（`font-size:12px`）。
+  static const double interiorTileFontSize = 12;
 }

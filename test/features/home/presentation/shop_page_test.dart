@@ -318,10 +318,12 @@ void main() {
       expect(tops, orderedEquals([...tops]..sort()));
     });
 
-    testWidgets('欄の下に、地図と院長紹介の仮の表示を出す（押しても何も起きない、ただの表示）', (tester) async {
+    testWidgets('欄の下に、地図・院長紹介・院内の様子の仮の表示を出す（押しても何も起きない、ただの表示）', (
+      tester,
+    ) async {
       await _openShop(tester);
 
-      await tester.ensureVisible(find.byKey(ShopKeys.director));
+      await tester.ensureVisible(find.byKey(ShopKeys.interior));
       await tester.pumpAndSettle();
       expect(find.text('地図'), findsOneWidget);
       expect(
@@ -351,8 +353,32 @@ void main() {
         tester.getRect(find.byKey(ShopKeys.director)).top,
         greaterThan(tester.getRect(find.byKey(ShopKeys.mapPlaceholder)).bottom),
       );
+      expect(find.text('院内の様子'), findsOneWidget);
+      final tiles = [
+        for (final text in ['施術室', '待合スペース', '外観'])
+          find.descendant(
+            of: find.byKey(ShopKeys.interior),
+            matching: find.text(text),
+          ),
+      ];
+      for (final tile in tiles) {
+        expect(tile, findsOneWidget);
+      }
+      // 院内の様子は院長紹介の下で、3 つの枠を左から横に並べる。
+      expect(
+        tester.getRect(find.byKey(ShopKeys.interior)).top,
+        greaterThan(tester.getRect(find.byKey(ShopKeys.director)).bottom),
+      );
+      final centers = [for (final t in tiles) tester.getCenter(t)];
+      expect(centers[0].dx, lessThan(centers[1].dx));
+      expect(centers[1].dx, lessThan(centers[2].dx));
+      expect(centers[0].dy, moreOrLessEquals(centers[2].dy, epsilon: 1));
       // 押せる部品にしない。
-      for (final key in [ShopKeys.mapPlaceholder, ShopKeys.director]) {
+      for (final key in [
+        ShopKeys.mapPlaceholder,
+        ShopKeys.director,
+        ShopKeys.interior,
+      ]) {
         expect(
           find.descendant(
             of: find.byKey(key),
@@ -502,7 +528,7 @@ void main() {
     });
   });
 
-  testWidgets('文字の大きさ 2.0 でも、はみ出さず、いちばん下（院長紹介）までスクロールして見られる', (tester) async {
+  testWidgets('文字の大きさ 2.0 でも、はみ出さず、いちばん下（院内の様子）までスクロールして見られる', (tester) async {
     final app = await AppHarness.pump(
       tester,
       auth: FakeAuthRepository(signedInUser: _customer),
@@ -511,17 +537,17 @@ void main() {
     await app.open('/shop');
 
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.byKey(ShopKeys.director));
+    await tester.ensureVisible(find.byKey(ShopKeys.interior));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    final director = tester.getRect(find.byKey(ShopKeys.director));
+    final interior = tester.getRect(find.byKey(ShopKeys.interior));
     expect(
-      director.bottom,
+      interior.bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
     );
   });
 
-  testWidgets('下のタブのない画面で使っても、いちばん下（院長紹介）が MediaQuery の下の余白に入らない（#97）', (
+  testWidgets('下のタブのない画面で使っても、いちばん下（院内の様子）が MediaQuery の下の余白に入らない（#97）', (
     tester,
   ) async {
     tester.view
@@ -558,7 +584,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final card = tester.getRect(find.byKey(ShopKeys.director));
+    final card = tester.getRect(find.byKey(ShopKeys.interior));
     expect(card.bottom, 844 - bottomInset - AppSizes.pagePadding.bottom);
   });
 }

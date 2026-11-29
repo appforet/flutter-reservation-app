@@ -63,6 +63,9 @@ abstract final class ShopKeys {
 
   /// 院長紹介の欄（仮の表示）。
   static const director = Key('shop.director');
+
+  /// 院内の様子の欄（仮の表示）。
+  static const interior = Key('shop.interior');
 }
 
 /// お客さんのお店のタブ（`/shop`、#87 の表の「お店」）。
@@ -205,18 +208,18 @@ class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
   }
 }
 
-/// お店の画面の本文（店名・「電話する」「予約する」・営業時間などの欄・地図・院長紹介）。
+/// お店の画面の本文（店名・「電話する」「予約する」・営業時間などの欄・地図・院長紹介・院内の様子）。
 ///
 /// 経路に依存しないので、ログインしていない人のお店の画面（`/welcome/shop`、#97）
 /// からも使う。営業時間・定休日の行（[hoursSection]）と、「予約する」の行き先
 /// （[onReserve]）は、使う画面が渡す。住所・アクセス・駐車場・電話番号の行と
 /// 「電話する」は、ここで持つ。
 ///
-/// アクセス・駐車場の値と、地図・院長紹介は、お店の情報を持つまでの仮の表示で、
+/// アクセス・駐車場の値と、地図・院長紹介・院内の様子は、お店の情報を持つまでの仮の表示で、
 /// デザイン案の置き場の文字（`[最寄り駅から徒歩◯分]` など）と枠をそのまま出す。
 /// 中身は、お店情報の Spec（#87 の Follow-Ups 4）で足す。押しても何も起きない
 /// 部品にはしない（ただの表示）。住所は、予約詳細と同じ架空の住所（`storeAddress`）。
-/// デザイン案の写真・特徴の印・紹介文・院内の様子は、まだ出さない。
+/// デザイン案の写真・特徴の印・紹介文は、まだ出さない。
 ///
 /// デザイン案: docs/design/ShopInfo.dc.html
 class ShopInfoView extends ConsumerWidget {
@@ -354,6 +357,10 @@ class ShopInfoView extends ConsumerWidget {
               _HeadedSection(
                 title: l10n.shopDirectorHeading,
                 child: const _DirectorCard(key: ShopKeys.director),
+              ),
+              _HeadedSection(
+                title: l10n.shopInteriorHeading,
+                child: const _InteriorTiles(key: ShopKeys.interior),
               ),
             ],
           ),
@@ -561,7 +568,7 @@ class _HeadedSection extends StatelessWidget {
   );
 }
 
-/// まだ中身のないものの代わりに出す枠（地図・院長の写真）。メインの薄い色の地に、
+/// まだ中身のないものの代わりに出す枠（地図・院長の写真・院内の様子の写真）。メインの薄い色の地に、
 /// アイコンと文字を置く（メニューの画像の枠 `MenuImagePlaceholder` と同じ見た目）。
 /// 飾りなので、読み上げでは文字だけを読む（アイコンは読まない）。
 ///
@@ -690,6 +697,39 @@ class _DirectorCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 院内の様子（仮の表示）。写真の代わりの枠を 3 つ、同じ幅で横に並べる。
+///
+/// デザイン案: docs/design/ShopInfo.dc.html の院内の様子
+/// （`grid-template-columns:repeat(3, minmax(0, 1fr));gap:8px`、
+/// 枠は高さ 104・角丸 12・文字 12px）
+class _InteriorTiles extends StatelessWidget {
+  const _InteriorTiles({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Row(
+      spacing: ShopSizes.interiorGap,
+      children: [
+        for (final label in [
+          l10n.shopInteriorTreatmentRoom,
+          l10n.shopInteriorWaitingArea,
+          l10n.shopInteriorExterior,
+        ])
+          Expanded(
+            child: _ShopPlaceholder(
+              glyph: AppIconGlyph.image,
+              label: label,
+              fontSize: ShopSizes.interiorTileFontSize,
+              height: ShopSizes.interiorTileHeight,
+              borderRadius: BorderRadius.circular(ShopSizes.interiorTileRadius),
+            ),
+          ),
+      ],
     );
   }
 }

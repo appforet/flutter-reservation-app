@@ -1666,6 +1666,22 @@
   "@shopDirectorProfilePlaceholder": {
     "description": "お店の画面の、院長の紹介文。お店情報の Spec（#87 Follow-Ups 4）までの仮の値で、デザイン案の置き場の文字のまま出す。"
   },
+  "shopInteriorHeading": "院内の様子",
+  "@shopInteriorHeading": {
+    "description": "お店の画面の、院内の様子の欄の見出し。"
+  },
+  "shopInteriorTreatmentRoom": "施術室",
+  "@shopInteriorTreatmentRoom": {
+    "description": "お店の画面の、院内の様子の 1 枚目の写真の代わりに出す枠の文字。写真は、お店情報の Spec（#87 Follow-Ups 4）で足す。"
+  },
+  "shopInteriorWaitingArea": "待合スペース",
+  "@shopInteriorWaitingArea": {
+    "description": "お店の画面の、院内の様子の 2 枚目の写真の代わりに出す枠の文字。"
+  },
+  "shopInteriorExterior": "外観",
+  "@shopInteriorExterior": {
+    "description": "お店の画面の、院内の様子の 3 枚目の写真の代わりに出す枠の文字。"
+  },
   "shopCallButton": "電話する",
   "@shopCallButton": {
     "description": "お店の画面の、お店に電話をかけるボタン。"

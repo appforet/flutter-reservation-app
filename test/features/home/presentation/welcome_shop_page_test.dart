@@ -270,21 +270,21 @@ void main() {
     expect(find.text('読み込めませんでした'), findsNothing);
   });
 
-  testWidgets('文字の大きさ 2.0 でも、はみ出さず、いちばん下（院長紹介）までスクロールして見られる', (tester) async {
+  testWidgets('文字の大きさ 2.0 でも、はみ出さず、いちばん下（院内の様子）までスクロールして見られる', (tester) async {
     final app = await AppHarness.pump(tester, textScale: 2);
     await app.open('/welcome/shop');
 
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.byKey(ShopKeys.director));
+    await tester.ensureVisible(find.byKey(ShopKeys.interior));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(
-      tester.getRect(find.byKey(ShopKeys.director)).bottom,
+      tester.getRect(find.byKey(ShopKeys.interior)).bottom,
       lessThanOrEqualTo(844),
     );
   });
 
-  testWidgets('ログインしていない人のお店にも、住所・アクセス・駐車場と、地図・院長紹介の仮の表示を出す', (
+  testWidgets('ログインしていない人のお店にも、住所・アクセス・駐車場と、地図・院長紹介・院内の様子の仮の表示を出す', (
     tester,
   ) async {
     final app = await AppHarness.pump(tester);
@@ -296,6 +296,7 @@ void main() {
       ShopKeys.parking,
       ShopKeys.mapPlaceholder,
       ShopKeys.director,
+      ShopKeys.interior,
     ]) {
       expect(find.byKey(key), findsOneWidget);
     }
