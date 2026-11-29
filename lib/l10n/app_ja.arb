@@ -455,11 +455,11 @@
   },
   "legendUnavailable": "予約不可",
   "@legendUnavailable": {
-    "description": "凡例の × の説明。× は予約が入っているときのほか、所要時間ぶん空いていないときや閉店までに収まらないときにも出るので、デザイン案の「予約済み」ではなく、理由をまとめた言葉にする。"
+    "description": "凡例の × の説明。× は予約が入っているときのほか、所要時間ぶん空いていないときや閉店までに収まらないときにも出るので、「予約済み」ではなく、理由をまとめた言葉にする（デザイン案 BookDate）。"
   },
   "legendNotAccepting": "受付時間外",
   "@legendNotAccepting": {
-    "description": "凡例の「−」の説明。デザイン案 BookDate の凡例にないので、ほかの 3 つと 1 行に並ぶ短さで足す。"
+    "description": "凡例の「−」の説明。ほかの印と 1 行に並ぶ短さにする（デザイン案 BookDate）。"
   },
   "weekTableTodayLabel": "今日、{date}",
   "@weekTableTodayLabel": {
@@ -898,7 +898,7 @@
   },
   "legendClosed": "お休み",
   "@legendClosed": {
-    "description": "凡例の「休」の説明。定休日のほか、スタッフが入れた臨時の休業日にも出るので、デザイン案の「定休日」ではなく「お休み」にする。"
+    "description": "凡例の「休」の説明。定休日のほか、スタッフが入れた臨時の休業日にも出るので、「定休日」ではなく「お休み」にする（デザイン案 BookDate）。"
   },
   "slotClosedLabel": "{date}{time}、お休みです",
   "@slotClosedLabel": {

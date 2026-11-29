@@ -39,7 +39,7 @@ void main() {
     await pumpComponent(
       tester,
       AppSectionHeader(
-        title: '今日の空き時間',
+        title: 'メニュー',
         linkLabel: 'すべて見る',
         linkKey: _linkKey,
         onLinkTap: () => taps++,

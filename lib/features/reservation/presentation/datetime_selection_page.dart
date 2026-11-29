@@ -542,8 +542,8 @@ class _Table extends StatelessWidget {
   }
 }
 
-/// 凡例「◎ 予約できます」「× 予約済み」「休 定休日」「− 受け付けていません」
-/// （#33 要件 37、デザイン案 BookDate）。「−」はデザイン案にないので、同じ形で足す。
+/// 凡例「◎ 予約できます」「× 予約不可」「休 お休み」「− 受付時間外」
+/// （#33 要件 37、デザイン案 BookDate）。
 /// [showCallToBook] のときは、電話の印「空きあり（お電話で）」も足す（デザイン案
 /// BookDate）。
 class _Legend extends StatelessWidget {
