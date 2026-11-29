@@ -5,8 +5,8 @@ import 'package:reservation_app/features/store_settings/domain/closed_days.dart'
 /// お店の画面の臨時休業に出す休業日の範囲。「今日」から「今日の 30 日後」まで
 /// （両端を含む、#33 要件 10）。
 ///
-/// 日数は [upcomingClosedDaysAhead]（予約を受け付ける期間とは別に持つ）。今日の空き
-/// 時間の休業日の購読も、この範囲を使う（`todayClosedDatesSource`）。
+/// 日数は [upcomingClosedDaysAhead]（予約を受け付ける期間とは別に持つ）。管理者の
+/// ホームの本日の空きの枠数の休業日の購読も、この範囲を使う（`todayClosedDatesSource`）。
 @immutable
 class UpcomingClosedDays {
   const UpcomingClosedDays._(this.from);

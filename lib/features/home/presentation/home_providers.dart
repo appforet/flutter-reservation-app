@@ -3,17 +3,15 @@ import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/home/domain/upcoming_closed_days.dart';
-import 'package:reservation_app/features/reservation/application/day_slot_sources_provider.dart';
-import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'home_providers.g.dart';
 
-/// ホームに出す休業日の範囲（今日〜今日の 30 日後）。今日は時計から得る
-/// （#33 技術的な決定 6）。ホームが開いている間は同じ値を使い、開いたまま
-/// 日本時間の日付が変わったときは、ホームの画面がこれを読み直させる。
+/// お店の画面に出す休業日の範囲（今日〜今日の 30 日後）。今日は時計から得る
+/// （#33 技術的な決定 6）。お店の画面が開いている間は同じ値を使い、開いたまま
+/// 日本時間の日付が変わったときは、お店の画面がこれを読み直させる。
 @riverpod
 UpcomingClosedDays homeClosedDaysRange(Ref ref) =>
     UpcomingClosedDays.at(ref.watch(clockProvider).now());
@@ -55,12 +53,3 @@ void retryHomeHours(WidgetRef ref) {
     ..invalidate(businessHoursProvider)
     ..invalidate(closedDatesBetweenProvider(range.from, range.to));
 }
-
-/// ホームの今日の空き時間を読み直す（「再試行」）。[today] は日本時間の今日。
-/// 当日予約の締切（予約の決まりの設定）も読み直す。
-void retryTodaySlotSources(WidgetRef ref, JstDate today) => ref
-  ..invalidate(bookingRulesProvider)
-  ..invalidate(businessHoursProvider)
-  ..invalidate(todayClosedDatesSource(today))
-  ..invalidate(assignedStaffMemberProvider)
-  ..invalidate(occupiedSlotsOnProvider(today));

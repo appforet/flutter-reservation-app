@@ -9,8 +9,8 @@ import 'package:reservation_app/features/store_settings/domain/business_hours.da
 /// （#87 要件 27・28、技術的な決定 9）。
 ///
 /// [openSlotStartsOn] に、[clock] の今の時刻と、その日本時間の今日を渡したもの
-/// （時計は 1 回だけ読み、日付と比べる時刻をそろえる）。ホームの
-/// 「今日の空き時間」は開始時刻を、管理者のホームの「本日の空きの枠数」はその数を出す。
+/// （時計は 1 回だけ読み、日付と比べる時刻をそろえる）。管理者のホームの
+/// 「本日の空きの枠数」は、この数を出す。
 /// 当日予約の締切 [sameDayCutoffHours] と予約枠の間隔 [slotIntervalMinutes] は、
 /// [openSlotStartsOn] のとおりに数える。
 List<DateTime> todayOpenSlotStarts({

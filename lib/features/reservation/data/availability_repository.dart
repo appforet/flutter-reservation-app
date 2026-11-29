@@ -84,7 +84,7 @@ Stream<List<OccupiedSlot>> occupiedSlots(Ref ref, BookingDateRange range) =>
 /// 担当者の、日本時間の [date] の 0:00 から翌日の 0:00 までの占有の記録。
 ///
 /// 予約できる期間（[occupiedSlots]）は、当日予約を受け付けないときは翌日からなので、
-/// 今日の空き時間（#87 要件 27・28）は、今日の分だけをこれで読む。読み方は [occupiedSlots] と同じ。
+/// 管理者のホームの本日の空きの枠数（#87 要件 28）は、今日の分だけをこれで読む。読み方は [occupiedSlots] と同じ。
 @Riverpod(retry: noRetry)
 Stream<List<OccupiedSlot>> occupiedSlotsOn(Ref ref, JstDate date) =>
     _watchAssignedStaffSlots(

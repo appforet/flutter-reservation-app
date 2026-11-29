@@ -527,35 +527,6 @@
   "@homeReserveSubtitle": {
     "description": "ホームの「予約する」のカードの説明（デザイン案 Home）。"
   },
-  "homeTodaySlotsHeading": "今日の空き時間",
-  "@homeTodaySlotsHeading": {
-    "description": "ホームの今日の空き時間の見出し（デザイン案 Home、#87 要件 28）。"
-  },
-  "homeSeeAll": "すべて見る",
-  "@homeSeeAll": {
-    "description": "ホームの今日の空き時間の見出しの右のリンク。メニュー選択に進む（デザイン案 Home）。"
-  },
-  "homeTodaySlotMark": "◎",
-  "@homeTodaySlotMark": {
-    "description": "ホームの今日の空き時間の時刻の下の印（デザイン案 Home）。"
-  },
-  "homeTodaySlotLabel": "{time} 空きあり",
-  "@homeTodaySlotLabel": {
-    "description": "ホームの今日の空き時間の時刻の読み上げ。例: 13:00 空きあり",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "homeNoTodaySlots": "今日の空き時間はありません",
-  "@homeNoTodaySlots": {
-    "description": "ホームの今日の空き時間。空きの予約枠がないとき（休業日・定休日・すべて埋まっている・受付が終わった、#87 要件 27）。"
-  },
-  "homeTodaySlotsNote": "当日のご予約は、お電話でお受けします",
-  "@homeTodaySlotsNote": {
-    "description": "ホームの今日の空き時間の時刻の下の一言。当日予約を受け付けない（当日予約の締切が「受け付けない」）ときだけ、当日の予約の受け方を添える（PR #120 のレビュー、#112 要件 19。デザイン案にない）。"
-  },
   "homeMenuList": "一覧",
   "@homeMenuList": {
     "description": "ホームのメニューの見出しの右のリンク。メニュー選択に進む（デザイン案 Home）。"
