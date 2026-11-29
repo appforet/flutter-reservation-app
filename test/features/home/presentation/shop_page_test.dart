@@ -298,6 +298,72 @@ void main() {
 
       expect(_text(tester, ShopKeys.phoneNumber), '00-0000-0000');
     });
+
+    testWidgets('住所は予約詳細と同じ架空の住所、アクセス・駐車場はデザイン案の置き場の文字（仮の表示）', (
+      tester,
+    ) async {
+      await _openShop(tester);
+
+      expect(_text(tester, ShopKeys.address), '東京都架空区みどり町 1-2-3 さくらビル 2F');
+      expect(_text(tester, ShopKeys.access), '[最寄り駅から徒歩◯分]');
+      expect(_text(tester, ShopKeys.parking), '[◯台・店舗前]');
+      // 欄の並びはデザイン案のとおり（営業時間・定休日のあと、住所・アクセス・駐車場・電話番号）。
+      final tops = [
+        ShopKeys.hours,
+        ShopKeys.address,
+        ShopKeys.access,
+        ShopKeys.parking,
+        ShopKeys.phoneNumber,
+      ].map((key) => tester.getRect(find.byKey(key)).top).toList();
+      expect(tops, orderedEquals([...tops]..sort()));
+    });
+
+    testWidgets('欄の下に、地図と院長紹介の仮の表示を出す（押しても何も起きない、ただの表示）', (tester) async {
+      await _openShop(tester);
+
+      await tester.ensureVisible(find.byKey(ShopKeys.director));
+      await tester.pumpAndSettle();
+      expect(find.text('地図'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(ShopKeys.mapPlaceholder),
+          matching: find.text('地図（Googleマップ埋め込み）'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('院長紹介'), findsOneWidget);
+      for (final text in ['院長写真', '院長', '[院長名]', '[保有資格・経歴・ひとことメッセージ]']) {
+        expect(
+          find.descendant(
+            of: find.byKey(ShopKeys.director),
+            matching: find.text(text),
+          ),
+          findsOneWidget,
+          reason: text,
+        );
+      }
+      // 地図は電話番号の欄の下、院長紹介は地図の下。
+      expect(
+        tester.getRect(find.byKey(ShopKeys.mapPlaceholder)).top,
+        greaterThan(tester.getRect(find.byKey(ShopKeys.phoneNumber)).bottom),
+      );
+      expect(
+        tester.getRect(find.byKey(ShopKeys.director)).top,
+        greaterThan(tester.getRect(find.byKey(ShopKeys.mapPlaceholder)).bottom),
+      );
+      // 押せる部品にしない。
+      for (final key in [ShopKeys.mapPlaceholder, ShopKeys.director]) {
+        expect(
+          find.descendant(
+            of: find.byKey(key),
+            matching: find.byWidgetPredicate(
+              (w) => w is InkWell || w is GestureDetector,
+            ),
+          ),
+          findsNothing,
+        );
+      }
+    });
   });
 
   group('読み込み中・失敗', () {
@@ -436,7 +502,7 @@ void main() {
     });
   });
 
-  testWidgets('文字の大きさ 2.0 でも、はみ出さず、いちばん下（電話番号）までスクロールして見られる', (tester) async {
+  testWidgets('文字の大きさ 2.0 でも、はみ出さず、いちばん下（院長紹介）までスクロールして見られる', (tester) async {
     final app = await AppHarness.pump(
       tester,
       auth: FakeAuthRepository(signedInUser: _customer),
@@ -445,16 +511,17 @@ void main() {
     await app.open('/shop');
 
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.byKey(ShopKeys.phoneNumber));
+    await tester.ensureVisible(find.byKey(ShopKeys.director));
     await tester.pumpAndSettle();
-    final phone = tester.getRect(find.byKey(ShopKeys.phoneNumber));
+    expect(tester.takeException(), isNull);
+    final director = tester.getRect(find.byKey(ShopKeys.director));
     expect(
-      phone.bottom,
+      director.bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
     );
   });
 
-  testWidgets('下のタブのない画面で使っても、いちばん下（電話番号）が MediaQuery の下の余白に入らない（#97）', (
+  testWidgets('下のタブのない画面で使っても、いちばん下（院長紹介）が MediaQuery の下の余白に入らない（#97）', (
     tester,
   ) async {
     tester.view
@@ -491,14 +558,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final card = tester.getRect(
-      find
-          .ancestor(
-            of: find.byKey(ShopKeys.phoneNumber),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
-    );
+    final card = tester.getRect(find.byKey(ShopKeys.director));
     expect(card.bottom, 844 - bottomInset - AppSizes.pagePadding.bottom);
   });
 }

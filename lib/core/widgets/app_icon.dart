@@ -90,6 +90,21 @@ enum AppIconGlyph {
   /// 鉛筆（編集内容の破棄。docs/design/DialogsUser.dc.html の D-09）。
   /// `<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`
   pencil,
+
+  /// 地図のピン（住所・地図）。
+  /// `<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/>`
+  /// `<circle cx="12" cy="9.5" r="2.5"/>`
+  mapPin,
+
+  /// 電車（アクセス）。
+  /// `<rect x="5" y="3" width="14" height="14" rx="3"/>`
+  /// `<path d="M5 10h14M8 21l2-4M16 21l-2-4"/>`
+  train,
+
+  /// 車（駐車場）。
+  /// `<path d="M4 16v-3l2-5h12l2 5v3z"/>`
+  /// `<circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/>`
+  car,
 }
 
 /// デザイン案のアイコン（[AppIconGlyph]）を、線で描く部品。
@@ -312,6 +327,28 @@ Path pathOf(AppIconGlyph glyph) {
       polyline([(4, 20), (8, 20), (19, 9), (15, 5), (4, 16)]);
       path.close();
       polyline([(13.5, 6.5), (17.5, 10.5)]);
+    case AppIconGlyph.mapPin:
+      // `s-7-6.2-7-11.5` の 1 つ目の制御点は、前が M なので今の点 (12, 21)。
+      // `A7 7 0 0 1 19 9.5` は半径 7 の弧で、上を回って右へ。
+      path
+        ..moveTo(12, 21)
+        ..cubicTo(12, 21, 5, 14.8, 5, 9.5)
+        ..arcToPoint(const Offset(19, 9.5), radius: const Radius.circular(7))
+        ..cubicTo(19, 14.8, 12, 21, 12, 21)
+        ..close();
+      circle(12, 9.5, 2.5);
+    case AppIconGlyph.train:
+      path.addRRect(
+        RRect.fromLTRBR(5, 3, 19, 17, const Radius.circular(3)),
+      );
+      polyline([(5, 10), (19, 10)]);
+      polyline([(8, 21), (10, 17)]);
+      polyline([(16, 21), (14, 17)]);
+    case AppIconGlyph.car:
+      polyline([(4, 16), (4, 13), (6, 8), (18, 8), (20, 13), (20, 16)]);
+      path.close();
+      circle(8, 17, 1.6);
+      circle(16, 17, 1.6);
     case AppIconGlyph.phone:
       // `a11 11 0 0 0 5 5` は半径 11 の弧で左回り、`A16 16 0 0 1 3 6` は半径 16 の弧。
       path

@@ -476,7 +476,7 @@
   },
   "storeAddress": "東京都架空区みどり町 1-2-3 さくらビル 2F",
   "@storeAddress": {
-    "description": "ホームのアクセスの住所（架空のもの、#33 要件 14）。"
+    "description": "架空の住所（#33 要件 14）。予約詳細のお店の欄と、お店の画面の住所の行に出す。"
   },
   "homeMenuHeading": "メニュー",
   "@homeMenuHeading": {
@@ -1617,6 +1617,54 @@
   "shopPhoneLabel": "電話番号",
   "@shopPhoneLabel": {
     "description": "お店の画面の、電話番号の行の名前。"
+  },
+  "shopAddressLabel": "住所",
+  "@shopAddressLabel": {
+    "description": "お店の画面の、住所の行の名前。中身は storeAddress（架空の住所）。"
+  },
+  "shopAccessLabel": "アクセス",
+  "@shopAccessLabel": {
+    "description": "お店の画面の、アクセスの行の名前。"
+  },
+  "shopAccessPlaceholder": "[最寄り駅から徒歩◯分]",
+  "@shopAccessPlaceholder": {
+    "description": "お店の画面の、アクセスの行の中身。お店情報の Spec（#87 Follow-Ups 4）でお店の情報を持つまでの仮の値で、デザイン案の置き場の文字のまま出す。"
+  },
+  "shopParkingLabel": "駐車場",
+  "@shopParkingLabel": {
+    "description": "お店の画面の、駐車場の行の名前。"
+  },
+  "shopParkingPlaceholder": "[◯台・店舗前]",
+  "@shopParkingPlaceholder": {
+    "description": "お店の画面の、駐車場の行の中身。お店情報の Spec（#87 Follow-Ups 4）までの仮の値で、デザイン案の置き場の文字のまま出す。"
+  },
+  "shopMapHeading": "地図",
+  "@shopMapHeading": {
+    "description": "お店の画面の、地図の欄の見出し。"
+  },
+  "shopMapPlaceholder": "地図（Googleマップ埋め込み）",
+  "@shopMapPlaceholder": {
+    "description": "お店の画面の、地図の代わりに出す枠の文字。地図の埋め込みは、お店情報の Spec（#87 Follow-Ups 4）で足す。"
+  },
+  "shopDirectorHeading": "院長紹介",
+  "@shopDirectorHeading": {
+    "description": "お店の画面の、院長紹介の欄の見出し。"
+  },
+  "shopDirectorRole": "院長",
+  "@shopDirectorRole": {
+    "description": "お店の画面の、院長紹介の役職。"
+  },
+  "shopDirectorPhotoPlaceholder": "院長写真",
+  "@shopDirectorPhotoPlaceholder": {
+    "description": "お店の画面の、院長の写真の代わりに出す丸い枠の文字。"
+  },
+  "shopDirectorNamePlaceholder": "[院長名]",
+  "@shopDirectorNamePlaceholder": {
+    "description": "お店の画面の、院長の名前。お店情報の Spec（#87 Follow-Ups 4）までの仮の値で、デザイン案の置き場の文字のまま出す。"
+  },
+  "shopDirectorProfilePlaceholder": "[保有資格・経歴・ひとことメッセージ]",
+  "@shopDirectorProfilePlaceholder": {
+    "description": "お店の画面の、院長の紹介文。お店情報の Spec（#87 Follow-Ups 4）までの仮の値で、デザイン案の置き場の文字のまま出す。"
   },
   "shopCallButton": "電話する",
   "@shopCallButton": {

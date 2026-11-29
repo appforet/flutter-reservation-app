@@ -32,6 +32,11 @@ void main() {
       AppIconGlyph.plus: const Rect.fromLTRB(5, 5, 19, 19),
       AppIconGlyph.close: const Rect.fromLTRB(6, 6, 18, 18),
       AppIconGlyph.pencil: const Rect.fromLTRB(4, 5, 19, 20),
+      // 上は、中心 (12, 9.5)・半径 7 の弧のいちばん上（9.5 - 7）。
+      AppIconGlyph.mapPin: const Rect.fromLTRB(5, 2.5, 19, 21),
+      AppIconGlyph.train: const Rect.fromLTRB(5, 3, 19, 21),
+      // 下は、車輪の丸（中心の y 17・半径 1.6）のいちばん下。
+      AppIconGlyph.car: const Rect.fromLTRB(4, 8, 20, 18.6),
     };
     for (final glyph in AppIconGlyph.values) {
       test(glyph.name, () {

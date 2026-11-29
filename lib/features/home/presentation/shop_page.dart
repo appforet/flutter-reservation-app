@@ -14,6 +14,7 @@ import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/core/widgets/app_section_header.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
@@ -47,6 +48,21 @@ abstract final class ShopKeys {
 
   /// 電話番号の行の中身。
   static const phoneNumber = Key('shop.phoneNumber');
+
+  /// 住所の行の中身。
+  static const address = Key('shop.address');
+
+  /// アクセスの行の中身（仮の値）。
+  static const access = Key('shop.access');
+
+  /// 駐車場の行の中身（仮の値）。
+  static const parking = Key('shop.parking');
+
+  /// 地図の代わりの枠（仮の表示）。
+  static const mapPlaceholder = Key('shop.mapPlaceholder');
+
+  /// 院長紹介の欄（仮の表示）。
+  static const director = Key('shop.director');
 }
 
 /// お客さんのお店のタブ（`/shop`、#87 の表の「お店」）。
@@ -189,11 +205,18 @@ class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
   }
 }
 
-/// お店の画面の本文（店名・「電話する」「予約する」・営業時間などの欄）。
+/// お店の画面の本文（店名・「電話する」「予約する」・営業時間などの欄・地図・院長紹介）。
 ///
 /// 経路に依存しないので、ログインしていない人のお店の画面（`/welcome/shop`、#97）
 /// からも使う。営業時間・定休日の行（[hoursSection]）と、「予約する」の行き先
-/// （[onReserve]）は、使う画面が渡す。電話番号の行と「電話する」は、ここで持つ。
+/// （[onReserve]）は、使う画面が渡す。住所・アクセス・駐車場・電話番号の行と
+/// 「電話する」は、ここで持つ。
+///
+/// アクセス・駐車場の値と、地図・院長紹介は、お店の情報を持つまでの仮の表示で、
+/// デザイン案の置き場の文字（`[最寄り駅から徒歩◯分]` など）と枠をそのまま出す。
+/// 中身は、お店情報の Spec（#87 の Follow-Ups 4）で足す。押しても何も起きない
+/// 部品にはしない（ただの表示）。住所は、予約詳細と同じ架空の住所（`storeAddress`）。
+/// デザイン案の写真・特徴の印・紹介文・院内の様子は、まだ出さない。
 ///
 /// デザイン案: docs/design/ShopInfo.dc.html
 class ShopInfoView extends ConsumerWidget {
@@ -279,6 +302,30 @@ class ShopInfoView extends ConsumerWidget {
                       hoursSection,
                       const _InfoDivider(),
                       ShopInfoRow(
+                        glyph: AppIconGlyph.mapPin,
+                        label: l10n.shopAddressLabel,
+                        value: Text(l10n.storeAddress, key: ShopKeys.address),
+                      ),
+                      const _InfoDivider(),
+                      ShopInfoRow(
+                        glyph: AppIconGlyph.train,
+                        label: l10n.shopAccessLabel,
+                        value: Text(
+                          l10n.shopAccessPlaceholder,
+                          key: ShopKeys.access,
+                        ),
+                      ),
+                      const _InfoDivider(),
+                      ShopInfoRow(
+                        glyph: AppIconGlyph.car,
+                        label: l10n.shopParkingLabel,
+                        value: Text(
+                          l10n.shopParkingPlaceholder,
+                          key: ShopKeys.parking,
+                        ),
+                      ),
+                      const _InfoDivider(),
+                      ShopInfoRow(
                         glyph: AppIconGlyph.phone,
                         label: l10n.shopPhoneLabel,
                         value: Text(
@@ -292,6 +339,21 @@ class ShopInfoView extends ConsumerWidget {
                     ],
                   ),
                 ),
+              ),
+              _HeadedSection(
+                title: l10n.shopMapHeading,
+                child: _ShopPlaceholder(
+                  key: ShopKeys.mapPlaceholder,
+                  glyph: AppIconGlyph.mapPin,
+                  label: l10n.shopMapPlaceholder,
+                  fontSize: ShopSizes.mapPlaceholderFontSize,
+                  height: ShopSizes.mapHeight,
+                  borderRadius: BorderRadius.circular(AppSizes.cardRadius),
+                ),
+              ),
+              _HeadedSection(
+                title: l10n.shopDirectorHeading,
+                child: const _DirectorCard(key: ShopKeys.director),
               ),
             ],
           ),
@@ -477,6 +539,159 @@ class ShopInfoRow extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// 見出しの付いた欄（「地図」「院長紹介」）。
+///
+/// デザイン案: docs/design/ShopInfo.dc.html の `section`（`gap:12px`、見出しは h2 18px）
+class _HeadedSection extends StatelessWidget {
+  const _HeadedSection({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: ShopSizes.headedSectionGap,
+    children: [
+      AppSectionHeader(title: title),
+      child,
+    ],
+  );
+}
+
+/// まだ中身のないものの代わりに出す枠（地図・院長の写真）。メインの薄い色の地に、
+/// アイコンと文字を置く（メニューの画像の枠 `MenuImagePlaceholder` と同じ見た目）。
+/// 飾りなので、読み上げでは文字だけを読む（アイコンは読まない）。
+///
+/// デザイン案: docs/design/ShopInfo.dc.html の `background:soft;color:pd;gap:6px` の枠
+class _ShopPlaceholder extends StatelessWidget {
+  const _ShopPlaceholder({
+    required this.glyph,
+    required this.label,
+    required this.fontSize,
+    required this.height,
+    required this.borderRadius,
+    this.width,
+    super.key,
+  });
+
+  final AppIconGlyph glyph;
+  final String label;
+  final double fontSize;
+  final double height;
+  final BorderRadius borderRadius;
+
+  /// 枠の幅。`null` なら横いっぱい。
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: AppColors.soft,
+      borderRadius: borderRadius,
+    ),
+    padding: const EdgeInsets.all(AppSizes.placeholderPadding),
+    // 文字を大きくしても枠からはみ出さないよう、収まる大きさまで縮める。
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: ShopSizes.placeholderGap,
+        children: [
+          AppIcon(
+            glyph,
+            size: ShopSizes.placeholderIconSize,
+            color: AppColors.pd,
+          ),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: FontWeight.w500,
+              color: AppColors.pd,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 院長紹介のカード（仮の表示）。左に写真の丸い枠、右に「院長」・名前・紹介文。
+///
+/// デザイン案: docs/design/ShopInfo.dc.html の院長紹介（`padding:16px;gap:14px`、
+/// 写真 84×84 の丸、「院長」12px sub、名前 17px 太字、紹介文 13px・行の高さ 1.75）
+class _DirectorCard extends StatelessWidget {
+  const _DirectorCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(AppSizes.cardRadius),
+      ),
+      child: Padding(
+        padding: ShopSizes.directorCardPadding,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: ShopSizes.directorCardGap,
+          children: [
+            _ShopPlaceholder(
+              glyph: AppIconGlyph.person,
+              label: l10n.shopDirectorPhotoPlaceholder,
+              fontSize: ShopSizes.directorPhotoFontSize,
+              width: ShopSizes.directorPhotoSize,
+              height: ShopSizes.directorPhotoSize,
+              borderRadius: BorderRadius.circular(
+                ShopSizes.directorPhotoSize / 2,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: ShopSizes.directorTextGap,
+                children: [
+                  Text(
+                    l10n.shopDirectorRole,
+                    style: const TextStyle(
+                      fontSize: ShopSizes.directorRoleFontSize,
+                      color: AppColors.sub,
+                    ),
+                  ),
+                  Text(
+                    l10n.shopDirectorNamePlaceholder,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.heading,
+                      fontFamilyFallback: AppFonts.headingFallback,
+                      fontSize: ShopSizes.directorNameFontSize,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  Text(
+                    l10n.shopDirectorProfilePlaceholder,
+                    style: const TextStyle(
+                      fontSize: ShopSizes.directorProfileFontSize,
+                      height: ShopSizes.directorProfileLineHeight,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// 欄の行の間の線（`height:1px;background:line`）。

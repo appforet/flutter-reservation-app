@@ -40,4 +40,46 @@ abstract final class ShopSizes {
 
   /// 欄の行の間の線の太さ。
   static const double dividerThickness = 1;
+
+  /// 「地図」「院長紹介」の欄の、見出しと中身の間隔（`section` の `gap:12px`）。
+  static const double headedSectionGap = 12;
+
+  /// 地図の代わりの枠の高さ（`height:180px`）。角丸は `AppSizes.cardRadius`（16）。
+  static const double mapHeight = 180;
+
+  /// 仮の枠（地図・院長の写真）のアイコンの大きさ（`svg width="26"`）。
+  static const double placeholderIconSize = 26;
+
+  /// 仮の枠のアイコンと文字の間隔（`gap:6px`）。
+  static const double placeholderGap = 6;
+
+  /// 地図の代わりの枠の文字の大きさ（`font-size:12px`）。
+  static const double mapPlaceholderFontSize = 12;
+
+  /// 院長紹介のカードの余白（`padding:16px`）。
+  static const EdgeInsets directorCardPadding = EdgeInsets.all(16);
+
+  /// 院長紹介のカードの、写真と文字の間隔（`gap:14px`）。
+  static const double directorCardGap = 14;
+
+  /// 院長の写真の丸い枠の大きさ（`width:84px;height:84px;border-radius:42px`）。
+  static const double directorPhotoSize = 84;
+
+  /// 院長の写真の枠の文字の大きさ（`font-size:10px`）。
+  static const double directorPhotoFontSize = 10;
+
+  /// 院長紹介の文字の行の間隔（`gap:6px`）。
+  static const double directorTextGap = 6;
+
+  /// 院長紹介の役職（「院長」）の文字の大きさ（`font-size:12px`、sub）。
+  static const double directorRoleFontSize = 12;
+
+  /// 院長の名前の文字の大きさ（`font-size:17px;font-weight:700`、Zen Maru Gothic）。
+  static const double directorNameFontSize = 17;
+
+  /// 院長の紹介文の文字の大きさ（`font-size:13px`）。
+  static const double directorProfileFontSize = 13;
+
+  /// 院長の紹介文の行の高さ（`line-height:1.75`）。
+  static const double directorProfileLineHeight = 1.75;
 }
