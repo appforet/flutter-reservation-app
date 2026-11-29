@@ -96,8 +96,9 @@ void main() {
     expect(location(), AppRoutes.reserveDatetime);
 
     // 最初の週の表の ◎ のうち、最初のものを選んで「確認画面へ」。サンプル予約の時間は × になっている。
-    // 予約できる期間の初日（明日）は飛ばす。表を出してから確定するまでに日本時間の 0 時を
-    // 過ぎると、初日が当日になり、確定で期間の外として断られるため。
+    // 最初の週の初日は飛ばす（当日予約を受け付けない設定なら明日、受け付ける設定なら今日）。
+    // 明日なら、表を出してから確定するまでに日本時間の 0 時を過ぎると当日になり、今日なら
+    // 当日予約の締切を過ぎることがあり、どちらも確定で期間の外として断られるため。
     await _pumpUntilFound(tester, find.byKey(WeekTableKeys.body));
     final week = BookingWeek.first(
       container.read(bookingPeriodProvider).requireValue,

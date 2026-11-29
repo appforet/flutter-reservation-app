@@ -98,13 +98,14 @@ export const BUSINESS_HOURS: BusinessHours = {
 };
 
 /**
- * 予約の決まりの設定: 既定の値（アプリの BookingRules.defaults と同じ。今までの決まり）。
- * 毎日のリセットで、この値に戻す（#112 技術的な決定 5）。
+ * 予約の決まりの設定の初期値。毎日のリセットで、この値に戻す（#112 技術的な決定 5）。
+ * 当日予約の締切だけは、アプリの BookingRules.defaults（受け付けない）と違い、
+ * 開始の 2 時間前までにする（デモで当日の予約を試せるように）。
  */
 export const BOOKING_RULES: BookingRules = {
   slotIntervalMinutes: 30,
   bookingDaysAhead: 30,
-  sameDayCutoffHours: null,
+  sameDayCutoffHours: 2,
   customerCancelDeadlineHour: 24,
 };
 
