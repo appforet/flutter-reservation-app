@@ -30,11 +30,12 @@ WeekGrid _grid({
   int durationMinutes = 60,
   int weekIndex = 0,
   int slotIntervalMinutes = 30,
+  int? sameDayCutoffHours,
 }) {
   final period = BookingPeriod.at(
     today.at(const JstTime(9, 0)),
     daysAhead: 30,
-    sameDayCutoffHours: null,
+    sameDayCutoffHours: sameDayCutoffHours,
   );
   var week = BookingWeek.first(period);
   for (var i = 0; i < weekIndex; i++) {
@@ -60,7 +61,8 @@ SlotMark _markOf(WeekGrid grid, JstDate date, JstTime time) {
 }
 
 void main() {
-  // 今日は 2026-11-12（木）。表は 13 日（金）〜19 日（木）。16 日（月）は定休日。
+  // 今日は 2026-11-12（木）9:00。当日予約は受け付けないが、表は今日の 12 日（木）
+  // 〜18 日（水）。予約できるのは 13 日（金）から。16 日（月）は定休日。
   const today = JstDate(2026, 11, 12);
   const friday = JstDate(2026, 11, 13);
   const monday = JstDate(2026, 11, 16);
@@ -108,20 +110,77 @@ void main() {
     });
 
     test('30 日後を含む週で、31 日目以降の列が「-」になる', () {
-      // 5 週目は 12-11（金）〜12-17（木）。30 日後は 12-12（土）。
+      // 5 週目は 12-10（木）〜12-16（水）。30 日後は 12-12（土）。
       final grid = _grid(today: today, weekIndex: 4);
-      expect(grid.dates.first, const JstDate(2026, 12, 11));
+      expect(grid.dates.first, const JstDate(2026, 12, 10));
       const ten = JstTime(10, 0);
       expect(
         _markOf(grid, const JstDate(2026, 12, 12), ten),
         SlotMark.available,
       );
-      for (var day = 13; day <= 17; day++) {
+      for (var day = 13; day <= 16; day++) {
         final date = JstDate(2026, 12, day);
         for (final time in grid.times) {
           expect(_markOf(grid, date, time), SlotMark.notAccepting);
         }
       }
+    });
+  });
+
+  group('当日予約を受け付けないときの今日の列', () {
+    test('今日の列だけがお電話の日で、空いている予約枠は電話の印', () {
+      final grid = _grid(
+        today: today,
+        occupied: [today.at(const JstTime(11, 0))],
+      );
+      expect(grid.dates.first, today);
+      expect(grid.callOnlyDays, [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      expect(_markOf(grid, today, const JstTime(10, 0)), SlotMark.callToBook);
+      expect(_markOf(grid, today, const JstTime(11, 0)), SlotMark.unavailable);
+      expect(_markOf(grid, friday, const JstTime(10, 0)), SlotMark.available);
+    });
+
+    test('電話の印は ○ に数えない', () {
+      // 予約できる日（13〜18 日）をすべて休業日にして、今日だけ空きがある。
+      final grid = _grid(
+        today: today,
+        closedDates: {for (var d = 13; d <= 18; d++) JstDate(2026, 11, d)},
+      );
+      expect(_markOf(grid, today, const JstTime(10, 0)), SlotMark.callToBook);
+      expect(grid.hasAvailable, isFalse);
+    });
+
+    test('その週に営業するのが今日だけでも、今日の営業時間の行を出す', () {
+      // 木曜だけ 11:00〜15:00 に営業する。1 週目の木曜は今日（12 日）だけ。
+      final grid = _grid(
+        today: today,
+        hours: BusinessHours(
+          byWeekday: {
+            for (var w = DateTime.monday; w <= DateTime.sunday; w++)
+              w: w == DateTime.thursday ? _open(11, 15) : _closed,
+          },
+        ),
+      );
+      expect(grid.times.first, const JstTime(11, 0));
+      expect(grid.times.last, const JstTime(14, 30));
+      expect(_markOf(grid, today, const JstTime(11, 0)), SlotMark.callToBook);
+    });
+
+    test('当日予約を受け付けるときは、お電話の日はなく、今日の列も ○ になる', () {
+      final grid = _grid(today: today, sameDayCutoffHours: 2);
+      expect(grid.dates.first, today);
+      expect(grid.callOnlyDays, everyElement(isFalse));
+      // 9:00 の 2 時間後より後の 11:30 は ○、11:00 は締切を過ぎて -。
+      expect(_markOf(grid, today, const JstTime(11, 30)), SlotMark.available);
+      expect(_markOf(grid, today, const JstTime(11, 0)), SlotMark.notAccepting);
     });
   });
 
@@ -259,7 +318,7 @@ void main() {
         today: today,
         // 30 分ごとにすべて埋める。
         occupied: [
-          for (var d = 13; d <= 19; d++)
+          for (var d = 13; d <= 18; d++)
             for (var m = 10 * 60; m < 19 * 60; m += 30)
               JstDate(2026, 11, d).at(JstTime.fromMinutes(m)),
         ],
@@ -277,10 +336,10 @@ void main() {
         closedDates: {const JstDate(2026, 11, 18)},
       );
       expect(grid.dates, [
-        for (var d = 13; d <= 19; d++) JstDate(2026, 11, d),
+        for (var d = 12; d <= 18; d++) JstDate(2026, 11, d),
       ]);
-      // 13 金・14 土・15 日・16 月（定休日）・17 火・18 水（休業日）・19 木
-      expect(grid.closedDays, [false, false, false, true, false, true, false]);
+      // 12 木（今日）・13 金・14 土・15 日・16 月（定休日）・17 火・18 水（休業日）
+      expect(grid.closedDays, [false, false, false, false, true, false, true]);
     });
 
     test('期間の外の日（今日など）も、定休日ならお休み、営業する曜日ならお休みではない', () {

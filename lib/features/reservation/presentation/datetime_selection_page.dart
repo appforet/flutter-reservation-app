@@ -13,6 +13,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_reservation_steps.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
@@ -22,7 +23,6 @@ import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
-import 'package:reservation_app/features/reservation/domain/booking_period.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/week_grid.dart';
@@ -46,6 +46,15 @@ abstract final class DatetimeSelectionKeys {
 
   /// 当日の予約の案内（#112 要件 19）。
   static const sameDayNotice = Key('datetime.sameDayNotice');
+
+  /// 凡例の電話の印（表に電話の印があるときだけ）。
+  static const legendCallToBook = Key('datetime.legendCallToBook');
+
+  /// 当日の電話のダイアログの「電話する」。
+  static const callDialogCall = Key('datetime.callDialogCall');
+
+  /// 当日の電話のダイアログの「閉じる」。
+  static const callDialogClose = Key('datetime.callDialogClose');
 
   /// 選んだメニューの欄の「変更」。
   static const changeMenu = Key('datetime.changeMenu');
@@ -93,8 +102,9 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
   /// に、その日を含む週を決めるために使い、決めたら [_weekIndex] にして消す。
   JstDate? _weekTarget;
 
-  /// 今日の次の予約枠の締切に、予約できる期間を求め直させるタイマー（当日予約を
-  /// 受け付けるとき。PR #130 のレビュー）。
+  /// 今日の予約枠の印が「−」に変わる次の時刻に、予約できる期間を求め直させる
+  /// タイマー（当日予約を受け付けるときは締切、受け付けないときは電話の印の開始
+  /// 時刻。PR #130 のレビュー）。
   Timer? _cutoffTimer;
 
   /// [_cutoffTimer] を、どの時刻のために仕掛けたか。
@@ -106,23 +116,15 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     super.dispose();
   }
 
-  /// 当日予約を受け付けるとき、今日の予約枠のうち、いま予約できるいちばん早いものの
-  /// 締切の時刻に、予約できる期間を求め直させる（締切を過ぎた予約枠を ◎ のまま残さず
-  /// 「−」にする。#112 要件 15）。同じ時刻で何度呼んでも、仕掛けるのは 1 回だけ。
-  void _scheduleCutoffRefresh(BookingPeriod period, Menu menu) {
-    final cutoffHours = period.sameDayCutoffHours;
-    final availability = ref
+  /// 今日の予約枠の印が「−」に変わるいちばん早い時刻
+  /// （[SlotAvailability.nextTodayChangeAt]）に、予約できる期間を求め直させる（締切を
+  /// 過ぎた予約枠を ◎ のまま、過ぎた時刻を電話の印のまま残さず「−」にする。
+  /// #112 要件 15）。同じ時刻で何度呼んでも、仕掛けるのは 1 回だけ。
+  void _scheduleCutoffRefresh(Menu menu) {
+    final at = ref
         .watch(slotAvailabilityProvider(menu.durationMinutes))
-        .value;
-    final today = period.today;
-    final nextStart = cutoffHours == null || availability == null
-        ? null
-        : availability
-              .slotTimesOf(today)
-              .map(today.at)
-              .where(period.acceptsStartAt)
-              .firstOrNull;
-    final at = nextStart?.subtract(Duration(hours: cutoffHours!));
+        .value
+        ?.nextTodayChangeAt();
     if (at == _cutoffTimerAt) return;
     _cutoffTimer?.cancel();
     _cutoffTimerAt = at;
@@ -173,7 +175,7 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
         now: ref.read(clockProvider).now(),
         onDayChange: () => ref.invalidate(bookingPeriodProvider),
       );
-      if (menu != null) _scheduleCutoffRefresh(period, menu);
+      if (menu != null) _scheduleCutoffRefresh(menu);
       final target =
           _weekTarget ??
           (_weekIndex != null
@@ -269,6 +271,11 @@ class _Body extends ConsumerWidget {
       slotAvailabilityProvider(menu.durationMinutes),
     );
     final selected = _bookableSelection(ref, menu);
+    // 週の表は、表を出すとき（AsyncSection が中身を出すとき）だけ作る。凡例の電話の
+    // 印の説明も、同じ表から決める（読み込みの失敗の表示のときに残さない）。
+    final grid = AsyncSection.showsData(availability)
+        ? WeekGrid.build(week: week, availability: availability.requireValue)
+        : null;
     // 表は営業時間のすべての行を並べ、表の中ではスクロールしない。本文全体
     // （帯・週の切り替え・凡例・表・当日の案内）を 1 つにスクロールする。
     return SingleChildScrollView(
@@ -284,7 +291,9 @@ class _Body extends ConsumerWidget {
         children: [
           _SelectedMenu(menu: menu),
           _WeekNavigator(week: week, onChanged: onWeekChanged),
-          const _Legend(),
+          // 電話の印の説明は、表に電話の印があるときだけ出す（当日予約を受け付けない
+          // ときの今日を含む週で、今日に今より後の空きがあるとき）。
+          _Legend(showCallToBook: grid?.hasCallToBook ?? false),
           // 読み込み中・失敗の表示でも、表の部分の高さを空けておく。
           ConstrainedBox(
             constraints: BoxConstraints(
@@ -294,10 +303,13 @@ class _Body extends ConsumerWidget {
               value: availability,
               onRetry: () => _retrySlotAvailability(ref),
               data: (availability) => _Table(
-                week: week,
+                grid: grid!,
                 availability: availability,
                 selected: selected,
                 onSelect: onSelect,
+                onCall: (date, time) => unawaited(
+                  _showSameDayCallDialog(context, ref, menu, date.at(time)),
+                ),
               ),
             ),
           ),
@@ -478,22 +490,26 @@ class _WeekButton extends StatelessWidget {
 /// 空きの案内（#33 要件 39）と、週の表。
 class _Table extends StatelessWidget {
   const _Table({
-    required this.week,
+    required this.grid,
     required this.availability,
     required this.selected,
     required this.onSelect,
+    required this.onCall,
   });
 
-  final BookingWeek week;
+  final WeekGrid grid;
   final SlotAvailability availability;
   final DateTime? selected;
   final void Function(JstDate date, JstTime time) onSelect;
+  final void Function(JstDate date, JstTime time) onCall;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final grid = WeekGrid.build(week: week, availability: availability);
-    final message = !availability.hasAnyAvailable
+    // 今日の電話の印がある週では、空きがないとは言わない（お電話なら予約できる）。
+    final message = grid.hasCallToBook
+        ? null
+        : !availability.hasAnyAvailable
         ? (DatetimeSelectionKeys.noBookableDates, l10n.noBookableDates)
         : !grid.hasAvailable
         ? (
@@ -515,7 +531,12 @@ class _Table extends StatelessWidget {
               color: AppColors.sub,
             ),
           ),
-        WeekTable(grid: grid, selected: selected, onSelect: onSelect),
+        WeekTable(
+          grid: grid,
+          selected: selected,
+          onSelect: onSelect,
+          onCall: onCall,
+        ),
       ],
     );
   }
@@ -523,8 +544,13 @@ class _Table extends StatelessWidget {
 
 /// 凡例「◎ 予約できます」「× 予約済み」「休 定休日」「− 受け付けていません」
 /// （#33 要件 37、デザイン案 BookDate）。「−」はデザイン案にないので、同じ形で足す。
+/// [showCallToBook] のときは、電話の印「空きあり（お電話で）」も足す（#152 の
+/// デザイン案 案 B）。
 class _Legend extends StatelessWidget {
-  const _Legend();
+  const _Legend({required this.showCallToBook});
+
+  /// 電話の印の説明を出すか（表に電話の印があるとき）。
+  final bool showCallToBook;
 
   @override
   Widget build(BuildContext context) {
@@ -574,11 +600,74 @@ class _Legend extends StatelessWidget {
               closedStyle,
               l10n.legendNotAccepting,
             ),
+            if (showCallToBook)
+              Row(
+                key: DatetimeSelectionKeys.legendCallToBook,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  const AppIcon(
+                    AppIconGlyph.phone,
+                    size: AppSizes.legendCallIconSize,
+                    color: AppColors.pd,
+                  ),
+                  Text(l10n.legendCallToBook),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// 当日の電話のダイアログ（当日予約を受け付けないときに、今日の電話の印のますを
+/// 押したとき。#152 のデザイン案 案 B）。
+///
+/// 選んだメニュー [menu] と押したますの開始時刻 [startAt] を出し、お電話で伝えて
+/// もらう（アプリから店舗には送らない）。「電話する」で店舗に電話をかける。
+Future<void> _showSameDayCallDialog(
+  BuildContext context,
+  WidgetRef ref,
+  Menu menu,
+  DateTime startAt,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final phoneNumber = l10n.storePhoneNumber;
+  // ダイアログを開いている間に、この画面の部分がなくなる（設定の読み込みの失敗の
+  // 表示に替わるなど）ことがあるので、電話をかける処理は待つ前に作っておく。
+  final callStore = phoneCaller(ref, phoneNumber);
+  final call = await showAppDialog(
+    context,
+    builder: (context) => AppDialog(
+      icon: AppIconGlyph.phone,
+      title: l10n.sameDayCallDialogTitle,
+      message: l10n.sameDayCallDialogMessage,
+      details: [
+        (
+          label: l10n.sameDayCallDialogMenuLabel,
+          value: l10n.menuNameWithDuration(
+            menu.name,
+            l10n.menuDuration(menu.durationMinutes),
+          ),
+        ),
+        (
+          label: l10n.sameDayCallDialogTimeLabel,
+          value: l10n.selectedDateTimeValue(
+            l10n.monthDayWeekdayOf(JstDate.fromInstant(startAt)),
+            formatTime(JstTime.fromInstant(startAt)),
+          ),
+        ),
+      ],
+      note: l10n.sameDayCallDialogNote,
+      confirmGlyph: AppIconGlyph.phone,
+      confirmLabel: l10n.sameDayCallDialogCall(phoneNumber),
+      cancelLabel: l10n.sameDayCallDialogClose,
+      confirmKey: DatetimeSelectionKeys.callDialogCall,
+      cancelKey: DatetimeSelectionKeys.callDialogClose,
+    ),
+  );
+  if (call) await callStore();
 }
 
 /// 当日の予約の案内と、電話番号のリンク（#33 要件 37、#112 要件 19）。
@@ -690,7 +779,7 @@ class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
 /// 空き枠の判定に使うものを、すべて読み直す（「再試行」）。
 void _retrySlotAvailability(WidgetRef ref) {
   // 期間の範囲は、設定を読み直させる前に取り出しておく。
-  final range = ref.read(bookingPeriodProvider).value?.range;
+  final range = ref.read(bookingPeriodProvider).value?.shownRange;
   ref
     ..invalidate(bookingRulesProvider)
     ..invalidate(businessHoursProvider)

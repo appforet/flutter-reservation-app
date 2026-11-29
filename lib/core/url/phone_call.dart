@@ -6,18 +6,28 @@ import 'package:reservation_app/core/url/url_opener.dart';
 ///
 /// 開けるアプリがない（タブレット・シミュレータなど）ときや失敗したときは、
 /// 記録だけをして画面はそのままにする（案内の文言は仕様にない）。
-Future<void> callPhone(WidgetRef ref, String phoneNumber) async {
+Future<void> callPhone(WidgetRef ref, String phoneNumber) =>
+    phoneCaller(ref, phoneNumber)();
+
+/// [phoneNumber] に電話をかける処理（[callPhone] と同じ）を、[ref] から使うものを
+/// 先に読んで作る。ダイアログを待つ間に呼び出し元の画面がなくなることがあるので、
+/// 待ったあとに電話をかけるときは、待つ前にこれで作っておく（[ref] を待ったあとに
+/// 使わない）。
+Future<void> Function() phoneCaller(WidgetRef ref, String phoneNumber) {
   final logger = ref.read(appLoggerProvider);
-  final uri = telUri(phoneNumber);
-  try {
-    if (!await ref.read(urlOpenerProvider).open(uri)) {
-      logger.error('電話をかけるアプリを開けませんでした: $uri');
+  final opener = ref.read(urlOpenerProvider);
+  return () async {
+    final uri = telUri(phoneNumber);
+    try {
+      if (!await opener.open(uri)) {
+        logger.error('電話をかけるアプリを開けませんでした: $uri');
+      }
+    } on Object catch (error, stackTrace) {
+      logger.error(
+        '電話をかけるアプリを開けませんでした: $uri',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
-  } on Object catch (error, stackTrace) {
-    logger.error(
-      '電話をかけるアプリを開けませんでした: $uri',
-      error: error,
-      stackTrace: stackTrace,
-    );
-  }
+  };
 }

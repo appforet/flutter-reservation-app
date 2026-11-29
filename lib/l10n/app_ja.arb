@@ -421,6 +421,22 @@
       }
     }
   },
+  "slotCallToBookLabel": "{date}{time}、空きがあります。当日のご予約はお電話で",
+  "@slotCallToBookLabel": {
+    "description": "電話の印のますの読み上げ用の名前。当日予約を受け付けないときの、今日の空いている予約枠。押すと電話のダイアログを出す。",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "weekTableToday": "今日",
+  "@weekTableToday": {
+    "description": "日時選択の表の見出しの、当日予約を受け付けないときの今日の列の曜日の代わり（#152 のデザイン案 案 B）。"
+  },
   "slotMarkAvailable": "◎",
   "@slotMarkAvailable": {
     "description": "ます目の印: 予約できる（デザイン案 BookDate）。"
@@ -445,6 +461,19 @@
   "@legendNotAccepting": {
     "description": "凡例の「−」の説明。デザイン案 BookDate の凡例にないので、ほかの 3 つと 1 行に並ぶ短さで足す。"
   },
+  "weekTableTodayLabel": "今日、{date}",
+  "@weekTableTodayLabel": {
+    "description": "日時選択の表の、当日予約を受け付けないときの今日の列の見出しの読み上げ。例: 今日、11月12日（木）",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "legendCallToBook": "空きあり（お電話で）",
+  "@legendCallToBook": {
+    "description": "凡例の電話の印の説明。表に電話の印（当日予約を受け付けないときの今日の空き）があるときだけ出す（#152 のデザイン案 案 B）。"
+  },
   "legendLabel": "印の意味",
   "@legendLabel": {
     "description": "凡例の読み上げ用の名前。"
@@ -465,6 +494,39 @@
   "storePhoneNumber": "00-0000-0000",
   "@storePhoneNumber": {
     "description": "店舗の電話番号（架空の、実在しない番号）。日時選択の案内とホームのアクセスに出し、押すと電話をかけるリンクにする。ハイフンを除いた数字を tel: の URL に使う。"
+  },
+  "sameDayCallDialogTitle": "当日のご予約は、\nお電話で承ります",
+  "@sameDayCallDialogTitle": {
+    "description": "日時選択で、当日予約を受け付けないときに今日の電話の印のますを押したときのダイアログの題名。ダイアログの幅では「承り」と「ます」の間で折り返すので、読点のあとで改行する。"
+  },
+  "sameDayCallDialogMessage": "お電話で、下のメニューとご希望の時間をお伝えください。",
+  "@sameDayCallDialogMessage": {
+    "description": "当日の電話のダイアログの本文。選んだメニューと押した時間は、アプリから店舗に送られないので、お電話で伝えてもらう。"
+  },
+  "sameDayCallDialogMenuLabel": "メニュー",
+  "@sameDayCallDialogMenuLabel": {
+    "description": "当日の電話のダイアログの内容の箱の、選んだメニューの項目名。"
+  },
+  "sameDayCallDialogTimeLabel": "ご希望の時間",
+  "@sameDayCallDialogTimeLabel": {
+    "description": "当日の電話のダイアログの内容の箱の、押したますの日時の項目名。"
+  },
+  "sameDayCallDialogNote": "空き状況は、お電話の時点で変わっていることがあります。",
+  "@sameDayCallDialogNote": {
+    "description": "当日の電話のダイアログの、内容の箱の下の一言。"
+  },
+  "sameDayCallDialogCall": "電話する {phoneNumber}",
+  "@sameDayCallDialogCall": {
+    "description": "当日の電話のダイアログの主ボタン。押すと店舗に電話をかける（tel: のリンク）。",
+    "placeholders": {
+      "phoneNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "sameDayCallDialogClose": "閉じる",
+  "@sameDayCallDialogClose": {
+    "description": "当日の電話のダイアログの下の枠線のボタン。何もせずに閉じる。"
   },
   "noAvailabilityThisWeek": "この週は空きがありません",
   "@noAvailabilityThisWeek": {

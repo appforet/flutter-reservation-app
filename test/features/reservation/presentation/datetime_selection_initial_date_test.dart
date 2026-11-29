@@ -29,7 +29,7 @@ void main() {
           locale: Locale('ja'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          // 今日は 11-12。翌日を 1 日目として区切ると、12-01 は 11-27〜12-03 の週。
+          // 今日は 11-12。今日を 1 日目として区切ると、12-01 は 11-26〜12-02 の週。
           home: DatetimeSelectionPage(initialDate: JstDate(2026, 12, 1)),
         ),
       ),
@@ -37,11 +37,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.byKey(WeekTableKeys.header(const JstDate(2026, 11, 27))),
+      find.byKey(WeekTableKeys.header(const JstDate(2026, 11, 26))),
       findsOneWidget,
     );
     expect(
-      find.byKey(WeekTableKeys.header(const JstDate(2026, 11, 13))),
+      find.byKey(WeekTableKeys.header(const JstDate(2026, 12, 3))),
+      findsNothing,
+    );
+    expect(
+      find.byKey(WeekTableKeys.header(const JstDate(2026, 11, 12))),
       findsNothing,
     );
   });

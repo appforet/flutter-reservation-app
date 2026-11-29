@@ -9,6 +9,7 @@ class WeekGrid {
     required this.times,
     required this.marks,
     required this.closedDays,
+    required this.callOnlyDays,
   });
 
   /// [week] の 7 日の表を、[availability] の判定で作る。
@@ -26,6 +27,9 @@ class WeekGrid {
           [for (final date in dates) availability.markAt(date, time)],
       ],
       closedDays: [for (final date in dates) availability.isClosedOn(date)],
+      callOnlyDays: [
+        for (final date in dates) availability.period.isCallOnlyDay(date),
+      ],
     );
   }
 
@@ -42,12 +46,20 @@ class WeekGrid {
   /// ます目（印はどれも [SlotMark.notAccepting]）は「休」で出す。
   final List<bool> closedDays;
 
-  /// この 7 日に ○ が 1 つでもあるか。
+  /// 列の日が、当日予約を受け付けないときの今日（予約はお電話で受ける日）か。
+  /// `callOnlyDays[列]`。見出しを「今日」にする。
+  final List<bool> callOnlyDays;
+
+  /// この 7 日に ○ が 1 つでもあるか（電話の印は数えない）。
   bool get hasAvailable => marks.any((row) => row.contains(SlotMark.available));
 
-  /// 行の範囲（#33 要件 34）。その 7 日のうち予約できる期間内で営業する日の中で、
-  /// いちばん早い開始時刻から、予約枠の間隔（#112 要件 8・15）おきに、いちばん遅い
-  /// 終了時刻の前まで。
+  /// この 7 日に電話の印（当日予約を受け付けないときの今日の空き）が 1 つでもあるか。
+  bool get hasCallToBook =>
+      marks.any((row) => row.contains(SlotMark.callToBook));
+
+  /// 行の範囲（#33 要件 34）。その 7 日のうち表に出す営業する日（予約できる期間内の
+  /// 日と、当日予約を受け付けないときの今日）の中で、いちばん早い開始時刻から、
+  /// 予約枠の間隔（#112 要件 8・15）おきに、いちばん遅い終了時刻の前まで。
   ///
   /// 開始時刻が間隔の区切りからずれている日（60 分の間隔で 10:30 開店など）が
   /// あっても、その日の枠が表に出るよう、各日の予約枠の開始時刻も行に足す。
@@ -56,7 +68,7 @@ class WeekGrid {
     SlotAvailability availability,
   ) {
     final accepting = [
-      for (final date in dates) ?availability.acceptingHoursOf(date),
+      for (final date in dates) ?availability.shownHoursOf(date),
     ];
     if (accepting.isEmpty) return const [];
     final earliest = accepting
