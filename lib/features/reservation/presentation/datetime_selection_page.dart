@@ -271,6 +271,11 @@ class _Body extends ConsumerWidget {
       slotAvailabilityProvider(menu.durationMinutes),
     );
     final selected = _bookableSelection(ref, menu);
+    // 週の表は、表を出すとき（AsyncSection が中身を出すとき）だけ作る。凡例の電話の
+    // 印の説明も、同じ表から決める（読み込みの失敗の表示のときに残さない）。
+    final grid = AsyncSection.showsData(availability)
+        ? WeekGrid.build(week: week, availability: availability.requireValue)
+        : null;
     // 表は営業時間のすべての行を並べ、表の中ではスクロールしない。本文全体
     // （帯・週の切り替え・凡例・表・当日の案内）を 1 つにスクロールする。
     return SingleChildScrollView(
@@ -288,14 +293,7 @@ class _Body extends ConsumerWidget {
           _WeekNavigator(week: week, onChanged: onWeekChanged),
           // 電話の印の説明は、表に電話の印があるときだけ出す（当日予約を受け付けない
           // ときの今日を含む週で、今日に今より後の空きがあるとき）。
-          _Legend(
-            showCallToBook:
-                availability.value != null &&
-                WeekGrid.build(
-                  week: week,
-                  availability: availability.requireValue,
-                ).hasCallToBook,
-          ),
+          _Legend(showCallToBook: grid?.hasCallToBook ?? false),
           // 読み込み中・失敗の表示でも、表の部分の高さを空けておく。
           ConstrainedBox(
             constraints: BoxConstraints(
@@ -305,7 +303,7 @@ class _Body extends ConsumerWidget {
               value: availability,
               onRetry: () => _retrySlotAvailability(ref),
               data: (availability) => _Table(
-                week: week,
+                grid: grid!,
                 availability: availability,
                 selected: selected,
                 onSelect: onSelect,
@@ -492,14 +490,14 @@ class _WeekButton extends StatelessWidget {
 /// 空きの案内（#33 要件 39）と、週の表。
 class _Table extends StatelessWidget {
   const _Table({
-    required this.week,
+    required this.grid,
     required this.availability,
     required this.selected,
     required this.onSelect,
     required this.onCall,
   });
 
-  final BookingWeek week;
+  final WeekGrid grid;
   final SlotAvailability availability;
   final DateTime? selected;
   final void Function(JstDate date, JstTime time) onSelect;
@@ -508,11 +506,12 @@ class _Table extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final grid = WeekGrid.build(week: week, availability: availability);
-    final message = !availability.hasAnyAvailable
+    // 今日の電話の印がある週では、空きがないとは言わない（お電話なら予約できる）。
+    final message = grid.hasCallToBook
+        ? null
+        : !availability.hasAnyAvailable
         ? (DatetimeSelectionKeys.noBookableDates, l10n.noBookableDates)
-        // 今日の電話の印があるときは、空きがないとは言わない。
-        : !grid.hasAvailable && !grid.hasCallToBook
+        : !grid.hasAvailable
         ? (
             DatetimeSelectionKeys.noAvailabilityThisWeek,
             l10n.noAvailabilityThisWeek,
@@ -635,6 +634,9 @@ Future<void> _showSameDayCallDialog(
 ) async {
   final l10n = AppLocalizations.of(context);
   final phoneNumber = l10n.storePhoneNumber;
+  // ダイアログを開いている間に、この画面の部分がなくなる（設定の読み込みの失敗の
+  // 表示に替わるなど）ことがあるので、電話をかける処理は待つ前に作っておく。
+  final callStore = phoneCaller(ref, phoneNumber);
   final call = await showAppDialog(
     context,
     builder: (context) => AppDialog(
@@ -665,7 +667,7 @@ Future<void> _showSameDayCallDialog(
       cancelKey: DatetimeSelectionKeys.callDialogClose,
     ),
   );
-  if (call) await callPhone(ref, phoneNumber);
+  if (call) await callStore();
 }
 
 /// 当日の予約の案内と、電話番号のリンク（#33 要件 37、#112 要件 19）。

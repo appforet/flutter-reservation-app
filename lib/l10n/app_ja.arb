@@ -461,6 +461,15 @@
   "@legendNotAccepting": {
     "description": "凡例の「−」の説明。デザイン案 BookDate の凡例にないので、ほかの 3 つと 1 行に並ぶ短さで足す。"
   },
+  "weekTableTodayLabel": "今日、{date}",
+  "@weekTableTodayLabel": {
+    "description": "日時選択の表の、当日予約を受け付けないときの今日の列の見出しの読み上げ。例: 今日、11月12日（木）",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "legendCallToBook": "空きあり（お電話で）",
   "@legendCallToBook": {
     "description": "凡例の電話の印の説明。表に電話の印（当日予約を受け付けないときの今日の空き）があるときだけ出す（#152 のデザイン案 案 B）。"

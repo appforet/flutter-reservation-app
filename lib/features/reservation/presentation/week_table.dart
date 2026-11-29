@@ -235,7 +235,10 @@ class _HeaderRow extends StatelessWidget {
                 key: WeekTableKeys.header(date),
                 header: true,
                 selected: date == selectedDate,
-                label: l10n.monthDayWeekdayOf(date),
+                // 電話で受ける今日の列は、読み上げでも「今日」と分かるようにする。
+                label: callOnlyDays[index]
+                    ? l10n.weekTableTodayLabel(l10n.monthDayWeekdayOf(date))
+                    : l10n.monthDayWeekdayOf(date),
                 excludeSemantics: true,
                 child: Container(
                   decoration: BoxDecoration(

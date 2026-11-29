@@ -878,6 +878,15 @@ void main() {
         findsOneWidget,
       );
       expect(_headerTextColor(tester, _today), AppColors.sub);
+      // 読み上げでも「今日」と分かる。ほかの列は日付だけ。
+      expect(
+        tester.getSemantics(_header(_today)),
+        isSemantics(label: '今日、11月12日（木）'),
+      );
+      expect(
+        tester.getSemantics(_header(_friday)),
+        isSemantics(label: '11月13日（金）'),
+      );
       expect(
         find.descendant(of: _header(_friday), matching: find.text('金')),
         findsOneWidget,
@@ -1096,6 +1105,38 @@ void main() {
         find.byKey(DatetimeSelectionKeys.legendCallToBook),
         findsOneWidget,
       );
+    });
+
+    testWidgets('予約できる期間の全部で ○ がなくても、今日の電話の印がある週では「現在予約できる日がありません」を出さない', (
+      tester,
+    ) async {
+      // 明日から最後の週の終わりまで、すべて臨時休業日にする（今日だけ営業する）。
+      await _openDatetime(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {for (var i = 1; i <= 35; i++) _today.addDays(i)},
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: _cell(_today, _ten),
+          matching: find.byType(AppIcon),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('現在予約できる日がありません'), findsNothing);
+      expect(find.text('この週は空きがありません'), findsNothing);
+      expect(
+        find.byKey(DatetimeSelectionKeys.legendCallToBook),
+        findsOneWidget,
+      );
+
+      // 電話の印のない次の週では、予約できる日がないことを出す。
+      await tester.tap(find.byKey(DatetimeSelectionKeys.nextWeek));
+      await tester.pumpAndSettle();
+      expect(find.text('現在予約できる日がありません'), findsOneWidget);
+      expect(find.byKey(DatetimeSelectionKeys.legendCallToBook), findsNothing);
     });
 
     testWidgets('期間の全部で ○ がないとき「現在予約できる日がありません」', (tester) async {

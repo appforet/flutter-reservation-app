@@ -487,8 +487,8 @@ Stream<BusinessHours> businessHours(Ref ref) => ref
     .watch(storeSettingsRepositoryProvider)
     .watchBusinessHours(storeId: ref.watch(storeIdProvider));
 
-/// 予約できる期間の日付の範囲 [range]（`BookingPeriod.range`）の、日時選択の表に出す
-/// 日の休業日。
+/// 日時選択の表に出す日付の範囲 [range]（`BookingPeriod.shownRange`。今日から）の、
+/// 表に出す日の休業日。
 ///
 /// 最後の週は期間の外の日も表に出すので、最後の週の終わりまで読む
 /// （期間の外の臨時の休業日も「休」にして、定休日の曜日とそろえる）。
