@@ -242,9 +242,10 @@ class ShopInfoView extends ConsumerWidget {
     return SingleChildScrollView(
       // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。下のタブのない
       // 画面（`/welcome/shop`、#97）で、ホームインジケータの下に入らないように。
+      // 下の余白は、ほかの画面より広い（[ShopSizes.pageBottomPadding]）。
       padding: AppSizes.pagePadding.copyWith(
         bottom:
-            AppSizes.pagePadding.bottom + MediaQuery.paddingOf(context).bottom,
+            ShopSizes.pageBottomPadding + MediaQuery.paddingOf(context).bottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -5,6 +5,11 @@ import 'package:flutter/painting.dart';
 ///
 /// デザイン案: docs/design/ShopInfo.dc.html
 abstract final class ShopSizes {
+  /// 本文の下の余白。デザイン案は 32（`padding:8px 16px 32px`、`AppSizes.pagePadding`
+  /// と同じ）だが、いちばん下の院内の様子の枠は地の色が付いていて、下のタブの線に
+  /// 近く見えるので、お店の画面だけ 16 広げる（#150 で利用者と決めた）。
+  static const double pageBottomPadding = 48;
+
   /// 本文のまとまり（店名・ボタン・欄）の間隔（`gap:24px`）。
   static const double sectionGap = 24;
 

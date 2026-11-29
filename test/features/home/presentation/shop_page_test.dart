@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/theme/shop_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -547,6 +548,28 @@ void main() {
     );
   });
 
+  testWidgets('いちばん下までスクロールすると、院内の様子と下のタブの間に、ほかの画面より広い余白（48）がある', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _customer),
+    );
+    await app.open('/shop');
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -3000),
+    );
+    await tester.pumpAndSettle();
+
+    final gap =
+        tester.getRect(find.byType(AppTabBar)).top -
+        tester.getRect(find.byKey(ShopKeys.interior)).bottom;
+    expect(gap, ShopSizes.pageBottomPadding);
+    expect(gap, greaterThan(AppSizes.pagePadding.bottom));
+  });
+
   testWidgets('下のタブのない画面で使っても、いちばん下（院内の様子）が MediaQuery の下の余白に入らない（#97）', (
     tester,
   ) async {
@@ -585,6 +608,6 @@ void main() {
     await tester.pumpAndSettle();
 
     final card = tester.getRect(find.byKey(ShopKeys.interior));
-    expect(card.bottom, 844 - bottomInset - AppSizes.pagePadding.bottom);
+    expect(card.bottom, 844 - bottomInset - ShopSizes.pageBottomPadding);
   });
 }
