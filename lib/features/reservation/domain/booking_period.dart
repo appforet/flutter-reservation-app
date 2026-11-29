@@ -4,9 +4,9 @@ import 'package:reservation_app/core/time/jst.dart';
 /// 当日予約の締切が [cutoffHours] 時間前のとき、[now] の時点で予約できる今日の予約枠の
 /// 開始時刻の境目。この時刻より後に始まる予約枠だけを予約できる（ちょうどはできない）。
 ///
-/// 日時選択・確定の直前の確かめ（[BookingPeriod.acceptsStartAt]）と、ホームの今日の
-/// 空き時間・管理者のホームの本日の空きの枠数（`openSlotStartsOn`）が、この 1 つの
-/// 境目を使う（#112 要件 10・18、技術的な決定 4）。
+/// 日時選択・確定の直前の確かめ（[BookingPeriod.acceptsStartAt]）と、管理者のホームの
+/// 本日の空きの枠数（`openSlotStartsOn`）が、この 1 つの境目を使う（#112 要件 10・18、
+/// 技術的な決定 4）。
 DateTime sameDayCutoffBoundary(DateTime now, {required int cutoffHours}) =>
     now.add(Duration(hours: cutoffHours));
 
@@ -24,8 +24,8 @@ typedef BookingDateRange = ({JstDate first, JstDate last});
 /// - 受け付けるなら今日から。ただし今日の予約枠は、開始時刻が「[now]＋締切の時間」
 ///   より後のものだけ（[acceptsStartAt]）。
 ///
-/// 空き枠の判定・日時選択・確定の直前の確かめ・ホームの空きの数え方は、どれもこの
-/// 1 つの判定を使う。
+/// 空き枠の判定・日時選択・確定の直前の確かめ・管理者のホームの本日の空きの数え方は、
+/// どれもこの 1 つの判定を使う。
 @immutable
 class BookingPeriod {
   const BookingPeriod._({
