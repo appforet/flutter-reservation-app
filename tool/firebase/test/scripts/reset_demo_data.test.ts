@@ -113,13 +113,13 @@ describe('初期データの投入・リセット', () => {
         sunday: open,
       },
     );
-    // 予約の決まりの設定は既定の値（#112 技術的な決定 5）。
+    // 予約の決まりの設定は初期値（#112 技術的な決定 5。当日予約は開始の 2 時間前まで）。
     assert.deepEqual(
       (await store.collection('settings').doc('bookingRules').get()).data(),
       {
         slotIntervalMinutes: 30,
         bookingDaysAhead: 30,
-        sameDayCutoffHours: null,
+        sameDayCutoffHours: 2,
         customerCancelDeadlineHour: 24,
       },
     );

@@ -26,7 +26,7 @@ typedef DaySlotSources = ({
 /// 画面が描くときに [todayOpenSlotStarts] に時計を渡して数える。
 /// 予約を受け付ける担当者がいなければ、どの予約枠も空きにしない（空き枠の判定と同じ）。
 ///
-/// 休業日は、ホームのお店の情報と同じ範囲（[todayClosedDatesSource]）で読み、
+/// 休業日は、お店の画面の臨時休業と同じ範囲（[todayClosedDatesSource]）で読み、
 /// 今日の分だけの購読を別に作らない。
 @riverpod
 AsyncValue<DaySlotSources> todaySlotSources(Ref ref, JstDate today) =>
@@ -82,8 +82,8 @@ ClosedDatesBetweenProvider weekClosedDatesSource(JstDate date) {
   return closedDatesBetweenProvider(week.first, week.last);
 }
 
-/// 今日の空き時間が読む休業日の購読（今日〜今日の 30 日後。ホーム・お店の画面の
-/// 休業日（`UpcomingClosedDays`、[upcomingClosedDaysAhead] 日）と同じ範囲なので、
+/// 管理者のホームの本日の空きの枠数が読む休業日の購読（今日〜今日の 30 日後。お店の
+/// 画面の休業日（`UpcomingClosedDays`、[upcomingClosedDaysAhead] 日）と同じ範囲なので、
 /// 同じ購読を使う）。読み直すときも、これを無効にする。
 ClosedDatesBetweenProvider todayClosedDatesSource(JstDate today) =>
     closedDatesBetweenProvider(

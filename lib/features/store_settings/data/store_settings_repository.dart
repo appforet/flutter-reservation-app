@@ -508,7 +508,7 @@ Stream<BookingRules> bookingRules(Ref ref) => ref
     .watch(storeSettingsRepositoryProvider)
     .watchBookingRules(storeId: ref.watch(storeIdProvider));
 
-/// [from]〜[to]（両端を含む）の休業日。お客さんのホーム（今日の空き時間を含む）・お店の画面が、今日〜今日の 30 日後を読む。
+/// [from]〜[to]（両端を含む）の休業日。お店の画面・管理者のホーム（本日の空きの枠数）が、今日〜今日の 30 日後を読む。
 @Riverpod(retry: noRetry)
 Stream<Set<JstDate>> closedDatesBetween(Ref ref, JstDate from, JstDate to) =>
     ref

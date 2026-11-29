@@ -109,38 +109,7 @@ abstract final class HomeSizes {
   /// 見出しと中身の間隔（`section` の `gap:12px`）。
   static const double sectionContentGap = 12;
 
-  /// 今日の空き時間の時刻の札の間隔（`gap:8px`）。
-  static const double slotGap = 8;
-
-  /// 今日の空き時間の時刻の札の最小の幅（`min-width:64px`）。
-  static const double slotMinWidth = 64;
-
-  /// 今日の空き時間の時刻の札の余白（`padding:10px 0`）。左右は、時刻が札の幅に
-  /// 収まらないとき（文字を大きくしたとき）にだけ効くよう、少しだけ取る。
-  static const EdgeInsets slotPadding = EdgeInsets.symmetric(
-    horizontal: 8,
-    vertical: 10,
-  );
-
-  /// 今日の空き時間の時刻の札の角丸（`border-radius:12px`）。
-  static const double slotRadius = 12;
-
-  /// 今日の空き時間の時刻と印の間隔（`gap:2px`）。
-  static const double slotLineGap = 2;
-
-  /// 今日の空き時間の時刻の文字（`font-size:15px`）。
-  static const double slotTimeFontSize = 15;
-
-  /// 今日の空き時間の印の文字（`font-size:16px;line-height:1`）。
-  static const double slotMarkFontSize = 16;
-  static const double slotMarkLineHeight = 1;
-
-  /// 今日の空き時間の下の、当日の予約の一言の文字と、札との間隔（デザイン案にない。
-  /// 「予約する」の説明（13px sub）より控えめにする）。
-  static const double slotNoteFontSize = 12;
-  static const double slotNoteGap = 8;
-
-  /// 空き時間・次回のご予約がないときの文字（`font-size:14px`、デザイン案にない状態）。
+  /// 公開中のメニューがないときの文字（`font-size:14px`、デザイン案にない状態）。
   static const double emptyFontSize = 14;
 
   /// メニューのカードの間隔（`gap:12px`）。

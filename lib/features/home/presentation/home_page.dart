@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/async/combine_async.dart';
 import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
@@ -19,16 +17,13 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/home/domain/weekly_hours.dart';
-import 'package:reservation_app/features/home/presentation/home_providers.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
-import 'package:reservation_app/features/reservation/application/day_slot_sources_provider.dart';
 import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
-import 'package:reservation_app/features/reservation/domain/open_slots.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
@@ -53,22 +48,6 @@ abstract final class HomeKeys {
 
   /// 「予約する」のカード。
   static const reserve = Key('home.reserve');
-
-  /// 今日の空き時間の部分。「再試行」は、この中の `AsyncSectionKeys.retry`。
-  static const todaySlotsSection = Key('home.todaySlotsSection');
-
-  /// 今日の空き時間の、[startAt] に始まる予約枠の札。
-  static Key todaySlot(DateTime startAt) =>
-      ValueKey('home.todaySlot:${startAt.toUtc().toIso8601String()}');
-
-  /// 今日の空き時間の「すべて見る」。
-  static const todaySlotsSeeAll = Key('home.todaySlotsSeeAll');
-
-  /// 今日の空き時間の下の「当日のご予約は、お電話でお受けします」。
-  static const todaySlotsNote = Key('home.todaySlotsNote');
-
-  /// 空きの予約枠がないときの「今日の空き時間はありません」。
-  static const noTodaySlots = Key('home.noTodaySlots');
 
   /// メニューのカード。
   static Key menuCard(String menuId) => ValueKey('home.menuCard:$menuId');
@@ -95,14 +74,12 @@ abstract final class HomeKeys {
 
 /// お客さんのホーム（`/home`、#87 の表の「ホーム」、ユーザーストーリー 2）。
 ///
-/// 上から、あいさつとお名前・次回のご予約・「予約する」・今日の空き時間・メニュー・
-/// お店の情報とアクセスを並べる。お知らせのベルとお知らせの欄、お店の写真は出さない
-/// （後続の Spec で足す）。
+/// 上から、あいさつとお名前・次回のご予約・「予約する」・メニュー・お店の情報と
+/// アクセスを並べる。お知らせのベルとお知らせの欄、お店の写真は出さない
+/// （後続の Spec で足す）。デザイン案の「今日の空き時間」は出さない（時刻を押しても
+/// その時刻を選んだ状態で予約に進めず、分かりにくいため）。
 ///
-/// 今日の空き時間（要件 27・28）は、30 分の予約枠ごとに数え、時刻と「すべて見る」は
-/// メニュー選択（`/reserve`）に進む（日時選択はメニューを選ぶまで開けない）。
-/// 開いたまま、空きの予約枠や次回のご予約の開始時刻を過ぎたら描き直し、日付が
-/// 変わったら今日の範囲を求め直す。
+/// 開いたまま、次回のご予約の開始時刻を過ぎたら描き直す。
 ///
 /// デザイン案: docs/design/Home.dc.html
 class HomePage extends ConsumerStatefulWidget {
@@ -113,7 +90,7 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage>
-    with SingleNavigation, DayChangeTimer, RefreshTimer {
+    with SingleNavigation, RefreshTimer {
   /// [menu] を選んだ状態で、「予約する」タブの日時選択を開く（#33 要件 11）。
   ///
   /// ホームは予約の流れの状態をさわらず、メニューの ID を URL で渡す。予約の機能が
@@ -135,16 +112,7 @@ class _HomePageState extends ConsumerState<HomePage>
 
   @override
   Widget build(BuildContext context) {
-    final clock = ref.read(clockProvider);
-    final now = clock.now();
-    final today = ref.watch(homeClosedDaysRangeProvider).from;
-    // 開いたまま日付が変わったら、今日から求める範囲（休業日の範囲・今日の空き時間）を
-    // 求め直す（#33 要件 10。昨日の休業日・空き時間を出し続けない）。
-    callOnDayChange(
-      today: today,
-      now: now,
-      onDayChange: () => ref.invalidate(homeClosedDaysRangeProvider),
-    );
+    final now = ref.read(clockProvider).now();
     final nextReservation = ref
         .watch(signedInCustomerReservationsProvider)
         .whenData(
@@ -153,43 +121,8 @@ class _HomePageState extends ConsumerState<HomePage>
             now: now,
           ).upcoming.firstOrNull,
         );
-    // スリープ中は日付の変わり目のタイマーが進まないので、前面に戻ったとき
-    // （RefreshTimer の描き直し）に、読んである範囲の今日と時計の今日がずれていることが
-    // ある。そのときは前の日の記録で数えず、読み込み中にして範囲を求め直す。
-    final isStaleDay = JstDate.fromInstant(now) != today;
-    if (isStaleDay) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.invalidate(homeClosedDaysRangeProvider);
-      });
-    }
-    final sources = ref.watch(todaySlotSourcesProvider(today));
-    // 当日予約の締切と予約枠の間隔（#112 要件 18・19）。読めないときは、今日の空き時間を
-    // 既定の値で数えず、その欄の失敗と再試行にする（#112 要件 20）。
-    final rules = ref.watch(bookingRulesProvider);
-    final cutoffHours = rules.value?.sameDayCutoffHours;
-    final openSlots = isStaleDay
-        ? const AsyncLoading<List<DateTime>>()
-        : combineAsync(
-            [sources, rules],
-            () => todayOpenSlotStarts(
-              clock: clock,
-              hours: sources.requireValue.hours,
-              closedDates: sources.requireValue.closedDates,
-              occupiedSlotStarts: sources.requireValue.occupiedSlotStarts,
-              sameDayCutoffHours: rules.requireValue.sameDayCutoffHours,
-              slotIntervalMinutes: rules.requireValue.slotIntervalMinutes,
-            ),
-          );
-    // 開いたまま、次回のご予約の開始時刻や、いちばん早い空きの予約枠が数えられなく
-    // なる時刻（開始時刻。当日予約を受け付けるときは、その締切）を過ぎたら描き直す
-    // （過ぎた予約・予約枠を出し続けない）。
-    final deadlines = [
-      ?nextReservation.value?.startAt,
-      ?openSlots.value?.firstOrNull?.subtract(
-        Duration(hours: cutoffHours ?? 0),
-      ),
-    ]..sort();
-    scheduleRefresh(now: now, deadline: deadlines.firstOrNull);
+    // 開いたまま、次回のご予約の開始時刻を過ぎたら描き直す（過ぎた予約を出し続けない）。
+    scheduleRefresh(now: now, deadline: nextReservation.value?.startAt);
 
     const gap = SizedBox(height: HomeSizes.sectionGap);
     return Scaffold(
@@ -224,14 +157,6 @@ class _HomePageState extends ConsumerState<HomePage>
             ),
             gap,
             _Padded(_ReserveCard(onTap: _startReservation)),
-            gap,
-            _TodaySlotsSection(
-              openSlots: openSlots,
-              // 当日予約を受け付けるときは、お電話の一言は出さない（#112 要件 19）。
-              showPhoneNote: cutoffHours == null,
-              onRetry: () => retryTodaySlotSources(ref, today),
-              onOpen: _startReservation,
-            ),
             gap,
             _MenuSection(onOpen: _openMenu, onList: _startReservation),
             gap,
@@ -613,157 +538,7 @@ class _ReserveCard extends StatelessWidget {
   }
 }
 
-/// 今日の空き時間（#87 要件 27・28）。空きの予約枠の開始時刻を、早い順に横に並べる。
-/// 時刻と「すべて見る」は、メニュー選択に進む（[onOpen]）。
-class _TodaySlotsSection extends StatelessWidget {
-  const _TodaySlotsSection({
-    required this.openSlots,
-    required this.showPhoneNote,
-    required this.onRetry,
-    required this.onOpen,
-  });
-
-  /// 空きの予約枠の開始時刻（早い順）。
-  final AsyncValue<List<DateTime>> openSlots;
-
-  /// 「当日のご予約は、お電話でお受けします」を出すか（当日予約を受け付けないとき）。
-  final bool showPhoneNote;
-  final VoidCallback onRetry;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: HomeSizes.sectionContentGap,
-      children: [
-        _Padded(
-          AppSectionHeader(
-            title: l10n.homeTodaySlotsHeading,
-            linkLabel: l10n.homeSeeAll,
-            linkKey: HomeKeys.todaySlotsSeeAll,
-            onLinkTap: onOpen,
-          ),
-        ),
-        KeyedSubtree(
-          key: HomeKeys.todaySlotsSection,
-          child: AsyncSection(
-            value: openSlots,
-            onRetry: onRetry,
-            data: (slots) => slots.isEmpty
-                ? _Padded(
-                    _EmptyText(
-                      key: HomeKeys.noTodaySlots,
-                      text: l10n.homeNoTodaySlots,
-                    ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: HomeSizes.slotNoteGap,
-                    children: [
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: HomeSizes.bodyHorizontalPadding,
-                        ),
-                        child: Row(
-                          spacing: HomeSizes.slotGap,
-                          children: [
-                            for (final startAt in slots)
-                              _SlotChip(
-                                key: HomeKeys.todaySlot(startAt),
-                                time: formatTime(JstTime.fromInstant(startAt)),
-                                onTap: onOpen,
-                              ),
-                          ],
-                        ),
-                      ),
-                      // 当日予約を受け付けないときは、時刻を押しても今日の枠は選べない
-                      // （PR #120 のレビュー）。当日の予約の受け方を添える。受け付ける
-                      // ときは出さない（#112 要件 19）。
-                      if (showPhoneNote)
-                        _Padded(
-                          Text(
-                            l10n.homeTodaySlotsNote,
-                            key: HomeKeys.todaySlotsNote,
-                            style: const TextStyle(
-                              fontSize: HomeSizes.slotNoteFontSize,
-                              color: AppColors.sub,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// 今日の空き時間の、時刻と「◎」の札。
-class _SlotChip extends StatelessWidget {
-  const _SlotChip({required this.time, required this.onTap, super.key});
-
-  final String time;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    const radius = BorderRadius.all(Radius.circular(HomeSizes.slotRadius));
-    return Semantics(
-      button: true,
-      label: l10n.homeTodaySlotLabel(time),
-      // 中の文字（時刻と「◎」）は読まず、1 つのボタンとして読む。中の InkWell の
-      // 押す操作も外れるので、ここで渡す。
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        color: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: AppColors.line),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: HomeSizes.slotMinWidth),
-            child: Padding(
-              padding: HomeSizes.slotPadding,
-              child: Column(
-                spacing: HomeSizes.slotLineGap,
-                children: [
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      fontSize: HomeSizes.slotTimeFontSize,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      color: AppColors.ink,
-                    ),
-                  ),
-                  Text(
-                    l10n.homeTodaySlotMark,
-                    style: const TextStyle(
-                      fontSize: HomeSizes.slotMarkFontSize,
-                      height: HomeSizes.slotMarkLineHeight,
-                      color: AppColors.pd,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 中身がないときの文字（「今日の空き時間はありません」など。デザイン案にない状態）。
+/// 中身がないときの文字（「現在予約できるメニューはありません」。デザイン案にない状態）。
 class _EmptyText extends StatelessWidget {
   const _EmptyText({required this.text, super.key});
 
