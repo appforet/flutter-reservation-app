@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/theme/shop_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -298,6 +299,98 @@ void main() {
 
       expect(_text(tester, ShopKeys.phoneNumber), '00-0000-0000');
     });
+
+    testWidgets('住所は予約詳細と同じ架空の住所、アクセス・駐車場はデザイン案の置き場の文字（仮の表示）', (
+      tester,
+    ) async {
+      await _openShop(tester);
+
+      expect(_text(tester, ShopKeys.address), '東京都架空区みどり町 1-2-3 さくらビル 2F');
+      expect(_text(tester, ShopKeys.access), '[最寄り駅から徒歩◯分]');
+      expect(_text(tester, ShopKeys.parking), '[◯台・店舗前]');
+      // 欄の並びはデザイン案のとおり（営業時間・定休日のあと、住所・アクセス・駐車場・電話番号）。
+      final tops = [
+        ShopKeys.hours,
+        ShopKeys.address,
+        ShopKeys.access,
+        ShopKeys.parking,
+        ShopKeys.phoneNumber,
+      ].map((key) => tester.getRect(find.byKey(key)).top).toList();
+      expect(tops, orderedEquals([...tops]..sort()));
+    });
+
+    testWidgets('欄の下に、地図・院長紹介・院内の様子の仮の表示を出す（押しても何も起きない、ただの表示）', (
+      tester,
+    ) async {
+      await _openShop(tester);
+
+      await tester.ensureVisible(find.byKey(ShopKeys.interior));
+      await tester.pumpAndSettle();
+      expect(find.text('地図'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(ShopKeys.mapPlaceholder),
+          matching: find.text('地図（Googleマップ埋め込み）'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('院長紹介'), findsOneWidget);
+      for (final text in ['院長写真', '院長', '[院長名]', '[保有資格・経歴・ひとことメッセージ]']) {
+        expect(
+          find.descendant(
+            of: find.byKey(ShopKeys.director),
+            matching: find.text(text),
+          ),
+          findsOneWidget,
+          reason: text,
+        );
+      }
+      // 地図は電話番号の欄の下、院長紹介は地図の下。
+      expect(
+        tester.getRect(find.byKey(ShopKeys.mapPlaceholder)).top,
+        greaterThan(tester.getRect(find.byKey(ShopKeys.phoneNumber)).bottom),
+      );
+      expect(
+        tester.getRect(find.byKey(ShopKeys.director)).top,
+        greaterThan(tester.getRect(find.byKey(ShopKeys.mapPlaceholder)).bottom),
+      );
+      expect(find.text('院内の様子'), findsOneWidget);
+      final tiles = [
+        for (final text in ['施術室', '待合スペース', '外観'])
+          find.descendant(
+            of: find.byKey(ShopKeys.interior),
+            matching: find.text(text),
+          ),
+      ];
+      for (final tile in tiles) {
+        expect(tile, findsOneWidget);
+      }
+      // 院内の様子は院長紹介の下で、3 つの枠を左から横に並べる。
+      expect(
+        tester.getRect(find.byKey(ShopKeys.interior)).top,
+        greaterThan(tester.getRect(find.byKey(ShopKeys.director)).bottom),
+      );
+      final centers = [for (final t in tiles) tester.getCenter(t)];
+      expect(centers[0].dx, lessThan(centers[1].dx));
+      expect(centers[1].dx, lessThan(centers[2].dx));
+      expect(centers[0].dy, moreOrLessEquals(centers[2].dy, epsilon: 1));
+      // 押せる部品にしない。
+      for (final key in [
+        ShopKeys.mapPlaceholder,
+        ShopKeys.director,
+        ShopKeys.interior,
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(key),
+            matching: find.byWidgetPredicate(
+              (w) => w is InkWell || w is GestureDetector,
+            ),
+          ),
+          findsNothing,
+        );
+      }
+    });
   });
 
   group('読み込み中・失敗', () {
@@ -436,7 +529,7 @@ void main() {
     });
   });
 
-  testWidgets('文字の大きさ 2.0 でも、はみ出さず、いちばん下（電話番号）までスクロールして見られる', (tester) async {
+  testWidgets('文字の大きさ 2.0 でも、はみ出さず、いちばん下（院内の様子）までスクロールして見られる', (tester) async {
     final app = await AppHarness.pump(
       tester,
       auth: FakeAuthRepository(signedInUser: _customer),
@@ -445,16 +538,66 @@ void main() {
     await app.open('/shop');
 
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.byKey(ShopKeys.phoneNumber));
+    await tester.ensureVisible(find.byKey(ShopKeys.interior));
     await tester.pumpAndSettle();
-    final phone = tester.getRect(find.byKey(ShopKeys.phoneNumber));
+    expect(tester.takeException(), isNull);
+    final interior = tester.getRect(find.byKey(ShopKeys.interior));
     expect(
-      phone.bottom,
+      interior.bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
     );
   });
 
-  testWidgets('下のタブのない画面で使っても、いちばん下（電話番号）が MediaQuery の下の余白に入らない（#97）', (
+  testWidgets('読み上げ: 地図・写真の代わりの枠は読まず、院長紹介の文字は 1 つにまとめて読む', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _openShop(tester);
+    await tester.ensureVisible(find.byKey(ShopKeys.interior));
+    await tester.pumpAndSettle();
+
+    for (final label in ['地図（Googleマップ埋め込み）', '院長写真', '施術室', '待合スペース', '外観']) {
+      expect(find.bySemanticsLabel(label), findsNothing, reason: label);
+    }
+    final director = tester.getSemantics(find.text('[院長名]'));
+    expect(
+      director.label,
+      allOf(
+        // 役職の「院長」が先頭（[院長名] の「院長」と見分けるため、頭で確かめる）。
+        startsWith('院長\n'),
+        contains('[院長名]'),
+        contains('[保有資格・経歴・ひとことメッセージ]'),
+      ),
+    );
+    expect(director.label, isNot(contains('院長写真')));
+    // 見出しは読む。
+    for (final heading in ['地図', '院長紹介', '院内の様子']) {
+      expect(find.bySemanticsLabel(heading), findsOneWidget, reason: heading);
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('いちばん下までスクロールすると、院内の様子と下のタブの間に、ほかの画面より広い余白（48）がある', (
+    tester,
+  ) async {
+    final app = await AppHarness.pump(
+      tester,
+      auth: FakeAuthRepository(signedInUser: _customer),
+    );
+    await app.open('/shop');
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -3000),
+    );
+    await tester.pumpAndSettle();
+
+    final gap =
+        tester.getRect(find.byType(AppTabBar)).top -
+        tester.getRect(find.byKey(ShopKeys.interior)).bottom;
+    expect(gap, ShopSizes.pageBottomPadding);
+    expect(gap, greaterThan(AppSizes.pagePadding.bottom));
+  });
+
+  testWidgets('下のタブのない画面で使っても、いちばん下（院内の様子）が MediaQuery の下の余白に入らない（#97）', (
     tester,
   ) async {
     tester.view
@@ -491,14 +634,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final card = tester.getRect(
-      find
-          .ancestor(
-            of: find.byKey(ShopKeys.phoneNumber),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
-    );
-    expect(card.bottom, 844 - bottomInset - AppSizes.pagePadding.bottom);
+    final card = tester.getRect(find.byKey(ShopKeys.interior));
+    expect(card.bottom, 844 - bottomInset - ShopSizes.pageBottomPadding);
   });
 }

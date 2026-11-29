@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/core/widgets/app_placeholder_box.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニューの画像の枠の大きさの種類。
@@ -21,7 +21,8 @@ enum MenuImagePlaceholderSize {
 /// 足す）ので、メニューの画像を出す場所には、どこでもこの部品を置く。
 /// ようこその写真の場所も、写真を持たないので、この枠（[label] に「メインビジュアル…」）に
 /// する（#97）。
-/// 飾りなので、読み上げでは読まない（メニュー名は各画面が文字で出す）。
+/// 飾りなので、読み上げでは読まない（メニュー名は各画面が文字で出す）。見た目と読み上げの
+/// 扱いは、共通の [AppPlaceholderBox] で決める。
 ///
 /// デザイン案: docs/design/AdminMenu.dc.html・BookMenu.dc.html・Home.dc.html の
 /// `background:soft;color:pd;gap:6px` の枠
@@ -64,36 +65,14 @@ class MenuImagePlaceholder extends StatelessWidget {
         AppSizes.placeholderLargeLabelFontSize,
       ),
     };
-    return ExcludeSemantics(
-      child: Container(
-        width: width,
-        height: height ?? width * 3 / 4,
-        decoration: BoxDecoration(
-          color: AppColors.soft,
-          borderRadius: borderRadius,
-        ),
-        padding: const EdgeInsets.all(AppSizes.placeholderPadding),
-        // 文字を大きくしても枠からはみ出さないよう、収まる大きさまで縮める。
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSizes.placeholderGap,
-            children: [
-              AppIcon(AppIconGlyph.image, size: iconSize, color: AppColors.pd),
-              Text(
-                label ?? sizeLabel,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.pd,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return AppPlaceholderBox(
+      glyph: AppIconGlyph.image,
+      label: label ?? sizeLabel,
+      iconSize: iconSize,
+      fontSize: fontSize,
+      width: width,
+      height: height ?? width * 3 / 4,
+      borderRadius: borderRadius,
     );
   }
 }
