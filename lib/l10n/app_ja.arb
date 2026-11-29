@@ -435,7 +435,7 @@
   },
   "weekTableToday": "今日",
   "@weekTableToday": {
-    "description": "日時選択の表の見出しの、当日予約を受け付けないときの今日の列の曜日の代わり（#152 のデザイン案 案 B）。"
+    "description": "日時選択の表の見出しの、当日予約を受け付けないときの今日の列の曜日の代わり（デザイン案 BookDate）。"
   },
   "slotMarkAvailable": "◎",
   "@slotMarkAvailable": {
@@ -455,11 +455,11 @@
   },
   "legendUnavailable": "予約不可",
   "@legendUnavailable": {
-    "description": "凡例の × の説明。× は予約が入っているときのほか、所要時間ぶん空いていないときや閉店までに収まらないときにも出るので、デザイン案の「予約済み」ではなく、理由をまとめた言葉にする。"
+    "description": "凡例の × の説明。× は予約が入っているときのほか、所要時間ぶん空いていないときや閉店までに収まらないときにも出るので、「予約済み」ではなく、理由をまとめた言葉にする（デザイン案 BookDate）。"
   },
   "legendNotAccepting": "受付時間外",
   "@legendNotAccepting": {
-    "description": "凡例の「−」の説明。デザイン案 BookDate の凡例にないので、ほかの 3 つと 1 行に並ぶ短さで足す。"
+    "description": "凡例の「−」の説明。ほかの印と 1 行に並ぶ短さにする（デザイン案 BookDate）。"
   },
   "weekTableTodayLabel": "今日、{date}",
   "@weekTableTodayLabel": {
@@ -472,7 +472,7 @@
   },
   "legendCallToBook": "空きあり（お電話で）",
   "@legendCallToBook": {
-    "description": "凡例の電話の印の説明。表に電話の印（当日予約を受け付けないときの今日の空き）があるときだけ出す（#152 のデザイン案 案 B）。"
+    "description": "凡例の電話の印の説明。表に電話の印（当日予約を受け付けないときの今日の空き）があるときだけ出す（デザイン案 BookDate）。"
   },
   "legendLabel": "印の意味",
   "@legendLabel": {
@@ -898,7 +898,7 @@
   },
   "legendClosed": "お休み",
   "@legendClosed": {
-    "description": "凡例の「休」の説明。定休日のほか、スタッフが入れた臨時の休業日にも出るので、デザイン案の「定休日」ではなく「お休み」にする。"
+    "description": "凡例の「休」の説明。定休日のほか、スタッフが入れた臨時の休業日にも出るので、「定休日」ではなく「お休み」にする（デザイン案 BookDate）。"
   },
   "slotClosedLabel": "{date}{time}、お休みです",
   "@slotClosedLabel": {
