@@ -21,7 +21,7 @@
 
 | ホーム | 日時選択 | マイページ |
 | --- | --- | --- |
-| <img src="docs/screenshots/ios-home.png" width="240" alt="スマホ版のお客さんのホーム。次回のご予約・予約する・今日の空き時間と、下のタブ（ホーム・予約する・お店・マイページ）"> | <img src="docs/screenshots/ios-datetime.png" width="240" alt="スマホ版の日時選択。週の空き枠の表（◎・×・休）で時間を選び、確認画面へ進む"> | <img src="docs/screenshots/ios-mypage.png" width="240" alt="スマホ版のマイページ。お名前・ご予約中の予約・ログアウト"> |
+| <img src="docs/screenshots/ios-home.png" width="240" alt="スマホ版のお客さんのホーム。次回のご予約・予約する・メニューと、下のタブ（ホーム・予約する・お店・マイページ）"> | <img src="docs/screenshots/ios-datetime.png" width="240" alt="スマホ版の日時選択。今日から 7 日の空き枠の表（◎・×・休・−）で時間を選び、確認画面へ進む"> | <img src="docs/screenshots/ios-mypage.png" width="240" alt="スマホ版のマイページ。お名前・ご予約中の予約・ログアウト"> |
 
 **ログインしていない人・スタッフ（Web 版・ブラウザ）**
 
@@ -30,7 +30,7 @@
 | <img src="docs/screenshots/web-welcome.png" width="240" alt="Web 版のようこそ。アカウントを作成・ログイン・登録せずにお店の情報を見る"> | <img src="docs/screenshots/web-staff-home.png" width="240" alt="Web 版の管理者のホーム。本日の予約・今週の予約・本日の空き、本日のスケジュール、管理メニューと、下のタブ（ホーム・予約・メニュー・店舗）"> | <img src="docs/screenshots/web-staff-reservations.png" width="240" alt="Web 版のスタッフの予約一覧。週の日付の切り替え、状態での絞り込み、選んだ日の予約"> |
 
 - スマホ版はストアに出さず、TestFlight などでの配布もしていません。開発者がシミュレータ（iPhone 17・iOS 26.2）で動かして撮ったものです（Web 版と同じ機能が動くことを確かめるため）。
-- どちらも、手元のエミュレータに初期データ（`make seed`）を入れて撮っています（2026-11-27）。お客さんは「お客さんとして試す」で入り、画面から予約を 1 件作ったあとの表示です。スタッフは「スタッフとして試す」で入っています。
+- どちらも、手元のエミュレータに初期データ（`make seed`）を入れて撮っています（スマホ版は 2026-11-29、Web 版は 2026-11-27）。お客さんは「お客さんとして試す」で入り、画面から予約を 1 件作ったあとの表示です。スタッフは「スタッフとして試す」で入っています。
 - Web 版は、スマホの幅を基準にした画面を、広い画面では中央に幅を固定して表示します。
 
 ## 3. 機能の一覧
