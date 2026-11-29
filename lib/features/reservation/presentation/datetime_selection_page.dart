@@ -544,8 +544,8 @@ class _Table extends StatelessWidget {
 
 /// 凡例「◎ 予約できます」「× 予約済み」「休 定休日」「− 受け付けていません」
 /// （#33 要件 37、デザイン案 BookDate）。「−」はデザイン案にないので、同じ形で足す。
-/// [showCallToBook] のときは、電話の印「空きあり（お電話で）」も足す（#152 の
-/// デザイン案 案 B）。
+/// [showCallToBook] のときは、電話の印「空きあり（お電話で）」も足す（デザイン案
+/// BookDate）。
 class _Legend extends StatelessWidget {
   const _Legend({required this.showCallToBook});
 
@@ -622,7 +622,7 @@ class _Legend extends StatelessWidget {
 }
 
 /// 当日の電話のダイアログ（当日予約を受け付けないときに、今日の電話の印のますを
-/// 押したとき。#152 のデザイン案 案 B）。
+/// 押したとき。デザイン案 DialogsUser の D-13）。
 ///
 /// 選んだメニュー [menu] と押したますの開始時刻 [startAt] を出し、お電話で伝えて
 /// もらう（アプリから店舗には送らない）。「電話する」で店舗に電話をかける。

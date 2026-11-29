@@ -13,7 +13,7 @@
 body{margin:0}
 </style>
 </helmet>
-<div style="width:390px;height:1320px;display:flex;flex-direction:column;background:{{c.bg}};color:{{c.ink}};font-family:'Noto Sans JP','Hiragino Sans',sans-serif;overflow:hidden;position:relative">
+<div style="width:390px;height:1220px;display:flex;flex-direction:column;background:{{c.bg}};color:{{c.ink}};font-family:'Noto Sans JP','Hiragino Sans',sans-serif;overflow:hidden;position:relative">
 
 <div style="display:flex;align-items:center;justify-content:space-between;padding:52px 16px 8px;flex-shrink:0">
 <div style="display:flex;align-items:center;gap:10px">
@@ -55,11 +55,6 @@ body{margin:0}
 <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:18px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif">予約する</span><span style="font-size:13px;color:{{c.sub}}">空き状況を見てそのまま予約</span></span>
 <span style="color:{{c.pd}};display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg></span>
 </a>
-
-<section style="display:flex;flex-direction:column;gap:12px">
-<div style="display:flex;align-items:center;justify-content:space-between"><h2 style="margin:0;font-size:18px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;color:{{c.ink}}">今日の空き時間</h2><a href="BookDate.dc.html" style="font-size:13px;font-weight:500;color:{{c.pd}};text-decoration:none;display:flex;align-items:center;gap:2px;min-height:44px">すべて見る<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg></a></div>
-<div style="display:flex;gap:8px"><a href="BookDate.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:10px 0;border-radius:12px;background:{{c.surface}};border:1px solid {{c.line}};text-decoration:none;color:{{c.ink}}"><span style="font-size:15px;font-weight:700">13:00</span><span style="font-size:16px;color:{{c.pd}};line-height:1">◎</span></a><a href="BookDate.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:10px 0;border-radius:12px;background:{{c.surface}};border:1px solid {{c.line}};text-decoration:none;color:{{c.ink}}"><span style="font-size:15px;font-weight:700">14:30</span><span style="font-size:16px;color:{{c.pd}};line-height:1">◎</span></a><a href="BookDate.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:10px 0;border-radius:12px;background:{{c.surface}};border:1px solid {{c.line}};text-decoration:none;color:{{c.ink}}"><span style="font-size:15px;font-weight:700">15:00</span><span style="font-size:16px;color:{{c.pd}};line-height:1">◎</span></a><a href="BookDate.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:10px 0;border-radius:12px;background:{{c.surface}};border:1px solid {{c.line}};text-decoration:none;color:{{c.ink}}"><span style="font-size:15px;font-weight:700">17:30</span><span style="font-size:16px;color:{{c.pd}};line-height:1">◎</span></a></div>
-</section>
 
 <section style="display:flex;flex-direction:column;gap:12px">
 <div style="display:flex;align-items:center;justify-content:space-between"><h2 style="margin:0;font-size:18px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;color:{{c.ink}}">メニュー</h2><a href="BookMenu.dc.html" style="font-size:13px;font-weight:500;color:{{c.pd}};text-decoration:none;display:flex;align-items:center;gap:2px;min-height:44px">一覧<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg></a></div>
@@ -124,7 +119,7 @@ body{margin:0}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["森グリーン", "清潔ブルー", "ななかまど", "ナチュラル"], "default": "森グリーン", "section": "カラーパターン"}, "$preview": {"width": 390, "height": 1320}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["森グリーン", "清潔ブルー", "ななかまど", "ナチュラル"], "default": "森グリーン", "section": "カラーパターン"}, "$preview": {"width": 390, "height": 1220}}'>
 class Component extends DCLogic {
   renderVals() {
     const T = {"森グリーン": {"bg": "#F5F7F2", "surface": "#FFFFFF", "ink": "#1F2A24", "sub": "#56635B", "primary": "#3D7A5A", "pd": "#2C5C43", "soft": "#E4EFE7", "line": "#DCE3DD", "accent": "#B4472E", "accentSoft": "#F6E4DE", "berry": "#EE8E72", "onp": "#FFFFFF", "desc": "森林浴のような落ち着き。自然・回復をイメージした基本パターン"}, "清潔ブルー": {"bg": "#F4F8FB", "surface": "#FFFFFF", "ink": "#1B2733", "sub": "#536170", "primary": "#2E6A9A", "pd": "#214E73", "soft": "#E3EEF7", "line": "#D9E3EC", "accent": "#9A4A16", "accentSoft": "#F8E9DD", "berry": "#F2A766", "onp": "#FFFFFF", "desc": "清潔感と信頼感。医療・治療院らしい誠実な印象"}, "ななかまど": {"bg": "#FBF6F2", "surface": "#FFFFFF", "ink": "#2B1F1C", "sub": "#685853", "primary": "#A3412C", "pd": "#7E2F1F", "soft": "#F5E3DC", "line": "#EADCD5", "accent": "#3F6E52", "accentSoft": "#E2EEE6", "berry": "#F6C9B9", "onp": "#FFFFFF", "desc": "店名の由来、ななかまどの赤い実。あたたかく親しみやすい"}, "ナチュラル": {"bg": "#F8F5EE", "surface": "#FFFFFF", "ink": "#26302E", "sub": "#5C6662", "primary": "#2C7570", "pd": "#1F5753", "soft": "#DFEFEC", "line": "#E5DFD3", "accent": "#8E5F1C", "accentSoft": "#F4EAD8", "berry": "#E9B566", "onp": "#FFFFFF", "desc": "木と生成りのやさしさ。リラクゼーション寄りの柔らかい印象"}};

@@ -13,7 +13,7 @@
 body{margin:0}
 </style>
 </helmet>
-<div style="width:390px;height:1460px;display:flex;flex-direction:column;background:{{c.bg}};color:{{c.ink}};font-family:'Noto Sans JP','Hiragino Sans',sans-serif;overflow:hidden;position:relative">
+<div style="width:390px;height:1570px;display:flex;flex-direction:column;background:{{c.bg}};color:{{c.ink}};font-family:'Noto Sans JP','Hiragino Sans',sans-serif;overflow:hidden;position:relative">
 
 <div style="display:flex;align-items:center;justify-content:space-between;padding:52px 8px 8px;background:{{c.bg}};flex-shrink:0">
 <a href="BookMenu.dc.html" aria-label="戻る" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:{{c.ink}};text-decoration:none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M15 18l-6-6 6-6"/></svg></a>
@@ -29,15 +29,16 @@ body{margin:0}
 </div>
 
 <div style="display:flex;align-items:center;justify-content:space-between">
-<button type="button" aria-label="前の週" style="width:44px;height:44px;border-radius:12px;border:1px solid {{c.line}};background:{{c.surface}};color:{{c.sub}};display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M15 18l-6-6 6-6"/></svg></button>
+<button type="button" aria-label="前の週" aria-disabled="true" style="width:44px;height:44px;border-radius:12px;border:1px solid {{c.line}};background:{{c.surface}};color:{{c.line}};display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M15 18l-6-6 6-6"/></svg></button>
 <span style="font-size:16px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif">2026年 11月23日〜29日</span>
 <button type="button" aria-label="次の週" style="width:44px;height:44px;border-radius:12px;border:1px solid {{c.line}};background:{{c.surface}};color:{{c.ink}};display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg></button>
 </div>
 
-<div style="display:flex;gap:16px;justify-content:center;font-size:12px;color:{{c.sub}}">
+<div style="display:flex;gap:6px 16px;justify-content:center;flex-wrap:wrap;font-size:12px;color:{{c.sub}}">
 <span style="display:flex;align-items:center;gap:4px"><span style="font-size:16px;color:{{c.primary}}">◎</span>予約できます</span>
 <span style="display:flex;align-items:center;gap:4px"><span style="font-size:15px">×</span>予約済み</span>
 <span style="display:flex;align-items:center;gap:4px"><span style="font-size:13px;font-weight:700">休</span>定休日</span>
+<span style="display:flex;align-items:center;gap:4px"><span style="display:flex;color:{{c.pd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>空きあり（お電話で）</span>
 </div>
 
 <div role="table" aria-label="空き状況" style="background:{{c.surface}};border:1px solid {{c.line}};border-radius:16px;padding:6px 4px 4px;overflow:hidden">
@@ -53,6 +54,7 @@ body{margin:0}
 <sc-for list="{{row.cells}}" as="cell" hint-placeholder-count="7">
 <div style="{{cell.ws}}">
 <sc-if value="{{cell.open}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{cell.pick}}" aria-label="{{cell.label}}" aria-pressed="{{cell.pressed}}" style="{{cell.style}}">◎</button></sc-if>
+<sc-if value="{{cell.call}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{cell.openDlg}}" aria-label="{{cell.label}}" aria-haspopup="dialog" style="width:100%;height:40px;border:0;margin:0;padding:0;cursor:pointer;border-radius:10px;background:transparent;color:{{c.pd}};display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></button></sc-if>
 <sc-if value="{{cell.booked}}" hint-placeholder-val="{{false}}"><span style="font-size:16px;color:{{c.sub}}">×</span></sc-if>
 <sc-if value="{{cell.closed}}" hint-placeholder-val="{{false}}"><span style="font-size:12px;font-weight:700;color:{{c.sub}}">{{cell.ct}}</span></sc-if>
 </div>
@@ -60,15 +62,29 @@ body{margin:0}
 </div>
 </sc-for>
 </div>
+<p style="margin:0;font-size:12px;line-height:1.6;color:{{c.sub}}">当日のご予約は、お電話でお問い合わせください <a href="#" style="font-weight:700;color:{{c.pd}}">[000-000-0000]</a></p>
 </div>
 <div style="padding:14px 16px 30px;background:{{c.surface}};border-top:1px solid {{c.line}};display:flex;flex-direction:column;gap:10px;flex-shrink:0">
 <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px"><span style="color:{{c.sub}}">選択中の日時</span><span style="font-size:16px;font-weight:700;color:{{c.pd}}">{{selText}}</span></div>
 <a href="BookConfirm.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:14px;background:{{c.primary}};color:{{c.onp}};font-size:16px;font-weight:700;text-decoration:none;box-sizing:border-box;width:100%;border:0;font-family:inherit"><span>確認画面へ</span></a>
 </div>
 
+<sc-if value="{{dlgOpen}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:rgba(25,32,28,0.55);display:flex;justify-content:center;align-items:flex-start;padding-top:420px;box-sizing:border-box">
+<div role="dialog" aria-modal="true" aria-label="当日のご予約は、お電話で承ります" style="width:300px;box-sizing:border-box;padding:24px 20px 18px;border-radius:20px;background:{{c.surface}};box-shadow:0 18px 48px rgba(0,0,0,0.25);display:flex;flex-direction:column;align-items:center;gap:14px">
+<span style="width:56px;height:56px;border-radius:28px;background:{{c.soft}};color:{{c.pd}};display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>
+<h3 style="margin:0;font-size:18px;font-weight:700;font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;color:{{c.ink}};text-align:center;line-height:1.5">当日のご予約は、<br>お電話で承ります</h3>
+<p style="margin:0;font-size:14px;line-height:1.75;color:{{c.sub}};text-align:center">お電話で、下のメニューとご希望の時間をお伝えください。</p>
+<div style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;background:{{c.bg}};display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px"><span style="color:{{c.sub}}">メニュー</span><span style="font-weight:700;color:{{c.ink}};text-align:right">全身整体コース（60分）</span></div><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px"><span style="color:{{c.sub}}">ご希望の時間</span><span style="font-weight:700;color:{{c.ink}};text-align:right">{{dlgText}}</span></div></div>
+<p style="margin:0;font-size:12px;line-height:1.6;color:{{c.sub}};text-align:center">空き状況は、お電話の時点で変わっていることがあります。</p>
+<div style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:4px"><button type="button" onClick="{{closeDlg}}" style="min-height:50px;width:100%;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;background:{{c.primary}};color:{{c.onp}};border:0;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><span>電話する [000-000-0000]</span></button><button type="button" onClick="{{closeDlg}}" style="min-height:50px;width:100%;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;background:{{c.surface}};color:{{c.ink}};border:1px solid {{c.line}}">閉じる</button></div>
+</div>
+</div>
+</sc-if>
+
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["森グリーン", "清潔ブルー", "ななかまど", "ナチュラル"], "default": "森グリーン", "section": "カラーパターン"}, "$preview": {"width": 390, "height": 1460}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["森グリーン", "清潔ブルー", "ななかまど", "ナチュラル"], "default": "森グリーン", "section": "カラーパターン"}, "$preview": {"width": 390, "height": 1570}}'>
 class Component extends DCLogic {
   renderVals() {
     const T = {"森グリーン": {"bg": "#F5F7F2", "surface": "#FFFFFF", "ink": "#1F2A24", "sub": "#56635B", "primary": "#3D7A5A", "pd": "#2C5C43", "soft": "#E4EFE7", "line": "#DCE3DD", "accent": "#B4472E", "accentSoft": "#F6E4DE", "berry": "#EE8E72", "onp": "#FFFFFF", "desc": "森林浴のような落ち着き。自然・回復をイメージした基本パターン"}, "清潔ブルー": {"bg": "#F4F8FB", "surface": "#FFFFFF", "ink": "#1B2733", "sub": "#536170", "primary": "#2E6A9A", "pd": "#214E73", "soft": "#E3EEF7", "line": "#D9E3EC", "accent": "#9A4A16", "accentSoft": "#F8E9DD", "berry": "#F2A766", "onp": "#FFFFFF", "desc": "清潔感と信頼感。医療・治療院らしい誠実な印象"}, "ななかまど": {"bg": "#FBF6F2", "surface": "#FFFFFF", "ink": "#2B1F1C", "sub": "#685853", "primary": "#A3412C", "pd": "#7E2F1F", "soft": "#F5E3DC", "line": "#EADCD5", "accent": "#3F6E52", "accentSoft": "#E2EEE6", "berry": "#F6C9B9", "onp": "#FFFFFF", "desc": "店名の由来、ななかまどの赤い実。あたたかく親しみやすい"}, "ナチュラル": {"bg": "#F8F5EE", "surface": "#FFFFFF", "ink": "#26302E", "sub": "#5C6662", "primary": "#2C7570", "pd": "#1F5753", "soft": "#DFEFEC", "line": "#E5DFD3", "accent": "#8E5F1C", "accentSoft": "#F4EAD8", "berry": "#E9B566", "onp": "#FFFFFF", "desc": "木と生成りのやさしさ。リラクゼーション寄りの柔らかい印象"}};
@@ -76,11 +92,18 @@ class Component extends DCLogic {
     const st = this.state || {};
     const v = { c: c };
 
+    // 今日（11/23・月祝）を 1 日目にした 7 日。当日予約を受け付けない設定なので、今日は
+    // お電話で受ける（空いている時間は電話の印）。今は 13:10 の想定。
     const days = [['月','11/23',1],['火','11/24',0],['水','11/25',0],['木','11/26',0],['金','11/27',0],['土','11/28',0],['日','11/29',0]];
     const times = [];
     for (let h = 10; h < 20; h++) { times.push(h + ':00'); times.push(h + ':30'); }
+    const pastRows = 7;
     const sd = st.d != null ? st.d : 1, sr = st.r != null ? st.r : 4;
     v.days = days.map((x, i) => {
+      if (i === 0) {
+        return { w: '今日', d: x[1],
+          hs: 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:48px;border-radius:10px;color:' + c.sub + ';background:' + c.bg };
+      }
       const col = i === 5 ? '#2F5D9A' : ((i === 6 || x[2]) ? '#B03A2E' : c.ink);
       return { w: x[0] + (x[2] ? '・祝' : ''), d: x[1],
         hs: 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:48px;border-radius:10px;color:' + col + ';background:' + (i === sd ? c.soft : 'transparent') };
@@ -89,23 +112,31 @@ class Component extends DCLogic {
       time: t,
       rs: 'display:grid;grid-template-columns:44px repeat(7, minmax(0, 1fr));align-items:center;border-top:1px ' + (t.endsWith(':00') ? 'solid ' : 'dashed ') + c.line,
       cells: days.map((x, d) => {
+        const today = d === 0;
         const holiday = d === 3;
         const off = d === 6 && r >= 14;
-        const closed = holiday || off;
-        const booked = !closed && (((d * 3 + r * 5) % 7 === 0) || (d === 5 && r >= 6 && r <= 11) || (d === 0 && r <= 3));
-        const sel = d === sd && r === sr;
+        const past = today && r < pastRows;
+        const closed = holiday || off || past;
+        const booked = !closed && (((d * 3 + r * 5) % 7 === 0) || (d === 5 && r >= 6 && r <= 11) || (today && r >= 9 && r <= 10));
+        const free = !closed && !booked;
+        const sel = !today && d === sd && r === sr;
+        const when = x[1].split('/')[0] + '月' + x[1].split('/')[1] + '日（' + x[0] + '）' + t;
         return {
-          open: !closed && !booked, booked: booked, closed: closed, ct: holiday ? '休' : '−',
-          label: x[1] + '（' + x[0] + '）' + t + ' 予約できます',
+          open: free && !today, call: free && today, booked: booked, closed: closed, ct: holiday ? '休' : '−',
+          label: today ? when + '、空きがあります。当日のご予約はお電話で' : x[1] + '（' + x[0] + '）' + t + ' 予約できます',
           pressed: sel ? 'true' : 'false',
           ws: 'height:44px;display:flex;align-items:center;justify-content:center;padding:2px;box-sizing:border-box;' + (closed ? 'background:' + c.bg : ''),
           style: 'width:100%;height:40px;border:0;margin:0;padding:0;cursor:pointer;font-size:18px;font-family:inherit;border-radius:10px;' + (sel ? 'background:' + c.primary + ';color:#FFFFFF;font-weight:700' : 'background:transparent;color:' + c.primary),
-          pick: () => this.setState({ d: d, r: r })
+          pick: () => this.setState({ d: d, r: r }),
+          openDlg: () => this.setState({ dlg: when + '〜' })
         };
       })
     }));
     const md = days[sd][1].split('/');
     v.selText = md[0] + '月' + md[1] + '日（' + days[sd][0] + '）' + times[sr] + '〜';
+    v.dlgOpen = !!st.dlg;
+    v.dlgText = st.dlg || '';
+    v.closeDlg = () => this.setState({ dlg: null });
 
     return v;
   }
