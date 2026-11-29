@@ -921,7 +921,7 @@ void main() {
 
       expect(find.byType(AppDialog), findsOneWidget);
       for (final text in [
-        '当日のご予約は、お電話で承ります',
+        '当日のご予約は、\nお電話で承ります',
         'お電話で、下のメニューとご希望の時間をお伝えください。',
         'メニュー',
         '全身整体（60分）',
