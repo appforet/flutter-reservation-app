@@ -4,11 +4,13 @@ ACT workflow storage for new Specs is configured in `.act/config.yaml`.
 
 ACT workflow semantics, Workflow Storage selection, artifact vocabulary, and domain-doc guidance are defined in `.act/workflow.md`.
 
+ACT（Code with Andrea の有料のツール）の本体はリポジトリに入っておらず、開発者ごとに自分の PC に入れる。ACT のスキルがない環境では、`.act/` は使われないので、[docs/development-process.md](docs/development-process.md) の手順で同じ形の仕様書・作業項目を作る。下の ACT 運用ルールは、ACT を使わないときも同じように守る。
+
 ## ACT 運用ルール
 
 - ACT の質問・仕様書・作業項目の本文は日本語で書く（見出し・Status 等のキーワード・L# の ID は英語のまま）
 - 仕様書・作業項目の見出しには、英語の後ろに全角かっこで日本語を併記する（例: `## Requirements（要件）`）。ただし `## Interview Ledger` は ACT が区切りとして読むので、文字を変えない
-- ACT で Issue を作ったら、人が一覧で見分けられるように、仕様書には `spec`、作業項目には `work-item` のラベルを付ける（ACT はラベルを読まないので、ACT の動きには影響しない。ラベルはリポジトリにあるものを使い、新しく作らない）
+- 仕様書・作業項目の Issue を作ったら、人が一覧で見分けられるように、仕様書には `spec`、作業項目には `work-item` のラベルを付ける（ACT はラベルを読まないので、ACT の動きには影響しない。ラベルはリポジトリにあるものを使い、新しく作らない）
 - 作業項目は、本文の `Parent: #N` の仕様書の子の Issue（sub-issue）にもする（`gh issue create --parent N`。あとから付けるときは `gh issue edit <番号> --parent N`）
 - ユーザーストーリーは「〜として、〜したい。〜のためである。」の直訳調にせず、「誰が、何をできるか（その結果どうなるか）」の自然な日本語で書く（例: 「お客さんは、予定が変わったとき、前日までなら自分の予約をキャンセルして枠を空けられる。」）
 - コミットメッセージは Conventional Commits 形式。種類（feat/fix など）とスコープは英語、要約と本文は日本語で書く
