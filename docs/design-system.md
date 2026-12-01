@@ -31,27 +31,27 @@
 | `soft` | `#E4EFE7` | 「予約確定」のバッジ、選んでいるタブの印、写真の代わりの枠、マイページの「ご予約中」 |
 | `line` | `#DCE3DD` | 区切りの線と、カード・入力欄・中立のボタンの枠線 |
 | `accent` | `#B4472E` | 入力欄のエラーと注意（白の地の上の文字と枠線） |
-| `accentSoft` | `#F6E4DE` | `accent` の薄い地。「必須」の印、お休みの案内、破棄のダイアログ（D-09）の丸 |
+| `accentSoft` | `#F6E4DE` | `accent` の薄い地。「必須」の印、予約詳細のキャンセル期限の案内、破棄のダイアログ（D-09）の丸、デモ用スタッフの帯（`colorScheme.tertiaryContainer` を通して） |
 | `accentText` | `#A8422B` | `accentSoft` の地の上の文字 |
-| `berry` | `#EE8E72` | ななかまどの実の飾り |
+| `berry` | `#EE8E72` | 今は使っていません（デザイン案の配色にある色。ロゴの実は `accent` で描いています） |
 | `onp` | `#FFFFFF` | `primary` と `danger` の地の上の文字・アイコン |
-| `danger` | `#B23A2E` | ダイアログの危険なボタンと、失敗のトーストの地 |
+| `danger` | `#B23A2E` | ダイアログの危険なボタン、失敗のトーストの地、スタッフの予約一覧のキャンセルのボタンの文字 |
 | `dangerSoft` | `#F8E3E0` | 危険な操作のダイアログのアイコンの丸 |
 | `toastIcon` | `#9FD8B4` | `ink` の地のトーストのアイコン |
 | `scrim` | `#19201C`（不透明度 55%） | ダイアログとボトムシートの後ろの幕 |
 | `dialogShadow` | `#000000`（不透明度 25%） | ダイアログの影 |
-| `saturday` | `#2F5D9A` | 日時選択の表の、土曜の見出し |
-| `sunday` | `#B03A2E` | 日時選択の表の、日曜・祝日の見出し |
+| `saturday` | `#2F5D9A` | 日時選択の表と、スタッフの予約一覧の日付の、土曜 |
+| `sunday` | `#B03A2E` | 日時選択の表と、スタッフの予約一覧の日付の、日曜・祝日 |
 
 使い方の決まり:
 
-- 本文は `ink`、補足は `sub` にし、どちらも `bg` か `surface` の上に置きます。
+- 本文は `ink`、補足は `sub` にします。主に `bg` か `surface` の上に置きます（受け付けていない予約枠の「-」は、`line` の上の `sub` です）。
 - 主な操作は `primary` の地に `onp` の文字にします。
-- `soft` の地の上の文字は `pd` にします。
-- `accentSoft` の地の上の文字は、`accent` ではなく `accentText` にします。`accent` だとコントラストが 4.40:1 で、4.5:1 に届かないためです。`accentText` はデザイン案になく、アプリで足した色です。
-- `danger` と `dangerSoft` は、ダイアログとトーストの部品だけで使います。入力欄のエラーは `accent`（Material の `ColorScheme.error`）のままにします。
-- `berry` は飾りだけに、`saturday` と `sunday` は日時選択の表だけに使います。
-- 文字と地の組み合わせは、コントラスト比 4.5:1 以上にします。`test/core/theme/app_theme_test.dart` が確かめています。
+- `soft` の地の上で色を付ける文字は `pd` にします（「予約確定」のバッジ）。色を付けない文字は `ink` のままです（予約詳細の日付、マイページの「ご予約中」のカード）。
+- `accentSoft` の地の上で差し色の文字を使うときは、`accent` ではなく `accentText` にします（色を付けない文字は `ink` のままです。予約詳細のキャンセル期限の案内）。`accent` だとコントラストが 4.40:1 で、4.5:1 に届かないためです。`accentText` はデザイン案になく、アプリで足した色です。
+- `danger` と `dangerSoft` は、取り返しのつかない操作（キャンセルなど）と失敗の知らせに使います。入力欄のエラーは `accent`（Material の `ColorScheme.error`）のままにします。
+- `saturday` と `sunday` は、日付の曜日の色だけに使います。
+- 文字と地の組み合わせは、コントラスト比 4.5:1 以上にします。主な組み合わせ（12 組）は `test/core/theme/app_theme_test.dart` が確かめています。
 - カードは影を付けず、`line` の 1px の枠線で区切ります。
 
 ## 文字
@@ -72,9 +72,9 @@
 | 予約の流れの見出し | 見出し | 20・700 | `AppSizes.bookingHeadingFontSize` |
 | ダイアログの題名・セクションの見出し | 見出し | 18・700 | `AppSizes.dialogTitleFontSize`・`sectionTitleFontSize` |
 | 上部のバーの題名 | 見出し | 17・700 | `AppSizes.topBarTitleFontSize` |
-| ボタン | 本文 | 16・700 | `AppSizes.buttonFontSize` |
+| ボタン | 本文 | 16・700（中立の枠線のボタンは 15・500） | `AppSizes.buttonFontSize`・`neutralButtonFontSize` |
 | 入力欄 | 本文 | 16・400 | `AppSizes.inputFontSize` |
-| 一覧の行 | 本文 | 15・400 | `AppSizes.listRowFontSize` |
+| 一覧の行 | 本文 | 15・400（営業時間・休みの日の行の見出しは 700） | `AppSizes.listRowFontSize` |
 | 説明文・ダイアログの本文 | 本文 | 14（行の高さ 1.7・1.75） | `AppSizes.leadFontSize`・`dialogMessageFontSize` |
 | 入力欄のラベル | 本文 | 14・700 | `AppSizes.fieldLabelFontSize` |
 | 補足・バッジ | 本文 | 12（バッジは 700） | `AppSizes.helperFontSize`・`badgeFontSize` |
@@ -125,14 +125,15 @@
 ## 枠線・影
 
 - 枠線は 1px（`line`）が基本です。primary の枠線のボタンと、入力欄のフォーカス時は 1.5px、選んだメニューとキーボードのフォーカスの枠は 2px です。
-- 影は 2 つだけです。ダイアログ（`dialogShadow`、ぼかし 48、下に 18）と、ようこその画面のロゴの枠（`WelcomeSizes.logoBoxShadow`）です。
-- Material の elevation はすべて 0 にしています。ぼかしやガラスの表現は使いません。
+- アプリで決めている影は 2 つです。ダイアログ（`dialogShadow`、ぼかし 48、下に 18）と、ようこその画面のロゴの枠（`WelcomeSizes.logoBoxShadow`）です。
+- そのほか、トースト（`SnackBar`）と営業時間の時刻のメニュー（`DropdownButton`）は、elevation を指定しておらず、Material の既定の影が付きます（デザイン案のトーストにも影があります）。
+- カード・上部のバー・ダイアログの elevation は 0 です。ぼかしやガラスの表現は使いません。
 
 ## アイコン・ロゴ
 
 - アイコンは `AppIcon`（`lib/core/widgets/app_icon.dart`）の 25 種類を使います。デザイン案の SVG（24 の枠、線の太さ 1.8、端は丸）を写したものです。
 - Material のアイコンで代わりにしません（`AppIcon` の説明に書いてある決まり）。
-- `AppIcon` の色の既定は `ink` です。
+- `AppIcon` の色は、渡さなければ `IconTheme` の色です（`IconButton` の中では、押せる・押せないに合わせて変わります）。`IconTheme` に色がないときは `ink` です。
 - ロゴは、ななかまどの葉（`primary`）と実（`accent`）の絵です。`AppLogo`（ようこそ）と `AppBrandMark`（ホームの上部）がコードで描いています。アプリのアイコンは `sh tool/app_icon/regenerate.sh` で作ります。
 
 ## 部品
@@ -164,8 +165,8 @@
 文言は `lib/l10n/app_ja.arb` にまとめ、画面に直接書きません。用語は [GLOSSARY.md](../GLOSSARY.md) に合わせます。
 
 - です・ます調で、短く書きます。今の文言には、感嘆符と絵文字はありません。
-- お客さんにはていねいに呼びかけます（「次回のご予約」「山田 花子 様」）。スタッフの画面は名詞の見出しで簡潔にします（「予約管理」「営業時間・予約枠」）。
-- ボタンは、押すと何が起きるかをそのまま書きます（「確認画面へ」「キャンセルする」「保存する」）。やめる選択肢は「戻る」です。
+- お客さんにはていねいに呼びかけます（「次回のご予約」、名前は `{name} 様`。ただし、ホームの上部だけは `{name} さん` です）。スタッフの画面は名詞の見出しで簡潔にします（「予約管理」「営業時間・予約枠」）。
+- ボタンは、押すと何が起きるかをそのまま書きます（「確認画面へ」「キャンセルする」「保存する」）。やめる選択肢は、多くは「戻る」です（ほかに、ボトムシートとメニューの削除の「キャンセル」、当日の電話のダイアログの「閉じる」、変更の破棄の「編集を続ける」があります）。
 - 操作を確かめるダイアログ（キャンセル・ログアウト・変更の破棄）の題名は、問いかけです（「この予約をキャンセルしますか？」）。取り返しがつかないことは、本文に一文で書いています（「キャンセル後は元に戻せません。」）。知らせるだけのダイアログの題名は、言い切りです（「この時間は先に予約が入りました」）。
 - 失敗の知らせは、何が起きたかと、どうすればよいかを書きます（「保存できませんでした。通信状況を確認して、もう一度お試しください」）。
 - 入力欄の案内は、実際に入る例にします（「山田」「ヤマダ」「090-1234-5678」）。
@@ -197,7 +198,8 @@ Claude の Design System の写しは、作った人のアカウントに属し�
 - **主ボタンの見た目を 3 か所で組んでいます**（テーマ・`AppPrimaryButton`・`SaveButton`）。入力欄の装飾も、テーマと `AppLabeledTextField` の 2 か所にあります。
 - **同じ絵が 2 つずつあります。** `AppBrandMark` と `AppLogo`、`AppTrashIcon` と `AppIconGlyph.trash` です。
 - **Material のアイコンを使っている所があります**（`AppSectionHeader` の矢印、予約詳細・マイページ・メニュー管理・営業時間の画面など 14 か所）。`AppIcon` に同じ形があるものもあります。
-- **部品を使わずに組んでいる所があります。** デモ用スタッフの案内の帯（`DemoStaffNoticeFrame`）は、色・文字・余白・アイコンをすべて直接書いています。「再試行」のボタンは、`AppOutlinedButton` ではなく素の `OutlinedButton` です。
+- **部品を使わずに組んでいる所があります。** デモ用スタッフの案内の帯（`DemoStaffNoticeFrame`）は、色を `AppColors` を通さず Material の色の名前（`colorScheme.tertiaryContainer` など）で取り、余白・文字・アイコンを直接書いています。「再試行」のボタンとスタッフの予約一覧のキャンセルのボタンは、`AppOutlinedButton` ではなく素の `OutlinedButton` です。
+- **寸法の数字を直接書いている所があります。** 画面では日時選択（`datetime_selection_page.dart`）と予約の内容のカード（`reservation_summary_card.dart`）、共通の部品では `app_buttons.dart`・`save_button.dart`・`async_section.dart`・`app_section_header.dart`・`app_labeled_text_field.dart`・`app_tab_bar.dart` です。
 - **`AppSizes` に画面だけの値が多く入っています**（メニュー管理・営業時間・予約の流れ・ログインなど）。ほかの画面は画面ごとのファイルに分かれているので、分け方をそろえるとよさそうです。
 - **共通の段がありません。** 余白は 20 種類以上、角は 12 種類、文字の大きさは 14 種類あります。段を決めるかどうかは、デザイン案を作る人と相談して決めます。
 - **同梱している Zen Maru Gothic の 500 は使っていません**（見出しはすべて 700）。
