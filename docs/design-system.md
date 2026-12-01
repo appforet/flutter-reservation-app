@@ -131,7 +131,7 @@
 ## 枠線・影
 
 - 枠線は 1px（`line`）が基本です。primary の枠線のボタンと、入力欄のフォーカス時は 1.5px、選んだメニューとキーボードのフォーカスの枠は 2px です（`AppSizes.outlinedButtonBorderWidth`・`inputFocusedBorderWidth`・`menuOptionSelectedBorderWidth`・`tabFocusRingWidth`）。
-- 一覧やカードの行の間の区切りの線は、太さ 1px（`line`）で、上下の余白を付けません。太さと `Divider` の高さは、どの画面も `AppSizes.dividerThickness` の 1 つを使います。
+- 区切りの線（`Divider`。一覧やカードの行の間と、ログインの「または」「デモ」の左右の線）は、太さ 1px（`line`）で、上下の余白を付けません。`Divider` に高さや太さを渡すときは、`AppSizes.dividerThickness` を使います（予約の内容のカードは高さだけを渡し、太さは Material の既定の 1 のままです）。
 - アプリで決めている影は 2 つです。ダイアログ（`dialogShadow`、ぼかし 48、下に 18）と、ようこその画面のロゴの枠（`WelcomeSizes.logoBoxShadow`）です。
 - そのほか、トースト（`SnackBar`）と営業時間の時刻のメニュー（`DropdownButton`）は、elevation を指定しておらず、Material の既定の影が付きます（デザイン案のトーストにも影があります）。
 - カード・上部のバー・ダイアログの elevation は 0 です。ぼかしやガラスの表現は使いません。

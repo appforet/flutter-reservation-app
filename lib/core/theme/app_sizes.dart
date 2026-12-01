@@ -129,8 +129,8 @@ abstract final class AppSizes {
 
   // 区切りの線（`height:1px;background:line`）
 
-  /// 一覧やカードの行の間の、区切りの線の太さ。`Divider` の高さ（線の上下の余白なし）
-  /// にも使う。
+  /// 区切りの線（`Divider`）の太さと高さ（線の上下の余白なし）。一覧やカードの行の間と、
+  /// ログインの「または」「デモ」の左右の線で使う。
   static const double dividerThickness = 1;
 
   // 状態のバッジ（`font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px`）
@@ -667,6 +667,10 @@ abstract final class AppSizes {
 
   /// 週の表の見出しの行の下の余白（`padding-bottom:4px`）。
   static const double weekTableHeaderBottomPadding = 4;
+
+  /// 週の表の見出しの行の、文字の行の高さ（文字の大きさに対する倍率）。文字を大きく
+  /// したときの見出しの行の高さも、これで決める。
+  static const double weekTableHeaderLineHeight = 1.2;
 
   /// 週の表の見出しの曜日の文字の大きさ（700）。
   static const double weekTableWeekdayFontSize = 13;
