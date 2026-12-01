@@ -81,7 +81,8 @@ void main() {
           ),
         ),
       );
-      // 押せる・押せないの色は少しずつ変わるので、変わり終わるまで進める。
+      // IconButton（ButtonStyleButton）は、アイコンの色を AnimatedTheme で
+      // kThemeChangeDuration（200ms）かけて変えるので、変わり終わるまで進める。
       await tester.pumpAndSettle();
       final icon = find.byType(AppIcon);
       expect(tester.getSize(icon), const Size.square(20));
