@@ -1,7 +1,15 @@
 import 'package:flutter/painting.dart';
 
-/// アプリの色。デザイン案（`docs/design/`）の配色「森グリーン」の 14 色を、
-/// デザイン案の名前のまま置く（技術的な決定 1）。
+/// アプリの色（20 色）。デザイン案（`docs/design/`）の色を、デザイン案の名前のまま
+/// 置く（技術的な決定 1）。
+///
+/// 内訳:
+/// - 配色「森グリーン」の 12 色（[bg]・[surface]・[ink]・[sub]・[primary]・[pd]・
+///   [soft]・[line]・[accent]・[accentSoft]・[berry]・[onp]）
+/// - あとから足されたデザイン案の 3 枚で、配色に足された 2 色（[danger]・[dangerSoft]）
+/// - アプリで足した 1 色（[accentText]）
+/// - デザイン案に直接の値で書かれていた 5 色（[toastIcon]・[scrim]・[dialogShadow]・
+///   [saturday]・[sunday]）
 ///
 /// 画面には直接の色の値（`Color(0x…)`）を書かず、ここの定数を使う。
 /// 配色を切り替える仕組みは作らない（森グリーンだけ、L2）。
@@ -61,8 +69,8 @@ abstract final class AppColors {
 
   /// [ink] の地の通知（成功・お知らせ）のアイコンの色。
   ///
-  /// 配色の 14 色には含まれず、デザイン案（`SheetsToasts.dc.html` の T-02・T-03）に
-  /// 固定の値で書かれている。
+  /// 配色（森グリーンの 12 色と [danger]・[dangerSoft]）には含まれず、デザイン案
+  /// （`SheetsToasts.dc.html` の T-02・T-03）に固定の値で書かれている。
   static const Color toastIcon = Color(0xFF9FD8B4);
 
   /// ダイアログの後ろの暗い幕（`rgba(25,32,28,0.55)`。`DialogsUser.dc.html`）。
@@ -73,7 +81,8 @@ abstract final class AppColors {
 
   /// 日時選択の表の、土曜の見出しの文字。
   ///
-  /// 配色の 14 色には含まれず、デザイン案（`BookDate.dc.html`）に固定の値で書かれている。
+  /// 配色（森グリーンの 12 色と [danger]・[dangerSoft]）には含まれず、デザイン案
+  /// （`BookDate.dc.html`）に固定の値で書かれている。
   static const Color saturday = Color(0xFF2F5D9A);
 
   /// 日時選択の表の、日曜・祝日の見出しの文字（[saturday] と同じく固定の値）。

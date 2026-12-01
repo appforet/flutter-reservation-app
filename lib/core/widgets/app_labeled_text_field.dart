@@ -9,6 +9,9 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// ラベル付きの入力欄（要件 7）。上にラベル（必須の印）、下に補足の文を置く。
 ///
+/// 入力欄の飾り（地の色・高さ・余白・枠線）は、テーマ（`AppTheme`）の
+/// `inputDecorationTheme` で決める。そのため `AppTheme` の下で使う前提で、
+/// `inputDecorationTheme` を差し替えたテーマの下に置くと、Material の既定の見た目になる。
 /// 入力欄の高さ 52 は最小の値で、文字の大きさを上げると入力欄が伸びる。
 /// 読み上げでは、ラベル（と「必須」）を入力欄の名前として読む。
 ///
@@ -165,15 +168,7 @@ class AppLabeledTextField extends StatelessWidget {
               errorText: errorText,
               errorMaxLines: 3,
               suffixIcon: suffixIcon,
-              filled: true,
-              fillColor: AppColors.surface,
-              constraints: const BoxConstraints(
-                minHeight: AppSizes.inputHeight,
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSizes.inputHorizontalPadding,
-                vertical: 14,
-              ),
+              // 地の色・最小の高さ・内側の余白・枠線は、テーマの inputDecorationTheme で決める。
             ),
           ),
         ),

@@ -132,6 +132,9 @@ abstract final class StaffReservationsSizes {
   /// 右の「キャンセル」の文字（状態の札と同じ `font-size:12px;font-weight:700`）。
   static const double cancelFontSize = 12;
 
+  /// 右の「キャンセル」の文字の太さ（`font-weight:700`）。
+  static const FontWeight cancelFontWeight = FontWeight.w700;
+
   /// 右の「キャンセル」の処理中の進行表示の大きさ。
   static const double cancelProgressSize = 14;
 

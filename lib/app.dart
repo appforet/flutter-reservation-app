@@ -4,6 +4,7 @@ import 'package:reservation_app/core/layout/mobile_width_frame.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
+import 'package:reservation_app/core/widgets/retry_button.dart';
 import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/presentation/demo_staff_notice.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
@@ -133,15 +134,14 @@ class _SessionFailedViewState extends ConsumerState<_SessionFailedView> {
           spacing: 16,
           children: [
             Text(l10n.loadFailed),
-            OutlinedButton(
-              key: SessionGateKeys.retry,
+            RetryButton(
+              buttonKey: SessionGateKeys.retry,
               // 失敗はログイン状態・役割・プロフィールの確かめと作成のどれからも
               // 来るので、すべてを読み直す（#134 要件 29）。
               onPressed: () => ref
                 ..invalidate(authUserProvider)
                 ..invalidate(userRoleProvider)
                 ..invalidate(customerProfileSetupProvider),
-              child: Text(l10n.retry),
             ),
             // 読み直しても失敗が続くときに、別のアカウントでやり直せるようにする。
             TextButton(

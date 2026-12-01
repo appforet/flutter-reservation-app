@@ -219,7 +219,7 @@ class AppDialog extends StatelessWidget {
                             glyph: confirmGlyph,
                             backgroundColor: tone == AppDialogTone.danger
                                 ? AppColors.danger
-                                : AppColors.primary,
+                                : null,
                             onPressed: () => Navigator.of(context).pop(true),
                           ),
                           if (cancelLabel != null)

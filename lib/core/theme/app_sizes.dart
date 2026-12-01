@@ -903,4 +903,22 @@ abstract final class AppSizes {
 
   /// 下のタブの名前の文字の大きさ。
   static const double tabLabelFontSize = 11;
+
+  // デモ用スタッフの案内の帯（`DemoStaffNoticeFrame`。デザイン案にない部品。
+  // 文字は `bodySmall` を土台にして、行の高さだけを足す）
+
+  /// デモ用スタッフの案内の帯の余白。
+  static const EdgeInsets demoStaffNoticePadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 10,
+  );
+
+  /// デモ用スタッフの案内の帯の、アイコンと文の間隔。
+  static const double demoStaffNoticeGap = 8;
+
+  /// デモ用スタッフの案内の帯のアイコンの大きさ。
+  static const double demoStaffNoticeIconSize = 18;
+
+  /// デモ用スタッフの案内の帯の文の行の高さ。
+  static const double demoStaffNoticeLineHeight = 1.5;
 }

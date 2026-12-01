@@ -18,7 +18,7 @@
 
 ## 色
 
-定数は `AppColors`（`lib/core/theme/app_colors.dart`）の 20 個です。名前はデザイン案の名前のままです。
+定数は `AppColors`（`lib/core/theme/app_colors.dart`）の 20 個です。名前はデザイン案の名前のままです。内訳は、配色「森グリーン」の 12 色（`bg`〜`onp` のうち `accentText` を除くもの）、あとから足したデザイン案の `danger`・`dangerSoft`、アプリで足した `accentText`、デザイン案に直接の値で書かれていた 5 色（`toastIcon`〜`sunday`）です。
 
 | 定数 | 値 | 使うところ |
 | --- | --- | --- |
@@ -31,8 +31,8 @@
 | `soft` | `#E4EFE7` | 「予約確定」のバッジ、選んでいるタブの印、写真の代わりの枠、マイページの「ご予約中」 |
 | `line` | `#DCE3DD` | 区切りの線と、カード・入力欄・中立のボタンの枠線 |
 | `accent` | `#B4472E` | 入力欄のエラーと注意（白の地の上の文字と枠線） |
-| `accentSoft` | `#F6E4DE` | `accent` の薄い地。「必須」の印、予約詳細のキャンセル期限の案内、破棄のダイアログ（D-09）の丸、デモ用スタッフの帯（`colorScheme.tertiaryContainer` を通して） |
-| `accentText` | `#A8422B` | `accentSoft` の地の上の文字 |
+| `accentSoft` | `#F6E4DE` | `accent` の薄い地。「必須」の印、予約詳細のキャンセル期限の案内、破棄のダイアログ（D-09）の丸、デモ用スタッフの帯 |
+| `accentText` | `#A8422B` | `accentSoft` の地の上の文字（デモ用スタッフの帯の文字とアイコンも） |
 | `berry` | `#EE8E72` | 今は使っていません（デザイン案の配色にある色。ロゴの実は `accent` で描いています） |
 | `onp` | `#FFFFFF` | `primary` と `danger` の地の上の文字・アイコン |
 | `danger` | `#B23A2E` | ダイアログの危険なボタン、失敗のトーストの地、スタッフの予約一覧のキャンセルのボタンの文字 |
@@ -135,7 +135,7 @@
 - アイコンは `AppIcon`（`lib/core/widgets/app_icon.dart`）の 25 種類を使います。デザイン案の SVG（24 の枠、線の太さ 1.8、端は丸）を写したものです。
 - Material のアイコンで代わりにしません（`AppIcon` の説明に書いてある決まり）。
 - `AppIcon` の色は、渡さなければ `IconTheme` の色です（`IconButton` の中では、押せる・押せないに合わせて変わります）。`IconTheme` に色がないときは `ink` です。
-- ロゴは、ななかまどの葉（`primary`）と実（`accent`）の絵です。`AppLogo`（ようこそ）と `AppBrandMark`（ホームの上部）がコードで描いています。アプリのアイコンは `sh tool/app_icon/regenerate.sh` で作ります。
+- ロゴは、ななかまどの葉（`primary`）と実（`accent`）の絵です。`AppLogo`（`lib/core/widgets/app_logo.dart`）がコードで描き、ようこそとホームの上部で大きさを変えて使います。アプリのアイコンは `sh tool/app_icon/regenerate.sh` で作ります。
 
 ## 部品
 
@@ -146,6 +146,7 @@
 | `AppPrimaryButton` | 主ボタン（危険な操作では地を `danger` に） | 各画面の「確認画面へ」「ログイン」など |
 | `AppOutlinedButton` | `primary`（「電話する」）・`neutral`（「戻る」など） | |
 | `SaveButton` | 設定の画面の下の「保存する」 | AdminSchedule |
+| `RetryButton` | 読み込みの失敗の「再試行」（テーマのままの枠線のボタン。幅は文字に合わせる）。`AsyncSection` の失敗の表示と、ログイン状態の確かめの失敗の画面で使う。欄の中の小さな再試行（スタッフのホームの数字・スタッフの予約一覧の空き枠）は `TextButton` のまま | |
 | `AppCard` | `outlined`（枠線）・`soft`（「ご予約中」） | MyPage など |
 | `AppStatusBadge` | `positive`（予約確定）・`neutral`（来店済み・キャンセル・非公開）・`attention` | MyPage など |
 | `AppLabeledTextField` | 「必須」の印・補足・エラー・複数行・パスワード | SignUp・Login |
@@ -159,7 +160,9 @@
 | `AppPlaceholderBox` | 写真・地図などの代わりの枠 | メニュー画像・お店の画面 |
 | `AppIcon` | 線のアイコン 25 種類 | 各画面の SVG |
 
-読み込み中と失敗の表示は `AsyncSection` を、書き込みの成功と失敗の知らせは `showWriteSucceeded`・`showWriteFailed` を使います。
+主ボタンの地の色・文字の色・角・文字は `AppTheme.primaryButtonStyle`（`lib/core/theme/app_theme.dart`）だけで決め、テーマの `FilledButton`・`AppPrimaryButton`・`SaveButton` が使います。最小の大きさも、ふつうはここの値（44×54）で、`SaveButton` だけが横幅いっぱい（高さ 54）に差し替えます。`AppPrimaryButton` は、内側の余白と、危険な操作のときの地の色（`danger`）を足します。入力欄の地の色・最小の高さ・内側の余白・枠線は、テーマの `inputDecorationTheme` だけで決め、`AppLabeledTextField` はそれに従います。
+
+読み込み中と失敗の表示は `AsyncSection`（失敗の「再試行」は `RetryButton`）を、書き込みの成功と失敗の知らせは `showWriteSucceeded`・`showWriteFailed` を使います。
 
 ## 言葉づかい
 
@@ -194,11 +197,9 @@ Claude の Design System の写しは、作った人のアカウントに属し�
 
 ここに書くのは、今のコードで見つかったずれと、揃えるための**提案**です。決まりではありません。直すときは、作業項目にしてから直します。
 
-- **色の数の書き方がそろっていません。** `AppColors` の説明は「14 色」、README とテストは「12 色」と書いていますが、定数は 20 個あります（森グリーンの 12 色、あとから足した `danger`・`dangerSoft`、アプリで足した `accentText`、デザイン案に直接の値で書かれていた 5 色）。
-- **主ボタンの見た目を 3 か所で組んでいます**（テーマ・`AppPrimaryButton`・`SaveButton`）。入力欄の装飾も、テーマと `AppLabeledTextField` の 2 か所にあります。
-- **同じ絵が 2 つずつあります。** `AppBrandMark` と `AppLogo`、`AppTrashIcon` と `AppIconGlyph.trash` です。
+- **主ボタンの処理中の表示が 2 通りあります。** `AppPrimaryButton` の `busy` は進行表示と文字を並べ、`SaveButton` の保存中は進行表示だけを出します。そろえると見た目が変わるので、そのままにしています。
 - **Material のアイコンを使っている所があります**（`AppSectionHeader` の矢印、予約詳細・マイページ・メニュー管理・営業時間の画面など 14 か所）。`AppIcon` に同じ形があるものもあります。
-- **部品を使わずに組んでいる所があります。** デモ用スタッフの案内の帯（`DemoStaffNoticeFrame`）は、色を `AppColors` を通さず Material の色の名前（`colorScheme.tertiaryContainer` など）で取り、余白・文字・アイコンを直接書いています。「再試行」のボタンとスタッフの予約一覧のキャンセルのボタンは、`AppOutlinedButton` ではなく素の `OutlinedButton` です。
+- **部品を使わずに組んでいる所があります。** スタッフの予約一覧のキャンセルのボタン（`_CancelButton`）は、共通の部品ではなく、画面の中で `OutlinedButton` を組んでいます（寸法と色は `StaffReservationsSizes` と `AppColors` の定数）。部品に寄せるかどうかは、共通の段を決めるときに決めます。
 - **寸法の数字を直接書いている所があります。** 画面では日時選択（`datetime_selection_page.dart`）と予約の内容のカード（`reservation_summary_card.dart`）、共通の部品では `app_buttons.dart`・`save_button.dart`・`async_section.dart`・`app_section_header.dart`・`app_labeled_text_field.dart`・`app_tab_bar.dart` です。
 - **`AppSizes` に画面だけの値が多く入っています**（メニュー管理・営業時間・予約の流れ・ログインなど）。ほかの画面は画面ごとのファイルに分かれているので、分け方をそろえるとよさそうです。
 - **共通の段がありません。** 余白は 20 種類以上、角は 12 種類、文字の大きさは 14 種類あります。段を決めるかどうかは、デザイン案を作る人と相談して決めます。

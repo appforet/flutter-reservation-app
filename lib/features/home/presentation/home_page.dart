@@ -10,8 +10,8 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/home_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
-import 'package:reservation_app/core/widgets/app_brand_mark.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/core/widgets/app_logo.dart';
 import 'package:reservation_app/core/widgets/app_section_header.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
@@ -185,7 +185,7 @@ class _Padded extends StatelessWidget {
   );
 }
 
-/// 上部（お店の印と店名）。お知らせのベルは出さない（お知らせの Spec で足す）。
+/// 上部（ロゴと店名）。お知らせのベルは出さない（お知らせの Spec で足す）。
 class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
   const _HomeHeader();
 
@@ -204,7 +204,7 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
           child: Row(
             spacing: HomeSizes.brandGap,
             children: [
-              const AppBrandMark(size: HomeSizes.brandMarkSize),
+              const AppLogo(size: HomeSizes.logoSize),
               Expanded(
                 child: Semantics(
                   header: true,

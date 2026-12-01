@@ -8,10 +8,10 @@ abstract final class HomeSizes {
   /// 上部の余白（`padding:52px 16px 8px` の左右と下。上は端末の上の余白に任せる）。
   static const EdgeInsets headerPadding = EdgeInsets.fromLTRB(16, 8, 16, 8);
 
-  /// 上部のお店の印の大きさ（`svg width="36"`）。
-  static const double brandMarkSize = 36;
+  /// 上部のロゴの大きさ（`svg width="36"`）。
+  static const double logoSize = 36;
 
-  /// 上部のお店の印と店名の間隔（`gap:10px`）。
+  /// 上部のロゴと店名の間隔（`gap:10px`）。
   static const double brandGap = 10;
 
   /// 上部の店名の文字（`font-size:18px`）。
