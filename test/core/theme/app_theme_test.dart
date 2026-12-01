@@ -8,8 +8,11 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 
 void main() {
+  // AppColors の 20 色を、出どころごとに確かめる（森グリーンの 12 色、あとから足した
+  // danger・dangerSoft、アプリで足した accentText、デザイン案に直接の値で書かれていた
+  // toastIcon・scrim・dialogShadow・saturday・sunday の 5 色）。
   group('色（デザイン案の配色「森グリーン」）', () {
-    test('12 色がデザイン案の値と同じ', () {
+    test('配色「森グリーン」の 12 色がデザイン案の値と同じ', () {
       expect(AppColors.bg, const Color(0xFFF5F7F2));
       expect(AppColors.surface, const Color(0xFFFFFFFF));
       expect(AppColors.ink, const Color(0xFF1F2A24));
@@ -33,6 +36,11 @@ void main() {
       expect(AppColors.danger, const Color(0xFFB23A2E));
       expect(AppColors.dangerSoft, const Color(0xFFF8E3E0));
       expect(AppColors.toastIcon, const Color(0xFF9FD8B4));
+    });
+
+    test('ダイアログの後ろの幕と影の色が、デザイン案（DialogsUser）の値と同じ', () {
+      expect(AppColors.scrim, const Color(0x8C19201C));
+      expect(AppColors.dialogShadow, const Color(0x40000000));
     });
 
     test('accentSoft の上の文字の色（デザイン案にない色）', () {

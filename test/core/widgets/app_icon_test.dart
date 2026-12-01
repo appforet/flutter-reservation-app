@@ -65,6 +65,34 @@ void main() {
     expect(tester.getSize(find.byType(AppIcon)), const Size(20, 20));
   });
 
+  testWidgets('IconButton の中では、IconButton の大きさと色（押せないときの色）で描く', (
+    tester,
+  ) async {
+    Future<Color?> colorIn({required bool enabled}) async {
+      await pumpComponent(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: IconButton(
+            iconSize: 20,
+            color: AppColors.sub,
+            onPressed: enabled ? () {} : null,
+            icon: const AppIcon(AppIconGlyph.trash),
+          ),
+        ),
+      );
+      // IconButton（ButtonStyleButton）は、アイコンの色を AnimatedTheme で
+      // kThemeChangeDuration（200ms）かけて変えるので、変わり終わるまで進める。
+      await tester.pumpAndSettle();
+      final icon = find.byType(AppIcon);
+      expect(tester.getSize(icon), const Size.square(20));
+      return IconTheme.of(tester.element(icon)).color;
+    }
+
+    expect(await colorIn(enabled: true), AppColors.sub);
+    expect(await colorIn(enabled: false), isNot(AppColors.sub));
+  });
+
   testWidgets('読み上げ用の名前を渡したときだけ読み上げる', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpComponent(
