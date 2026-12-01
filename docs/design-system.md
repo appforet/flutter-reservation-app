@@ -160,6 +160,8 @@
 | `AppPlaceholderBox` | 写真・地図などの代わりの枠 | メニュー画像・お店の画面 |
 | `AppIcon` | 線のアイコン 25 種類 | 各画面の SVG |
 
+主ボタンの地の色・文字の色・角・文字は `AppTheme.primaryButtonStyle`（`lib/core/theme/app_theme.dart`）だけで決め、テーマの `FilledButton`・`AppPrimaryButton`・`SaveButton` が使います。最小の大きさも、ふつうはここの値（44×54）で、`SaveButton` だけが横幅いっぱい（高さ 54）に差し替えます。`AppPrimaryButton` は、内側の余白と、危険な操作のときの地の色（`danger`）を足します。入力欄の地の色・最小の高さ・内側の余白・枠線は、テーマの `inputDecorationTheme` だけで決め、`AppLabeledTextField` はそれに従います。
+
 読み込み中と失敗の表示は `AsyncSection`（失敗の「再試行」は `RetryButton`）を、書き込みの成功と失敗の知らせは `showWriteSucceeded`・`showWriteFailed` を使います。
 
 ## 言葉づかい
@@ -195,7 +197,7 @@ Claude の Design System の写しは、作った人のアカウントに属し�
 
 ここに書くのは、今のコードで見つかったずれと、揃えるための**提案**です。決まりではありません。直すときは、作業項目にしてから直します。
 
-- **主ボタンの見た目を 3 か所で組んでいます**（テーマ・`AppPrimaryButton`・`SaveButton`）。入力欄の装飾も、テーマと `AppLabeledTextField` の 2 か所にあります。
+- **主ボタンの処理中の表示が 2 通りあります。** `AppPrimaryButton` の `busy` は進行表示と文字を並べ、`SaveButton` の保存中は進行表示だけを出します。そろえると見た目が変わるので、そのままにしています。
 - **Material のアイコンを使っている所があります**（`AppSectionHeader` の矢印、予約詳細・マイページ・メニュー管理・営業時間の画面など 14 か所）。`AppIcon` に同じ形があるものもあります。
 - **部品を使わずに組んでいる所があります。** スタッフの予約一覧のキャンセルのボタン（`_CancelButton`）は、共通の部品ではなく、画面の中で `OutlinedButton` を組んでいます（寸法と色は `StaffReservationsSizes` と `AppColors` の定数）。部品に寄せるかどうかは、共通の段を決めるときに決めます。
 - **寸法の数字を直接書いている所があります。** 画面では日時選択（`datetime_selection_page.dart`）と予約の内容のカード（`reservation_summary_card.dart`）、共通の部品では `app_buttons.dart`・`save_button.dart`・`async_section.dart`・`app_section_header.dart`・`app_labeled_text_field.dart`・`app_tab_bar.dart` です。

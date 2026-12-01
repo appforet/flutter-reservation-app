@@ -9,6 +9,32 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 /// Material の標準の部品（`FilledButton`・`TextField` など）も、このテーマで
 /// デザイン案の部品に近い見た目になる。デザイン案の部品そのものは `lib/core/widgets/` にある。
 abstract final class AppTheme {
+  /// 主ボタンの見た目（要件 7）。地の色・文字の色・最小の大きさ・角・文字をここだけで決める。
+  ///
+  /// テーマの `filledButtonTheme` と、主ボタンの部品（`AppPrimaryButton`・`SaveButton`）が
+  /// 使う。部品ごとに違う指定（内側の余白・最小の大きさ・地の色）は、各部品が
+  /// `primaryButtonStyle.copyWith(...)` で差し替える。
+  ///
+  /// デザイン案: `min-height:54px;border-radius:14px;background:primary;`
+  /// `font-size:16px;font-weight:700`
+  static final ButtonStyle primaryButtonStyle = FilledButton.styleFrom(
+    backgroundColor: AppColors.primary,
+    foregroundColor: AppColors.onp,
+    minimumSize: const Size(AppSizes.tapTarget, AppSizes.primaryButtonHeight),
+    shape: _buttonShape,
+    textStyle: _buttonText,
+  );
+
+  static const _buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppSizes.buttonRadius)),
+  );
+
+  static const _buttonText = TextStyle(
+    fontFamily: AppFonts.body,
+    fontSize: AppSizes.buttonFontSize,
+    fontWeight: AppSizes.buttonFontWeight,
+  );
+
   static ThemeData light() {
     const colorScheme = ColorScheme(
       brightness: Brightness.light,
@@ -67,14 +93,6 @@ abstract final class AppTheme {
         )
         .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
 
-    const buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(AppSizes.buttonRadius)),
-    );
-    const buttonText = TextStyle(
-      fontFamily: AppFonts.body,
-      fontSize: AppSizes.buttonFontSize,
-      fontWeight: AppSizes.buttonFontWeight,
-    );
     OutlineInputBorder inputBorder(
       Color color, [
       double width = AppSizes.inputBorderWidth,
@@ -102,18 +120,7 @@ abstract final class AppTheme {
           color: AppColors.ink,
         ),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.onp,
-          minimumSize: const Size(
-            AppSizes.tapTarget,
-            AppSizes.primaryButtonHeight,
-          ),
-          shape: buttonShape,
-          textStyle: buttonText,
-        ),
-      ),
+      filledButtonTheme: FilledButtonThemeData(style: primaryButtonStyle),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           backgroundColor: AppColors.surface,
@@ -126,8 +133,8 @@ abstract final class AppTheme {
             color: AppColors.primary,
             width: AppSizes.outlinedButtonBorderWidth,
           ),
-          shape: buttonShape,
-          textStyle: buttonText,
+          shape: _buttonShape,
+          textStyle: _buttonText,
         ),
       ),
       textButtonTheme: TextButtonThemeData(

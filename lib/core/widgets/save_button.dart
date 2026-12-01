@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:reservation_app/core/theme/app_colors.dart';
-import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 設定の画面の下部の「保存する」。処理中は押せず、進行表示を出す（要件 60）。
@@ -11,9 +10,9 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 ///
 /// 操作の対象の Key（文言の変更で壊れないもの）は、各画面が [buttonKey] と [savingKey] に渡す。
 ///
-/// 見た目は主ボタン（`AppPrimaryButton`）と同じ。デザイン案:
-/// docs/design/AdminSchedule.dc.html の「保存する」
-/// （`min-height:54px;border-radius:14px;background:primary`）
+/// 色・角・文字は主ボタン（`AppPrimaryButton`）と同じく [AppTheme.primaryButtonStyle] で決め、
+/// ここでは最小の大きさ（横幅いっぱい）だけを差し替える。処理中は、文字を出さず進行表示だけを出す。
+/// デザイン案: docs/design/AdminSchedule.dc.html の「保存する」
 class SaveButton extends StatelessWidget {
   const SaveButton({
     required this.buttonKey,
@@ -45,19 +44,9 @@ class SaveButton extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: FilledButton(
           key: buttonKey,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.onp,
-            minimumSize: const Size.fromHeight(AppSizes.primaryButtonHeight),
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(
-                Radius.circular(AppSizes.buttonRadius),
-              ),
-            ),
-            textStyle: const TextStyle(
-              fontFamily: AppFonts.body,
-              fontSize: AppSizes.buttonFontSize,
-              fontWeight: AppSizes.buttonFontWeight,
+          style: AppTheme.primaryButtonStyle.copyWith(
+            minimumSize: const WidgetStatePropertyAll(
+              Size.fromHeight(AppSizes.primaryButtonHeight),
             ),
           ),
           onPressed: saving ? null : onPressed,
