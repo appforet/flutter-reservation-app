@@ -7,11 +7,7 @@ import 'package:reservation_app/core/theme/staff_home_sizes.dart';
 /// デザイン案: docs/design/AdminDashboard.dc.html
 void main() {
   test('管理者のホームの寸法が、デザイン案（AdminDashboard）の値と同じ', () {
-    // 本文 `padding:8px 16px 32px;gap:24px`、section `gap:12px`
-    expect(
-      StaffHomeSizes.bodyPadding,
-      const EdgeInsets.fromLTRB(16, 8, 16, 32),
-    );
+    // 本文 `gap:24px`（余白は AppSizes.pagePadding）、section `gap:12px`
     expect(StaffHomeSizes.sectionGap, 24);
     expect(StaffHomeSizes.sectionContentGap, 12);
     // 「本日」13px、日付 22px、`gap:2px`

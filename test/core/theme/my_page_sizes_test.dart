@@ -8,8 +8,7 @@ import 'package:reservation_app/core/theme/my_page_sizes.dart';
 /// デザイン案: docs/design/MyPage.dc.html・docs/design/ReservationDetail.dc.html
 void main() {
   test('マイページの寸法が、デザイン案（MyPage）の値と同じ', () {
-    // 本文 `padding:8px 16px 32px;gap:24px`、見出しと中身 `gap:12px`
-    expect(MyPageSizes.bodyPadding, const EdgeInsets.fromLTRB(16, 8, 16, 32));
+    // 本文 `gap:24px`（余白は AppSizes.pagePadding）、見出しと中身 `gap:12px`
     expect(MyPageSizes.sectionGap, 24);
     expect(MyPageSizes.sectionContentGap, 12);
     // お名前のカード `padding:18px;gap:16px`、丸 64、アイコン 32、お名前 20px
@@ -62,22 +61,7 @@ void main() {
     expect(ReservationDetailSizes.heroRadius, 20);
     expect(ReservationDetailSizes.heroDateFontSize, 24);
     expect(ReservationDetailSizes.heroTimeFontSize, 20);
-    // 内容のカード `padding:4px 16px`、行 `padding:12px 0;gap:12px`、
-    // 名前と中身 `gap:2px`、アイコン 20、12px / 15px・line-height 1.6
-    expect(
-      ReservationDetailSizes.infoPadding,
-      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-    );
-    expect(
-      ReservationDetailSizes.infoRowPadding,
-      const EdgeInsets.symmetric(vertical: 12),
-    );
-    expect(ReservationDetailSizes.infoRowGap, 12);
-    expect(ReservationDetailSizes.infoLineGap, 2);
-    expect(ReservationDetailSizes.infoIconSize, 20);
-    expect(ReservationDetailSizes.infoLabelFontSize, 12);
-    expect(ReservationDetailSizes.infoValueFontSize, 15);
-    expect(ReservationDetailSizes.infoValueHeight, 1.6);
+    // 内容のカードの枠と行の寸法は、AppSizes.info*（app_theme_test.dart）
     // 期限の案内 `padding:14px;gap:10px;border-radius:12px`、アイコン 20、
     // 13px・line-height 1.7
     expect(ReservationDetailSizes.noticePadding, const EdgeInsets.all(14));

@@ -132,9 +132,9 @@ class _HomePageState extends ConsumerState<HomePage>
         // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。メニューのカードの
         // 横の並びは画面の端まで出すので、左右の余白は部分ごとに付ける。
         padding: EdgeInsets.only(
-          top: HomeSizes.bodyPadding.top,
+          top: AppSizes.pagePadding.top,
           bottom:
-              HomeSizes.bodyPadding.bottom +
+              AppSizes.pagePadding.bottom +
               MediaQuery.paddingOf(context).bottom,
         ),
         child: Column(

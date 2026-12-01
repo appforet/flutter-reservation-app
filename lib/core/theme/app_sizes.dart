@@ -192,7 +192,9 @@ abstract final class AppSizes {
 
   // 画面の本文（`padding:8px 16px 32px`）と、ログイン・新規登録の見出し・説明
 
-  /// 画面の本文の余白。
+  /// 画面の本文の余白。この値の画面は、どれもこの 1 つを使う（下に MediaQuery の下の
+  /// 余白などを足す画面は、`copyWith`・`add` で足す）。ようこそ・予約完了・
+  /// お店の下の余白は値が違うので、別の定数（`WelcomeSizes.bodyPadding` など）にある。
   static const EdgeInsets pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
 
   /// 画面の本文の大見出しの文字の大きさ（Zen Maru Gothic 700。ログインの「ログイン」）。
@@ -367,14 +369,6 @@ abstract final class AppSizes {
 
   // 営業時間・予約枠（docs/design/AdminSchedule.dc.html）
 
-  /// 画面の本文の余白（`padding:8px 16px 32px`）。
-  static const EdgeInsets schedulePagePadding = EdgeInsets.fromLTRB(
-    16,
-    8,
-    16,
-    32,
-  );
-
   /// 曜日の行の、部品の間隔（`gap:10px`）。
   static const double scheduleRowGap = 10;
 
@@ -479,14 +473,6 @@ abstract final class AppSizes {
   static const double closedDayRemoveIconSize = 20;
 
   // 予約の流れの画面（docs/design/BookMenu・BookDate・BookConfirm・BookDone）
-
-  /// 予約の流れの本文の余白（`padding:8px 16px 32px`）。
-  static const EdgeInsets bookingBodyPadding = EdgeInsets.fromLTRB(
-    16,
-    8,
-    16,
-    32,
-  );
 
   /// 予約の流れの本文の見出しの文字の大きさ（h2 `font-size:20px`、Zen Maru Gothic 700）。
   static const double bookingHeadingFontSize = 20;
@@ -647,28 +633,35 @@ abstract final class AppSizes {
   /// 週の表の 30 分の行の上の点線の、線と間の長さ。
   static const double weekTableDashLength = 3;
 
-  // 予約の内容（docs/design/BookConfirm・BookDone の `padding:4px 16px` の枠）
+  // 「アイコン・名前・値」の行（予約の内容・予約詳細・お店の情報。`padding:4px 16px` の
+  // 枠の中に、`padding:12px 0;gap:12px` の行を並べる）
 
-  /// 予約の内容の枠の余白。
-  static const EdgeInsets summaryCardPadding = EdgeInsets.symmetric(
+  /// 行を入れる枠の余白。
+  static const EdgeInsets infoCardPadding = EdgeInsets.symmetric(
     horizontal: 16,
     vertical: 4,
   );
 
-  /// 予約の内容の 1 行の上下の余白（`padding:12px 0`）。
-  static const double summaryRowVerticalPadding = 12;
+  /// 1 行の上下の余白（`padding:12px 0`）。
+  static const EdgeInsets infoRowPadding = EdgeInsets.symmetric(vertical: 12);
 
-  /// 予約の内容の、アイコンと項目の間隔（`gap:12px`）。
-  static const double summaryRowGap = 12;
+  /// アイコンと、名前・値の間隔（`gap:12px`）。
+  static const double infoRowGap = 12;
 
-  /// 予約の内容の項目の名前の文字の大きさ（`font-size:12px`、sub）。
-  static const double summaryLabelFontSize = 12;
+  /// 名前と値の間隔（`gap:2px`）。
+  static const double infoLabelGap = 2;
 
-  /// 予約の内容の値の文字の大きさ（`font-size:15px;line-height:1.6`）。
-  static const double summaryValueFontSize = 15;
+  /// アイコンの大きさ（`svg width="20"`）。
+  static const double infoIconSize = 20;
 
-  /// 予約の内容の値の行の高さ（文字の大きさに対する倍率）。
-  static const double summaryValueLineHeight = 1.6;
+  /// 名前の文字の大きさ（`font-size:12px`、sub）。
+  static const double infoLabelFontSize = 12;
+
+  /// 値の文字の大きさ（`font-size:15px;line-height:1.6`）。
+  static const double infoValueFontSize = 15;
+
+  /// 値の行の高さ（文字の大きさに対する倍率）。
+  static const double infoValueLineHeight = 1.6;
 
   /// 内容の確認の本文の部品の間隔（`gap:18px`）。
   static const double bookingConfirmGap = 18;

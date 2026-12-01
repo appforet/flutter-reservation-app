@@ -155,7 +155,7 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
       ),
       body: ListView(
         // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
-        padding: StaffHomeSizes.bodyPadding.add(
+        padding: AppSizes.pagePadding.add(
           EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         ),
         children: [

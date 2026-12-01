@@ -6,6 +6,7 @@ import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/my_page_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
@@ -91,9 +92,9 @@ class _MyPageState extends ConsumerState<MyPage>
       body: ListView(
         key: MyPageKeys.list,
         // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
-        padding: MyPageSizes.bodyPadding.copyWith(
+        padding: AppSizes.pagePadding.copyWith(
           bottom:
-              MyPageSizes.bodyPadding.bottom +
+              AppSizes.pagePadding.bottom +
               MediaQuery.paddingOf(context).bottom,
         ),
         children: [

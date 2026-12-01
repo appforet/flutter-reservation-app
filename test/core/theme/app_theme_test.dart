@@ -130,11 +130,7 @@ void main() {
     });
 
     test('予約の流れ（BookMenu・BookDate・BookConfirm・BookDone）の値', () {
-      // 本文・見出し・下の欄
-      expect(
-        AppSizes.bookingBodyPadding,
-        const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      );
+      // 見出し・下の欄（本文の余白は AppSizes.pagePadding）
       expect(AppSizes.bookingHeadingFontSize, 20);
       expect(AppSizes.bookingActionBarPadding.top, 14);
       expect(AppSizes.bookingActionBarPadding.horizontal, 32);
@@ -172,15 +168,6 @@ void main() {
       expect(AppSizes.weekTableAvailableMarkFontSize, 18);
       expect(AppSizes.weekTableUnavailableMarkFontSize, 16);
       expect(AppSizes.weekTableClosedMarkFontSize, 12);
-      // 予約の内容
-      expect(
-        AppSizes.summaryCardPadding,
-        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      );
-      expect(AppSizes.summaryRowVerticalPadding, 12);
-      expect(AppSizes.summaryRowGap, 12);
-      expect(AppSizes.summaryLabelFontSize, 12);
-      expect(AppSizes.summaryValueFontSize, 15);
       expect(AppSizes.bookingConfirmGap, 18);
       // 予約完了
       expect(AppSizes.bookingDoneGap, 18);
@@ -189,6 +176,22 @@ void main() {
       expect(AppSizes.bookingDoneCheckIconSize, 38);
       expect(AppSizes.bookingDoneTitleFontSize, 24);
       expect(AppSizes.bookingDoneMessageFontSize, 14);
+    });
+
+    test('「アイコン・名前・値」の行（予約の内容・予約詳細・お店の情報）の値', () {
+      // 枠 `padding:4px 16px`、行 `padding:12px 0;gap:12px`、名前と値 `gap:2px`、
+      // アイコン 20、12px / 15px・line-height 1.6
+      expect(
+        AppSizes.infoCardPadding,
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      );
+      expect(AppSizes.infoRowPadding, const EdgeInsets.symmetric(vertical: 12));
+      expect(AppSizes.infoRowGap, 12);
+      expect(AppSizes.infoLabelGap, 2);
+      expect(AppSizes.infoIconSize, 20);
+      expect(AppSizes.infoLabelFontSize, 12);
+      expect(AppSizes.infoValueFontSize, 15);
+      expect(AppSizes.infoValueLineHeight, 1.6);
     });
 
     test('画面の本文・ログインと新規登録の見出し・入力欄の並びの値', () {
@@ -230,10 +233,6 @@ void main() {
     });
 
     test('営業時間・予約枠の値', () {
-      expect(
-        AppSizes.schedulePagePadding,
-        const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      );
       expect(AppSizes.scheduleWeekdayWidth, 44);
       expect(AppSizes.scheduleTimeRadius, 10);
       expect(AppSizes.scheduleTimeFontSize, 14);

@@ -8,11 +8,7 @@ import 'package:reservation_app/core/theme/staff_reservations_sizes.dart';
 /// デザイン案: docs/design/AdminReservations.dc.html
 void main() {
   test('スタッフの予約一覧の寸法が、デザイン案（AdminReservations）の値と同じ', () {
-    // 本文 `padding:8px 16px 32px;gap:16px`
-    expect(
-      StaffReservationsSizes.bodyPadding,
-      const EdgeInsets.fromLTRB(16, 8, 16, 32),
-    );
+    // 本文 `gap:16px`（余白は AppSizes.pagePadding）
     expect(StaffReservationsSizes.sectionGap, 16);
     // 年月 16px、「週表示」の場所のリンク 13px・アイコン 18・`gap:6px`
     expect(StaffReservationsSizes.monthFontSize, 16);

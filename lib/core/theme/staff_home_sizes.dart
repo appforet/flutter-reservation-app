@@ -6,9 +6,6 @@ import 'package:flutter/painting.dart';
 ///
 /// デザイン案: docs/design/AdminDashboard.dc.html
 abstract final class StaffHomeSizes {
-  /// 本文の余白（`padding:8px 16px 32px`）。
-  static const EdgeInsets bodyPadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
-
   /// 本文のまとまりの間隔（`gap:24px`）。
   static const double sectionGap = 24;
 

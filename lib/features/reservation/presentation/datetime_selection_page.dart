@@ -282,7 +282,7 @@ class _Body extends ConsumerWidget {
       key: DatetimeSelectionKeys.body,
       // 下の欄が MediaQuery の下の余白を受け持つ。通知の高さの余白は、
       // 末尾の SnackBarInsetSpacer が足す。
-      padding: AppSizes.bookingBodyPadding.copyWith(
+      padding: AppSizes.pagePadding.copyWith(
         bottom: AppSizes.bookingDateGap,
       ),
       child: Column(

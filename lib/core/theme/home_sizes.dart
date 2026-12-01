@@ -17,9 +17,6 @@ abstract final class HomeSizes {
   /// 上部の店名の文字（`font-size:18px`）。
   static const double brandNameFontSize = 18;
 
-  /// 本文の余白（`padding:8px 16px 32px`）。
-  static const EdgeInsets bodyPadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
-
   /// 本文のまとまりの間隔（`gap:24px`）。
   static const double sectionGap = 24;
 

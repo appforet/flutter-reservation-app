@@ -97,7 +97,7 @@ class ReservationConfirmPage extends ConsumerWidget {
             if (menu != null && startAt != null)
               Expanded(
                 child: ListView(
-                  padding: AppSizes.bookingBodyPadding,
+                  padding: AppSizes.pagePadding,
                   children: [
                     Semantics(
                       header: true,

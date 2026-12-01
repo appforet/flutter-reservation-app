@@ -90,10 +90,11 @@
 
 | 役目 | 値 | 定数の例 |
 | --- | --- | --- |
-| 画面の本文の余白（左・上・右・下） | 16・8・16・32 | `AppSizes.pagePadding`・`HomeSizes.bodyPadding` など |
+| 画面の本文の余白（左・上・右・下） | 16・8・16・32 | `AppSizes.pagePadding`（この値の画面は、この 1 つを使います。下の余白に足す分は、画面で足します。ようこそ・予約完了・お店の下の余白は値が違うので、別の定数です） |
 | セクションの間 | 24 | `HomeSizes.sectionGap` など |
 | セクションの見出しと中身の間 | 12 | `HomeSizes.sectionContentGap` など |
 | カードの中の余白 | 16 | `AppCard` の既定 |
+| 「アイコン・名前・値」の行（予約の内容・予約詳細・お店の情報） | 枠の余白は左右 16・上下 4、行の上下 12、アイコンと文字の間 12、名前と値の間 2、アイコン 20、名前 12、値 15（行の高さ 1.6） | `AppSizes.info*`（`infoCardPadding`・`infoRowPadding` など 8 つ） |
 | 入力欄と入力欄の間 | 18 | `AppSizes.formGap` |
 | ラベル・欄・補足の間 | 6 | `AppSizes.fieldGap` |
 | 縦に並べたボタンの間 | 10 | `AppSizes.buttonGap` |
@@ -194,7 +195,6 @@ Claude の Design System の写しは、作った人のアカウントに属し�
 ここに書くのは、今のコードで見つかったずれと、揃えるための**提案**です。決まりではありません。直すときは、作業項目にしてから直します。
 
 - **色の数の書き方がそろっていません。** `AppColors` の説明は「14 色」、README とテストは「12 色」と書いていますが、定数は 20 個あります（森グリーンの 12 色、あとから足した `danger`・`dangerSoft`、アプリで足した `accentText`、デザイン案に直接の値で書かれていた 5 色）。
-- **同じ値が何か所にもあります。** 画面の本文の余白（16・8・16・32）は 7 つの定数に、「アイコン・名前・値」の行の寸法は 3 組の定数（`AppSizes.summary*`・`ReservationDetailSizes.info*`・`ShopSizes.info*`）にあります。共通の定数にまとめるとよさそうです。
 - **主ボタンの見た目を 3 か所で組んでいます**（テーマ・`AppPrimaryButton`・`SaveButton`）。入力欄の装飾も、テーマと `AppLabeledTextField` の 2 か所にあります。
 - **同じ絵が 2 つずつあります。** `AppBrandMark` と `AppLogo`、`AppTrashIcon` と `AppIconGlyph.trash` です。
 - **Material のアイコンを使っている所があります**（`AppSectionHeader` の矢印、予約詳細・マイページ・メニュー管理・営業時間の画面など 14 か所）。`AppIcon` に同じ形があるものもあります。

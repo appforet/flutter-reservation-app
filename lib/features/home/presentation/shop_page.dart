@@ -300,7 +300,7 @@ class ShopInfoView extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AppSizes.cardRadius),
                 ),
                 child: Padding(
-                  padding: ShopSizes.infoCardPadding,
+                  padding: AppSizes.infoCardPadding,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -516,28 +516,28 @@ class ShopInfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Padding(
-      padding: ShopSizes.infoRowPadding,
+      padding: AppSizes.infoRowPadding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: ShopSizes.infoRowGap,
+        spacing: AppSizes.infoRowGap,
         children: [
-          AppIcon(glyph, size: ShopSizes.infoIconSize, color: AppColors.pd),
+          AppIcon(glyph, size: AppSizes.infoIconSize, color: AppColors.pd),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: ShopSizes.infoLabelGap,
+              spacing: AppSizes.infoLabelGap,
               children: [
                 Text(
                   label,
                   style: const TextStyle(
-                    fontSize: ShopSizes.infoLabelFontSize,
+                    fontSize: AppSizes.infoLabelFontSize,
                     color: AppColors.sub,
                   ),
                 ),
                 DefaultTextStyle.merge(
                   style: const TextStyle(
-                    fontSize: ShopSizes.infoValueFontSize,
-                    height: ShopSizes.infoValueLineHeight,
+                    fontSize: AppSizes.infoValueFontSize,
+                    height: AppSizes.infoValueLineHeight,
                     color: AppColors.ink,
                   ),
                   child: value,
