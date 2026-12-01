@@ -146,7 +146,7 @@
 | `AppPrimaryButton` | 主ボタン（危険な操作では地を `danger` に） | 各画面の「確認画面へ」「ログイン」など |
 | `AppOutlinedButton` | `primary`（「電話する」）・`neutral`（「戻る」など） | |
 | `SaveButton` | 設定の画面の下の「保存する」 | AdminSchedule |
-| `RetryButton` | 読み込みの失敗の「再試行」（テーマのままの枠線のボタン。幅は文字に合わせる） | |
+| `RetryButton` | 読み込みの失敗の「再試行」（テーマのままの枠線のボタン。幅は文字に合わせる）。`AsyncSection` の失敗の表示と、ログイン状態の確かめの失敗の画面で使う。欄の中の小さな再試行（スタッフのホームの数字・スタッフの予約一覧の空き枠）は `TextButton` のまま | |
 | `AppCard` | `outlined`（枠線）・`soft`（「ご予約中」） | MyPage など |
 | `AppStatusBadge` | `positive`（予約確定）・`neutral`（来店済み・キャンセル・非公開）・`attention` | MyPage など |
 | `AppLabeledTextField` | 「必須」の印・補足・エラー・複数行・パスワード | SignUp・Login |
