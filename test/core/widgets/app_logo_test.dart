@@ -5,8 +5,7 @@ import 'package:reservation_app/core/widgets/app_logo.dart';
 import '../../support/component_host.dart';
 
 void main() {
-  testWidgets('渡した大きさの正方形で描き、読み上げでは読まない', (tester) async {
-    final semantics = tester.ensureSemantics();
+  testWidgets('渡した大きさの正方形で描く', (tester) async {
     await pumpComponent(
       tester,
       const Align(alignment: Alignment.topLeft, child: AppLogo(size: 36)),
@@ -18,10 +17,27 @@ void main() {
       find.descendant(of: logo, matching: find.byType(CustomPaint)),
       findsOneWidget,
     );
-    expect(
-      find.descendant(of: logo, matching: find.byType(ExcludeSemantics)),
-      findsOneWidget,
+  });
+
+  testWidgets('読み上げでは読まない（飾り）', (tester) async {
+    final semantics = tester.ensureSemantics();
+    const container = Key('container');
+    await pumpComponent(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: Semantics(
+          key: container,
+          container: true,
+          child: const AppLogo(size: 36),
+        ),
+      ),
     );
+
+    // ロゴを包む読み上げの単位に、名前も、子の読み上げの単位もない。
+    final node = tester.getSemantics(find.byKey(container));
+    expect(node.label, isEmpty);
+    expect(node.childrenCount, 0);
     semantics.dispose();
   });
 }
