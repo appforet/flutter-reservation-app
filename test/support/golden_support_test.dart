@@ -147,17 +147,16 @@ void main() {
   testWidgets('expectNothingScrolledOut は、入力欄の中で文字がスクロールしていても失敗しない', (
     tester,
   ) async {
+    final controller = TextEditingController(
+      text: List.filled(10, '行').join('\n'),
+    );
+    addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: ListView(
             children: [
-              TextField(
-                maxLines: 2,
-                controller: TextEditingController(
-                  text: List.filled(10, '行').join('\n'),
-                ),
-              ),
+              TextField(maxLines: 2, controller: controller),
             ],
           ),
         ),

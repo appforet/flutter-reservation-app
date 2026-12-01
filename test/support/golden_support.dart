@@ -90,6 +90,9 @@ const Map<String, List<String>> bundledFontFiles = {
 /// 縦にスクロールする部分が、どれもスクロールせずに全部見えていることを確かめる。
 ///
 /// 画像には見えている所だけが入るので、撮る前に呼ぶ。失敗したら、画面の高さを増やす。
+///
+/// 入力欄（`EditableText`）の中のスクロールは数えない。行数を決めた入力欄で文字が
+/// 切れていても失敗しない（実機でも同じに切れ、画像にもそのまま写る）。
 void expectNothingScrolledOut(WidgetTester tester) {
   for (final element in _screenScrollables(tester)) {
     final position = (element.state as ScrollableState).position;
@@ -127,6 +130,8 @@ void expectScrollContentMatches(WidgetTester tester, String goldenFile) {
 }
 
 /// 縦にスクロールする部分の中身の高さ（余白を含む）を、木の順に 1 行ずつ書いたもの。
+///
+/// 入力欄（`EditableText`）の中のスクロールは数えない。
 String describeVerticalScrollContents(WidgetTester tester) {
   final lines = <String>[];
   for (final element in _screenScrollables(tester)) {
