@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/widgets/retry_button.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 読み込み中・失敗の表示の Key（文言の変更で壊れないもの）。
@@ -42,11 +43,7 @@ class LoadFailedSection extends StatelessWidget {
           spacing: 16,
           children: [
             Text(l10n.loadFailed, textAlign: TextAlign.center),
-            OutlinedButton(
-              key: AsyncSectionKeys.retry,
-              onPressed: onRetry,
-              child: Text(l10n.retry),
-            ),
+            RetryButton(buttonKey: AsyncSectionKeys.retry, onPressed: onRetry),
           ],
         ),
       ),

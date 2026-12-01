@@ -977,7 +977,7 @@ class _CancelButton extends StatelessWidget {
       textStyle: const TextStyle(
         fontFamily: AppFonts.body,
         fontSize: StaffReservationsSizes.cancelFontSize,
-        fontWeight: FontWeight.w700,
+        fontWeight: StaffReservationsSizes.cancelFontWeight,
       ),
     ),
     // 処理中は押せない状態にして、進行表示を出す（要件 60）。
