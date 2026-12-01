@@ -3,7 +3,7 @@
 この文書は、要件を決めてから `main` に入れるまでの手順と、仕様書・作業項目の Issue の書き方をまとめたものです。
 
 - 今の要件は [docs/prd.md](prd.md)、構成と図は [docs/architecture.md](architecture.md)、用語は [GLOSSARY.md](../GLOSSARY.md) にあります。
-- コミット・PR・レビューの細かい決まりは [CLAUDE.md](../CLAUDE.md) にあります。この文書では流れだけを書き、決まりは写しません。
+- 書き方・コミット・PR・レビューの決まりの正本は [CLAUDE.md](../CLAUDE.md) です。この文書には、流れを追うのに要る決まりだけを短く書いています。食い違ったときは CLAUDE.md に従い、この文書を直してください。
 
 ## ACT について
 
@@ -31,7 +31,7 @@
 | --- | --- |
 | `## Problem（課題）` | 今、何が困っているか。元になった仕様書やデザイン案に触れる。 |
 | `## Proposed Outcome（目指す結果）` | この仕様書が終わったあと、誰が何をできるようになっているか。 |
-| `## User Stories（ユーザーストーリー）` | 番号付きで、「お客さんは、〜のとき、〜できる。」の形。「〜として、〜したい」の直訳調にしない。 |
+| `## User Stories（ユーザーストーリー）` | 番号付きで、「誰が、どんなとき、何をできるか（その結果どうなるか）」の形（例: 「お客さんは、予定が変わったとき、前日までなら自分の予約をキャンセルして枠を空けられる。」「スタッフは、〜」）。「〜として、〜したい」の直訳調にしない。 |
 | `## Requirements（要件）` | 番号付き（仕様書の中で通し番号）。画面やまとまりごとに `###` で分ける。文言・数・境目（ちょうどのとき・空のとき・失敗したとき）まで書く。 |
 | `## Technical Decisions（技術的な決定）` | データの置き場所と項目・処理の置き場所・ルールなど。番号付き。 |
 | `## Testing Strategy（テストの方針）` | 何を単体テスト・ウィジェットテスト・ルールのテストで確かめるか。 |
@@ -39,10 +39,23 @@
 | `## Open Questions（未決の点）` | 実装は進められるが、まだ決めていないこと（なければ省く）。 |
 | `## Follow-Ups（後続の Spec の候補）` | 次の仕様書に回すもの（なければ省く）。 |
 | `## Notes（メモ）` | デザイン案のファイル、元になった Issue や PR など。 |
-| `## Interview Ledger` | 決めるまでの質問と答え（下の書き方）。長いので `<details>` で畳む。 |
+| `## Interview Ledger` | 決めるまでの質問と答え（下の書き方）。**必ず本文の最後に置く。** 長いので `<details>` で畳む。 |
 
 - 要件・決定・ストーリーの文の終わりに、根拠の Ledger の番号を `[L3]` のように付けます。
 - 前の仕様書の要件を置き換えるときは、どの仕様書のどの要件を置き換えるかを書きます。
+- ACT は、最初の `## Interview Ledger` の見出しから後ろを、すべて Ledger として読みます。そのため、この見出しの後ろにほかの見出しを置きません。畳み方は次の形です。
+
+  ```markdown
+  ## Interview Ledger
+
+  <details>
+  <summary>Show Interview Ledger</summary>
+
+  ### L1
+  …
+
+  </details>
+  ```
 
 ### Interview Ledger の書き方
 
@@ -51,7 +64,7 @@
 ```markdown
 ### L1
 
-Status: current
+Status: current（または deferred）
 
 Question: 何を決めるのか（1 つの質問に 1 つのこと）。
 
@@ -66,9 +79,19 @@ Decision: 決めたこと（要件や決定に引用できる 1〜2 文）。
 
 Reason: そう決めた理由（Decision だけで分かるときは省く）。
 
+Examples:
+- 答えを取り違えないための具体的な例（なければ省く）。
+
+Source: 答えの出どころが質問への答えでないとき、その出どころ（見せてもらった画面・資料・添えられた依頼など。なければ省く）。
+
 Negative Requirements:
 - この決定から、やらないと決まったこと（なければ省く）。
 ```
+
+`Status` の値は次の 2 つです。
+
+- `current`: 決まっていて、仕様書のどこかで必ず使う（要件・決定などに `[L番号]` で引く）。
+- `deferred`: わざと先送りにした、またはまだ決まっていない。仕様書の `Open Questions` に書き、作業項目に分けるときも、決まったものとしては扱わない。
 
 ## 作業項目の書き方
 
@@ -80,7 +103,14 @@ Negative Requirements:
 | `## Required context（必要な前提）` | 実装する人が知らないと迷うこと。使う既存のファイル・プロバイダー・決定の番号、テストの道具（`test/support/` の偽物、`FixedClock` など）。仕様書を写すのではなく、要件の番号を指す。 |
 | `## Acceptance criteria（受け入れ条件）` | チェックボックスで、1 つずつ確かめられる形。最後に `fvm flutter analyze`・`fvm flutter test` が通ることを入れる。 |
 | `## Covers（対応する仕様）` | 対応する User Stories・Requirements・Technical Decisions・Testing Strategy・Interview Ledger の番号。 |
-| `## Blocked by（先に完了が必要な作業項目）` | 先に終わっている必要がある作業項目の番号（なければ「なし」）。 |
+| `## Blocked by（先に完了が必要な作業項目）` | 先に終わっている必要がある作業項目の番号。なければ「なし」と書く（前の作業項目にある `None - ready to start` は ACT のひな形の書き方で、意味は同じ）。 |
+
+次の見出しは、要るときだけ足します。
+
+| 見出し | 書くこと |
+| --- | --- |
+| `## Blocking decisions（未決の判断）` | 実装を始める前に決めないと進められないこと。 |
+| `## Open Questions（未決の点）` | 実装は進められるが、まだ決めていないこと。 |
 
 分け方:
 
@@ -95,9 +125,20 @@ Negative Requirements:
   ```sh
   git fetch origin
   git worktree add worktrees/feat/135-create-profile -b feat/135-create-profile origin/main
+  cd worktrees/feat/135-create-profile
+  make setup
   ```
 
-  ブランチ名は「種類/Issue 番号-内容」です（Issue #1 の技術的な決定 38）。`worktrees/` は `.gitignore` に入っています。片付けるときは `git worktree remove worktrees/feat/135-create-profile` を使います。
+  ブランチ名は「種類/Issue 番号-内容」です（Issue #1 の技術的な決定 38）。`worktrees/` は `.gitignore` に入っています。
+
+  生成コード（`*.freezed.dart`・`*.g.dart`）はリポジトリに入っていません。そのため、worktree を作ったら、最初に `make setup`（パッケージの取得とコード生成）を実行します。実行しないと `fvm flutter analyze` と `fvm flutter test` が通りません。
+
+  片付けるときは、worktree とローカルのブランチの両方を消します。スカッシュマージしたブランチは `git branch -d` では消せないので、`-D` を使います。
+
+  ```sh
+  git worktree remove worktrees/feat/135-create-profile
+  git branch -D feat/135-create-profile
+  ```
 - 判定・変換・計算は、TDD（失敗するテストを 1 つ書く → 通る最小の実装 → 整える）で進めます。
 - 画面を変えたら、スクリーンショットとデザイン案（`docs/design/`）を並べて PR に貼ります。
 - 確かめるコマンドは `fvm flutter analyze` と `fvm flutter test` です（Flutter の版は `.fvmrc` で固定しているので、`fvm` を通します）。
@@ -121,4 +162,6 @@ ACT を持っている人は、各手順を次のスキルで進められます�
 | 5. 作業項目に分ける | `act-create-issues-flutter` |
 | 6. 実装する | `act-implement-flutter`、`act-git-worktree` |
 
-ACT が仕様書を GitHub Issue に書くのは、[.act/config.yaml](../.act/config.yaml) の設定によるものです。ACT は `## Interview Ledger` の見出しを区切りとして読むので、この見出しは変えないでください。
+ACT が仕様書を GitHub Issue に書くのは、[.act/config.yaml](../.act/config.yaml) の設定によるものです。
+
+ACT は、ラベル（`spec`・`work-item`）も子の Issue（sub-issue）の関係も付けません。ACT を使ったときも、Issue を作ったあとに手で付けます（`gh issue edit <番号> --add-label work-item --parent <仕様書の番号>`）。ACT は `## Interview Ledger` の見出しを区切りとして読むので、この見出しは変えないでください。

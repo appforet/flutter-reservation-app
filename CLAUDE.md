@@ -4,9 +4,9 @@ ACT workflow storage for new Specs is configured in `.act/config.yaml`.
 
 ACT workflow semantics, Workflow Storage selection, artifact vocabulary, and domain-doc guidance are defined in `.act/workflow.md`.
 
-ACT（Code with Andrea の有料のツール）の本体はリポジトリに入っておらず、開発者ごとに自分の PC に入れる。ACT のスキルがない環境では、`.act/` は使われないので、[docs/development-process.md](docs/development-process.md) の手順で同じ形の仕様書・作業項目を作る。下の ACT 運用ルールは、ACT を使わないときも同じように守る。
-
 ## ACT 運用ルール
+
+ACT（Code with Andrea の有料のツール）の本体はリポジトリに入っておらず、開発者ごとに自分の PC に入れる。ACT のスキルがない環境では、`.act/` は使われないので、[docs/development-process.md](docs/development-process.md) の手順で同じ形の仕様書・作業項目を作る。この節のルールは、ACT を使わないときも同じように守る。
 
 - ACT の質問・仕様書・作業項目の本文は日本語で書く（見出し・Status 等のキーワード・L# の ID は英語のまま）
 - 仕様書・作業項目の見出しには、英語の後ろに全角かっこで日本語を併記する（例: `## Requirements（要件）`）。ただし `## Interview Ledger` は ACT が区切りとして読むので、文字を変えない
