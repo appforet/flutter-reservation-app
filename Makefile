@@ -48,7 +48,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design capture-design test-integration build-web deploy-web deploy-rules preview preview-list preview-close
+.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design capture-design screenshots test-integration build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -130,7 +130,7 @@ test-rules: node-modules ## セキュリティルールのテストを実行す�
 test-firebase: node-modules ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する
 	$(FIREBASE) emulators:exec --config $(TEST_FIREBASE_CONFIG) --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
 
-# 統合テスト（Web とエミュレータ、integration_test/）。先に ChromeDriver をポート 4444 で起動しておく（README）。
+# 統合テスト（Web とエミュレータ、integration_test/）。先に ChromeDriver をポート 4444 で起動しておく（docs/development.md）。
 # エミュレータを使い捨てで起動し、初期データを入れてから実行して、終わったら止める。開発用のエミュレータ
 # （make emulators）とポートが同じなので、make emulators は止めてから実行する。保存してある開発用のデータ
 # （.emulator-data）は読み書きしない。
@@ -151,6 +151,10 @@ check-design: ## 画面のデザイン案と画面遷移図（docs/client/・doc
 # Google Chrome とネットの接続が要るので、CI では実行しない（check-design は、画像がそろっているかだけを見る）。
 capture-design: ## 画面遷移図の画像（docs/screen-flow/ の PNG）を、ヘッドレスの Chrome で撮り直す（先に node tool/design_preview/build.mjs で生成する）
 	node tool/design_preview/capture.mjs
+
+# 画像は Mac で撮る（Linux では文字の描かれ方が違う）。画面の確かめではないので、make test・CI には入れない。
+screenshots: ## README のスクリーンショット（docs/screenshots/ の PNG）を、テストの偽物のデータで撮り直す
+	$(FLUTTER) test --update-goldens tool/screenshots/readme_screenshots_test.dart
 
 check-firebase: typecheck-node test-firebase ## ルールと開発者用のスクリプトの型の検査・テストをまとめて実行する（CI の firebase ジョブと同じ）
 

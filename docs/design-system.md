@@ -59,7 +59,7 @@
 フォントは `AppFonts`（`lib/core/theme/app_fonts.dart`）です。
 
 - 見出しは **Zen Maru Gothic** の 700、本文は **Noto Sans JP**（400・500・700）です。見出しのフォントにない文字（～ など）は Noto Sans JP で出します（`AppFonts.headingFallback`）。
-- フォントは使う文字だけに絞ってアプリに同梱し、実行時に取りに行きません。文言に新しい文字を足したときは、`python3 tool/fonts/subset_fonts.py` でフォントを作り直します。足りない文字があると `test/core/theme/app_fonts_test.dart` が失敗します。
+- フォントは使う文字だけに絞ってアプリに同梱し、実行時に取りに行きません。絞る範囲は、ASCII・JIS X 0208 の全文字（かな・記号・第 1・第 2 水準の漢字）・CP932 の拡張文字（① ㈱ や、名前に使う 髙 﨑 など）・アプリの文言に使う文字です。ライセンス（SIL OFL）は `assets/fonts/` に同梱し、アプリのライセンスの一覧（`LicenseRegistry`）に登録しています。文言に新しい文字を足したときは、`python3 tool/fonts/subset_fonts.py` でフォントを作り直します。足りない文字があると `test/core/theme/app_fonts_test.dart` が失敗します。
 - 文字の大きさは、部品ごとの定数（`AppSizes.buttonFontSize` など）を使います。Material の `textTheme` はほとんど使っていません。
 - 字間（letter-spacing）は指定しません。
 
@@ -163,7 +163,7 @@
 | `AppLabeledTextField` | 「必須」の印・補足・エラー・複数行・パスワード | SignUp・Login |
 | `AppSectionHeader` | 見出しと右のリンク | Home |
 | `AppTopBar` | 戻る・題名・右の部品・「管理者」の印 | 各画面の上部 |
-| `AppTabBar` | 下のタブ | Home などの下 |
+| `AppTabBar` | 下のタブ。デザイン案の下の余白（26）は端末のホームインジケータの代わりなので、端末の下の安全な領域があればそれを使い、ない端末（Web など）では 8 にする。画面の中身はタブの上で終わる | Home などの下 |
 | `AppReservationSteps` | 予約の流れの「メニュー・日時・確認」 | BookMenu・BookDate・BookConfirm |
 | `AppDialog` | `normal`・`danger`・`caution`・`discard` | DialogsUser（D-xx）・DialogsAdmin（A-xx） |
 | `AppOptionSheet` | 選択肢のボトムシート | SheetsToasts（S-01） |
@@ -188,7 +188,7 @@
 
 ## 新しい画面を作るとき
 
-1. 画面のデザイン案を `docs/design/` に足します（[README の「デザインを更新する手順」](../README.md#デザインを更新する手順)）。Claude Design で作るときは、Claude の Design System の写しを使うと、この文書の色・フォントで作れます。
+1. 画面のデザイン案を `docs/design/` に足します（[client-materials.md の「デザインを更新する手順」](client-materials.md#3-デザインを更新する手順)）。Claude Design で作るときは、Claude の Design System の写しを使うと、この文書の色・フォントで作れます。
 2. 色は `AppColors`、寸法は `AppSizes` か画面ごとの `*Sizes` の定数を使います。デザイン案に新しい値があるときは、定数を足します。
 3. 部品は `lib/core/widgets/` のものを使います。
 4. アイコンは `AppIcon`、文言は ARB を使います。
