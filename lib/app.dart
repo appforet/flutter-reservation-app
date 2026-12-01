@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/layout/mobile_width_frame.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/widgets/retry_button.dart';
 import 'package:reservation_app/features/auth/application/app_session_provider.dart';
@@ -131,7 +132,7 @@ class _SessionFailedViewState extends ConsumerState<_SessionFailedView> {
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          spacing: 16,
+          spacing: AppSizes.loadFailedGap,
           children: [
             Text(l10n.loadFailed),
             RetryButton(

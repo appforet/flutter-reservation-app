@@ -149,14 +149,20 @@ abstract final class AppTheme {
         constraints: const BoxConstraints(minHeight: AppSizes.inputHeight),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSizes.inputHorizontalPadding,
-          vertical: 14,
+          vertical: AppSizes.inputVerticalPadding,
         ),
         hintStyle: const TextStyle(color: AppColors.sub),
         border: inputBorder(AppColors.line),
         enabledBorder: inputBorder(AppColors.line),
-        focusedBorder: inputBorder(AppColors.primary, 1.5),
+        focusedBorder: inputBorder(
+          AppColors.primary,
+          AppSizes.inputFocusedBorderWidth,
+        ),
         errorBorder: inputBorder(AppColors.accent),
-        focusedErrorBorder: inputBorder(AppColors.accent, 1.5),
+        focusedErrorBorder: inputBorder(
+          AppColors.accent,
+          AppSizes.inputFocusedBorderWidth,
+        ),
       ),
       cardTheme: const CardThemeData(
         color: AppColors.surface,
@@ -167,7 +173,10 @@ abstract final class AppTheme {
           side: BorderSide(color: AppColors.line),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.line, space: 1),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.line,
+        space: AppSizes.dividerThickness,
+      ),
     );
   }
 }

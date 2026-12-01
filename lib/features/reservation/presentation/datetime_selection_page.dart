@@ -557,7 +557,7 @@ class _Legend extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     Widget item(String mark, TextStyle markStyle, String label) => Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: 4,
+      spacing: AppSizes.legendItemGap,
       children: [
         Text(mark, style: markStyle),
         Text(label),
@@ -579,7 +579,7 @@ class _Legend extends StatelessWidget {
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: AppSizes.legendGap,
-          runSpacing: 4,
+          runSpacing: AppSizes.legendRunGap,
           children: [
             item(
               l10n.slotMarkAvailable,
@@ -604,7 +604,7 @@ class _Legend extends StatelessWidget {
               Row(
                 key: DatetimeSelectionKeys.legendCallToBook,
                 mainAxisSize: MainAxisSize.min,
-                spacing: 4,
+                spacing: AppSizes.legendItemGap,
                 children: [
                   const AppIcon(
                     AppIconGlyph.phone,
@@ -687,7 +687,7 @@ class _SameDayNotice extends ConsumerWidget {
     final phoneNumber = l10n.storePhoneNumber;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
+      spacing: AppSizes.sameDayNoticeGap,
       children: [
         Text(
           switch (cutoffHours) {
@@ -706,7 +706,9 @@ class _SameDayNotice extends ConsumerWidget {
             key: DatetimeSelectionKeys.phoneLink,
             onTap: () => unawaited(callPhone(ref, phoneNumber)),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSizes.phoneLinkVerticalPadding,
+              ),
               child: Text(
                 phoneNumber,
                 style: const TextStyle(

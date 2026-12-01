@@ -18,9 +18,6 @@ abstract final class ShopSizes {
   /// 欄の行と線の間隔（`section` の `gap:4px`）。
   static const double infoGap = 4;
 
-  /// 欄の行の間の線の太さ。
-  static const double dividerThickness = 1;
-
   /// 「地図」「院長紹介」「院内の様子」の欄の、見出しと中身の間隔（`section` の `gap:12px`）。
   static const double headedSectionGap = 12;
 

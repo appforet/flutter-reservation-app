@@ -35,6 +35,20 @@ abstract final class AppSizes {
   /// 縦に並べたボタンの間隔（`gap:10px`）。
   static const double buttonGap = 10;
 
+  /// 主ボタン（`AppPrimaryButton`）と枠線のボタン（`AppOutlinedButton`）の内側の余白。
+  static const EdgeInsets buttonPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 12,
+  );
+
+  /// 画面の下に置く保存のボタン（`SaveButton`）の外側の余白。
+  static const EdgeInsets saveButtonPadding = EdgeInsets.fromLTRB(
+    16,
+    12,
+    16,
+    16,
+  );
+
   // 枠線のボタン（`height:52px;border:1.5px solid primary` と `border:1px solid line`）
 
   /// 枠線のボタンの最小の高さ。
@@ -64,6 +78,12 @@ abstract final class AppSizes {
   /// 入力欄の左右の余白。
   static const double inputHorizontalPadding = 14;
 
+  /// 入力欄の上下の余白。
+  static const double inputVerticalPadding = 14;
+
+  /// 入力欄のフォーカス時の枠線の太さ（エラーのときも同じ）。
+  static const double inputFocusedBorderWidth = 1.5;
+
   /// 入力欄の文字の大きさ。
   static const double inputFontSize = 16;
 
@@ -72,6 +92,12 @@ abstract final class AppSizes {
 
   /// ラベル・入力欄・補足の文の間隔。
   static const double fieldGap = 6;
+
+  /// 入力欄の名前と「必須」の印の横の間隔。
+  static const double fieldLabelMarkGap = 8;
+
+  /// 入力欄の名前が長く、「必須」の印が次の行に回るときの行の間隔。
+  static const double fieldLabelRunGap = 4;
 
   /// 入力欄の右の単位（料金の「円」）の文字の大きさ（sub の色。`font-size:15px`）。
   static const double inputSuffixFontSize = 15;
@@ -98,6 +124,15 @@ abstract final class AppSizes {
   /// カードの角丸。
   static const double cardRadius = 16;
 
+  /// カード（`AppCard`）の内側の余白の既定。
+  static const EdgeInsets cardPadding = EdgeInsets.all(16);
+
+  // 区切りの線（`height:1px;background:line`）
+
+  /// 区切りの線（`Divider`）の太さと高さ（線の上下の余白なし）。一覧やカードの行の間と、
+  /// ログインの「または」「デモ」の左右の線で使う。
+  static const double dividerThickness = 1;
+
   // 状態のバッジ（`font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px`）
 
   /// バッジの文字の大きさ（700）。
@@ -122,6 +157,15 @@ abstract final class AppSizes {
 
   /// セクションの見出しの右のリンクの矢印の大きさ。
   static const double sectionLinkIconSize = 16;
+
+  /// セクションの見出しと右のリンクの間隔。
+  static const double sectionHeaderGap = 8;
+
+  /// セクションの見出しの右のリンクの、押せる範囲（押したときの色）の角丸。
+  static const double sectionLinkRadius = 8;
+
+  /// セクションの見出しの右のリンクの、文字と矢印の間隔。
+  static const double sectionLinkIconGap = 2;
 
   // 上部のバー（`padding:8px`、戻るは 44×44・角丸 12、h1 `font-size:17px`）
 
@@ -165,6 +209,9 @@ abstract final class AppSizes {
 
   /// ステップ表示の丸の中の数字の大きさ（700）。
   static const double stepNumberFontSize = 14;
+
+  /// ステップ表示の丸の中の数字の行の高さ（文字の大きさと同じ）。
+  static const double stepNumberLineHeight = 1;
 
   /// ステップ表示の済んだ手順のチェックの大きさ。
   static const double stepCheckIconSize = 16;
@@ -577,6 +624,18 @@ abstract final class AppSizes {
   /// 凡例の項目の間隔（`gap:16px`）。
   static const double legendGap = 16;
 
+  /// 凡例の項目が次の行に回るときの、行の間隔。
+  static const double legendRunGap = 4;
+
+  /// 凡例の 1 つの項目の、印と名前の間隔。
+  static const double legendItemGap = 4;
+
+  /// 当日予約の案内の文と、電話番号のリンクの間隔。
+  static const double sameDayNoticeGap = 4;
+
+  /// 当日予約の案内の電話番号のリンクの、上下の余白（押せる範囲を広げる）。
+  static const double phoneLinkVerticalPadding = 4;
+
   /// 凡例の ◎ の大きさ。
   static const double legendAvailableMarkFontSize = 16;
 
@@ -592,14 +651,26 @@ abstract final class AppSizes {
   /// 週の表の余白（`padding:6px 4px 4px`）。角丸は [cardRadius]。
   static const EdgeInsets weekTablePadding = EdgeInsets.fromLTRB(4, 6, 4, 4);
 
+  /// 週の表の枠線の太さ（`border:1px solid line`。`Border.all` の既定の太さと同じ）。
+  /// 中を切り抜く角丸は、[cardRadius] からこの太さを引く。
+  static const double weekTableBorderWidth = 1;
+
   /// 週の表の時刻の列の幅（`grid-template-columns:44px …`）。
   static const double weekTableTimeColumnWidth = 44;
+
+  /// 文字を大きくしたときの、週の表の時刻の列の幅の、時刻の文字の大きさに対する倍率
+  /// （「10:00」が収まる幅）。
+  static const double weekTableTimeColumnWidthFactor = 3.6;
 
   /// 週の表の見出しの行の、日付の欄の高さ（`height:48px;border-radius:10px`）。
   static const double weekTableHeaderHeight = 48;
 
   /// 週の表の見出しの行の下の余白（`padding-bottom:4px`）。
   static const double weekTableHeaderBottomPadding = 4;
+
+  /// 週の表の見出しの行の、文字の行の高さ（文字の大きさに対する倍率）。文字を大きく
+  /// したときの見出しの行の高さも、これで決める。
+  static const double weekTableHeaderLineHeight = 1.2;
 
   /// 週の表の見出しの曜日の文字の大きさ（700）。
   static const double weekTableWeekdayFontSize = 13;
@@ -621,6 +692,10 @@ abstract final class AppSizes {
 
   /// 週の表の ◎ の大きさ（`font-size:18px`）。
   static const double weekTableAvailableMarkFontSize = 18;
+
+  /// 文字を大きくしたときの、週の表の行の高さを決める、◎ の行の高さ（文字の大きさに
+  /// 対する倍率）。
+  static const double weekTableAvailableMarkLineHeight = 1.5;
 
   /// 日時選択の表の電話の印（当日予約を受け付けないときの今日の空き。デザイン案
   /// BookDate の `width:18px`）。
@@ -903,6 +978,21 @@ abstract final class AppSizes {
 
   /// 下のタブの名前の文字の大きさ。
   static const double tabLabelFontSize = 11;
+
+  /// 下のタブの名前の行の高さ。
+  static const double tabLabelLineHeight = 1.3;
+
+  /// 下のタブのキーボードのフォーカスの枠の太さ。
+  static const double tabFocusRingWidth = 2;
+
+  // 一覧や空き枠の部分の、読み込み中・読み込みの失敗（`async_section.dart`）と、
+  // ログイン状態の確かめの失敗（`lib/app.dart`）
+
+  /// 一覧や空き枠の部分の、読み込み中・読み込みの失敗の表示の余白。
+  static const EdgeInsets asyncSectionPadding = EdgeInsets.all(24);
+
+  /// 「読み込めませんでした」の文と「再試行」の間隔。
+  static const double loadFailedGap = 16;
 
   // デモ用スタッフの案内の帯（`DemoStaffNoticeFrame`。デザイン案にない部品。
   // 文字は `bodySmall` を土台にして、行の高さだけを足す）

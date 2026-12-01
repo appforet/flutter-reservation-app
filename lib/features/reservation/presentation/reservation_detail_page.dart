@@ -400,8 +400,8 @@ class _Info extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     const divider = Divider(
-      height: MyPageSizes.rowDividerThickness,
-      thickness: MyPageSizes.rowDividerThickness,
+      height: AppSizes.dividerThickness,
+      thickness: AppSizes.dividerThickness,
       color: AppColors.line,
     );
     return AppCard(

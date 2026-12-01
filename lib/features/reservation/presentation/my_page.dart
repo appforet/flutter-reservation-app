@@ -317,8 +317,8 @@ class _Reservations extends StatelessWidget {
                     for (final (index, reservation) in list.past.indexed) ...[
                       if (index > 0)
                         const Divider(
-                          height: MyPageSizes.rowDividerThickness,
-                          thickness: MyPageSizes.rowDividerThickness,
+                          height: AppSizes.dividerThickness,
+                          thickness: AppSizes.dividerThickness,
                           indent: MyPageSizes.rowDividerIndent,
                           color: AppColors.line,
                         ),

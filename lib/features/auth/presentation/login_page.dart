@@ -265,7 +265,11 @@ class _TextDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const line = Expanded(
-      child: Divider(height: 1, thickness: 1, color: AppColors.line),
+      child: Divider(
+        height: AppSizes.dividerThickness,
+        thickness: AppSizes.dividerThickness,
+        color: AppColors.line,
+      ),
     );
     return Row(
       spacing: AppSizes.dividerLabelGap,

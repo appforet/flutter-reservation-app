@@ -93,7 +93,12 @@
 | 画面の本文の余白（左・上・右・下） | 16・8・16・32 | `AppSizes.pagePadding`（この値の画面は、この 1 つを使います。下の余白は、画面ごとに足すか置き換えます。ようこそ・予約完了・お店の下の余白は値が違うので、別の定数です） |
 | セクションの間 | 24 | `HomeSizes.sectionGap` など |
 | セクションの見出しと中身の間 | 12 | `HomeSizes.sectionContentGap` など |
-| カードの中の余白 | 16 | `AppCard` の既定 |
+| カードの中の余白 | 16 | `AppSizes.cardPadding`（`AppCard` の既定） |
+| `AppPrimaryButton`・`AppOutlinedButton` の内側の余白（`SaveButton` はテーマの既定のまま） | 左右 16・上下 12 | `AppSizes.buttonPadding` |
+| 画面の下の「保存する」のまわり（左・上・右・下） | 16・12・16・16 | `AppSizes.saveButtonPadding` |
+| 入力欄の内側の余白 | 左右 14・上下 14 | `AppSizes.inputHorizontalPadding`・`inputVerticalPadding` |
+| 読み込み中・読み込みの失敗の表示のまわり | 24 | `AppSizes.asyncSectionPadding` |
+| 「読み込めませんでした」と「再試行」の間 | 16 | `AppSizes.loadFailedGap` |
 | 「アイコン・名前・値」の行（予約の内容・予約詳細・お店の情報） | 枠の余白は左右 16・上下 4、行の上下 12、アイコンと文字の間 12、名前と値の間 2、アイコン 20、名前 12、値 15（行の高さ 1.6） | `AppSizes.info*`（`infoCardPadding`・`infoRowPadding` など 8 つ） |
 | 入力欄と入力欄の間 | 18 | `AppSizes.formGap` |
 | ラベル・欄・補足の間 | 6 | `AppSizes.fieldGap` |
@@ -104,7 +109,7 @@
 | 部品 | 値 | 定数 |
 | --- | --- | --- |
 | 「必須」の印 | 6 | `AppSizes.requiredMarkRadius` |
-| バッジ | 8 | `AppSizes.badgeRadius` |
+| バッジ・セクションの見出しのリンク（押したときの色） | 8 | `AppSizes.badgeRadius`・`sectionLinkRadius` |
 | 入力欄・ダイアログの内容の箱・上部のバーのボタン | 12 | `AppSizes.inputRadius` など |
 | ボタン・トースト | 14 | `AppSizes.buttonRadius`・`toastRadius` |
 | カード | 16 | `AppSizes.cardRadius` |
@@ -125,7 +130,8 @@
 
 ## 枠線・影
 
-- 枠線は 1px（`line`）が基本です。primary の枠線のボタンと、入力欄のフォーカス時は 1.5px、選んだメニューとキーボードのフォーカスの枠は 2px です。
+- 枠線は 1px（`line`）が基本です。primary の枠線のボタンと、入力欄のフォーカス時は 1.5px、選んだメニューとキーボードのフォーカスの枠は 2px です（`AppSizes.outlinedButtonBorderWidth`・`inputFocusedBorderWidth`・`menuOptionSelectedBorderWidth`・`tabFocusRingWidth`）。
+- 区切りの線（`Divider`。一覧やカードの行の間と、ログインの「または」「デモ」の左右の線）は、太さ 1px（`line`）で、上下の余白を付けません。`Divider` に高さや太さを渡すときは、`AppSizes.dividerThickness` を使います（予約の内容のカードは高さだけを渡し、太さは Material の既定の 1 のままです）。
 - アプリで決めている影は 2 つです。ダイアログ（`dialogShadow`、ぼかし 48、下に 18）と、ようこその画面のロゴの枠（`WelcomeSizes.logoBoxShadow`）です。
 - そのほか、トースト（`SnackBar`）と営業時間の時刻のメニュー（`DropdownButton`）は、elevation を指定しておらず、Material の既定の影が付きます（デザイン案のトーストにも影があります）。
 - カード・上部のバー・ダイアログの elevation は 0 です。ぼかしやガラスの表現は使いません。
@@ -200,7 +206,6 @@ Claude の Design System の写しは、作った人のアカウントに属し�
 - **主ボタンの処理中の表示が 2 通りあります。** `AppPrimaryButton` の `busy` は進行表示と文字を並べ、`SaveButton` の保存中は進行表示だけを出します。そろえると見た目が変わるので、そのままにしています。
 - **Material のアイコンを使っている所があります**（`AppSectionHeader` の矢印、予約詳細・マイページ・メニュー管理・営業時間の画面など 14 か所）。`AppIcon` に同じ形があるものもあります。
 - **部品を使わずに組んでいる所があります。** スタッフの予約一覧のキャンセルのボタン（`_CancelButton`）は、共通の部品ではなく、画面の中で `OutlinedButton` を組んでいます（寸法と色は `StaffReservationsSizes` と `AppColors` の定数）。部品に寄せるかどうかは、共通の段を決めるときに決めます。
-- **寸法の数字を直接書いている所があります。** 画面では日時選択（`datetime_selection_page.dart`）と予約の内容のカード（`reservation_summary_card.dart`）、共通の部品では `app_buttons.dart`・`save_button.dart`・`async_section.dart`・`app_section_header.dart`・`app_labeled_text_field.dart`・`app_tab_bar.dart` です。
 - **`AppSizes` に画面だけの値が多く入っています**（メニュー管理・営業時間・予約の流れ・ログインなど）。ほかの画面は画面ごとのファイルに分かれているので、分け方をそろえるとよさそうです。
 - **共通の段がありません。** 余白は 20 種類以上、角は 12 種類、文字の大きさは 14 種類あります。段を決めるかどうかは、デザイン案を作る人と相談して決めます。
 - **同梱している Zen Maru Gothic の 500 は使っていません**（見出しはすべて 700）。

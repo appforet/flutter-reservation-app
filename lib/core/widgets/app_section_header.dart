@@ -35,7 +35,7 @@ class AppSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final link = linkLabel;
     return Row(
-      spacing: 8,
+      spacing: AppSizes.sectionHeaderGap,
       children: [
         Expanded(
           child: Semantics(
@@ -58,7 +58,9 @@ class AppSectionHeader extends StatelessWidget {
             child: InkWell(
               key: linkKey,
               onTap: onLinkTap,
-              borderRadius: const BorderRadius.all(Radius.circular(8)),
+              borderRadius: const BorderRadius.all(
+                Radius.circular(AppSizes.sectionLinkRadius),
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   minWidth: AppSizes.tapTarget,
@@ -66,7 +68,7 @@ class AppSectionHeader extends StatelessWidget {
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  spacing: 2,
+                  spacing: AppSizes.sectionLinkIconGap,
                   children: [
                     Text(
                       link,

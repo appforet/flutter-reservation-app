@@ -57,9 +57,6 @@ class WeekTable extends StatelessWidget {
   /// 選んでいる枠の開始時刻（UTC）。予約できる枠のときだけ渡す。
   final DateTime? selected;
 
-  /// 見出しの行の、文字の行の高さ（文字の大きさに対する倍率）。
-  static const _headerLineHeight = 1.2;
-
   /// 表の部分に空けておく最低の高さ（見出しの行と 3 行ぶん）。
   ///
   /// 読み込み中・失敗の表示のとき、表の部分が縮みすぎないように使う。
@@ -77,14 +74,15 @@ class WeekTable extends StatelessWidget {
     AppSizes.weekTableHeaderHeight,
     (scaler.scale(AppSizes.weekTableWeekdayFontSize) +
                 scaler.scale(AppSizes.weekTableDateFontSize)) *
-            _headerLineHeight +
+            AppSizes.weekTableHeaderLineHeight +
         AppSizes.weekTableCellPadding * 4,
   );
 
   /// 行の高さ。文字を大きくしても印が行からはみ出さないよう、文字に合わせて広げる。
   static double _rowHeightOf(TextScaler scaler) => math.max(
     AppSizes.weekTableRowHeight,
-    scaler.scale(AppSizes.weekTableAvailableMarkFontSize) * 1.5 +
+    scaler.scale(AppSizes.weekTableAvailableMarkFontSize) *
+            AppSizes.weekTableAvailableMarkLineHeight +
         AppSizes.weekTableCellPadding * 2,
   );
 
@@ -95,7 +93,8 @@ class WeekTable extends StatelessWidget {
     final rowHeight = _rowHeightOf(scaler);
     final timeColumnWidth = math.max(
       AppSizes.weekTableTimeColumnWidth,
-      scaler.scale(AppSizes.weekTableTimeFontSize) * 3.6,
+      scaler.scale(AppSizes.weekTableTimeFontSize) *
+          AppSizes.weekTableTimeColumnWidthFactor,
     );
     final selected = this.selected;
     final selectedDate = selected == null
@@ -107,11 +106,16 @@ class WeekTable extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.surface,
+        // 枠線の太さは Border.all の既定の 1 で、AppSizes.weekTableBorderWidth と同じ
+        // （既定と同じ値を書くと lint に止められるので、書いていない）。
+        // 定数を変えるときは、ここに太さを書き足して、下の切り抜きの角とそろえる。
         border: Border.all(color: AppColors.line),
         borderRadius: BorderRadius.circular(AppSizes.cardRadius),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppSizes.cardRadius - 1),
+        borderRadius: BorderRadius.circular(
+          AppSizes.cardRadius - AppSizes.weekTableBorderWidth,
+        ),
         child: Padding(
           padding: AppSizes.weekTablePadding,
           child: Column(
@@ -262,7 +266,7 @@ class _HeaderRow extends StatelessWidget {
                               DateTime.sunday => AppColors.sunday,
                               _ => AppColors.ink,
                             },
-                      height: WeekTable._headerLineHeight,
+                      height: AppSizes.weekTableHeaderLineHeight,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

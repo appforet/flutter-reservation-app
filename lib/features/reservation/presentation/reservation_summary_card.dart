@@ -104,7 +104,11 @@ class ReservationSummaryCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (index, row) in rows.indexed) ...[
-              if (index > 0) const Divider(height: 1, color: AppColors.line),
+              if (index > 0)
+                const Divider(
+                  height: AppSizes.dividerThickness,
+                  color: AppColors.line,
+                ),
               row,
             ],
           ],

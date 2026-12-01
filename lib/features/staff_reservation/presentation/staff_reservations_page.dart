@@ -696,8 +696,8 @@ class _DayReservations extends StatelessWidget {
                 for (final (index, reservation) in shown.indexed) ...[
                   if (index > 0)
                     const Divider(
-                      height: 1,
-                      thickness: 1,
+                      height: AppSizes.dividerThickness,
+                      thickness: AppSizes.dividerThickness,
                       indent: StaffReservationsSizes.rowDividerIndent,
                       color: AppColors.line,
                     ),
