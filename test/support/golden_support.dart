@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 ///    `fvm flutter test --update-goldens test/local_golden/`
 /// 3. 画像を 1 枚開いて、文字が四角ではなく同梱のフォントで描かれていることを確かめる。
 /// 4. 直す所の値を一時的に変えて、テストが失敗する（差分に気づける）ことを確かめ、戻す。
-///    下の余白は、全体が画像に入っていると差分に出ないので、上か左右の値で確かめる。
+///    下の余白は、全体が画像に入っていると画像には出ない。[expectScrollContentMatches]
+///    で中身の高さも比べておくと、下の余白の違いにも気づける。
 /// 5. 直したあとに、`--update-goldens` を付けずに同じテストを流し、すべて通る
 ///    （差分が 0）ことを確かめる。`fvm flutter test test/local_golden/`
 ///
@@ -44,6 +46,7 @@ import 'package:flutter_test/flutter_test.dart';
 ///       await app.open('/shop');
 ///
 ///       expectNothingScrolledOut(tester);
+///       expectScrollContentMatches(tester, 'goldens/shop_x$textScale.txt');
 ///       await expectLater(
 ///         find.byType(App),
 ///         matchesGoldenFile('goldens/shop_x$textScale.png'),
@@ -99,4 +102,72 @@ void expectNothingScrolledOut(WidgetTester tester) {
       reason: '縦にスクロールする部分が画面に入りきっていません。画面の高さを増やしてください',
     );
   }
+}
+
+/// 縦にスクロールする部分の中身の高さ（余白を含む）が、[goldenFile] に記録したものと
+/// 同じことを確かめる。`--update-goldens` を付けて流すと、今の高さを記録する。
+///
+/// 画像は、全体が入る高さの画面で撮るので、中身の下の余白が変わっても画像には出ない
+/// （下に余った地の色と見分けられない）。中身の高さを比べると、その違いにも気づける。
+/// [goldenFile] は、`matchesGoldenFile` と同じく、テストのファイルからの相対の場所。
+void expectScrollContentMatches(WidgetTester tester, String goldenFile) {
+  final actual = describeVerticalScrollContents(tester);
+  final comparator = goldenFileComparator as LocalFileComparator;
+  final file = File.fromUri(comparator.basedir.resolve(goldenFile));
+  if (autoUpdateGoldenFiles) {
+    file
+      ..createSync(recursive: true)
+      ..writeAsStringSync(actual);
+    return;
+  }
+  expect(
+    file.existsSync(),
+    isTrue,
+    reason: '$goldenFile がありません。直す前のコミットで --update-goldens を付けて作ってください',
+  );
+  expect(actual, file.readAsStringSync(), reason: goldenFile);
+}
+
+/// 縦にスクロールする部分の中身の高さ（余白を含む）を、木の順に 1 行ずつ書いたもの。
+String describeVerticalScrollContents(WidgetTester tester) {
+  final lines = <String>[];
+  for (final element in find.byType(Scrollable).evaluate()) {
+    final state = (element as StatefulElement).state as ScrollableState;
+    if (state.position.axis != Axis.vertical) continue;
+    final viewport = _viewportOf(element);
+    final double extent;
+    if (viewport is RenderViewportBase) {
+      // ListView・CustomScrollView。余白（SliverPadding）もスリバーの長さに入る。
+      var total = 0.0;
+      viewport.visitChildren((child) {
+        if (child is RenderSliver) total += child.geometry!.scrollExtent;
+      });
+      extent = total;
+    } else if (viewport is RenderObjectWithChildMixin<RenderBox>) {
+      // SingleChildScrollView。余白（Padding）も子の高さに入る。
+      extent = viewport.child?.size.height ?? 0;
+    } else {
+      fail('中身の高さの測り方が分からないスクロールです: $viewport');
+    }
+    lines.add('${state.widget.runtimeType} ${extent.toStringAsFixed(2)}');
+  }
+  return '${lines.join('\n')}\n';
+}
+
+/// [scrollable] の中の、いちばん近いビューポート。
+RenderObject _viewportOf(Element scrollable) {
+  RenderObject? found;
+  void visit(Element element) {
+    if (found != null) return;
+    final renderObject = element.renderObject;
+    if (renderObject is RenderAbstractViewport &&
+        element is RenderObjectElement) {
+      found = renderObject;
+      return;
+    }
+    element.visitChildren(visit);
+  }
+
+  scrollable.visitChildren(visit);
+  return found ?? fail('ビューポートが見つかりません: $scrollable');
 }

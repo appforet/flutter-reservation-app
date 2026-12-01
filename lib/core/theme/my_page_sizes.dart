@@ -149,6 +149,11 @@ abstract final class ReservationDetailSizes {
 
   // 内容のカードの枠と行の寸法は、`AppSizes.info*`（「アイコン・名前・値」の行）を使う。
 
+  // 予約が見つからないときの案内（カードの中の 1 文と「マイページへ戻る」）
+
+  /// 「予約が見つかりません」の文字の大きさ。
+  static const double notFoundFontSize = 15;
+
   // 期限の案内（`padding:14px;gap:10px;border-radius:12px;background:accentSoft`、
   // 13px・行の高さ 1.7、アイコン 20）
 

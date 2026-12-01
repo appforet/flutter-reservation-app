@@ -242,7 +242,7 @@ class _NotFound extends StatelessWidget {
                 l10n.reservationNotFound,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: AppSizes.infoValueFontSize,
+                  fontSize: ReservationDetailSizes.notFoundFontSize,
                   color: AppColors.ink,
                 ),
               ),

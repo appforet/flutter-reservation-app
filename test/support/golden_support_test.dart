@@ -78,4 +78,39 @@ void main() {
       throwsA(isA<TestFailure>()),
     );
   });
+
+  testWidgets('describeVerticalScrollContents は、画面に余りがあっても、下の余白の違いが出る', (
+    tester,
+  ) async {
+    Future<String> describe(Widget scrollView) async {
+      await tester.pumpWidget(
+        Directionality(textDirection: TextDirection.ltr, child: scrollView),
+      );
+      return describeVerticalScrollContents(tester);
+    }
+
+    Widget list(double bottom) => ListView(
+      padding: EdgeInsets.only(top: 8, bottom: bottom),
+      children: const [SizedBox(height: 100)],
+    );
+    Widget single(double bottom) => SingleChildScrollView(
+      padding: EdgeInsets.only(top: 8, bottom: bottom),
+      child: const SizedBox(height: 100),
+    );
+
+    expect(await describe(list(32)), 'Scrollable 140.00\n');
+    expect(await describe(list(40)), 'Scrollable 148.00\n');
+    expect(await describe(single(32)), 'Scrollable 140.00\n');
+    expect(await describe(single(40)), 'Scrollable 148.00\n');
+    // 横のスクロールは数えない。
+    expect(
+      await describe(
+        const SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: 100, height: 100),
+        ),
+      ),
+      '\n',
+    );
+  });
 }

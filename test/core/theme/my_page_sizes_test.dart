@@ -62,6 +62,8 @@ void main() {
     expect(ReservationDetailSizes.heroDateFontSize, 24);
     expect(ReservationDetailSizes.heroTimeFontSize, 20);
     // 内容のカードの枠と行の寸法は、AppSizes.info*（app_theme_test.dart）
+    // 「予約が見つかりません」 15px
+    expect(ReservationDetailSizes.notFoundFontSize, 15);
     // 期限の案内 `padding:14px;gap:10px;border-radius:12px`、アイコン 20、
     // 13px・line-height 1.7
     expect(ReservationDetailSizes.noticePadding, const EdgeInsets.all(14));

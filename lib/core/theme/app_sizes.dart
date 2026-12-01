@@ -192,9 +192,11 @@ abstract final class AppSizes {
 
   // 画面の本文（`padding:8px 16px 32px`）と、ログイン・新規登録の見出し・説明
 
-  /// 画面の本文の余白。この値の画面は、どれもこの 1 つを使う（下に MediaQuery の下の
-  /// 余白などを足す画面は、`copyWith`・`add` で足す）。ようこそ・予約完了・
-  /// お店の下の余白は値が違うので、別の定数（`WelcomeSizes.bodyPadding` など）にある。
+  /// 画面の本文の余白。この値の画面は、どれもこの 1 つを使う。下の余白は、画面ごとに
+  /// 足すか置き換える（MediaQuery の下の余白を足す、下の欄との間隔に置き換えるなど）。
+  /// ホームは、左右の余白を部分ごとに付けるので、上と下の値だけを使う。
+  /// ようこそ・予約完了・お店の下の余白は値が違うので、別の定数
+  /// （`WelcomeSizes.bodyPadding` など）にある。
   static const EdgeInsets pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
 
   /// 画面の本文の大見出しの文字の大きさ（Zen Maru Gothic 700。ログインの「ログイン」）。
