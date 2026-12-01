@@ -1,0 +1,81 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/theme/app_fonts.dart';
+
+import 'golden_support.dart';
+
+/// [family] のフォントで「111」を 20 の大きさで描いたときの幅。
+///
+/// テストの既定のフォントは、どの文字も幅が文字の大きさと同じ（四角）なので 60 になる。
+Future<double> _widthOf(WidgetTester tester, String family) async {
+  await tester.pumpWidget(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+        // フォントを読み込んだあとに描き直されるように、毎回別の Key にする。
+        child: Text(
+          '111',
+          key: UniqueKey(),
+          style: TextStyle(fontFamily: family, fontSize: 20),
+        ),
+      ),
+    ),
+  );
+  return tester.getSize(find.text('111')).width;
+}
+
+void main() {
+  test('読み込むフォントは、pubspec の fonts と同じ family・ファイルである', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json'))
+            as List<dynamic>;
+    final bundled = {
+      for (final family in manifest.cast<Map<String, dynamic>>())
+        if (family['family'] case AppFonts.heading || AppFonts.body)
+          family['family'] as String: [
+            for (final font
+                in (family['fonts'] as List<dynamic>)
+                    .cast<Map<String, dynamic>>())
+              (font['asset'] as String).replaceFirst('assets/fonts/', ''),
+          ],
+    };
+
+    expect(bundledFontFiles, bundled);
+  });
+
+  testWidgets('読み込むと、文字が四角ではなく同梱のフォントで描かれる', (tester) async {
+    for (final family in [AppFonts.heading, AppFonts.body]) {
+      expect(await _widthOf(tester, family), 60, reason: '読み込む前の $family');
+    }
+
+    await tester.runAsync(loadBundledFonts);
+
+    for (final family in [AppFonts.heading, AppFonts.body]) {
+      final width = await _widthOf(tester, family);
+      expect(width, greaterThan(0), reason: family);
+      expect(width, lessThan(60), reason: '読み込んだあとの $family');
+    }
+  });
+
+  testWidgets('expectNothingScrolledOut は、縦にはみ出していると失敗する', (tester) async {
+    Future<void> pumpList(double height) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: ListView(children: [SizedBox(height: height)]),
+      ),
+    );
+
+    await pumpList(100);
+    expectNothingScrolledOut(tester);
+
+    await pumpList(5000);
+    expect(
+      () => expectNothingScrolledOut(tester),
+      throwsA(isA<TestFailure>()),
+    );
+  });
+}
