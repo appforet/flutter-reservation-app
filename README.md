@@ -470,6 +470,7 @@ MVP は 1 店舗・担当者 1 人ですが、データの形とコードの構�
 ## 9. 開発の進め方
 
 - 今の要件は、要件定義 **[docs/prd.md](docs/prd.md)** にまとめています。
+- 仕様書・作業項目の書き方と、要件を決めてからマージまでの手順は、**[docs/development-process.md](docs/development-process.md)** にまとめています。
 - 要件は、変えるたびに仕様書の Issue（`spec` のラベル。最初は **[Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1)**）で決めています。決めた理由（技術的な決定）・テスト方針と、決めるまでの質問と答え（Interview Ledger）は、それぞれの仕様書に残しています。要件を変える PR では、同じ PR で docs/prd.md も直します。
 - 仕様書を、1 つずつ動くものを作れる作業項目（仕様書の子の Issue）に分け、作業項目 1 つにつきブランチ 1 本と PR 1 つで進めています。PR の本文に `Closes #番号` を書き、`main` へはスカッシュマージします。
 - PR ごとに AI によるコードレビューを行い、指摘（`[must]`・`[should]` などの接頭辞付き）と対応を PR のコメントに残しています。
