@@ -9,6 +9,7 @@ import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
@@ -47,6 +48,18 @@ Future<AppHarness> _openClosedDays(
     await tester.pump(const Duration(seconds: 1));
   }
   return app;
+}
+
+/// [date] の行の削除のボタンの、ゴミ箱のアイコン（[AppIcon]）の色。
+///
+/// 大きさと色は渡さず、`IconButton` の `IconTheme`（押せる・押せないで変わる）から取る。
+Color? _removeIconColor(WidgetTester tester, JstDate date) {
+  final icon = find.descendant(
+    of: find.byKey(ClosedDaysKeys.remove(date)),
+    matching: find.byType(AppIcon),
+  );
+  expect(tester.widget<AppIcon>(icon).glyph, AppIconGlyph.trash);
+  return IconTheme.of(tester.element(icon)).color;
 }
 
 bool _enabled(WidgetTester tester, Key key) {
@@ -268,6 +281,7 @@ void main() {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_dec30})
         ..writeGate = Completer<void>();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
+      final enabledColor = _removeIconColor(tester, _dec30);
 
       await app.tap(ClosedDaysKeys.add);
       await _pickDay(tester, 25, settle: false);
@@ -275,6 +289,8 @@ void main() {
       expect(find.byKey(ClosedDaysKeys.adding), findsOneWidget);
       expect(_enabled(tester, ClosedDaysKeys.add), isFalse);
       expect(_enabled(tester, ClosedDaysKeys.remove(_dec30)), isFalse);
+      // 押せないときは、ゴミ箱のアイコンの色も押せないときの色に変わる。
+      expect(_removeIconColor(tester, _dec30), isNot(enabledColor));
 
       storeSettings.writeGate!.complete();
       await tester.pumpAndSettle();
@@ -282,6 +298,7 @@ void main() {
       expect(find.byKey(ClosedDaysKeys.adding), findsNothing);
       expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
       expect(_enabled(tester, ClosedDaysKeys.remove(_dec30)), isTrue);
+      expect(_removeIconColor(tester, _dec30), enabledColor);
     });
 
     testWidgets('追加に失敗したら、書き込みの失敗の表示を出し、一覧は変わらない', (tester) async {
