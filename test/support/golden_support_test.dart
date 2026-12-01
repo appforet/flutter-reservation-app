@@ -113,4 +113,56 @@ void main() {
       '\n',
     );
   });
+
+  testWidgets(
+    'describeVerticalScrollContents は、複数行の入力欄の中のスクロールを数えない',
+    (tester) async {
+      Future<String> describe({required int? maxLines}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 40),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 100),
+                    TextField(minLines: 3, maxLines: maxLines),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        return describeVerticalScrollContents(tester);
+      }
+
+      // 入力欄の中のスクロールにはビューポートがないので、数えると失敗していた。
+      final multiLine = await describe(maxLines: null);
+      final fixedLines = await describe(maxLines: 5);
+      expect(multiLine, matches(RegExp(r'^Scrollable [0-9.]+\n$')));
+      expect(fixedLines, matches(RegExp(r'^Scrollable [0-9.]+\n$')));
+    },
+  );
+
+  testWidgets('expectNothingScrolledOut は、入力欄の中で文字がスクロールしていても失敗しない', (
+    tester,
+  ) async {
+    final controller = TextEditingController(
+      text: List.filled(10, '行').join('\n'),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              TextField(maxLines: 2, controller: controller),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expectNothingScrolledOut(tester);
+  });
 }
