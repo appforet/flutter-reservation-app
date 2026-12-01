@@ -4,7 +4,7 @@ import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 
-/// セクションの見出し（要件 7）。左に見出し、右に「一覧」「すべて見る」などのリンクを置ける。
+/// セクションの見出し（要件 7）。左に見出し、右に「一覧」「予約一覧」などのリンクを置ける。
 ///
 /// デザイン案: docs/design/Home.dc.html の「メニュー」「お知らせ」の見出し
 /// （h2 `font-size:18px`、リンク
@@ -23,7 +23,7 @@ class AppSectionHeader extends StatelessWidget {
 
   final String title;
 
-  /// 右のリンクの文言（「一覧」「すべて見る」など）。
+  /// 右のリンクの文言（「一覧」「予約一覧」など）。
   final String? linkLabel;
 
   /// 右のリンクを押したときの処理。

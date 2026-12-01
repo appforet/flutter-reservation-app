@@ -4,7 +4,7 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 
 /// カードの種類。
 enum AppCardTone {
-  /// 白の地に line の枠線。予約履歴・メニュー・確認の内容など。
+  /// 白の地に line の枠線。予約履歴・メニュー・予約の詳細など。
   outlined,
 
   /// メインの薄い色の地（枠線なし）。マイページの「ご予約中」など、目立たせたい 1 枚。
