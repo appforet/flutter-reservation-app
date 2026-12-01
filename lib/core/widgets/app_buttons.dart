@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 
 /// 主ボタン（要件 5・7）。メインの色の地に白の文字で、横幅いっぱいに広がる。
 ///
 /// 高さ 54 は最小の値で、文字の大きさを上げると、文字を折り返してボタンが伸びる。
+/// 色・角・文字・最小の大きさは [AppTheme.primaryButtonStyle] で決め、ここでは
+/// 内側の余白と、渡されたときの地の色だけを差し替える。
 ///
 /// デザイン案: 各画面の「予約する」「確認画面へ」「ログイン」など
-/// （`min-height:54px;border-radius:14px;background:primary;`
-/// `font-size:16px;font-weight:700`）
 class AppPrimaryButton extends StatelessWidget {
   const AppPrimaryButton({
     required this.label,
@@ -19,7 +20,7 @@ class AppPrimaryButton extends StatelessWidget {
     this.glyph,
     this.busy = false,
     this.busyKey,
-    this.backgroundColor = AppColors.primary,
+    this.backgroundColor,
     super.key,
   });
 
@@ -40,32 +41,23 @@ class AppPrimaryButton extends StatelessWidget {
   /// 処理中の進行表示の Key。
   final Key? busyKey;
 
-  /// 地の色。ふつうはメインの色。危険な操作のダイアログ（`app_dialog.dart`）は
-  /// [AppColors.danger] を渡す。文字は白（[AppColors.onp]）のまま。
-  final Color backgroundColor;
+  /// 地の色。`null` なら [AppTheme.primaryButtonStyle] のメインの色。危険な操作の
+  /// ダイアログ（`app_dialog.dart`）は [AppColors.danger] を渡す。文字は白（[AppColors.onp]）のまま。
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
-        style: FilledButton.styleFrom(
-          backgroundColor: backgroundColor,
-          foregroundColor: AppColors.onp,
-          minimumSize: const Size(
-            AppSizes.tapTarget,
-            AppSizes.primaryButtonHeight,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(
-              Radius.circular(AppSizes.buttonRadius),
-            ),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: AppFonts.body,
-            fontSize: AppSizes.buttonFontSize,
-            fontWeight: AppSizes.buttonFontWeight,
+        style: AppTheme.primaryButtonStyle.copyWith(
+          backgroundColor: backgroundColor == null
+              ? null
+              : FilledButton.styleFrom(
+                  backgroundColor: backgroundColor,
+                ).backgroundColor,
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
         ),
         onPressed: busy ? null : onPressed,
