@@ -182,7 +182,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: AppSizes.schedulePagePadding,
+          padding: AppSizes.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSizes.groupSpacing,

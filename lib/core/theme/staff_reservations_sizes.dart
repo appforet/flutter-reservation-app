@@ -6,9 +6,6 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 ///
 /// デザイン案: docs/design/AdminReservations.dc.html
 abstract final class StaffReservationsSizes {
-  /// 本文の余白（`padding:8px 16px 32px`）。
-  static const EdgeInsets bodyPadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
-
   /// 本文のまとまりの間隔（`gap:16px`）。
   static const double sectionGap = 16;
 

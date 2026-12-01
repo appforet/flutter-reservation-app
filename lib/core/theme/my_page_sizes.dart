@@ -8,10 +8,7 @@ import 'package:flutter/painting.dart';
 ///
 /// デザイン案: docs/design/MyPage.dc.html・docs/design/ReservationDetail.dc.html
 abstract final class MyPageSizes {
-  // 本文（`padding:8px 16px 32px;gap:24px`）
-
-  /// 本文の余白（下は、MediaQuery の下の余白（下のタブの中では 0）を足して使う）。
-  static const EdgeInsets bodyPadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
+  // 本文（`gap:24px`。余白は `AppSizes.pagePadding`）
 
   /// 本文のセクションの間隔。
   static const double sectionGap = 24;
@@ -150,35 +147,12 @@ abstract final class ReservationDetailSizes {
   /// 日時のカードの時刻の文字の大きさ（700）。
   static const double heroTimeFontSize = 20;
 
-  // 内容のカード（`padding:4px 16px`、行は `padding:12px 0;gap:12px`、
-  // アイコン 20、名前 12px、中身 15px・行の高さ 1.6）
+  // 内容のカードの枠と行の寸法は、`AppSizes.info*`（「アイコン・名前・値」の行）を使う。
 
-  /// 内容のカードの余白。
-  static const EdgeInsets infoPadding = EdgeInsets.symmetric(
-    horizontal: 16,
-    vertical: 4,
-  );
+  // 予約が見つからないときの案内（カードの中の 1 文と「マイページへ戻る」）
 
-  /// 内容のカードの行の上下の余白。
-  static const EdgeInsets infoRowPadding = EdgeInsets.symmetric(vertical: 12);
-
-  /// 内容のカードの行の、アイコンと中身の間隔。
-  static const double infoRowGap = 12;
-
-  /// 内容のカードの行の、名前と中身の間隔（`gap:2px`）。
-  static const double infoLineGap = 2;
-
-  /// 内容のカードの行のアイコンの大きさ。
-  static const double infoIconSize = 20;
-
-  /// 内容のカードの行の名前の文字の大きさ。
-  static const double infoLabelFontSize = 12;
-
-  /// 内容のカードの行の中身の文字の大きさ。
-  static const double infoValueFontSize = 15;
-
-  /// 内容のカードの行の中身の行の高さ。
-  static const double infoValueHeight = 1.6;
+  /// 「予約が見つかりません」の文字の大きさ。
+  static const double notFoundFontSize = 15;
 
   // 期限の案内（`padding:14px;gap:10px;border-radius:12px;background:accentSoft`、
   // 13px・行の高さ 1.7、アイコン 20）

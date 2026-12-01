@@ -9,6 +9,7 @@ import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/my_page_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
@@ -241,7 +242,7 @@ class _NotFound extends StatelessWidget {
                 l10n.reservationNotFound,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: ReservationDetailSizes.infoValueFontSize,
+                  fontSize: ReservationDetailSizes.notFoundFontSize,
                   color: AppColors.ink,
                 ),
               ),
@@ -259,11 +260,9 @@ class _NotFound extends StatelessWidget {
 }
 
 /// 本文の余白。下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
-EdgeInsets _bodyPadding(BuildContext context) =>
-    MyPageSizes.bodyPadding.copyWith(
-      bottom:
-          MyPageSizes.bodyPadding.bottom + MediaQuery.paddingOf(context).bottom,
-    );
+EdgeInsets _bodyPadding(BuildContext context) => AppSizes.pagePadding.copyWith(
+  bottom: AppSizes.pagePadding.bottom + MediaQuery.paddingOf(context).bottom,
+);
 
 /// 予約の中身。
 class _Detail extends StatelessWidget {
@@ -406,7 +405,7 @@ class _Info extends StatelessWidget {
       color: AppColors.line,
     );
     return AppCard(
-      padding: ReservationDetailSizes.infoPadding,
+      padding: AppSizes.infoCardPadding,
       child: Column(
         children: [
           _InfoRow(
@@ -448,33 +447,33 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: ReservationDetailSizes.infoRowPadding,
+    padding: AppSizes.infoRowPadding,
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: ReservationDetailSizes.infoRowGap,
+      spacing: AppSizes.infoRowGap,
       children: [
         Icon(
           icon,
-          size: ReservationDetailSizes.infoIconSize,
+          size: AppSizes.infoIconSize,
           color: AppColors.pd,
         ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: ReservationDetailSizes.infoLineGap,
+            spacing: AppSizes.infoLabelGap,
             children: [
               Text(
                 label,
                 style: const TextStyle(
-                  fontSize: ReservationDetailSizes.infoLabelFontSize,
+                  fontSize: AppSizes.infoLabelFontSize,
                   color: AppColors.sub,
                 ),
               ),
               Text(
                 value,
                 style: const TextStyle(
-                  fontSize: ReservationDetailSizes.infoValueFontSize,
-                  height: ReservationDetailSizes.infoValueHeight,
+                  fontSize: AppSizes.infoValueFontSize,
+                  height: AppSizes.infoValueLineHeight,
                   color: AppColors.ink,
                 ),
               ),

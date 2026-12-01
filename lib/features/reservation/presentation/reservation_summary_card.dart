@@ -94,7 +94,7 @@ class ReservationSummaryCard extends ConsumerWidget {
       label: l10n.reservationContentLabel,
       child: Container(
         width: double.infinity,
-        padding: AppSizes.summaryCardPadding,
+        padding: AppSizes.infoCardPadding,
         decoration: BoxDecoration(
           color: AppColors.surface,
           border: Border.all(color: AppColors.line),
@@ -131,24 +131,22 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSizes.summaryRowVerticalPadding,
-      ),
+      padding: AppSizes.infoRowPadding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSizes.summaryRowGap,
+        spacing: AppSizes.infoRowGap,
         children: [
-          AppIcon(icon, size: AppSizes.smallIconSize, color: AppColors.pd),
+          AppIcon(icon, size: AppSizes.infoIconSize, color: AppColors.pd),
           Expanded(
             child: MergeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: AppSizes.infoLabelGap,
                 children: [
                   Text(
                     label,
                     style: const TextStyle(
-                      fontSize: AppSizes.summaryLabelFontSize,
+                      fontSize: AppSizes.infoLabelFontSize,
                       color: AppColors.sub,
                     ),
                   ),
@@ -156,8 +154,8 @@ class _Row extends StatelessWidget {
                     value,
                     key: valueKey,
                     style: const TextStyle(
-                      fontSize: AppSizes.summaryValueFontSize,
-                      height: AppSizes.summaryValueLineHeight,
+                      fontSize: AppSizes.infoValueFontSize,
+                      height: AppSizes.infoValueLineHeight,
                       color: AppColors.ink,
                     ),
                   ),

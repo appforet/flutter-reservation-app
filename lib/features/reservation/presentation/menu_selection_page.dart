@@ -188,7 +188,7 @@ class _MenuList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final selected = _selectedOf(ref, menus);
-    const padding = AppSizes.bookingBodyPadding;
+    const padding = AppSizes.pagePadding;
     return ListView(
       // 下の欄がないとき（メニューがないとき）は、MediaQuery の下の余白
       // （下のタブの中では 0）を足す。下の欄があるときは、その欄が余白を受け持つ。
