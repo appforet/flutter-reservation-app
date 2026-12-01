@@ -144,7 +144,7 @@
   - `minus`（予約枠の数の「減らす」）は、デザイン案にない形です。デザイン案のステッパーは文字の「−」「＋」ですが、アプリでは線のアイコン（`plus` の横の線と同じ `M5 12h14`）にして `plus` とそろえています。
   - `eyeOff` も、デザイン案に描かれていない状態のために、`eye` に斜めの線を足した形です。
 - Material のアイコンで代わりにしません（`AppIcon` の説明に書いてある決まり）。`lib` で `Icons.*` は使っていません。部品がアイコンを受け取る所（`AppPrimaryButton`・`AppOutlinedButton` の `glyph` など）も、`AppIconGlyph` で受け取ります。日付の選択（`showDatePicker`）や `DropdownButton` など、Material の部品が中で描くアイコンはそのままです。
-- ボタンの中のアイコン（`AppPrimaryButton`・`AppOutlinedButton`・営業時間のステッパー）は色を渡さず、ボタンの `IconTheme` の色を使います。押せないときは、ボタンの文字と同じ色になります。
+- ボタンの中のアイコン（`AppPrimaryButton`・`AppOutlinedButton`・予約枠の数のステッパー）は色を渡さず、ボタンの `IconTheme` の色を使います。押せないときは、ボタンの文字と同じ色になります。
 - `AppIcon` の色は、渡さなければ `IconTheme` の色です（`IconButton` の中では、押せる・押せないに合わせて変わります）。`IconTheme` に色がないときは `ink` です。
 - ロゴは、ななかまどの葉（`primary`）と実（`accent`）の絵です。`AppLogo`（`lib/core/widgets/app_logo.dart`）がコードで描き、ようこそとホームの上部で大きさを変えて使います。アプリのアイコンは `sh tool/app_icon/regenerate.sh` で作ります。
 

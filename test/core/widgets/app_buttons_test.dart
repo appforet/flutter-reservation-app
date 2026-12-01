@@ -102,14 +102,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final iconColor = IconTheme.of(
-        tester.element(find.byType(AppIcon)),
-      ).color;
       final textColor = DefaultTextStyle.of(
         tester.element(find.text('メニューを登録')),
       ).style.color;
-      expect(iconColor, textColor);
-      expect(iconColor, isNot(AppColors.onp));
+      expect(textColor, isNot(AppColors.onp));
+      // IconTheme を読み返すのではなく、AppIcon が実際に描く線の色を確かめる。
+      expect(
+        tester.renderObject(
+          find.descendant(
+            of: find.byType(AppIcon),
+            matching: find.byType(CustomPaint),
+          ),
+        ),
+        paints..path(color: textColor),
+      );
     });
 
     testWidgets('文字の大きさ 2.0 で、長い文言でも、ボタンが伸びてはみ出さない', (tester) async {

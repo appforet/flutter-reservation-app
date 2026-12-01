@@ -7,7 +7,8 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 /// 線だけで描き、線の端と角は丸い）を、そのまま [Path] に写したもの。Material の
 /// アイコンで代わりにしない。
 ///
-/// [eyeOff] と [minus] だけは、デザイン案にない形を、同じ線の決まりで足したもの。
+/// デザイン案にない形（[eyeOff]・[minus] など）は、同じ線の決まりで足し、それぞれの
+/// 説明にそう書く。
 enum AppIconGlyph {
   /// 左向きの山形（戻る・前の週）。`M15 18l-6-6 6-6`
   chevronLeft,

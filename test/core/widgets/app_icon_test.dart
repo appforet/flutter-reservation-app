@@ -98,7 +98,7 @@ void main() {
   });
 
   for (final glyph in [AppIconGlyph.camera, AppIconGlyph.minus]) {
-    testWidgets('${glyph.name} を、渡した大きさ・IconTheme の色・読み上げの名前で描く', (
+    testWidgets('${glyph.name} を、渡した大きさ・読み上げの名前と、IconTheme の色の線で描く', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -115,7 +115,13 @@ void main() {
 
       final icon = find.byType(AppIcon);
       expect(tester.getSize(icon), const Size.square(30));
-      expect(IconTheme.of(tester.element(icon)).color, AppColors.pd);
+      // IconTheme を読み返すのではなく、AppIcon が実際に描く線の色を確かめる。
+      expect(
+        tester.renderObject(
+          find.descendant(of: icon, matching: find.byType(CustomPaint)),
+        ),
+        paints..path(color: AppColors.pd),
+      );
       expect(find.bySemanticsLabel(glyph.name), findsOneWidget);
       semantics.dispose();
     });
