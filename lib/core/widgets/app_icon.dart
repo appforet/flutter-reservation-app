@@ -43,7 +43,8 @@ enum AppIconGlyph {
   /// デザイン案には描かれていない状態なので、[eye] に同じ線で斜めの線を足す。
   eyeOff,
 
-  /// ゴミ箱（メニューの削除の確認。docs/design/DialogsAdmin.dc.html の A-01）。
+  /// ゴミ箱（メニューの削除の確認。docs/design/DialogsAdmin.dc.html の A-01。
+  /// 臨時休業の行の削除。docs/design/AdminSchedule.dc.html）。
   /// `M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13`
   trash,
 

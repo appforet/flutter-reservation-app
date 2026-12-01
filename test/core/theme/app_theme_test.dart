@@ -38,6 +38,11 @@ void main() {
       expect(AppColors.toastIcon, const Color(0xFF9FD8B4));
     });
 
+    test('ダイアログの後ろの幕と影の色が、デザイン案（DialogsUser）の値と同じ', () {
+      expect(AppColors.scrim, const Color(0x8C19201C));
+      expect(AppColors.dialogShadow, const Color(0x40000000));
+    });
+
     test('accentSoft の上の文字の色（デザイン案にない色）', () {
       expect(AppColors.accentText, const Color(0xFFA8422B));
     });
