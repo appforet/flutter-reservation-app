@@ -91,10 +91,8 @@ const Map<String, List<String>> bundledFontFiles = {
 ///
 /// 画像には見えている所だけが入るので、撮る前に呼ぶ。失敗したら、画面の高さを増やす。
 void expectNothingScrolledOut(WidgetTester tester) {
-  for (final state in tester.stateList<ScrollableState>(
-    find.byType(Scrollable),
-  )) {
-    final position = state.position;
+  for (final element in _screenScrollables(tester)) {
+    final position = (element.state as ScrollableState).position;
     if (position.axis != Axis.vertical) continue;
     expect(
       position.maxScrollExtent,
@@ -131,8 +129,8 @@ void expectScrollContentMatches(WidgetTester tester, String goldenFile) {
 /// 縦にスクロールする部分の中身の高さ（余白を含む）を、木の順に 1 行ずつ書いたもの。
 String describeVerticalScrollContents(WidgetTester tester) {
   final lines = <String>[];
-  for (final element in find.byType(Scrollable).evaluate()) {
-    final state = (element as StatefulElement).state as ScrollableState;
+  for (final element in _screenScrollables(tester)) {
+    final state = element.state as ScrollableState;
     if (state.position.axis != Axis.vertical) continue;
     final viewport = _viewportOf(element);
     final double extent;
@@ -152,6 +150,25 @@ String describeVerticalScrollContents(WidgetTester tester) {
     lines.add('${state.widget.runtimeType} ${extent.toStringAsFixed(2)}');
   }
   return '${lines.join('\n')}\n';
+}
+
+/// 画面のスクロール（`Scrollable`）を、木の順に返す。
+///
+/// 入力欄（`EditableText`）の中のスクロールは、入力した文字を動かすためのもので、
+/// 画面の高さとは関係がないので除く（ビューポートもないので、中身の高さも測れない）。
+Iterable<StatefulElement> _screenScrollables(WidgetTester tester) {
+  final inTextFields = find
+      .descendant(
+        of: find.byType(EditableText),
+        matching: find.byType(Scrollable),
+      )
+      .evaluate()
+      .toSet();
+  return find
+      .byType(Scrollable)
+      .evaluate()
+      .where((element) => !inTextFields.contains(element))
+      .cast<StatefulElement>();
 }
 
 /// [scrollable] の中の、いちばん近いビューポート。
