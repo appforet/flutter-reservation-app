@@ -10,8 +10,9 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// ラベル付きの入力欄（要件 7）。上にラベル（必須の印）、下に補足の文を置く。
 ///
 /// 入力欄の飾り（地の色・高さ・余白・枠線）は、テーマ（`AppTheme`）の
-/// `inputDecorationTheme` で決める。入力欄の高さ 52 は最小の値で、文字の大きさを上げると
-/// 入力欄が伸びる。
+/// `inputDecorationTheme` で決める。そのため `AppTheme` の下で使う前提で、
+/// `inputDecorationTheme` を差し替えたテーマの下に置くと、Material の既定の見た目になる。
+/// 入力欄の高さ 52 は最小の値で、文字の大きさを上げると入力欄が伸びる。
 /// 読み上げでは、ラベル（と「必須」）を入力欄の名前として読む。
 ///
 /// デザイン案: docs/design/SignUp.dc.html・Login.dc.html の入力欄
