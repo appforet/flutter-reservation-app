@@ -37,6 +37,10 @@ void main() {
       AppIconGlyph.train: const Rect.fromLTRB(5, 3, 19, 21),
       // 下は、車輪の丸（中心の y 17・半径 1.6）のいちばん下。
       AppIconGlyph.car: const Rect.fromLTRB(4, 8, 20, 18.6),
+      // 上はレンズの台の 5、下は胴の 19。レンズの丸（中心 (12, 13)・半径 3.5）は内側。
+      AppIconGlyph.camera: const Rect.fromLTRB(4, 5, 20, 19),
+      // 横の線だけなので、高さは 0。
+      AppIconGlyph.minus: const Rect.fromLTRB(5, 12, 19, 12),
     };
     for (final glyph in AppIconGlyph.values) {
       test(glyph.name, () {
@@ -92,6 +96,36 @@ void main() {
     expect(await colorIn(enabled: true), AppColors.sub);
     expect(await colorIn(enabled: false), isNot(AppColors.sub));
   });
+
+  for (final glyph in [AppIconGlyph.camera, AppIconGlyph.minus]) {
+    testWidgets('${glyph.name} を、渡した大きさ・読み上げの名前と、IconTheme の色の線で描く', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpComponent(
+        tester,
+        IconTheme(
+          data: const IconThemeData(color: AppColors.pd),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: AppIcon(glyph, size: 30, semanticLabel: glyph.name),
+          ),
+        ),
+      );
+
+      final icon = find.byType(AppIcon);
+      expect(tester.getSize(icon), const Size.square(30));
+      // IconTheme を読み返すのではなく、AppIcon が実際に描く線の色を確かめる。
+      expect(
+        tester.renderObject(
+          find.descendant(of: icon, matching: find.byType(CustomPaint)),
+        ),
+        paints..path(color: AppColors.pd),
+      );
+      expect(find.bySemanticsLabel(glyph.name), findsOneWidget);
+      semantics.dispose();
+    });
+  }
 
   testWidgets('読み上げ用の名前を渡したときだけ読み上げる', (tester) async {
     final semantics = tester.ensureSemantics();

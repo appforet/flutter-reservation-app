@@ -151,7 +151,7 @@ class _ClosedDaysSectionState extends ConsumerState<ClosedDaysSection>
         AppOutlinedButton(
           key: ClosedDaysKeys.add,
           label: l10n.addClosedDay,
-          icon: Icons.add_rounded,
+          glyph: AppIconGlyph.plus,
           busy: busy,
           busyKey: ClosedDaysKeys.adding,
           onPressed: () => unawaited(_pickAndAdd()),

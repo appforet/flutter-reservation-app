@@ -556,8 +556,8 @@ class _ImageUploadBox extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: AppSizes.imageUploadGap,
                 children: [
-                  const Icon(
-                    Icons.photo_camera_outlined,
+                  const AppIcon(
+                    AppIconGlyph.camera,
                     size: AppSizes.imageUploadIconSize,
                     color: AppColors.pd,
                   ),

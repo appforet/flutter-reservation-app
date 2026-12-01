@@ -16,7 +16,6 @@ class AppPrimaryButton extends StatelessWidget {
   const AppPrimaryButton({
     required this.label,
     required this.onPressed,
-    this.icon,
     this.glyph,
     this.busy = false,
     this.busyKey,
@@ -29,10 +28,8 @@ class AppPrimaryButton extends StatelessWidget {
   /// 押したときの処理。`null` なら押せない。
   final VoidCallback? onPressed;
 
-  /// 文字の前に置くアイコン。
-  final IconData? icon;
-
-  /// 文字の前に置く、デザイン案のアイコン（[icon] より先に使う）。
+  /// 文字の前に置く、デザイン案のアイコン。色は渡さず、ボタンの [IconTheme]
+  /// （押せないときは、ボタンの文字と同じ色）を使う。
   final AppIconGlyph? glyph;
 
   /// 処理中か。処理中は押せず、アイコンの場所に進行表示を出す。
@@ -61,7 +58,6 @@ class AppPrimaryButton extends StatelessWidget {
         onPressed: busy ? null : onPressed,
         child: _ButtonContent(
           label: label,
-          icon: icon,
           glyph: glyph,
           busy: busy,
           busyKey: busyKey,
@@ -91,7 +87,6 @@ class AppOutlinedButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.tone = AppOutlinedButtonTone.primary,
-    this.icon,
     this.glyph,
     this.busy = false,
     this.busyKey,
@@ -105,10 +100,8 @@ class AppOutlinedButton extends StatelessWidget {
 
   final AppOutlinedButtonTone tone;
 
-  /// 文字の前に置くアイコン。
-  final IconData? icon;
-
-  /// 文字の前に置く、デザイン案のアイコン（[icon] より先に使う）。
+  /// 文字の前に置く、デザイン案のアイコン。色は渡さず、ボタンの [IconTheme]
+  /// （押せないときは、ボタンの文字と同じ色）を使う。
   final AppIconGlyph? glyph;
 
   /// 処理中か。処理中は押せず、アイコンの場所に進行表示を出す。
@@ -167,7 +160,6 @@ class AppOutlinedButton extends StatelessWidget {
         onPressed: busy ? null : onPressed,
         child: _ButtonContent(
           label: label,
-          icon: icon,
           glyph: glyph,
           busy: busy,
           busyKey: busyKey,
@@ -180,14 +172,12 @@ class AppOutlinedButton extends StatelessWidget {
 class _ButtonContent extends StatelessWidget {
   const _ButtonContent({
     required this.label,
-    required this.icon,
     required this.glyph,
     this.busy = false,
     this.busyKey,
   });
 
   final String label;
-  final IconData? icon;
   final AppIconGlyph? glyph;
   final bool busy;
   final Key? busyKey;
@@ -196,7 +186,7 @@ class _ButtonContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Text(label, textAlign: TextAlign.center);
     final glyph = this.glyph;
-    if (icon == null && glyph == null && !busy) return text;
+    if (glyph == null && !busy) return text;
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: AppSizes.buttonIconGap,
@@ -210,9 +200,7 @@ class _ButtonContent extends StatelessWidget {
             ),
           )
         else if (glyph != null)
-          AppIcon(glyph, size: AppSizes.buttonIconSize)
-        else
-          Icon(icon, size: AppSizes.buttonIconSize),
+          AppIcon(glyph, size: AppSizes.buttonIconSize),
         Flexible(child: text),
       ],
     );

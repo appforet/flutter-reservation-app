@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 
 /// セクションの見出し（要件 7）。左に見出し、右に「一覧」「すべて見る」などのリンクを置ける。
 ///
@@ -78,8 +79,8 @@ class AppSectionHeader extends StatelessWidget {
                         color: AppColors.pd,
                       ),
                     ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
+                    const AppIcon(
+                      AppIconGlyph.chevronRight,
                       size: AppSizes.sectionLinkIconSize,
                       color: AppColors.pd,
                     ),

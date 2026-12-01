@@ -6,6 +6,7 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_card.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_status_badge.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -54,7 +55,7 @@ class StaffMenusPage extends ConsumerWidget {
           AppPrimaryButton(
             key: StaffMenusKeys.add,
             label: l10n.addMenu,
-            icon: Icons.add_rounded,
+            glyph: AppIconGlyph.plus,
             onPressed: () => context.go(AppRoutes.staffMenuNew),
           ),
           const SizedBox(height: AppSizes.menuListGap),
@@ -165,7 +166,7 @@ class _MenuRow extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.sub),
+            const AppIcon(AppIconGlyph.chevronRight, color: AppColors.sub),
           ],
         ),
       ),

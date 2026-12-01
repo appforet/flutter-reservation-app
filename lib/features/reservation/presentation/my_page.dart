@@ -444,8 +444,8 @@ class _UpcomingCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
+            const AppIcon(
+              AppIconGlyph.chevronRight,
               size: MyPageSizes.upcomingChevronSize,
               color: AppColors.pd,
             ),
@@ -658,8 +658,8 @@ class _LogoutRow extends StatelessWidget {
               child: Row(
                 spacing: MyPageSizes.actionRowGap,
                 children: [
-                  const Icon(
-                    Icons.logout_rounded,
+                  const AppIcon(
+                    AppIconGlyph.logout,
                     size: MyPageSizes.actionRowIconSize,
                     color: AppColors.accent,
                   ),
