@@ -138,8 +138,13 @@
 
 ## アイコン・ロゴ
 
-- アイコンは `AppIcon`（`lib/core/widgets/app_icon.dart`）の 25 種類を使います。デザイン案の SVG（24 の枠、線の太さ 1.8、端は丸）を写したものです。
-- Material のアイコンで代わりにしません（`AppIcon` の説明に書いてある決まり）。
+- アイコンは `AppIcon`（`lib/core/widgets/app_icon.dart`）の 27 種類を使います。デザイン案の SVG（24 の枠、線の太さ 1.8、端は丸）を写したものです。
+  - 形の一覧は `AppIconGlyph` です: `chevronLeft`・`chevronRight`・`check`・`list`・`image`・`calendar`・`yen`・`person`・`eye`・`eyeOff`・`trash`・`logout`・`bell`・`info`・`lock`・`home`・`shop`・`clock`・`phone`・`plus`・`minus`・`close`・`pencil`・`camera`・`mapPin`・`train`・`car`。
+  - `camera`（メニューの編集の画像の欄）は、`docs/design/AdminMenuEdit.dc.html` の SVG を写したものです。
+  - `minus`（予約枠の数の「減らす」）は、デザイン案にない形です。デザイン案のステッパーは文字の「−」「＋」ですが、アプリでは線のアイコン（`plus` の横の線と同じ `M5 12h14`）にして `plus` とそろえています。
+  - `eyeOff` も、デザイン案に描かれていない状態のために、`eye` に斜めの線を足した形です。
+- Material のアイコンで代わりにしません（`AppIcon` の説明に書いてある決まり）。`lib` で `Icons.*` は使っていません。部品がアイコンを受け取る所（`AppPrimaryButton`・`AppOutlinedButton` の `glyph` など）も、`AppIconGlyph` で受け取ります。日付の選択（`showDatePicker`）や `DropdownButton` など、Material の部品が中で描くアイコンはそのままです。
+- ボタンの中のアイコン（`AppPrimaryButton`・`AppOutlinedButton`・営業時間のステッパー）は色を渡さず、ボタンの `IconTheme` の色を使います。押せないときは、ボタンの文字と同じ色になります。
 - `AppIcon` の色は、渡さなければ `IconTheme` の色です（`IconButton` の中では、押せる・押せないに合わせて変わります）。`IconTheme` に色がないときは `ink` です。
 - ロゴは、ななかまどの葉（`primary`）と実（`accent`）の絵です。`AppLogo`（`lib/core/widgets/app_logo.dart`）がコードで描き、ようこそとホームの上部で大きさを変えて使います。アプリのアイコンは `sh tool/app_icon/regenerate.sh` で作ります。
 
@@ -164,7 +169,7 @@
 | `AppOptionSheet` | 選択肢のボトムシート | SheetsToasts（S-01） |
 | `showAppSnackBar` | トースト。`success`・`info`・`error` | SheetsToasts（T-02・T-03・T-07） |
 | `AppPlaceholderBox` | 写真・地図などの代わりの枠 | メニュー画像・お店の画面 |
-| `AppIcon` | 線のアイコン 25 種類 | 各画面の SVG |
+| `AppIcon` | 線のアイコン 27 種類 | 各画面の SVG |
 
 主ボタンの地の色・文字の色・角・文字は `AppTheme.primaryButtonStyle`（`lib/core/theme/app_theme.dart`）だけで決め、テーマの `FilledButton`・`AppPrimaryButton`・`SaveButton` が使います。最小の大きさも、ふつうはここの値（44×54）で、`SaveButton` だけが横幅いっぱい（高さ 54）に差し替えます。`AppPrimaryButton` は、内側の余白と、危険な操作のときの地の色（`danger`）を足します。入力欄の地の色・最小の高さ・内側の余白・枠線は、テーマの `inputDecorationTheme` だけで決め、`AppLabeledTextField` はそれに従います。
 
@@ -204,7 +209,6 @@ Claude の Design System の写しは、作った人のアカウントに属し�
 ここに書くのは、今のコードで見つかったずれと、揃えるための**提案**です。決まりではありません。直すときは、作業項目にしてから直します。
 
 - **主ボタンの処理中の表示が 2 通りあります。** `AppPrimaryButton` の `busy` は進行表示と文字を並べ、`SaveButton` の保存中は進行表示だけを出します。そろえると見た目が変わるので、そのままにしています。
-- **Material のアイコンを使っている所があります**（`AppSectionHeader` の矢印、予約詳細・マイページ・メニュー管理・営業時間の画面など 14 か所）。`AppIcon` に同じ形があるものもあります。
 - **部品を使わずに組んでいる所があります。** スタッフの予約一覧のキャンセルのボタン（`_CancelButton`）は、共通の部品ではなく、画面の中で `OutlinedButton` を組んでいます（寸法と色は `StaffReservationsSizes` と `AppColors` の定数）。部品に寄せるかどうかは、共通の段を決めるときに決めます。
 - **`AppSizes` に画面だけの値が多く入っています**（メニュー管理・営業時間・予約の流れ・ログインなど）。ほかの画面は画面ごとのファイルに分かれているので、分け方をそろえるとよさそうです。
 - **共通の段がありません。** 余白は 20 種類以上、角は 12 種類、文字の大きさは 14 種類あります。段を決めるかどうかは、デザイン案を作る人と相談して決めます。

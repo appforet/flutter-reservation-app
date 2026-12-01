@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/routing/app_session.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/domain/demo_staff_account.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -37,8 +38,8 @@ class DemoStaffNoticeFrame extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSizes.demoStaffNoticeGap,
                   children: [
-                    const Icon(
-                      Icons.info_outline,
+                    const AppIcon(
+                      AppIconGlyph.info,
                       size: AppSizes.demoStaffNoticeIconSize,
                       color: AppColors.accentText,
                     ),

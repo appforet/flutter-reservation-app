@@ -15,6 +15,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_card.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
@@ -409,7 +410,7 @@ class _Info extends StatelessWidget {
       child: Column(
         children: [
           _InfoRow(
-            icon: Icons.format_list_bulleted_rounded,
+            glyph: AppIconGlyph.list,
             label: l10n.reservationDetailMenuLabel,
             value: l10n.reservationMenuWithDuration(
               reservation.menuName,
@@ -418,13 +419,13 @@ class _Info extends StatelessWidget {
           ),
           divider,
           _InfoRow(
-            icon: Icons.currency_yen_rounded,
+            glyph: AppIconGlyph.yen,
             label: l10n.reservationDetailPriceLabel,
             value: l10n.reservationDetailPrice(reservation.priceYen),
           ),
           divider,
           _InfoRow(
-            icon: Icons.place_outlined,
+            glyph: AppIconGlyph.mapPin,
             label: l10n.reservationDetailStoreLabel,
             value: '${l10n.storeName}\n${l10n.storeAddress}',
           ),
@@ -436,12 +437,12 @@ class _Info extends StatelessWidget {
 
 class _InfoRow extends StatelessWidget {
   const _InfoRow({
-    required this.icon,
+    required this.glyph,
     required this.label,
     required this.value,
   });
 
-  final IconData icon;
+  final AppIconGlyph glyph;
   final String label;
   final String value;
 
@@ -452,8 +453,8 @@ class _InfoRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSizes.infoRowGap,
       children: [
-        Icon(
-          icon,
+        AppIcon(
+          glyph,
           size: AppSizes.infoIconSize,
           color: AppColors.pd,
         ),
@@ -516,8 +517,8 @@ class _DeadlineNotice extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: ReservationDetailSizes.noticeGap,
         children: [
-          const Icon(
-            Icons.info_outline_rounded,
+          const AppIcon(
+            AppIconGlyph.info,
             size: ReservationDetailSizes.noticeIconSize,
             color: AppColors.accent,
           ),

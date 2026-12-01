@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -318,7 +319,7 @@ class _CapacityRow extends StatelessWidget {
               children: [
                 _StepperButton(
                   key: ScheduleKeys.capacityDecrease,
-                  icon: Icons.remove_rounded,
+                  glyph: AppIconGlyph.minus,
                   tooltip: l10n.scheduleCapacityDecrease,
                   onPressed: () => _showComingSoon(context),
                 ),
@@ -337,7 +338,7 @@ class _CapacityRow extends StatelessWidget {
                 ),
                 _StepperButton(
                   key: ScheduleKeys.capacityIncrease,
-                  icon: Icons.add_rounded,
+                  glyph: AppIconGlyph.plus,
                   tooltip: l10n.scheduleCapacityIncrease,
                   onPressed: () => _showComingSoon(context),
                 ),
@@ -353,13 +354,13 @@ class _CapacityRow extends StatelessWidget {
 /// 人数の −・＋ のボタン（44×44、角丸 12、line の枠線、surface の地。記号は 20 の大きさ）。
 class _StepperButton extends StatelessWidget {
   const _StepperButton({
-    required this.icon,
+    required this.glyph,
     required this.tooltip,
     required this.onPressed,
     super.key,
   });
 
-  final IconData icon;
+  final AppIconGlyph glyph;
   final String tooltip;
   final VoidCallback onPressed;
 
@@ -385,8 +386,8 @@ class _StepperButton extends StatelessWidget {
             ),
           ),
         ),
-        child: Icon(
-          icon,
+        child: AppIcon(
+          glyph,
           size: AppSizes.stepperButtonIconSize,
           semanticLabel: tooltip,
         ),

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 
 import '../../support/component_host.dart';
 
@@ -76,10 +77,39 @@ void main() {
     testWidgets('アイコンを文字の前に出せる', (tester) async {
       await pumpComponent(
         tester,
-        AppPrimaryButton(label: '電話する', icon: Icons.call, onPressed: () {}),
+        AppPrimaryButton(
+          label: '電話する',
+          glyph: AppIconGlyph.phone,
+          onPressed: () {},
+        ),
       );
 
-      expect(find.byIcon(Icons.call), findsOneWidget);
+      final icon = find.byWidgetPredicate(
+        (widget) => widget is AppIcon && widget.glyph == AppIconGlyph.phone,
+      );
+      expect(icon, findsOneWidget);
+      expect(tester.getSize(icon), const Size.square(AppSizes.buttonIconSize));
+    });
+
+    testWidgets('押せないときは、アイコンがボタンの文字と同じ色になる', (tester) async {
+      await pumpComponent(
+        tester,
+        const AppPrimaryButton(
+          label: 'メニューを登録',
+          glyph: AppIconGlyph.plus,
+          onPressed: null,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final iconColor = IconTheme.of(
+        tester.element(find.byType(AppIcon)),
+      ).color;
+      final textColor = DefaultTextStyle.of(
+        tester.element(find.text('メニューを登録')),
+      ).style.color;
+      expect(iconColor, textColor);
+      expect(iconColor, isNot(AppColors.onp));
     });
 
     testWidgets('文字の大きさ 2.0 で、長い文言でも、ボタンが伸びてはみ出さない', (tester) async {
@@ -108,7 +138,7 @@ void main() {
         tester,
         AppOutlinedButton(
           label: '休業日を追加',
-          icon: Icons.add,
+          glyph: AppIconGlyph.plus,
           busy: true,
           busyKey: busyKey,
           onPressed: () => taps++,
@@ -116,7 +146,7 @@ void main() {
       );
 
       expect(find.byKey(busyKey), findsOneWidget);
-      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.byType(AppIcon), findsNothing);
       expect(find.text('休業日を追加'), findsOneWidget);
       expect(
         tester.widget<OutlinedButton>(find.byType(OutlinedButton)).enabled,

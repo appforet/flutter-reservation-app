@@ -6,6 +6,8 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 /// デザイン案（`docs/design/*.dc.html`）の inline SVG（`viewBox="0 0 24 24"`、
 /// 線だけで描き、線の端と角は丸い）を、そのまま [Path] に写したもの。Material の
 /// アイコンで代わりにしない。
+///
+/// [eyeOff] と [minus] だけは、デザイン案にない形を、同じ線の決まりで足したもの。
 enum AppIconGlyph {
   /// 左向きの山形（戻る・前の週）。`M15 18l-6-6 6-6`
   chevronLeft,
@@ -85,12 +87,22 @@ enum AppIconGlyph {
   /// `M12 5v14M5 12h14`
   plus,
 
+  /// 横線（予約枠の数の「減らす」）。`M5 12h14`
+  ///
+  /// デザイン案（docs/design/AdminSchedule.dc.html）のステッパーは文字の「−」「＋」で、
+  /// この形はデザイン案にない。[plus] とそろえるために、[plus] の横の線だけを描く。
+  minus,
+
   /// ばつ（キャンセル受付期限・生年月日を空に戻す）。`M6 6l12 12M18 6 6 18`
   close,
 
   /// 鉛筆（編集内容の破棄。docs/design/DialogsUser.dc.html の D-09）。
   /// `<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`
   pencil,
+
+  /// カメラ（メニューの編集の画像の欄）。docs/design/AdminMenuEdit.dc.html の
+  /// `<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>`
+  camera,
 
   /// 地図のピン（住所・地図）。
   /// `<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/>`
@@ -321,6 +333,21 @@ Path pathOf(AppIconGlyph glyph) {
     case AppIconGlyph.plus:
       polyline([(12, 5), (12, 19)]);
       polyline([(5, 12), (19, 12)]);
+    case AppIconGlyph.minus:
+      polyline([(5, 12), (19, 12)]);
+    case AppIconGlyph.camera:
+      polyline([
+        (4, 8),
+        (7, 8),
+        (9, 5),
+        (15, 5),
+        (17, 8),
+        (20, 8),
+        (20, 19),
+        (4, 19),
+      ]);
+      path.close();
+      circle(12, 13, 3.5);
     case AppIconGlyph.close:
       polyline([(6, 6), (18, 18)]);
       polyline([(18, 6), (6, 18)]);

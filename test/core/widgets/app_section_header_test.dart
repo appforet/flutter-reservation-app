@@ -3,11 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_section_header.dart';
 
 import '../../support/component_host.dart';
 
 const _linkKey = Key('test.sectionLink');
+
+final Finder _chevron = find.byWidgetPredicate(
+  (widget) => widget is AppIcon && widget.glyph == AppIconGlyph.chevronRight,
+);
 
 void main() {
   testWidgets('見出しは Zen Maru Gothic の 18px 太字で、見出しとして読む', (tester) async {
@@ -29,7 +34,7 @@ void main() {
     await pumpComponent(tester, const AppSectionHeader(title: '予約履歴'));
 
     expect(find.byType(InkWell), findsNothing);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    expect(_chevron, findsNothing);
   });
 
   testWidgets('「すべて見る」のリンクは濃い緑の 13px で、44 以上の高さがあり、押せる', (
@@ -49,7 +54,7 @@ void main() {
     final link = tester.widget<Text>(find.text('すべて見る'));
     expect(link.style?.color, AppColors.pd);
     expect(link.style?.fontSize, 13);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+    expect(_chevron, findsOneWidget);
     final size = tester.getSize(find.byKey(_linkKey));
     expect(size.height, greaterThanOrEqualTo(AppSizes.tapTarget));
     expect(size.width, greaterThanOrEqualTo(AppSizes.tapTarget));
