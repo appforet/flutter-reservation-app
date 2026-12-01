@@ -129,7 +129,7 @@ void main() {
       expect(ys, orderedEquals([...ys]..sort()));
     });
 
-    testWidgets('上部にお店の印と店名を出す', (tester) async {
+    testWidgets('上部にロゴと店名を出す', (tester) async {
       await _openHome(tester);
 
       expect(find.byType(AppLogo), findsOneWidget);
