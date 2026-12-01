@@ -133,9 +133,10 @@ Negative Requirements:
 
   生成コード（`*.freezed.dart`・`*.g.dart`）はリポジトリに入っていません。そのため、worktree を作ったら、最初に `make setup`（パッケージの取得とコード生成）を実行します。実行しないと `fvm flutter analyze` と `fvm flutter test` が通りません。
 
-  片付けるときは、worktree とローカルのブランチの両方を消します。スカッシュマージしたブランチは `git branch -d` では消せないので、`-D` を使います。
+  片付けるときは、元の作業フォルダ（リポジトリの直下）に戻ってから、worktree とローカルのブランチの両方を消します。スカッシュマージしたブランチは `git branch -d` では消せないので、`-D` を使います。
 
   ```sh
+  cd ../../..
   git worktree remove worktrees/feat/135-create-profile
   git branch -D feat/135-create-profile
   ```
@@ -164,4 +165,11 @@ ACT を持っている人は、各手順を次のスキルで進められます�
 
 ACT が仕様書を GitHub Issue に書くのは、[.act/config.yaml](../.act/config.yaml) の設定によるものです。
 
-ACT は、ラベル（`spec`・`work-item`）も子の Issue（sub-issue）の関係も付けません。ACT を使ったときも、Issue を作ったあとに手で付けます（`gh issue edit <番号> --add-label work-item --parent <仕様書の番号>`）。ACT は `## Interview Ledger` の見出しを区切りとして読むので、この見出しは変えないでください。
+ACT は、ラベル（`spec`・`work-item`）も子の Issue（sub-issue）の関係も付けません。ACT を使ったときも、Issue を作ったあとに手で付けます。
+
+```sh
+# 仕様書
+gh issue edit <番号> --add-label spec
+# 作業項目
+gh issue edit <番号> --add-label work-item --parent <仕様書の番号>
+```ACT は `## Interview Ledger` の見出しを区切りとして読むので、この見出しは変えないでください。
