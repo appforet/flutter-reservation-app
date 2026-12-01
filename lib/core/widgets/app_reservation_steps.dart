@@ -106,7 +106,7 @@ class _Step extends StatelessWidget {
     const numberStyle = TextStyle(
       fontSize: AppSizes.stepNumberFontSize,
       fontWeight: FontWeight.w700,
-      height: 1,
+      height: AppSizes.stepNumberLineHeight,
     );
     final circle = Container(
       width: AppSizes.stepCircleSize,

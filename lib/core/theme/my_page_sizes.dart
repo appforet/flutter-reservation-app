@@ -96,9 +96,6 @@ abstract final class MyPageSizes {
   /// 予約履歴の行のメニューの文字の大きさ。
   static const double historyMenuFontSize = 15;
 
-  /// 一覧のカードの行の区切りの線の太さ（`height:1px`）。
-  static const double rowDividerThickness = 1;
-
   /// 一覧のカードの行の区切りの線の、左の字下げ（`margin-left:16px`）。
   static const double rowDividerIndent = 16;
 

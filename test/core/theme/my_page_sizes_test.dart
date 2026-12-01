@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/my_page_sizes.dart';
 
 /// マイページと予約詳細の寸法が、デザイン案の inline style の値と同じか
@@ -41,7 +42,8 @@ void main() {
     expect(MyPageSizes.historyLineGap, 4);
     expect(MyPageSizes.historyWhenFontSize, 13);
     expect(MyPageSizes.historyMenuFontSize, 15);
-    expect(MyPageSizes.rowDividerThickness, 1);
+    // 区切りの線の太さは、ほかの画面と共通の AppSizes.dividerThickness（#161）。
+    expect(AppSizes.dividerThickness, 1);
     expect(MyPageSizes.rowDividerIndent, 16);
     // ログアウトの行 `min-height:56px;padding:0 16px;gap:14px`、アイコン 22、15px
     expect(MyPageSizes.actionRowHeight, 56);

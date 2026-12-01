@@ -689,8 +689,8 @@ class _InfoDivider extends StatelessWidget {
   Widget build(BuildContext context) => const Padding(
     padding: EdgeInsets.symmetric(vertical: ShopSizes.infoGap),
     child: Divider(
-      height: ShopSizes.dividerThickness,
-      thickness: ShopSizes.dividerThickness,
+      height: AppSizes.dividerThickness,
+      thickness: AppSizes.dividerThickness,
       color: AppColors.line,
     ),
   );

@@ -84,7 +84,8 @@ class WeekTable extends StatelessWidget {
   /// 行の高さ。文字を大きくしても印が行からはみ出さないよう、文字に合わせて広げる。
   static double _rowHeightOf(TextScaler scaler) => math.max(
     AppSizes.weekTableRowHeight,
-    scaler.scale(AppSizes.weekTableAvailableMarkFontSize) * 1.5 +
+    scaler.scale(AppSizes.weekTableAvailableMarkFontSize) *
+            AppSizes.weekTableAvailableMarkLineHeight +
         AppSizes.weekTableCellPadding * 2,
   );
 
@@ -95,7 +96,8 @@ class WeekTable extends StatelessWidget {
     final rowHeight = _rowHeightOf(scaler);
     final timeColumnWidth = math.max(
       AppSizes.weekTableTimeColumnWidth,
-      scaler.scale(AppSizes.weekTableTimeFontSize) * 3.6,
+      scaler.scale(AppSizes.weekTableTimeFontSize) *
+          AppSizes.weekTableTimeColumnWidthFactor,
     );
     final selected = this.selected;
     final selectedDate = selected == null
@@ -111,7 +113,9 @@ class WeekTable extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.cardRadius),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppSizes.cardRadius - 1),
+        borderRadius: BorderRadius.circular(
+          AppSizes.cardRadius - AppSizes.weekTableBorderWidth,
+        ),
         child: Padding(
           padding: AppSizes.weekTablePadding,
           child: Column(

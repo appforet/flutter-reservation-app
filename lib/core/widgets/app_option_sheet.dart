@@ -122,8 +122,8 @@ class AppOptionSheet<T> extends StatelessWidget {
               for (final (index, option) in options.indexed) ...[
                 if (index > 0)
                   const Divider(
-                    height: 1,
-                    thickness: 1,
+                    height: AppSizes.dividerThickness,
+                    thickness: AppSizes.dividerThickness,
                     color: AppColors.line,
                   ),
                 _OptionRow(

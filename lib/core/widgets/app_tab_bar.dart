@@ -180,7 +180,10 @@ class _TabState extends State<_Tab> {
             decoration: _focused && _keyboardMode
                 ? BoxDecoration(
                     borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
-                    border: Border.all(color: AppColors.pd, width: 2),
+                    border: Border.all(
+                      color: AppColors.pd,
+                      width: AppSizes.tabFocusRingWidth,
+                    ),
                   )
                 : const BoxDecoration(),
             child: Padding(
@@ -216,7 +219,7 @@ class _TabState extends State<_Tab> {
                     style: TextStyle(
                       fontFamily: AppFonts.body,
                       fontSize: AppSizes.tabLabelFontSize,
-                      height: 1.3,
+                      height: AppSizes.tabLabelLineHeight,
                       color: color,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),

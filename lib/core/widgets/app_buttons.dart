@@ -56,9 +56,7 @@ class AppPrimaryButton extends StatelessWidget {
               : FilledButton.styleFrom(
                   backgroundColor: backgroundColor,
                 ).backgroundColor,
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          ),
+          padding: const WidgetStatePropertyAll(AppSizes.buttonPadding),
         ),
         onPressed: busy ? null : onPressed,
         child: _ButtonContent(
@@ -153,7 +151,7 @@ class AppOutlinedButton extends StatelessWidget {
             AppSizes.tapTarget,
             AppSizes.outlinedButtonHeight,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: AppSizes.buttonPadding,
           side: BorderSide(color: border, width: borderWidth),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(

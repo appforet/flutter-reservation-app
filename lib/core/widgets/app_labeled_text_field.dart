@@ -117,8 +117,8 @@ class AppLabeledTextField extends StatelessWidget {
         // ラベルは入力欄の名前として読むので、ここは読み上げない。
         ExcludeSemantics(
           child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
+            spacing: AppSizes.fieldLabelMarkGap,
+            runSpacing: AppSizes.fieldLabelRunGap,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/retry_button.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -18,7 +19,7 @@ class LoadingSection extends StatelessWidget {
   Widget build(BuildContext context) => const Center(
     key: AsyncSectionKeys.loading,
     child: Padding(
-      padding: EdgeInsets.all(24),
+      padding: AppSizes.asyncSectionPadding,
       child: CircularProgressIndicator(),
     ),
   );
@@ -37,10 +38,10 @@ class LoadFailedSection extends StatelessWidget {
     return Center(
       key: AsyncSectionKeys.failed,
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: AppSizes.asyncSectionPadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          spacing: 16,
+          spacing: AppSizes.loadFailedGap,
           children: [
             Text(l10n.loadFailed, textAlign: TextAlign.center),
             RetryButton(buttonKey: AsyncSectionKeys.retry, onPressed: onRetry),

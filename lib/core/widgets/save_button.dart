@@ -41,7 +41,7 @@ class SaveButton extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        padding: AppSizes.saveButtonPadding,
         child: FilledButton(
           key: buttonKey,
           style: AppTheme.primaryButtonStyle.copyWith(
