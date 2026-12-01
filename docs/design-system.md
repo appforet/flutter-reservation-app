@@ -18,7 +18,7 @@
 
 ## 色
 
-定数は `AppColors`（`lib/core/theme/app_colors.dart`）の 20 個です。名前はデザイン案の名前のままです。
+定数は `AppColors`（`lib/core/theme/app_colors.dart`）の 20 個です。名前はデザイン案の名前のままです。内訳は、配色「森グリーン」の 12 色（`bg`〜`onp` のうち `accentText` を除くもの）、あとから足したデザイン案の `danger`・`dangerSoft`、アプリで足した `accentText`、デザイン案に直接の値で書かれていた 5 色（`toastIcon`〜`sunday`）です。
 
 | 定数 | 値 | 使うところ |
 | --- | --- | --- |
@@ -135,7 +135,7 @@
 - アイコンは `AppIcon`（`lib/core/widgets/app_icon.dart`）の 25 種類を使います。デザイン案の SVG（24 の枠、線の太さ 1.8、端は丸）を写したものです。
 - Material のアイコンで代わりにしません（`AppIcon` の説明に書いてある決まり）。
 - `AppIcon` の色は、渡さなければ `IconTheme` の色です（`IconButton` の中では、押せる・押せないに合わせて変わります）。`IconTheme` に色がないときは `ink` です。
-- ロゴは、ななかまどの葉（`primary`）と実（`accent`）の絵です。`AppLogo`（ようこそ）と `AppBrandMark`（ホームの上部）がコードで描いています。アプリのアイコンは `sh tool/app_icon/regenerate.sh` で作ります。
+- ロゴは、ななかまどの葉（`primary`）と実（`accent`）の絵です。`AppLogo`（`lib/core/widgets/app_logo.dart`）がコードで描き、ようこそとホームの上部で大きさを変えて使います。アプリのアイコンは `sh tool/app_icon/regenerate.sh` で作ります。
 
 ## 部品
 
@@ -194,9 +194,7 @@ Claude の Design System の写しは、作った人のアカウントに属し�
 
 ここに書くのは、今のコードで見つかったずれと、揃えるための**提案**です。決まりではありません。直すときは、作業項目にしてから直します。
 
-- **色の数の書き方がそろっていません。** `AppColors` の説明は「14 色」、README とテストは「12 色」と書いていますが、定数は 20 個あります（森グリーンの 12 色、あとから足した `danger`・`dangerSoft`、アプリで足した `accentText`、デザイン案に直接の値で書かれていた 5 色）。
 - **主ボタンの見た目を 3 か所で組んでいます**（テーマ・`AppPrimaryButton`・`SaveButton`）。入力欄の装飾も、テーマと `AppLabeledTextField` の 2 か所にあります。
-- **同じ絵が 2 つずつあります。** `AppBrandMark` と `AppLogo`、`AppTrashIcon` と `AppIconGlyph.trash` です。
 - **Material のアイコンを使っている所があります**（`AppSectionHeader` の矢印、予約詳細・マイページ・メニュー管理・営業時間の画面など 14 か所）。`AppIcon` に同じ形があるものもあります。
 - **部品を使わずに組んでいる所があります。** デモ用スタッフの案内の帯（`DemoStaffNoticeFrame`）は、色を `AppColors` を通さず Material の色の名前（`colorScheme.tertiaryContainer` など）で取り、余白・文字・アイコンを直接書いています。「再試行」のボタンとスタッフの予約一覧のキャンセルのボタンは、`AppOutlinedButton` ではなく素の `OutlinedButton` です。
 - **寸法の数字を直接書いている所があります。** 画面では日時選択（`datetime_selection_page.dart`）と予約の内容のカード（`reservation_summary_card.dart`）、共通の部品では `app_buttons.dart`・`save_button.dart`・`async_section.dart`・`app_section_header.dart`・`app_labeled_text_field.dart`・`app_tab_bar.dart` です。

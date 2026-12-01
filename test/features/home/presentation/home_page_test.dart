@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/time/jst.dart';
-import 'package:reservation_app/core/widgets/app_brand_mark.dart';
+import 'package:reservation_app/core/widgets/app_logo.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
@@ -132,7 +132,7 @@ void main() {
     testWidgets('上部にお店の印と店名を出す', (tester) async {
       await _openHome(tester);
 
-      expect(find.byType(AppBrandMark), findsOneWidget);
+      expect(find.byType(AppLogo), findsOneWidget);
       expect(find.text('ななかまど整体'), findsOneWidget);
     });
 

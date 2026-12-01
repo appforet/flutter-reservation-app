@@ -10,8 +10,8 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/home_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
-import 'package:reservation_app/core/widgets/app_brand_mark.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
+import 'package:reservation_app/core/widgets/app_logo.dart';
 import 'package:reservation_app/core/widgets/app_section_header.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
@@ -204,7 +204,7 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
           child: Row(
             spacing: HomeSizes.brandGap,
             children: [
-              const AppBrandMark(size: HomeSizes.brandMarkSize),
+              const AppLogo(size: HomeSizes.brandMarkSize),
               Expanded(
                 child: Semantics(
                   header: true,

@@ -9,7 +9,7 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
-import 'package:reservation_app/core/widgets/app_trash_icon.dart';
+import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
@@ -212,7 +212,7 @@ class _ClosedDayRow extends StatelessWidget {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             onPressed: onRemove,
-            icon: const AppTrashIcon(),
+            icon: const AppIcon(AppIconGlyph.trash),
           ),
         ],
       ),
