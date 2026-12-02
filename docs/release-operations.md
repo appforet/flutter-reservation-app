@@ -6,7 +6,7 @@
 
 ## 1. 前提と方針
 
-- **main にマージしても、デプロイはしない。** main で動くのは検査（[CI](../.github/workflows/ci.yml)）だけ。
+- **main にマージしても、デプロイはしない。** main へのマージで動くのは検査（[CI](../.github/workflows/ci.yml)）だけ。
 - **テスト版は手動で上げる。** GitHub Actions の手動のボタン（`workflow_dispatch`）で、TestFlight と Google Play の内部テストへ上げる。テスト版は毎日出すものではないので、マージのたびには上げない。
 - **本番の公開は人が行う。** 審査への提出と公開は、ストアの管理画面から人が行う。CI の鍵には、本番に出す権限を持たせない（[5.](#5-必要な鍵の一覧)）。
 - **CI の鍵は、GitHub の Environment secrets にだけ置く。** 開発者の Mac やリポジトリには置かず、ビルドと署名は CI だけで行う。Secrets はあとから読み出せないので、元のファイルは、鍵の管理者だけが開けるパスワード管理ツールに 1 部だけ保管する（[8.](#8-鍵をなくしたとき漏れたとき)）。
@@ -122,7 +122,15 @@ jobs:
         with:
           persist-credentials: false   # GitHub のトークンを .git/config に残さない
       # （Flutter を公式のリポジトリから入れる。下の「外部のアクション」）
-      # （一時的なキーチェーンに .p12 とプロファイルを入れる。ジョブが終わればマシンごと消える）
+      # 一時的なキーチェーンに .p12 とプロファイルを入れる。ジョブが終わればマシンごと消える。
+      # Secrets は、それを使うステップの env: にだけ渡す（鍵に触れる範囲を狭める）
+      - name: 署名の準備
+        env:
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          # security create-keychain / security import / プロファイルを置く、など
       - run: flutter build ipa --release --build-number="$BUILD_NUMBER" --export-options-plist=ios/ExportOptions.plist
       # （App Store Connect の API キー（Developer の役割）で、xcrun altool で TestFlight へ上げる）
 
@@ -193,7 +201,7 @@ Google Play へのアップロードに外部のアクション（`r0adkll/uploa
 
 | 名前（例） | 中身 | 作る場所 | 注意 |
 | --- | --- | --- | --- |
-| `IOS_DIST_P12_BASE64`・`IOS_DIST_P12_PASSWORD` | 配布用の証明書と秘密鍵（.p12）とパスワード | Apple Developer → Certificates | チームで作れる数に上限がある |
+| `IOS_DIST_P12_BASE64`・`IOS_DIST_P12_PASSWORD` | 配布用の証明書（Apple Distribution）と秘密鍵（.p12）とパスワード | Apple Developer → Certificates | チームで作れる数に上限がある |
 | `IOS_PROFILE_BASE64` | App Store 配布用のプロビジョニングプロファイル | Apple Developer → Profiles | 証明書を作り直したら作り直す |
 | `ASC_KEY_ID`・`ASC_ISSUER_ID`・`ASC_KEY_P8_BASE64` | App Store Connect の API キー | App Store Connect → ユーザとアクセス → 統合 | **役割は Developer** |
 
@@ -230,7 +238,7 @@ Web には審査がありません。自動で公開する場合も、**main か
 - Environment を `main` だけに限っていれば、タグからの実行には鍵が渡りません。タグ（`v*`）を許可すると、この穴が開きます。
 - タグをきっかけにするなら、タグのルールセットで `v*` を作れる人を限るなどの守りが別に要ります。この方針では、main からの手動にそろえます。
 
-認証は **Workload Identity 連携**で、**鍵のファイルは置きません**。連携の条件には、リポジトリと `main` に加えて、**公開に使うワークフローのファイル**も指定します。リポジトリと `main` だけだと、main のどのワークフローからでも公開の権限を取れてしまいます。
+認証は **Workload Identity 連携**で、**鍵のファイルは置きません**。連携の条件（プロバイダーの属性条件）には、リポジトリと `main` に加えて、**公開に使うワークフローのファイル**も指定します。リポジトリと `main` だけだと、main のどのワークフローからでも公開の権限を取れてしまいます。
 
 ```
 assertion.repository == '<持ち主>/<リポジトリ名>' &&
@@ -249,7 +257,7 @@ assertion.workflow_ref.startsWith('<持ち主>/<リポジトリ名>/.github/work
 | Write・Maintain | **動かせる** | できない |
 | Admin | 動かせる | **できる** |
 
-コードを書く人には Write が要るので、**役割だけでは「開発はできるが、アップロードはできない」を分けられません**。ワークフローごとに動かせる人を決める機能は、Environment の Required reviewers なら非公開リポジトリでは Enterprise が、独自の役割なら公開・非公開に関係なく Enterprise が要ります（[9.](#9-プランによる違い)）。Team までのプランでは、次の 3 つを組み合わせて守ります。
+コードを書く人には Write が要るので、**役割だけでは「開発はできるが、アップロードはできない」を分けられません**。ワークフローごとに動かせる人を決める機能のうち、Environment の Required reviewers は、非公開リポジトリでは Enterprise が要ります。独自の役割は、公開・非公開に関係なく Enterprise が要ります（[9.](#9-プランによる違い)）。Team までのプランでは、次の 3 つを組み合わせて守ります。
 
 ### 1. 鍵は main だけで使える Environment に置く
 
@@ -266,7 +274,7 @@ assertion.workflow_ref.startsWith('<持ち主>/<リポジトリ名>/.github/work
 
 ### 3. すべての変更に、決めた人の承認を必須にする
 
-鍵を使うジョブでは、**ビルドに関わるもの全部**が鍵と同じマシンで動きます。例えば `build.gradle.kts` に「鍵を外へ送る」処理を足されると、次に許可された人がボタンを押したときに漏れます。`ios/Podfile`・`pubspec.yaml` と `pubspec.lock`・`Makefile`・`tool/` も同じで、`.github/` だけを守っても足りません。
+鍵を使うジョブでは、**ビルドに関わるもの全部**が鍵と同じマシンで動きます。例えば `build.gradle.kts` に「鍵を外へ送る」処理を足されると、次に許可された人がボタンを押したときに漏れます。`ios/Podfile`・`pubspec.yaml` と `pubspec.lock`（依存するパッケージのビルドの処理）・`Makefile`・`tool/` も同じで、`.github/` だけを守っても足りません。
 
 そこで、`.github/CODEOWNERS` に `* @<GitHub のユーザー名>` と書いて**すべてのファイル**を承認の対象にし、main のルールセットの **Require a pull request before merging** で次を設定します。
 
@@ -287,7 +295,7 @@ Admin は、ルールセットや Environment・Secrets といった**守りそ�
 ```
 1. pubspec.yaml のバージョン名を 1.0.1 に上げる PR をマージする
 2. 手動のボタンでテスト版を上げる                    → 1.0.1 (1201)
-3. テストする。直すところがあれば main にマージして 2. へ → 1.0.1 (1301)
+3. テストする。直すところがあれば、直して main にマージし、2. へ → 1.0.1 (1301)
 4. ストアの管理画面で、テストしたビルドを審査に出す（人）
 5. リジェクトされたら、直して main にマージ → 2. から    → 1.0.1 (1401) を出し直す
 6. 承認されたら公開する（人）
@@ -296,7 +304,7 @@ Admin は、ルールセットや Environment・Secrets といった**守りそ�
 
 - **リジェクトされたら**、バージョン名はそのままで、ビルド番号だけ進めて出し直します。まだ公開していない版なら、同じバージョン名で何度でも出し直せます。
 - **審査に出すのは、テストしたビルドそのもの**です。App Store Connect では TestFlight のビルドを選び、Play Console では内部テストのリリースを本番へ昇格させます。作り直さないので、テストした物と同じ物が出ます。
-- **公開したあとの修正**は、次のバージョン名（1.0.2）で出します。App Store は、公開した版より大きいバージョン名でないと新しい版を作れません。Google Play はバージョン名が同じでも出せますが、版を区別できるよう、**公開のたびに上げ、iOS と Android でそろえます**。
+- **公開したあとの修正**は、次のバージョン名（1.0.2）で出します。App Store は、公開した版より大きいバージョン名でないと新しい版を作れません（ストアの決まり）。Google Play はバージョン名が同じでも出せますが、利用者や問い合わせの対応で版を区別できるよう、**公開のたびに上げ、iOS と Android でそろえます**（この文書の方針）。
 - ストアで前の版には戻せません。戻したいときは、タグのコードから新しいバージョン名で作り直します。
 
 ### タグと Releases を付ける
