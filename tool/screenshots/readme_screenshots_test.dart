@@ -26,7 +26,13 @@ import '../../test/support/fake_profile_repository.dart';
 import '../../test/support/fake_reservation_repository.dart';
 import '../../test/support/golden_support.dart';
 
-const _customer = AuthUser(uid: 'c1', isAnonymous: false, displayName: '山田 花子');
+/// 登録済みのお客さん（登録ではメールアドレスが必須なので、メールアドレスを持つ）。
+const _customer = AuthUser(
+  uid: 'c1',
+  isAnonymous: false,
+  email: 'hanako@example.com',
+  displayName: '山田 花子',
+);
 const _staff = AuthUser(
   uid: 'demo-staff',
   isAnonymous: false,

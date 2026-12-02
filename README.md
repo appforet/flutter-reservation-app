@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 1 人で営業している整体院（架空の 1 店舗）のための予約アプリです。お客さんはメニューと空き枠を選んで予約・キャンセルでき、スタッフは予約の一覧と、営業時間・休業日・メニューを管理できます。
-Web・iOS・Android を同じ Flutter のコードで作り、データは Firebase（無料プラン）に置いています。
+Web・iOS・Android を同じ Flutter のコードで作り、データは Firebase（無料プラン）に置いています。公開しているのは Web 版だけで、スマホ版はストアに出していません（開発者がシミュレータで動きを確かめています）。
 
 ## デモ
 
@@ -22,7 +22,7 @@ Web・iOS・Android を同じ Flutter のコードで作り、データは Fireb
 <tr>
 <td valign="top" align="center"><img src="docs/screenshots/guest-welcome.png" width="200" alt="ようこそ。アカウントを作成・ログイン・登録せずにお店の情報を見る"></td>
 <td valign="top" align="center"><img src="docs/screenshots/guest-login.png" width="200" alt="ログイン。メールアドレスとパスワード、お客さんとして試す"></td>
-<td valign="top" align="center"><img src="docs/screenshots/guest-signup.png" width="200" alt="アカウント登録。姓・名・セイ・メイ・電話番号・メールアドレス・パスワード・生年月日"></td>
+<td valign="top" align="center"><img src="docs/screenshots/guest-signup.png" width="200" alt="アカウント登録。姓・名・セイ・メイ・電話番号・メールアドレス・パスワード・生年月日。公開デモでは新規登録を受け付けていないので、登録するは押せない"></td>
 <td valign="top" align="center"><img src="docs/screenshots/guest-shop.png" width="200" alt="お店の情報。営業時間・定休日・住所・電話番号と、電話する・予約する"></td>
 </tr>
 <tr><th colspan="4">お客さん: 予約する</th></tr>
@@ -46,12 +46,12 @@ Web・iOS・Android を同じ Flutter のコードで作り、データは Fireb
 <tr>
 <td valign="top" align="center"><img src="docs/screenshots/staff-home.png" width="200" alt="管理者のホーム。本日の予約・今週の予約・本日の空き、本日のスケジュール、管理メニュー"></td>
 <td valign="top" align="center"><img src="docs/screenshots/staff-reservations.png" width="200" alt="予約一覧。週の日付の切り替え、状態での絞り込み、選んだ日の予約とキャンセル"></td>
-<td valign="top" align="center"><img src="docs/screenshots/staff-schedule.png" width="200" alt="営業時間・予約枠。曜日ごとの営業時間と定休日、予約枠の間隔"></td>
+<td valign="top" align="center"><img src="docs/screenshots/staff-schedule.png" width="200" alt="営業時間・予約枠。曜日ごとの営業時間と定休日のスイッチ、保存する"></td>
 <td valign="top" align="center"><img src="docs/screenshots/staff-menus.png" width="200" alt="メニュー管理。新しいメニューを登録と、メニューの一覧"></td>
 </tr>
 </table>
 
-画面はスマホの幅（390）で作っており、Web 版を広い画面で開くと、中央に同じ幅で表示します。画像はテストの偽物のデータで撮っています（[撮り直し方](docs/development.md#7-readme-のスクリーンショット)）。
+画面はスマホの幅（390）で作っており、Web 版を広い画面で開くと、中央に同じ幅で表示します。画像はテストの偽物のデータで撮っています（[撮り直し方](docs/development.md#7-readme-のスクリーンショット)）。公開デモでは新規登録を受け付けていないので、アカウント登録の「登録する」は押せません（「お客さんとして試す」で入れます）。
 
 ## 主な機能
 
