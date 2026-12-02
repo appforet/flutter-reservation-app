@@ -419,7 +419,7 @@ const SCREEN_FLOW = {
     'AdminNotice.dc.html': '今のアプリにはない画面のため',
     'ColorPatterns.dc.html': '画面ではなく、配色の候補の一覧のため',
     'AppIcon.dc.html': '画面ではなく、アプリのアイコンとロゴの案のため',
-    'DialogsUser.dc.html': '画面ではなく、お客様の画面で出すダイアログの一覧のため',
+    'DialogsUser.dc.html': '画面ではなく、お客さんの画面で出すダイアログの一覧のため',
     'DialogsAdmin.dc.html': '画面ではなく、管理者の画面で出すダイアログの一覧のため',
     'SheetsToasts.dc.html': '画面ではなく、ボトムシート・トースト・バナーの一覧のため',
   },
@@ -930,32 +930,6 @@ function flowScreens(node, seen = new Map()) {
 /** 図と画面の表に出す画面の名前。下のタブを隠した画面は、そう分かる名前にする。 */
 const screenName = (file, hideTabs) => `${SCREEN_FLOW.screens[file]}${hideTabs ? '（下のタブなし）' : ''}`;
 
-/**
- * Mermaid の図。箱は画面、矢印の言葉は HTML 版と同じ（arrowText）。同じ矢印が 2 回出てきたら 1 本にする。
- * 下のタブを隠した画面は、同じデザイン案でも別の画面として、別の箱にする（画像の名前と同じ決まり）。
- */
-function flowMermaid(d) {
-  const id = (node) => screenImage(node.screen, node.hideTabs).replace(/\.png$/, '').replace(/-/g, '_');
-  const quote = (text) => `"${text.replace(/"/g, '#quot;')}"`;
-  const nodes = new Map();
-  const edges = new Set();
-  const visit = (node) => {
-    nodes.set(id(node), screenName(node.screen, node.hideTabs));
-    for (const e of node.next ?? []) {
-      edges.add(`  ${id(node)} -->|${quote(arrowText(e.action))}| ${id(e.to)}`);
-      visit(e.to);
-    }
-  };
-  visit(d.flow);
-  return [
-    '```mermaid',
-    'flowchart LR',
-    ...[...nodes].map(([key, name]) => `  ${key}[${quote(name)}]`),
-    ...edges,
-    '```',
-  ].join('\n');
-}
-
 /** 画面の画像を、4 枚ずつの行の表にする。高さの違う画像を上にそろえるため、Markdown の表ではなく HTML の表にする。 */
 function flowGallery(d) {
   const cells = flowScreens(d.flow).map(({ file, hideTabs, image }) => {
@@ -974,13 +948,7 @@ function buildScreenFlowMarkdown() {
       '',
       `![${d.heading}の図](screen-flow/${d.id}.png)`,
       '',
-      '### つながり',
-      '',
-      flowMermaid(d),
-      '',
       '### 画面',
-      '',
-      '上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。',
       '',
       flowGallery(d),
       '',
@@ -1004,7 +972,8 @@ function buildScreenFlowMarkdown() {
 画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
 
 - 図の画像は、\`docs/client/screen-flow.html\`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
-- 「つながり」の図（Mermaid）と「手順で見る」は、画像と同じ定義から作っているので、文字で追えます。
+- 各節の図は、端末の画面の大きさで最初に見えるところだけです。スクロールして見る部分も含めた画面の全体は、「画面」に載せています。
+- 「手順で見る」は、図と同じ定義から作っているので、図のつながりを文字で追えます。
 - 直し方は、[client-materials.md の「デザインを更新する手順」](client-materials.md#3-デザインを更新する手順)を見てください。
 
 ${sections.join('\n\n')}

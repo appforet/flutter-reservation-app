@@ -6,35 +6,15 @@
 画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
 
 - 図の画像は、`docs/client/screen-flow.html`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
-- 「つながり」の図（Mermaid）と「手順で見る」は、画像と同じ定義から作っているので、文字で追えます。
+- 各節の図は、端末の画面の大きさで最初に見えるところだけです。スクロールして見る部分も含めた画面の全体は、「画面」に載せています。
+- 「手順で見る」は、図と同じ定義から作っているので、図のつながりを文字で追えます。
 - 直し方は、[client-materials.md の「デザインを更新する手順」](client-materials.md#3-デザインを更新する手順)を見てください。
 
 ## はじめに: ログインとアカウント登録
 
 ![はじめに: ログインとアカウント登録の図](screen-flow/start.png)
 
-### つながり
-
-```mermaid
-flowchart LR
-  Welcome["ようこそ"]
-  Login["ログイン"]
-  Home["ホーム"]
-  AdminDashboard["管理者のホーム"]
-  SignUp["アカウント登録"]
-  ShopInfo_notabs["お店（下のタブなし）"]
-  Welcome -->|"「ログイン」"| Login
-  Login -->|"「お客さんとして試す」"| Home
-  Login -->|"「スタッフとして試す」"| AdminDashboard
-  Welcome -->|"「アカウントを作成」"| SignUp
-  SignUp -->|"「お客さんとして試す」"| Home
-  Welcome -->|"「登録せずにお店の情報を見る」"| ShopInfo_notabs
-  ShopInfo_notabs -->|"「予約する」"| Login
-```
-
 ### 画面
-
-上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
 
 <table>
 <tr>
@@ -75,25 +55,7 @@ flowchart LR
 
 ![お客さん: 予約するの図](screen-flow/customer.png)
 
-### つながり
-
-```mermaid
-flowchart LR
-  Home["ホーム"]
-  BookMenu["メニュー選択"]
-  BookDate["日時選択"]
-  BookConfirm["内容の確認"]
-  BookDone["完了"]
-  Home -->|"「予約する」か、下のタブの「予約する」を押す"| BookMenu
-  BookMenu -->|"メニューを選んで「日時を選ぶ」を押す"| BookDate
-  BookDate -->|"空いている時間（◎）を選んで「確認画面へ」を押す"| BookConfirm
-  BookConfirm -->|"「予約を確定する」"| BookDone
-  BookDone -->|"「ホームに戻る」"| Home
-```
-
 ### 画面
-
-上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
 
 <table>
 <tr>
@@ -126,23 +88,7 @@ flowchart LR
 
 ![お客さん: 予約を確かめる・プロフィールを直すの図](screen-flow/mypage.png)
 
-### つながり
-
-```mermaid
-flowchart LR
-  Home["ホーム"]
-  MyPage["マイページ"]
-  ReservationDetail["予約詳細"]
-  ProfileEdit["プロフィール編集"]
-  Home -->|"下のタブの「マイページ」を押す"| MyPage
-  MyPage -->|"予約を押す"| ReservationDetail
-  MyPage -->|"「プロフィール編集」を押す"| ProfileEdit
-  ProfileEdit -->|"「保存する」"| MyPage
-```
-
 ### 画面
-
-上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
 
 <table>
 <tr>
@@ -171,20 +117,7 @@ flowchart LR
 
 ![お客さん: お店の情報を見るの図](screen-flow/shop.png)
 
-### つながり
-
-```mermaid
-flowchart LR
-  Home["ホーム"]
-  ShopInfo["お店"]
-  BookMenu["メニュー選択"]
-  Home -->|"「お店の情報・アクセス」か、下のタブの「お店」を押す"| ShopInfo
-  ShopInfo -->|"「予約する」"| BookMenu
-```
-
 ### 画面
-
-上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
 
 <table>
 <tr>
@@ -207,24 +140,7 @@ flowchart LR
 
 ![スタッフ: お店を管理するの図](screen-flow/staff.png)
 
-### つながり
-
-```mermaid
-flowchart LR
-  AdminDashboard["管理者のホーム"]
-  AdminReservations["スタッフの予約一覧"]
-  AdminSchedule["営業時間・予約枠"]
-  AdminMenu["メニュー管理"]
-  AdminMenuEdit["メニュー登録"]
-  AdminDashboard -->|"「予約一覧」か、下のタブの「予約」を押す"| AdminReservations
-  AdminDashboard -->|"「営業時間・予約枠」か、下のタブの「店舗」を押す"| AdminSchedule
-  AdminDashboard -->|"「メニューを登録」か、下のタブの「メニュー」を押す"| AdminMenu
-  AdminMenu -->|"メニューを選ぶか、「新しいメニューを登録」を押す"| AdminMenuEdit
-```
-
 ### 画面
-
-上の図は、端末の画面の大きさで最初に見えるところだけです。ここでは、スクロールして見る部分も含めた画面の全体を載せています。
 
 <table>
 <tr>
@@ -265,6 +181,6 @@ flowchart LR
 | AdminNotice | 今のアプリにはない画面のため |
 | ColorPatterns | 画面ではなく、配色の候補の一覧のため |
 | AppIcon | 画面ではなく、アプリのアイコンとロゴの案のため |
-| DialogsUser | 画面ではなく、お客様の画面で出すダイアログの一覧のため |
+| DialogsUser | 画面ではなく、お客さんの画面で出すダイアログの一覧のため |
 | DialogsAdmin | 画面ではなく、管理者の画面で出すダイアログの一覧のため |
 | SheetsToasts | 画面ではなく、ボトムシート・トースト・バナーの一覧のため |
