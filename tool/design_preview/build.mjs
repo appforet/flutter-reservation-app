@@ -1005,7 +1005,7 @@ function buildScreenFlowMarkdown() {
 
 - 図の画像は、\`docs/client/screen-flow.html\`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
 - 「つながり」の図（Mermaid）と「手順で見る」は、画像と同じ定義から作っているので、文字で追えます。
-- 直し方は、[README の「デザインを更新する手順」](../README.md#デザインを更新する手順)を見てください。
+- 直し方は、[client-materials.md の「デザインを更新する手順」](client-materials.md#3-デザインを更新する手順)を見てください。
 
 ${sections.join('\n\n')}
 

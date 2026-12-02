@@ -9,7 +9,8 @@
 | アプリの使い方（どんな画面で、どう予約するか） | [画面遷移図](screen-flow.md)（GitHub の上で読める）と、仕様の説明資料 `docs/client/reservation-overview.html`（clone して手元のブラウザで開く。Hosting には上げていない） |
 | 今の要件 | [docs/prd.md](prd.md)（要件定義） |
 | 要件を決めた理由・経緯 | 仕様書の Issue（`spec` のラベル。最初は [Issue #1（予約管理アプリ MVP）](https://github.com/appforet/flutter-reservation-app/issues/1)。一覧は [docs/prd.md の変更の履歴](prd.md#変更の履歴仕様書)） |
-| 公開とリセットの運用の手順 | README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う)・[毎日のリセットを有効にする](../README.md#毎日のリセットを有効にする)・[割り切った点](../README.md#割り切った点) |
+| 公開とリセットの運用の手順 | [docs/operations.md](operations.md)（公開デモの運用）・[docs/tradeoffs.md](tradeoffs.md)（割り切った点と今後の拡張） |
+| 手元での動かし方・テスト・開発者用のスクリプト | [docs/development.md](development.md)（開発ガイド） |
 | 実際の案件でのリリースと鍵の管理の設計 | [docs/release-operations.md](release-operations.md)（このプロジェクトでは実施していない） |
 
 - この資料は、「いまの実装がどうなっているか」の図と短い説明の正本です。仕様書の Issue と食い違ったときは、コードに合っているほうを正とします。
@@ -77,7 +78,7 @@ flowchart LR
 - 書き込みは、オフラインのときに保留されて後から送られないよう、すべてトランザクションで行います（技術的な決定 9）。
 - スマホ版はストアに出さず、開発者がシミュレータで動かすだけです（技術的な決定 35）。
 
-アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、その中を次の 4 つの層に分けています（技術的な決定 25）。層の分け方と依存の向きは、[flutter-firebase-masterclass](https://github.com/bizz84/flutter-firebase-masterclass) の controller-service-repository の形に合わせています。使わない層のフォルダは作りません（`menu` は `application` を持たず、`home` は `domain` と `presentation` だけ、`staff_home` と `staff_reservation` は `presentation` だけ）。
+アプリの中は、機能ごとのフォルダ（`lib/features/` の下）に分け、その中を次の 4 つの層に分けています（技術的な決定 25）。使わない層のフォルダは作りません（`menu` は `application` を持たず、`home` は `domain` と `presentation` だけ、`staff_home` と `staff_reservation` は `presentation` だけ）。
 
 | 層 | 置くもの | 図の役割 |
 | --- | --- | --- |
@@ -87,7 +88,7 @@ flowchart LR
 | `domain` | データの型と、純粋なロジック | － |
 
 - 参照は `presentation` → `application` → `data` → `domain` の向きだけです。すぐ下の層を飛ばしてよく（例: 画面が `data` の読み込みのプロバイダーを使う）、この向きなら、ほかの機能のものも参照します。ほかの機能の `presentation` から使うのは画面の部品（widget）だけで、コントローラーと画面の状態は使いません。
-- `domain` は Flutter・Firebase・Riverpod を参照しません。
+- `domain` は Flutter・Firebase・Riverpod を参照しません。Firestore との変換（日時の `Timestamp` など）は、モデルではなくリポジトリのクラス（`data`）に置きます。セキュリティルールも `Timestamp` の型で判定するので、変換をモデルに置くと `domain` が Firestore を知ってしまうためです（技術的な決定 25）。
 - この向きと、下の `lib/core/` の決まりは、`lib/` の import を読むテスト（[test/architecture/dependency_rules_test.dart](../test/architecture/dependency_rules_test.dart)）で確かめています（テスト方針 12）。機能のフォルダの中で、4 つの層のどれにも入っていないファイルがあっても失敗します（層の外に置くと、向きを確かめられないため）。
 
 | 機能 | 担当する画面 | 主なファイルの場所 |
@@ -122,6 +123,7 @@ flowchart LR
         DevScripts["開発者用スクリプト<br/>初期データの投入・リセット<br/>スタッフの役割の付与・解除"]
         FontScript["開発者用スクリプト<br/>同梱のフォントのサブセットを作る"]
         AppIconScript["開発者用スクリプト<br/>アプリのアイコンと起動画面の画像を作る"]
+        ScreenshotScript["開発者用スクリプト<br/>README のスクリーンショットを撮る"]
         Deploy["手動の firebase deploy<br/>Web 版／ルールとインデックス"]
     end
 
@@ -151,6 +153,7 @@ flowchart LR
     GoogleFonts -- "決まったコミットのフォントを取る" --> FontScript
     FontScript -- "使う文字に絞って assets/fonts/ に書く" --> Code
     AppIconScript -- "デザイン案から作り、ios/・android/・web/ に書く" --> Code
+    ScreenshotScript -- "テストの偽物のデータで撮り、docs/screenshots/ に書く" --> Code
     Code -- "プッシュ" --> PR
     PR --> CI
     CI -- "通ったらスカッシュマージ" --> Main
@@ -166,16 +169,17 @@ flowchart LR
     DevScripts -. "本番を指定したときだけ" .-> Firestore
 ```
 
-- 本番への反映（Web 版と、ルール・インデックス）は、開発者が手元で手動で行います（技術的な決定 36）。手順は README の [本番の準備と公開](../README.md#本番の準備と公開リポジトリの所有者が行う) にあります。
+- 本番への反映（Web 版と、ルール・インデックス）は、開発者が手元で手動で行います（技術的な決定 36）。手順は [operations.md](operations.md) にあります。
 - 公開中のデモを置き換えずに、Hosting のプレビュー用 URL（7 日間有効）に公開する `make preview` もあります。図では省いています。
 - CI の `firebase`・`integration` のジョブは、ジョブの中でエミュレータを起動して確かめます。本物の Firebase には接続しません。
 - フォントのサブセットを作るスクリプト（`python3 tool/fonts/subset_fonts.py`）は、フォントを変えるときや、文言に新しい文字を足したときだけ手元で実行し、できたファイル（`assets/fonts/`）をコミットします。アプリは実行時にフォントを取りに行きません（#87 技術的な決定 2）。ARB の文字がフォントにないときは、テスト（`test/core/theme/app_fonts_test.dart`）が失敗します。
-- アプリのアイコンと起動画面の画像を作るスクリプト（`sh tool/app_icon/regenerate.sh`）は、デザイン案のアイコン・スプラッシュを変えるときだけ手元で実行し、できたファイル（`ios/`・`android/`・`web/` の画像と設定）をコミットします。デザイン案の寸法・色から元画像を作り（`tool/app_icon/generate.py`）、`flutter_launcher_icons` と `flutter_native_splash` で各プラットフォームの画像にします。この 2 つのツールは、アプリの依存に入れると開発用の依存の版が下がるので、`tool/app_icon/pubspec.yaml` で版を固定しています（#91）。
+- アプリのアイコンと起動画面の画像を作るスクリプト（`sh tool/app_icon/regenerate.sh`）は、デザイン案のアイコン（`docs/design/AppIcon.dc.html` の A 案）・スプラッシュ（`docs/design/Main.dc.html`）を変えるときだけ手元で実行し、できたファイル（`ios/`・`android/`・`web/` の画像と設定）をコミットします。デザイン案の寸法・色から元画像を作り（`tool/app_icon/generate.py`）、`flutter_launcher_icons` と `flutter_native_splash` で各プラットフォームの画像にします。この 2 つのツールは、アプリの依存に入れると開発用の依存の版が下がるので、`tool/app_icon/pubspec.yaml` で版を固定しています（#91）。Web の起動画面は `web/index.html` に手で書いてあり、読み込み中と分かるよう、下の 3 つの点だけを CSS で描いて順に明るくしています。Android 12 からの起動画面は、OS の決まりで中央のロゴしか出せず、店名などの文字は出ません。
 - デザイン案と画面遷移図を生成するスクリプト（`node tool/design_preview/build.mjs`）は、デザイン案（`docs/design/`）か画面のつながりを変えるときに手元で実行し、できたファイル（`docs/client/design/`・`docs/client/screen-flow.html`・`docs/screen-flow.md`）をコミットします。続けて、画面遷移図の画像を撮るスクリプト（`node tool/design_preview/capture.mjs`・`make capture-design`）でヘッドレスの Chrome から `docs/screen-flow/` の PNG を撮り直し、一緒にコミットします。CI の `check` ジョブは `make check-design` で、生成結果が元データと一致しているかと、画像がそろっているかを確かめます（画像の中身は比べません）。
+- README のスクリーンショットを撮るスクリプト（`make screenshots`）は、アプリの見た目を変えたときに手元（Mac）で実行し、できた画像（`docs/screenshots/`）をコミットします。テストの偽物のリポジトリでアプリを起動して撮るので、エミュレータも本番も使いません。文字の描かれ方が OS で違うので、CI では実行しません。
 - 開発者用スクリプトは、ふだんはエミュレータに向けて実行します。本番を指定したときは、鍵ファイルではなく、開発者の Google アカウントの認証情報で接続します（技術的な決定 14・20）。
 - 毎日のリセットは、Workload Identity 連携で、GitHub の ID トークンを短時間だけ有効な認証情報に替えて接続します（技術的な決定 22）。順番は、下の[毎日のリセット](#毎日のリセット)のシーケンス図にあります。
 
-関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）・[tool/fonts/](../tool/fonts/)（同梱のフォントのサブセットを作るスクリプト）・[tool/app_icon/](../tool/app_icon/)（アプリのアイコンと起動画面の画像を作るスクリプト）・[tool/design_preview/](../tool/design_preview/)（デザイン案と画面遷移図を生成し、画面遷移図の画像を撮るスクリプト）
+関係するコード: [.github/workflows/ci.yml](../.github/workflows/ci.yml)（CI のジョブ）・[.github/workflows/reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行）・[Makefile](../Makefile)（`make emulators`・`make seed`・`make staff-role`・`make deploy-web`・`make deploy-rules`）・[tool/firebase/src/](../tool/firebase/src/)（開発者用スクリプト）・[tool/fonts/](../tool/fonts/)（同梱のフォントのサブセットを作るスクリプト）・[tool/app_icon/](../tool/app_icon/)（アプリのアイコンと起動画面の画像を作るスクリプト）・[tool/design_preview/](../tool/design_preview/)（デザイン案と画面遷移図を生成し、画面遷移図の画像を撮るスクリプト）・[tool/screenshots/](../tool/screenshots/)（README のスクリーンショットを撮るスクリプト）
 
 ## 3. データモデル
 
@@ -482,7 +486,7 @@ sequenceDiagram
 - 占有の記録は ID が開始時刻なので、同じ担当者の同じ時間に 1 件しか存在できません。予約本体と占有の記録は 1 回のトランザクションで書くので、片方だけが残ることもありません（技術的な決定 3・4）。
 - セキュリティルールは、占有の記録を作るのを予約本体と同じ書き込みの中でだけ許し、すでにある占有の記録を書き換えることを許しません（技術的な決定 50・51）。アプリを通さずに書いても二重予約は作れず、ルールに拒否されたとき（`permission-denied`）も、アプリは「枠の競合」として扱います（技術的な決定 52 の表）。
 - 15 秒のタイムアウトのあとにもう一度確定するときは、同じ予約 ID で送り直します。前の確定が成立していて、占有の記録がすべてその ID を指していれば、何も書かずに成功とします（予約は 2 件になりません）。送り直しの時点で予約できる期間の外になっていても（当日予約の締切を過ぎたなど）、これからの予約の中に同じ ID の予約がもうあれば、期間の外としては断らず、この送り直しの扱いに任せます（前の確定は成立しているため）。
-- 「予約を受け付ける期間・当日予約の締切（予約の決まりの設定）」「同時に 3 件まで」「営業時間内」は、確定の前にアプリが確かめるだけで、セキュリティルールでは保証しません（技術的な決定 7。割り切った点は [README の「割り切った点」](../README.md#割り切った点)）。
+- 「予約を受け付ける期間・当日予約の締切（予約の決まりの設定）」「同時に 3 件まで」「営業時間内」は、確定の前にアプリが確かめるだけで、セキュリティルールでは保証しません（技術的な決定 7。割り切った点は [tradeoffs.md の「割り切った点」](tradeoffs.md#2-割り切った点)）。
 - キャンセルも、状態の変更と占有の記録の削除を 1 回のトランザクションで行います（次の「予約のキャンセル」）。
 
 関係するコード: [reservation_repository.dart](../lib/features/reservation/data/reservation_repository.dart)（トランザクション）・[reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)（確定の前の確かめと書き込み、タイムアウト）・[reservation_confirm_controller.dart](../lib/features/reservation/presentation/reservation_confirm_controller.dart)（二度押しの防止と、送り直す予約 ID の保持）・[reservation_confirm_page.dart](../lib/features/reservation/presentation/reservation_confirm_page.dart)（日時選択に戻す）・[firestore_write.dart](../lib/core/firebase/firestore_write.dart)（失敗の変換）・[firestore.rules](../firestore.rules)（`slots` と `reservations` のルール）
@@ -668,7 +672,7 @@ sequenceDiagram
 
 - デモ用スタッフアカウントの作り直しを、ほかのアカウントの削除と店舗のデータより先に行うので、そのあとの処理が途中で失敗しても、スタッフはログインできます。作り直しそのものが 3 回続けて失敗したときだけは、デモ用スタッフアカウントがない状態でエラーで終わります。初期データにあるドキュメントは消さずに上書きするので、リセットの間も、スタッフの役割と設定がなくなる時間はありません。
 - リセットの間も、訪問者の書き込みは止めていません。削除を繰り返すのと、サンプル予約を「まだないこと」を条件に書くのは、予約と占有の記録の片方だけが残らないようにするためです。店舗のデータの入れ直しが 3 回とも駄目だったときは、サンプル予約を入れずにエラーで終わります。そのときも、店舗の設定とスタッフの役割は初期値に戻っています。
-- リセットの時点でログイン中だった人は、アプリの次回起動時か、ログインのトークンの更新（最大 1 時間以内）でようこそに戻ります（要件 72。README の [割り切った点](../README.md#割り切った点)）。設定と再開の手順は README の [毎日のリセットを有効にする](../README.md#毎日のリセットを有効にする) に、リセットの中身の説明は [初期データの投入・リセット](../README.md#初期データの投入リセット) にあります。
+- リセットの時点でログイン中だった人は、アプリの次回起動時か、ログインのトークンの更新（最大 1 時間以内）でようこそに戻ります（要件 72。[tradeoffs.md の「割り切った点」](tradeoffs.md#2-割り切った点)）。設定と再開の手順は [operations.md の「毎日のリセット」](operations.md#5-毎日のリセット) に、リセットの中身の説明は [development.md の「初期データの投入・リセット」](development.md#初期データの投入リセット) にあります。
 
 関係するコード: [reset-demo.yml](../.github/workflows/reset-demo.yml)（定期実行と Workload Identity 連携）・[seed.ts](../tool/firebase/src/seed.ts)（スクリプトの入口）・[connection.ts](../tool/firebase/src/connection.ts)（本番への接続と、鍵ファイルの確かめ）・[reset_demo_data.ts](../tool/firebase/src/reset_demo_data.ts)（リセットの順番）・[seed_data.ts](../tool/firebase/src/seed_data.ts)（初期データとサンプル予約）
 

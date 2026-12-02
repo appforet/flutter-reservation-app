@@ -2,16 +2,16 @@
 # 中身は手元の make seed TARGET=production と同じスクリプト（tool/firebase/src/seed.ts）。
 #
 # - 認証は Workload Identity 連携で行う。サービスアカウントの鍵ファイルは作らず、シークレットにも置かない。
-#   連携の設定（Google Cloud 側）と、リポジトリの変数の登録は、リポジトリの所有者が行う（README の「毎日のリセットを有効にする」）。
+#   連携の設定（Google Cloud 側）と、リポジトリの変数の登録は、リポジトリの所有者が行う（docs/operations.md の「毎日のリセット」）。
 # - 変数（GCP_WORKLOAD_IDENTITY_PROVIDER・GCP_SERVICE_ACCOUNT）を両方登録するまでは、定期実行はジョブを飛ばす（失敗の通知を出さない）。
 #   手動の実行では、変数がない・main 以外のブランチを選んだときは、失敗させて知らせる。
 # - GitHub の定期実行は、混み具合で数時間遅れることや、実行されないことがある（#69・#83。2026-11 は 5 時間 45 分〜8 時間半ほど遅れ、
 #   遅れると朝 9 時ごろに動いた。飛ばされた日もあった）。時刻や分を変えても遅れは減らなかった。0:17 の 1 回だけ動かし、遅れて朝にリセットが済むことは
 #   許容する。前日の 23 時台に動かすと、遅れたかどうかで、サンプル予約の 1 日目が訪問者から見て当日にも翌日にもなるので
 #   避ける。飛ばされた日は、もう 1 日リセットされない（ポートフォリオとして
-#   割り切っている。時刻どおりに確実に動かすなら、Cloud Functions のスケジュール関数などを使う。README の「割り切った点」）。
+#   割り切っている。時刻どおりに確実に動かすなら、Cloud Functions のスケジュール関数などを使う。docs/tradeoffs.md の「割り切った点」）。
 # - 時刻は日本時間（timezone: Asia/Tokyo）で書く。毎時 0 分は定期実行が集中しやすいので避ける。
-# - リポジトリに 60 日間動きがないと、GitHub が定期実行を自動で止める。再開の方法は README に書いている。
+# - リポジトリに 60 日間動きがないと、GitHub が定期実行を自動で止める。再開の方法は docs/operations.md に書いている。
 name: 公開デモのリセット
 
 on:
@@ -41,7 +41,7 @@ jobs:
       contents: read
       id-token: write # Workload Identity 連携で、GitHub の ID トークンを Google Cloud に渡すため
     steps:
-      # 連携の条件でも main に限っているが（README）、ここでも main 以外からの実行を止める。
+      # 連携の条件でも main に限っているが（docs/operations.md）、ここでも main 以外からの実行を止める。
       - name: 実行するブランチと、連携の設定（リポジトリの変数）を確かめる
         env:
           PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -52,7 +52,7 @@ jobs:
             exit 1
           fi
           if [ -z "$PROVIDER" ] || [ -z "$SERVICE_ACCOUNT" ]; then
-            echo "::error::リポジトリの変数 GCP_WORKLOAD_IDENTITY_PROVIDER と GCP_SERVICE_ACCOUNT を登録してください（README の「毎日のリセットを有効にする」）。"
+            echo "::error::リポジトリの変数 GCP_WORKLOAD_IDENTITY_PROVIDER と GCP_SERVICE_ACCOUNT を登録してください（docs/operations.md の「毎日のリセット」）。"
             exit 1
           fi
 
