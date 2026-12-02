@@ -53,7 +53,7 @@ make test-integration # 統合テスト（下の「6. 統合テスト」の準�
 - 画面・コントローラー・サービスは Firebase を直接呼ばず、リポジトリのクラス越しに使います。テストでは、そのクラスを `implements` した手書きの偽物に、Riverpod の上書きで差し替えます。テストの準備（`test/support/app_harness.dart`）で、すべてのリポジトリをまとめて偽物に差し替えるので、差し替え忘れで本物の Firebase に触れることはありません。現在時刻・乱数・環境の設定・ログ出力・URL を開く処理も Riverpod で提供し、テストで固定の値や記録用のものに差し替えます（テスト方針 1）。
 - 偽物のリポジトリは Stream で値を流し直せるので、リアルタイムの更新と確定の時点での競合を再現できます。
 - 呼ばれ方（どのメソッドを、どの引数で、何回呼んだか、呼ばなかったか）そのものを確かめたい単体テストでは、`mocktail` を使ってよいことにしています。`pubspec.yaml` には、最初に使う作業項目で足します（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 2・技術的な決定 32）。
-- 層の依存の向きの決まり（[architecture.md](architecture.md#動いているときの構成)）は、`lib/` の import を読むテスト（[test/architecture/](../test/architecture/)、`make test` に含む）で確かめます。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（テスト方針 12）。
+- 層の依存の向きの決まり（[architecture.md](architecture.md#フォルダの層)）は、`lib/` の import を読むテスト（[test/architecture/](../test/architecture/)、`make test` に含む）で確かめます。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（テスト方針 12）。
 - 見た目の画像比較テストと、本物の Firebase プロジェクトに接続するテストは書いていません（手元だけで見た目を比べる補助は `test/support/golden_support.dart`）。
 
 ### CI
