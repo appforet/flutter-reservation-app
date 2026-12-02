@@ -72,7 +72,10 @@ TypeScript のスクリプトとテストを `tool/firebase/` に置いていま
 - Node.js を使う Makefile のコマンドは、実行のたびに次を確かめ、合わなければ何もせずに止まります（自動では入れ直しません）。
   - 入れてある依存が、今の `package-lock.json` のものか（中身で比べるので、ブランチを切り替えて戻っただけならそのまま使える）
   - Node.js の版。`.ts` を実行するコマンド（`make seed`・`make staff-role` など）だけが確かめ、Firebase CLI だけを使うコマンド（`make emulators` など）は確かめない
-- `package.json` の `overrides` は、間接の依存の脆弱性を直すために置いています（#186）。`tar` は firebase-tools と node-gyp が 7 系を指定しているので 8 系に、`glob` の下の `minimatch` は 9 系に直った版がないので 11 系に上げています。firebase-tools を上げるときは、指定が直った版を含むようになっていれば、`overrides` から外します。
+- `package.json` の `overrides` の `tar` は、間接の依存の脆弱性を直すために、firebase-tools と node-gyp が指定している 7 系から 8 系に上げたものです（#186）。
+  - tar 8 では、node-gyp がヘッダーを展開できません。node-gyp を呼ぶのは re2 のインストールの処理だけで、npm 11 は許可していないこの処理を動かしません（re2 がなくても superstatic は動きます）。re2 のインストールを許可するときは、この上書きを見直します。
+  - firebase-tools を上げるときは、tar の指定が 8 系を含むようになっていれば、上書きを外します。
+  - `glob` の下の `minimatch` は上書きしません。11 系にすると glob 10 がワイルドカードで何も返さなくなり、Hosting のデプロイで公開するファイルが 0 件になります。minimatch の警告（`escape()` の不具合）は、glob も firebase-tools も `escape()` を呼んでいないので、却下しています。
 - コード生成・静的解析・テスト（`make setup`・`make check`）には、Node.js は要りません。
 
 ### 初期データの投入・リセット
