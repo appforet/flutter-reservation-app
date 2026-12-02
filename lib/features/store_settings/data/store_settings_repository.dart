@@ -501,8 +501,8 @@ Stream<Set<JstDate>> closedDates(Ref ref, BookingDateRange range) => ref
       to: BookingWeek.lastShownDateOf(range),
     );
 
-/// 予約の決まりの設定（#112）。読む画面は、docs/architecture.md の
-/// 「予約の決まりの設定」の節にまとめている。
+/// 予約の決まりの設定（#112）。お客さんのお店・日時選択・内容の確認・予約詳細、
+/// 管理者のホーム、営業時間・予約枠の画面が読む。
 @Riverpod(retry: noRetry)
 Stream<BookingRules> bookingRules(Ref ref) => ref
     .watch(storeSettingsRepositoryProvider)
