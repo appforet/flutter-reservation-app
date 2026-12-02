@@ -17,9 +17,9 @@
 | 画面遷移図（HTML） | `docs/client/screen-flow.html`（生成） | 同上 |
 | 画面のデザイン案（一覧・1 画面ずつ） | `docs/client/design/`（生成） | 同上（一覧は `design/index.html`） |
 
-- **お客さまや引き継ぎ先に渡すとき**は、`docs/screen-flow.md` と `docs/screen-flow/` を渡します（[GitHub の URL](https://github.com/appforet/flutter-reservation-app/blob/main/docs/screen-flow.md) を伝えるか、2 つをまとめて渡す）。HTML の資料も渡すなら、`docs/client/` をフォルダごと渡し、ブラウザで `index.html` を開いてもらいます（フォントを読むので、ネットにつながっている必要がある）。
+- **お客さまや引き継ぎ先に渡すとき**は、`docs/screen-flow.md` と `docs/screen-flow/` を渡します（[GitHub の docs/screen-flow.md](https://github.com/appforet/flutter-reservation-app/blob/main/docs/screen-flow.md) を伝えるか、2 つをまとめて渡す）。HTML の資料も渡すなら、`docs/client/` をフォルダごと渡し、ブラウザで `index.html` を開いてもらいます（フォントを読むので、ネットにつながっている必要がある）。
 - `docs/client/` は `web/` の外にあるので、`flutter build web` に入らず、Hosting にも上がりません。
-- 以前 Hosting に置いていた `/client/` の URL は、GitHub の `docs/screen-flow.md` に移ります（`firebase.json` の `redirects`。アプリの URL の書き換え（`rewrites`）より先に効くので、アプリは開きません）。
+- 以前 Hosting に置いていた `/client/` の URL を開くと、GitHub の `docs/screen-flow.md` に移ります（`firebase.json` の `redirects`。アプリの URL の書き換え（`rewrites`）より先に効くので、アプリは開きません）。
 
 ## 2. 画面のデザイン案
 
@@ -28,22 +28,23 @@
 | ファイル | 中身 |
 | --- | --- |
 | `canvas.json` | 画面の並び順・グループ・メモ |
-| `*.dc.html` | 1 ファイル 1 画面（28 枚。起動・アカウント、ホーム・お店・マイページ、予約の流れ、管理者の画面、配色の候補とアイコンの案、ダイアログ・ボトムシート・トースト） |
+| `*.dc.html` | 1 ファイル 1 画面（28 枚） |
 
-- 各画面の「カラーパターン」（4 つの配色）は Artifact のまま残しています。アプリは「森グリーン」だけを使い、生成するプレビューも森グリーンで描きます。
+- `*.dc.html` の画面は、起動・アカウント、ホーム・お店・マイページ、予約の流れ、管理者の画面、配色の候補とアプリのアイコンの案、ダイアログ・ボトムシート・トーストの一覧です。
+- 各画面の「カラーパターン」の調整項目（4 つの配色）は Artifact のまま残しています。アプリは「森グリーン」だけを使い、生成するプレビューも既定の森グリーンで描きます。
 - `*.dc.html` は Design 専用の書き方（`{{ }}`・`<sc-for>`・`<sc-if>`）を含むので、そのままではブラウザで正しく表示できません。次のスクリプトで生成します。
 
-| コマンド | 作るもの | 要るもの |
+| コマンド | すること | 要るもの |
 | --- | --- | --- |
-| `node tool/design_preview/build.mjs` | `docs/client/design/`（静的な HTML）・`docs/client/screen-flow.html`・`docs/screen-flow.md` | Node.js 18 以上 |
+| `node tool/design_preview/build.mjs` | 生成する: `docs/client/design/`（静的な HTML）・`docs/client/screen-flow.html`・`docs/screen-flow.md` | Node.js 18 以上 |
 | `node tool/design_preview/build.mjs --check`（`make check-design`。CI でも実行） | 生成結果が元データと一致しているかを確かめる | Node.js 18 以上 |
-| `node tool/design_preview/capture.mjs`（`make capture-design`） | `docs/screen-flow/` の画像 | Node.js 22 以上と Google Chrome、ネットの接続（フォントを読む） |
+| `node tool/design_preview/capture.mjs`（`make capture-design`） | `docs/screen-flow/` の画像を撮り直す | Node.js 22 以上と Google Chrome、ネットの接続（フォントを読む） |
 
 どれも依存パッケージはありません。
 
 - 生成したもの（`docs/client/design/`・`docs/client/screen-flow.html`・`docs/screen-flow.md`）は、直接編集しないでください。一覧ページと画面遷移図のレイアウトはスクリプトで決まるので、生成し直しても形は変わりません。
 - 画面遷移図の画像（`docs/screen-flow/` の PNG）は、生成のあとに `capture.mjs` で撮り直します。PNG はフォントや OS で細かく変わるので、`--check` は画像の中身を比べず、要る画像がそろっているか・要らない画像がないかだけを確かめます。**画面やつながりを変えたのに撮り直し忘れても、CI は落ちない**ので、デザインを直したときは必ず撮り直してください。
-- 画面遷移図では、どの画面も 390×844 の端末で開いたときの見た目にして縮小します。縦に長い画面は、上のバーと下のタブ・ボタンを残して、間が切れます（`build.mjs` の `PHONE_FRAME_HEAD`）。「実物の大きさで開く」と一覧ページでは、全体を表示します。
+- 画面遷移図では、どの画面も 390×844 の端末で開いたときの見た目にして縮小します。縦に長い画面は、上のバーと下のタブ・ボタンを残して、間の中身が切れます（`build.mjs` の `PHONE_FRAME_HEAD`）。「実物の大きさで開く」と一覧ページでは、全体を表示します。
 - 画面遷移図に載せる画面・つながり・矢印の言葉は、`tool/design_preview/build.mjs` の `SCREEN_FLOW` に書きます（`canvas.json` は Artifact から書き戻すと上書きされるので、そこには書かない）。デザイン案に画面を足したり名前を変えたりしたら、`SCREEN_FLOW` の載せる画面か載せない画面のどちらかに入れます。どちらにもない画面があると、生成と `--check` が失敗します。
 - 仕様の説明資料の画面の例は、`docs/client/design/screens/` をそのまま埋め込んでいます。デザインを直して生成し直すと、説明資料の画面も変わります。
 

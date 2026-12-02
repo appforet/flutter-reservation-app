@@ -171,4 +171,3 @@ gh issue edit <番号> --add-label spec
 # 作業項目
 gh issue edit <番号> --add-label work-item --parent <仕様書の番号>
 ```
-
