@@ -9,7 +9,7 @@ Web・iOS・Android を同じ Flutter のコードで作り、データは Fireb
 
 ## デモ
 
-**https://flutter-reservation-app-cfe3b.web.app/**（Web 版）
+**[https://flutter-reservation-app-cfe3b.web.app/](https://flutter-reservation-app-cfe3b.web.app/)**（Web 版）
 
 - 登録は要りません。最初の画面の「ログイン」から、「お客さんとして試す」（自分専用の匿名アカウント）か「スタッフとして試す」（共用のデモ用アカウント）で入れます。
 - データは毎日、夜中から朝のあいだ（日本時間）に初期状態に戻ります。デモ用スタッフアカウントからお客さんのプロフィールを読めるので、本物の情報は入れないでください。
