@@ -1,17 +1,17 @@
 # 開発の進め方
 
-この文書は、要件を決めてから `main` に入れるまでの手順と、仕様書・作業項目の Issue の書き方をまとめたものです。
+要件を決めてから `main` に入れるまでの手順と、仕様書・作業項目の Issue の書き方です。
 
-- 今の要件は [docs/prd.md](prd.md)、構成と図は [docs/architecture.md](architecture.md)、用語は [GLOSSARY.md](../GLOSSARY.md) にあります。
-- 書き方・コミット・PR・レビューの決まりの正本は [CLAUDE.md](../CLAUDE.md) です。この文書には、流れを追うのに要る決まりだけを短く書いています。食い違ったときは CLAUDE.md に従い、この文書を直してください。
+- 今の要件は [prd.md](prd.md)、構成と図は [architecture.md](architecture.md)、用語は [GLOSSARY.md](../GLOSSARY.md) にあります。
+- 書き方・コミット・PR・レビューの決まりの正本は [CLAUDE.md](../CLAUDE.md) です。ここには、流れを追うのに要る決まりだけを書きます。食い違ったら CLAUDE.md に従い、この文書を直してください。
 
 ## ACT について
 
 これまでの仕様書と作業項目は、有料のツール ACT（Agentic Coding Toolkit。Code with Andrea）のスキル（`act-interview` など）で作ってきました。
 
-- ACT の本体はリポジトリに入っていません。開発者ごとに買って、自分の PC に入れるものです。リポジトリにあるのは設定の [.act/](../.act/) だけで、これは ACT のスキルが読むためのものです。アプリのビルド・テスト・動作は、ACT にまったく依存していません。
+- ACT の本体はリポジトリに入っておらず、開発者ごとに買って自分の PC に入れます。リポジトリにあるのは、ACT のスキルが読む設定の [.act/](../.act/) だけです。アプリのビルド・テスト・動作は、ACT に依存しません。
 - **ACT がなくても、この文書の手順で同じ形の Issue を作れます。** 仕様書と作業項目は普通の GitHub Issue で、ACT がなくても読めます。
-- ACT を持っている人は、下の「ACT を使うとき」の表のスキルで同じ手順を進められます。成果物の形は、どちらでも同じにします。
+- ACT を持っている人は、下の「[ACT を使うとき](#act-を使うとき)」の表のスキルで、同じ手順を進められます。成果物の形は、どちらでも同じにします。
 
 ## 全体の流れ
 
@@ -120,7 +120,7 @@ Negative Requirements:
 
 ## 実装
 
-- **作業はほかのセッションと分けた worktree で行います。** 元の作業フォルダでブランチを切り替えません。
+- **作業は worktree で行います。** 元の作業フォルダは、ほかのセッションも使うので、そこでブランチを切り替えません。
 
   ```sh
   git fetch origin
@@ -129,11 +129,9 @@ Negative Requirements:
   make setup
   ```
 
-  ブランチ名は「種類/Issue 番号-内容」です（Issue #1 の技術的な決定 38）。`worktrees/` は `.gitignore` に入っています。
-
-  生成コード（`*.freezed.dart`・`*.g.dart`）はリポジトリに入っていません。そのため、worktree を作ったら、最初に `make setup`（パッケージの取得とコード生成）を実行します。実行しないと `fvm flutter analyze` と `fvm flutter test` が通りません。
-
-  片付けるときは、元の作業フォルダ（リポジトリの直下）に戻ってから、worktree とローカルのブランチの両方を消します。スカッシュマージしたブランチは `git branch -d` では消せないので、`-D` を使います。
+  - ブランチ名は「種類/Issue 番号-内容」です（[Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1) の技術的な決定 38）。`worktrees/` は `.gitignore` に入っています。
+  - 生成コード（`*.freezed.dart`・`*.g.dart`）はリポジトリに入っていないので、worktree を作ったら、最初に `make setup`（パッケージの取得とコード生成）を実行します。しないと `fvm flutter analyze` と `fvm flutter test` が通りません。
+  - 片付けるときは、元の作業フォルダ（リポジトリの直下）に戻ってから、worktree とローカルのブランチの両方を消します。スカッシュマージしたブランチは `git branch -d` では消せないので、`-D` を使います。
 
   ```sh
   cd ../../..
@@ -142,7 +140,7 @@ Negative Requirements:
   ```
 - 判定・変換・計算は、TDD（失敗するテストを 1 つ書く → 通る最小の実装 → 整える）で進めます。
 - 画面を変えたら、スクリーンショットとデザイン案（`docs/design/`）を並べて PR に貼ります。
-- 確かめるコマンドは `fvm flutter analyze` と `fvm flutter test` です（Flutter の版は `.fvmrc` で固定しているので、`fvm` を通します）。
+- 確かめるコマンドは `fvm flutter analyze` と `fvm flutter test` です（Flutter の版を `.fvmrc` で固定しているので、`fvm` を通す）。
 - 要件を変える PR では、同じ PR で [docs/prd.md](prd.md) を直します。データの形・処理の順番・構成・画面のつながりを変えるときは、[docs/architecture.md](architecture.md) の図も直します。
 
 ## PR・レビュー・マージ
@@ -163,13 +161,13 @@ ACT を持っている人は、各手順を次のスキルで進められます�
 | 5. 作業項目に分ける | `act-create-issues-flutter` |
 | 6. 実装する | `act-implement-flutter`、`act-git-worktree` |
 
-ACT が仕様書を GitHub Issue に書くのは、[.act/config.yaml](../.act/config.yaml) の設定によるものです。
-
-ACT は、ラベル（`spec`・`work-item`）も子の Issue（sub-issue）の関係も付けません。ACT を使ったときも、Issue を作ったあとに手で付けます。
+- ACT が仕様書を GitHub Issue に書くのは、[.act/config.yaml](../.act/config.yaml) の設定によるものです。
+- ACT は `## Interview Ledger` の見出しを区切りとして読むので、この見出しは変えないでください。
+- ACT は、ラベル（`spec`・`work-item`）も子の Issue（sub-issue）の関係も付けません。ACT を使ったときも、Issue を作ったあとに手で付けます。
 
 ```sh
 # 仕様書
 gh issue edit <番号> --add-label spec
 # 作業項目
 gh issue edit <番号> --add-label work-item --parent <仕様書の番号>
-```ACT は `## Interview Ledger` の見出しを区切りとして読むので、この見出しは変えないでください。
+```
