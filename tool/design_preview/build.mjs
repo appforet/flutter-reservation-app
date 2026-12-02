@@ -730,7 +730,7 @@ ${indent}    </div>`,
 /** 図と同じつながりを、出発点から順に「〜の画面で…する → 次の画面」の文章にする。 */
 function flowSteps(node) {
   return (node.next ?? []).flatMap((e) => [
-    `${SCREEN_FLOW.screens[node.screen]}の画面で、${stepText(e.action)} → ${SCREEN_FLOW.screens[e.to.screen]}`,
+    `${screenName(node.screen, node.hideTabs)}の画面で、${stepText(e.action)} → ${screenName(e.to.screen, e.to.hideTabs)}`,
     ...flowSteps(e.to),
   ]);
 }
@@ -927,7 +927,7 @@ function flowScreens(node, seen = new Map()) {
   return [...seen.values()];
 }
 
-/** 図と画面の表に出す画面の名前。下のタブを隠した画面は、そう分かる名前にする。 */
+/** 画面の表と「手順で見る」に出す画面の名前。下のタブを隠した画面は、そう分かる名前にする。 */
 const screenName = (file, hideTabs) => `${SCREEN_FLOW.screens[file]}${hideTabs ? '（下のタブなし）' : ''}`;
 
 /** 画面の画像を、4 枚ずつの行の表にする。高さの違う画像を上にそろえるため、Markdown の表ではなく HTML の表にする。 */
@@ -972,7 +972,7 @@ function buildScreenFlowMarkdown() {
 画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
 
 - 図の画像は、\`docs/client/screen-flow.html\`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
-- 各節の図は、端末の画面の大きさで最初に見えるところだけです。スクロールして見る部分も含めた画面の全体は、「画面」に載せています。
+- 各節の最初の図は、端末の画面の大きさで最初に見えるところだけです。スクロールして見る部分も含めた画面の全体は、「画面」に載せています。
 - 「手順で見る」は、図と同じ定義から作っているので、図のつながりを文字で追えます。
 - 直し方は、[client-materials.md の「デザインを更新する手順」](client-materials.md#3-デザインを更新する手順)を見てください。
 
