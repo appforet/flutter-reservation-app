@@ -22,5 +22,11 @@
     "firebase": "13.4.0",
     "firebase-tools": "15.36.0",
     "typescript": "7.0.2"
+  },
+  "overrides": {
+    "tar": "^8.0.5",
+    "glob": {
+      "minimatch": "^11.0.8"
+    }
   }
 }
