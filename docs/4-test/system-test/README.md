@@ -138,4 +138,4 @@ DevTools の「⋮ → More tools → Sensors」の Location で「San Francisco
 
 - 要件定義書の番号を変えたときは、[要件定義書の「この文書の直し方」](../../1-requirements/requirements.md#10-この文書の直し方)に従って `要件` の列も直します。
 - 項目を足すときは、最後の ID の次の番号にします。消した項目の ID は使い直しません。
-- CSV は UTF-8 で、カンマ・改行・引用符を含むマスは `"` で囲みます。
+- CSV は BOM 付きの UTF-8（Excel でそのまま開けるように）で、カンマ・改行・引用符を含むマスは `"` で囲みます。
