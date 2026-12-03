@@ -67,7 +67,7 @@ abstract final class MyPageKeys {
 /// キャンセル済み。新しい順）、ログアウトを並べる。予約の行を押すと予約詳細を開く。
 /// キャンセルは予約詳細で行う。
 ///
-/// デザイン案: docs/design/MyPage.dc.html
+/// デザイン案: docs/2-basic-design/design/MyPage.dc.html
 class MyPage extends ConsumerStatefulWidget {
   const MyPage({super.key});
 

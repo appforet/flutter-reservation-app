@@ -1,16 +1,16 @@
 # 設計資料
 
-開発者・PM 向けに、アプリの構成・データ・処理の順番を、図と短い説明でまとめた資料です。細部は、リンク先のコードと [firestore.rules](../firestore.rules) を正とします。
+開発者・PM 向けに、アプリの構成・データ・処理の順番を、図と短い説明でまとめた資料です。細部は、リンク先のコードと [firestore.rules](../../firestore.rules) を正とします。
 
 ## 1. 読む人ごとの案内
 
 | 知りたいこと | 読む資料 |
 | --- | --- |
-| 画面と使い方 | [screen-flow.md](screen-flow.md)（画面遷移図） |
-| 今の要件 | [prd.md](prd.md) |
+| 画面と使い方 | [screen-flow.md](../2-basic-design/screen-flow.md)（画面遷移図） |
+| 今の要件 | [requirements.md](../1-requirements/requirements.md) |
 | 決めた理由 | 仕様書の Issue（`spec` のラベル。最初は [#1](https://github.com/appforet/flutter-reservation-app/issues/1)） |
-| 手元での開発・テスト | [development.md](development.md) |
-| 公開とリセットの運用 | [operations.md](operations.md)・[tradeoffs.md](tradeoffs.md) |
+| 手元での開発・テスト | [development.md](../development/development.md) |
+| 公開とリセットの運用 | [operations.md](../development/operations.md)・[tradeoffs.md](../development/tradeoffs.md) |
 
 - 理由は書き写さず、番号で示します（例: 「#134 技術的な決定 5」）。番号だけのもの（例: 「技術的な決定 4」）は #1 の項目です。
 - 仕様書とこの資料が食い違ったときは、コードに合っているほうを正とします。
@@ -85,20 +85,20 @@ flowchart LR
 - ほかの機能の `presentation` から使うのは、画面の部品（widget）だけです。
 - `domain` は Flutter・Firebase・Riverpod を参照しません。Firestore との変換（`Timestamp` など）は `data` に置きます。
 - リポジトリのインターフェースは作らず、テストの偽物はクラスを `implements` します。
-- 参照の向きと、下の `lib/core/` の決まりは、import を読むテスト（[test/architecture/](../test/architecture/)）で確かめています。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（テスト方針 12）。
+- 参照の向きと、下の `lib/core/` の決まりは、import を読むテスト（[test/architecture/](../../test/architecture/)）で確かめています。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（テスト方針 12）。
 
 | 機能 | 画面 |
 | --- | --- |
-| [auth](../lib/features/auth/) | ようこそ・ログイン・新規登録。ログイン状態と役割を決める |
-| [home](../lib/features/home/) | お客さんのホーム・お店（ログインしていない人のお店も） |
-| [reservation](../lib/features/reservation/) | 予約の流れ（メニュー・日時・確認・完了）・マイページ・予約詳細 |
-| [profile](../lib/features/profile/) | プロフィール編集。お客さんのプロフィールと会員番号 |
-| [staff_home](../lib/features/staff_home/) | 管理者のホーム |
-| [staff_reservation](../lib/features/staff_reservation/) | スタッフの予約一覧 |
-| [store_settings](../lib/features/store_settings/) | 営業時間・予約枠（営業時間・休業日・予約の決まり） |
-| [menu](../lib/features/menu/) | メニュー管理・メニュー登録 |
+| [auth](../../lib/features/auth/) | ようこそ・ログイン・新規登録。ログイン状態と役割を決める |
+| [home](../../lib/features/home/) | お客さんのホーム・お店（ログインしていない人のお店も） |
+| [reservation](../../lib/features/reservation/) | 予約の流れ（メニュー・日時・確認・完了）・マイページ・予約詳細 |
+| [profile](../../lib/features/profile/) | プロフィール編集。お客さんのプロフィールと会員番号 |
+| [staff_home](../../lib/features/staff_home/) | 管理者のホーム |
+| [staff_reservation](../../lib/features/staff_reservation/) | スタッフの予約一覧 |
+| [store_settings](../../lib/features/store_settings/) | 営業時間・予約枠（営業時間・休業日・予約の決まり） |
+| [menu](../../lib/features/menu/) | メニュー管理・メニュー登録 |
 
-- 機能をまたぐもの（ルーター・時計・共通の部品・テーマなど）は [lib/core/](../lib/core/) に置きます（技術的な決定 24）。`lib/core/` は機能を参照しません。ルーティング（`lib/core/routing/`）だけは例外で、画面と、振り分けに要る状態を参照します。
+- 機能をまたぐもの（ルーター・時計・共通の部品・テーマなど）は [lib/core/](../../lib/core/) に置きます（技術的な決定 24）。`lib/core/` は機能を参照しません。ルーティング（`lib/core/routing/`）だけは例外で、画面と、振り分けに要る状態を参照します。
 - 主なパッケージ: Riverpod（コード生成。技術的な決定 26）・go_router（技術的な決定 28）・freezed（技術的な決定 27）。
 
 ### 作って届けるまでの構成
@@ -149,17 +149,17 @@ flowchart LR
     DevScripts -. "本番を指定したときだけ" .-> Firestore
 ```
 
-- CI から自動ではデプロイしません（技術的な決定 36）。手順は [operations.md](operations.md) にあります。
+- CI から自動ではデプロイしません（技術的な決定 36）。手順は [operations.md](../development/operations.md) にあります。
 - CI の `firebase`・`integration` は、ジョブの中のエミュレータで確かめ、本番には接続しません。
 - 開発者用スクリプトが本番に接続するときは、鍵ファイルではなく開発者の Google アカウントで認証します（技術的な決定 14・20）。毎日のリセットは、GitHub の ID トークンを短時間の認証情報に替えます（技術的な決定 22）。
 - 生成のスクリプトは、元を変えたときだけ手元で実行し、できたファイルをコミットします。
 
 | スクリプト | 作るもの | 実行するとき |
 | --- | --- | --- |
-| [tool/fonts/](../tool/fonts/) | 使う文字だけに絞った同梱のフォント（#87 技術的な決定 2） | フォントや文言の文字を変えたとき |
-| [tool/app_icon/](../tool/app_icon/) | アプリのアイコンと起動画面（#91） | デザイン案のアイコン・スプラッシュを変えたとき |
-| [tool/design_preview/](../tool/design_preview/) | デザイン案の HTML・画面遷移図とその画像 | デザイン案か画面のつながりを変えたとき |
-| [tool/screenshots/](../tool/screenshots/) | README のスクリーンショット | アプリの見た目を変えたとき |
+| [tool/fonts/](../../tool/fonts/) | 使う文字だけに絞った同梱のフォント（#87 技術的な決定 2） | フォントや文言の文字を変えたとき |
+| [tool/app_icon/](../../tool/app_icon/) | アプリのアイコンと起動画面（#91） | デザイン案のアイコン・スプラッシュを変えたとき |
+| [tool/design_preview/](../../tool/design_preview/) | デザイン案の HTML・画面遷移図とその画像 | デザイン案か画面のつながりを変えたとき |
+| [tool/screenshots/](../../tool/screenshots/) | README のスクリーンショット | アプリの見た目を変えたとき |
 
 ## 3. データモデル
 
@@ -231,13 +231,13 @@ erDiagram
 | `dateOverrides/{yyyy-MM-dd}` | 休業日 | 誰でも | スタッフ |
 | `reservations/{id}` | 予約 | 本人・スタッフ | 作成: お客さん。キャンセル: 本人（期限まで）・スタッフ（開始まで） |
 
-- 項目・型・入力の制限は、[firestore.rules](../firestore.rules) と各リポジトリ（`lib/features/*/data/`）を見てください。開発者用スクリプト（Admin SDK）はルールに関係なく読み書きします（技術的な決定 19）。
+- 項目・型・入力の制限は、[firestore.rules](../../firestore.rules) と各リポジトリ（`lib/features/*/data/`）を見てください。開発者用スクリプト（Admin SDK）はルールに関係なく読み書きします（技術的な決定 19）。
 - 予約は担当者の下ではなく、店舗の下に置きます（技術的な決定 47）。
 - 占有の記録は ID が開始時刻なので、同じ担当者の同じ時間に 1 件しか存在できません。キャンセルした予約の記録は消します（技術的な決定 3・4・48）。お客さんの名前は入れません（技術的な決定 5）。
 - 予約は、その時点のお客さんのお名前と、メニューの名前・所要時間・料金を写して持ちます。プロフィールやメニューをあとで変えても、予約の表示は変わりません（技術的な決定 49）。
 - 役割・プロフィールの有無・設定は、サーバーから読んだ結果だけで決めます。オフラインのときにキャッシュから流れる「ドキュメントなし」で、スタッフをお客さんにしたり、プロフィールを作り直したり、設定を既定の値にしたりしないためです（キャッシュにもないときは、読めなかったことにします。技術的な決定 10、#134 技術的な決定 5、#112 要件 20）。
 - サーバーで設定のドキュメントや項目がないときは、営業時間は定休日、予約の決まりは既定の値として扱います（#112 技術的な決定 1）。
-- 「予約を受け付ける期間・当日予約の締切」「同時に 3 件まで」「営業時間内」は、アプリだけで確かめ、ルールでは保証しません（技術的な決定 7。[tradeoffs.md](tradeoffs.md#2-割り切った点)）。
+- 「予約を受け付ける期間・当日予約の締切」「同時に 3 件まで」「営業時間内」は、アプリだけで確かめ、ルールでは保証しません（技術的な決定 7。[tradeoffs.md](../development/tradeoffs.md#2-割り切った点)）。
 
 ## 4. シーケンス図
 
@@ -278,7 +278,7 @@ sequenceDiagram
 - ルールは、占有の記録を予約と同じ書き込みの中でだけ作れるようにします。アプリを通さずに書いても、二重予約は作れません（技術的な決定 50〜52）。
 - 15 秒のタイムアウトのあとに確定し直すときは、同じ予約 ID で送ります。前の確定が成立していれば、何も書かずに成功とします（技術的な決定 56）。
 
-関係するコード: [reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)・[reservation_repository.dart](../lib/features/reservation/data/reservation_repository.dart)・[reservation_confirm_controller.dart](../lib/features/reservation/presentation/reservation_confirm_controller.dart)・[firestore.rules](../firestore.rules)
+関係するコード: [reservation_service.dart](../../lib/features/reservation/application/reservation_service.dart)・[reservation_repository.dart](../../lib/features/reservation/data/reservation_repository.dart)・[reservation_confirm_controller.dart](../../lib/features/reservation/presentation/reservation_confirm_controller.dart)・[firestore.rules](../../firestore.rules)
 
 ### 予約のキャンセル
 
@@ -309,7 +309,7 @@ sequenceDiagram
 - 期限は、予約したときではなく、キャンセルしようとした時点の設定で決めます（#112 要件 14）。
 - 同じ役割（お客さん・スタッフ）ですでにキャンセル済みなら、何も書かずに成功とします（タイムアウトのあとに押し直したとき）。役割が違えば（確認の間にスタッフがキャンセルしていたなど）、何も書かずに失敗にします。
 
-関係するコード: [reservation_service.dart](../lib/features/reservation/application/reservation_service.dart)・[cancellation_deadline.dart](../lib/features/reservation/domain/cancellation_deadline.dart)・[reservation_repository.dart](../lib/features/reservation/data/reservation_repository.dart)・[firestore.rules](../firestore.rules)
+関係するコード: [reservation_service.dart](../../lib/features/reservation/application/reservation_service.dart)・[cancellation_deadline.dart](../../lib/features/reservation/domain/cancellation_deadline.dart)・[reservation_repository.dart](../../lib/features/reservation/data/reservation_repository.dart)・[firestore.rules](../../firestore.rules)
 
 ### ログインと役割による画面の振り分け
 
@@ -342,12 +342,12 @@ sequenceDiagram
     end
 ```
 
-- 振り分けはルーターの 1 か所（[app_redirect.dart](../lib/core/routing/app_redirect.dart)）で行います。決まりは [prd.md](prd.md) の「ようこそ・ログイン・アカウント登録」と「画面に共通の決まり」にあります。
+- 振り分けはルーターの 1 か所（[app_redirect.dart](../../lib/core/routing/app_redirect.dart)）で行います。決まりは [requirements.md](../1-requirements/requirements.md) の「ようこそ・ログイン・アカウント登録」と「画面に共通の決まり」にあります。
 - ログインしていない人が URL を直接開くと、ようこそに移します。ログインのあとは、開こうとしていた URL には戻しません（要件 68）。
 - 15 秒で読めない・通信できないときは、再試行とログアウトの画面を出します（技術的な決定 52、#134 要件 29）。
 - プロフィールは、お試しのお客さんは自動のお名前（ゲスト A1B2 など）から、アカウント登録では登録の入力から作ります（#134 技術的な決定 6）。
 
-関係するコード: [app_session_provider.dart](../lib/features/auth/application/app_session_provider.dart)・[app_redirect.dart](../lib/core/routing/app_redirect.dart)・[profile_repository.dart](../lib/features/profile/data/profile_repository.dart)・[member_repository.dart](../lib/features/auth/data/member_repository.dart)
+関係するコード: [app_session_provider.dart](../../lib/features/auth/application/app_session_provider.dart)・[app_redirect.dart](../../lib/core/routing/app_redirect.dart)・[profile_repository.dart](../../lib/features/profile/data/profile_repository.dart)・[member_repository.dart](../../lib/features/auth/data/member_repository.dart)
 
 ### 毎日のリセット
 
@@ -373,9 +373,9 @@ sequenceDiagram
 ```
 
 - スタッフアカウントを先に作り直すので、途中で失敗しても、スタッフはログインできます。初期データは消さずに上書きするので、リセットの間も役割と設定はなくなりません。
-- 訪問者の書き込みは止めていないので、失敗したら少し待ってやり直します。中身の詳しい説明は [development.md](development.md#初期データの投入リセット)、設定の手順は [operations.md](operations.md#5-毎日のリセット) にあります。
+- 訪問者の書き込みは止めていないので、失敗したら少し待ってやり直します。中身の詳しい説明は [development.md](../development/development.md#初期データの投入リセット)、設定の手順は [operations.md](../development/operations.md#5-毎日のリセット) にあります。
 
-関係するコード: [reset-demo.yml](../.github/workflows/reset-demo.yml)・[reset_demo_data.ts](../tool/firebase/src/reset_demo_data.ts)・[seed_data.ts](../tool/firebase/src/seed_data.ts)
+関係するコード: [reset-demo.yml](../../.github/workflows/reset-demo.yml)・[reset_demo_data.ts](../../tool/firebase/src/reset_demo_data.ts)・[seed_data.ts](../../tool/firebase/src/seed_data.ts)
 
 ## 5. 図を直すルール
 

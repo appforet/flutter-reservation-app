@@ -41,7 +41,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// 「登録する」は押せず、その下に案内と「お客さんとして試す」を出す（#87 要件 26、
 /// #134 要件 18）。
 ///
-/// デザイン案: docs/design/SignUp.dc.html
+/// デザイン案: docs/2-basic-design/design/SignUp.dc.html
 class SignupPage extends ConsumerStatefulWidget {
   const SignupPage({super.key});
 

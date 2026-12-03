@@ -31,7 +31,7 @@ abstract final class StaffMenusKeys {
 
 /// メニュー管理（`/staff/menus`、要件 55・56、#99）。
 ///
-/// デザイン案: docs/design/AdminMenu.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminMenu.dc.html
 ///
 /// 上に「新しいメニューを登録」、その下のカードに、追加した順に画像の枠・名前・
 /// 所要時間と料金を並べる。非公開のメニューには「非公開」と付ける（公開の切り替え・並び替え・

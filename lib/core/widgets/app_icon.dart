@@ -3,7 +3,7 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 
 /// デザイン案のアイコンの種類。
 ///
-/// デザイン案（`docs/design/*.dc.html`）の inline SVG（`viewBox="0 0 24 24"`、
+/// デザイン案（`docs/2-basic-design/design/*.dc.html`）の inline SVG（`viewBox="0 0 24 24"`、
 /// 線だけで描き、線の端と角は丸い）を、そのまま [Path] に写したもの。Material の
 /// アイコンで代わりにしない。
 ///
@@ -38,7 +38,7 @@ enum AppIconGlyph {
   /// `<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`
   person,
 
-  /// 目（パスワードの入力欄の「パスワードを表示」）。docs/design/Login.dc.html の
+  /// 目（パスワードの入力欄の「パスワードを表示」）。docs/2-basic-design/design/Login.dc.html の
   /// `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`
   eye,
 
@@ -46,62 +46,62 @@ enum AppIconGlyph {
   /// デザイン案には描かれていない状態なので、[eye] に同じ線で斜めの線を足す。
   eyeOff,
 
-  /// ゴミ箱（メニューの削除の確認。docs/design/DialogsAdmin.dc.html の A-01。
-  /// 臨時休業の行の削除。docs/design/AdminSchedule.dc.html）。
+  /// ゴミ箱（メニューの削除の確認。docs/2-basic-design/design/DialogsAdmin.dc.html の A-01。
+  /// 臨時休業の行の削除。docs/2-basic-design/design/AdminSchedule.dc.html）。
   /// `M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13`
   trash,
 
-  /// 扉から出る矢印（ログアウトの確認。docs/design/DialogsUser.dc.html の D-07）。
+  /// 扉から出る矢印（ログアウトの確認。docs/2-basic-design/design/DialogsUser.dc.html の D-07）。
   /// `M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10`
   logout,
 
-  /// ベル（お知らせ。「準備中です」の通知）。docs/design/Home.dc.html のお知らせの
+  /// ベル（お知らせ。「準備中です」の通知）。docs/2-basic-design/design/Home.dc.html のお知らせの
   /// `<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>`
   bell,
 
-  /// 丸の中の「i」（注意。失敗の通知。docs/design/SheetsToasts.dc.html の T-07）。
+  /// 丸の中の「i」（注意。失敗の通知。docs/2-basic-design/design/SheetsToasts.dc.html の T-07）。
   /// `<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>`
   info,
 
-  /// 錠前（ログインの有効期限切れ。docs/design/DialogsUser.dc.html の D-11）。
+  /// 錠前（ログインの有効期限切れ。docs/2-basic-design/design/DialogsUser.dc.html の D-11）。
   /// `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`
   lock,
 
-  /// 家（下のタブの「ホーム」）。docs/design/Home.dc.html の `nav`
+  /// 家（下のタブの「ホーム」）。docs/2-basic-design/design/Home.dc.html の `nav`
   /// `M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z`
   home,
 
-  /// お店の建物（下のタブの「お店」「店舗」）。docs/design/ShopInfo.dc.html の `nav`
+  /// お店の建物（下のタブの「お店」「店舗」）。docs/2-basic-design/design/ShopInfo.dc.html の `nav`
   /// `M3 9l2-5h14l2 5M3 9h18M5 9v11h14V9M10 20v-6h4v6`
   shop,
 
-  /// 時計（お店の営業時間）。docs/design/ShopInfo.dc.html
+  /// 時計（お店の営業時間）。docs/2-basic-design/design/ShopInfo.dc.html
   /// `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`
   clock,
 
-  /// 電話（「電話する」・お店の電話番号）。docs/design/ShopInfo.dc.html
+  /// 電話（「電話する」・お店の電話番号）。docs/2-basic-design/design/ShopInfo.dc.html
   /// `M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2`
   /// `A16 16 0 0 1 3 6a2 2 0 0 1 2-2z`
   phone,
 
-  /// 十字（「メニューを登録」）。docs/design/AdminDashboard.dc.html の管理メニュー
+  /// 十字（「メニューを登録」）。docs/2-basic-design/design/AdminDashboard.dc.html の管理メニュー
   /// `M12 5v14M5 12h14`
   plus,
 
   /// 横線（予約枠の数の「減らす」）。`M5 12h14`
   ///
-  /// デザイン案（docs/design/AdminSchedule.dc.html）のステッパーは文字の「−」「＋」で、
+  /// デザイン案（docs/2-basic-design/design/AdminSchedule.dc.html）のステッパーは文字の「−」「＋」で、
   /// この形はデザイン案にない。[plus] とそろえるために、[plus] の横の線だけを描く。
   minus,
 
   /// ばつ（キャンセル受付期限・生年月日を空に戻す）。`M6 6l12 12M18 6 6 18`
   close,
 
-  /// 鉛筆（編集内容の破棄。docs/design/DialogsUser.dc.html の D-09）。
+  /// 鉛筆（編集内容の破棄。docs/2-basic-design/design/DialogsUser.dc.html の D-09）。
   /// `<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`
   pencil,
 
-  /// カメラ（メニューの編集の画像の欄）。docs/design/AdminMenuEdit.dc.html の
+  /// カメラ（メニューの編集の画像の欄）。docs/2-basic-design/design/AdminMenuEdit.dc.html の
   /// `<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>`
   camera,
 

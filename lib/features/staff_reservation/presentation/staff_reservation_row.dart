@@ -15,7 +15,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// （どちらのデザイン案も同じ形の行）。予約確定（これからの予約）は縦の線を primary に、
 /// キャンセル済みは開始時刻とお名前に取り消し線を引く（デザイン案）。
 ///
-/// デザイン案: docs/design/AdminReservations.dc.html・docs/design/AdminDashboard.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminReservations.dc.html・docs/2-basic-design/design/AdminDashboard.dc.html
 class StaffReservationRow extends StatelessWidget {
   const StaffReservationRow({
     required this.reservation,

@@ -43,7 +43,7 @@ abstract final class ReservationConfirmKeys {
 ///
 /// 「予約を確定する」を押すまで、Firestore には何も書かない（要件 27）。
 ///
-/// デザイン案: docs/design/BookConfirm.dc.html
+/// デザイン案: docs/2-basic-design/design/BookConfirm.dc.html
 class ReservationConfirmPage extends ConsumerWidget {
   const ReservationConfirmPage({super.key});
 

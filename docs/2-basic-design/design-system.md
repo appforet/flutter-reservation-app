@@ -3,7 +3,7 @@
 アプリの見た目の決まり（色・文字・余白・部品・言葉づかい）です。新しい画面を作るとき・デザイン案を足すとき・画面をレビューするときに読みます。
 
 - この文書は決まりと使い方の正本です。値そのものは `lib/core/theme/` の定数が正です。
-- 値の出どころは、デザイン案（`docs/design/`）の配色「森グリーン」と inline style です（[#87](https://github.com/appforet/flutter-reservation-app/issues/87) 技術的な決定 1・2）。
+- 値の出どころは、デザイン案（`docs/2-basic-design/design/`）の配色「森グリーン」と inline style です（[#87](https://github.com/appforet/flutter-reservation-app/issues/87) 技術的な決定 1・2）。
 - Claude の Artifact の「Design System」に写しがあります。Claude Design で同じ色・フォントの画面を作るためのものです。Artifact は作った人のアカウントに属するので、正本にはしません（[変えるときの順番](#変えるときの順番)）。
 - 最後の「[今のずれと提案](#今のずれと提案)」は提案で、決まりではありません。
 
@@ -12,7 +12,7 @@
 - **デザイン案の値を、名前を付けた定数にして使います。** 画面に直接の色（`Color(0x…)`）や寸法の数字を書かず、`AppColors`・`AppSizes`・画面ごとの `*Sizes` を使います。
 - **共通の段（4・8・16 のような段）はありません。** 部品ごとの定数があるだけです。新しい部品は、下の値に合わせます。
 - **高さは最小の値です。** 文字を大きくすると部品が伸び、文字がはみ出したり切れたりしないようにします。
-- **配色は「森グリーン」の 1 つだけです。** ダークモードと配色の切り替えは作りません（[prd.md](prd.md) の「作らないもの」）。
+- **配色は「森グリーン」の 1 つだけです。** ダークモードと配色の切り替えは作りません（[requirements.md](../1-requirements/requirements.md) の「作らないもの」）。
 - **スマホの幅（390）で確かめます。** Web の広い画面では、中央に幅 480 までで出します。
 
 ## 色
@@ -147,7 +147,7 @@
 
 ## 言葉づかい
 
-文言は `lib/l10n/app_ja.arb` にまとめ、画面に直接書きません。用語は [GLOSSARY.md](../GLOSSARY.md) に合わせます。
+文言は `lib/l10n/app_ja.arb` にまとめ、画面に直接書きません。用語は [GLOSSARY.md](../../GLOSSARY.md) に合わせます。
 
 - です・ます調で、短く書きます。感嘆符と絵文字は使っていません。
 - お客さんにはていねいに（「次回のご予約」、名前は `{name} 様`。ホームの上部だけ `{name} さん`）。スタッフの画面は名詞の見出しで簡潔にします（「予約管理」）。
@@ -158,7 +158,7 @@
 
 ## 新しい画面を作るとき
 
-1. デザイン案を `docs/design/` に足します（[デザインを更新する手順](client-materials.md#3-デザインを更新する手順)）。Claude Design で作るときは、Design System の写しを使うと同じ色・フォントで作れます。
+1. デザイン案を `docs/2-basic-design/design/` に足します（[デザインを更新する手順](client-materials.md#3-デザインを更新する手順)）。Claude Design で作るときは、Design System の写しを使うと同じ色・フォントで作れます。
 2. 色・寸法は定数、部品は `lib/core/widgets/`、アイコンは `AppIcon`、文言は ARB を使います。デザイン案に新しい値があれば、定数を足します。
 3. 幅 390 と、文字を大きくしたときに崩れないかを確かめます。スクリーンショットはデザイン案と並べて PR に貼ります。
 
@@ -166,9 +166,9 @@
 
 見た目の決まりは、次の順に変えます。Artifact の写しだけを直すことはしません。
 
-1. コード（`lib/core/theme/`・`lib/core/widgets/`）とデザイン案（`docs/design/`）を直す
+1. コード（`lib/core/theme/`・`lib/core/widgets/`）とデザイン案（`docs/2-basic-design/design/`）を直す
 2. 同じ PR で、この文書を直す
-3. Claude の Design System の写しを直す（写しは作った人のアカウントに属する。手元にないときは「`docs/design-system.md` と `lib/core/theme/` から Design System を作って」と頼めば作り直せる）
+3. Claude の Design System の写しを直す（写しは作った人のアカウントに属する。手元にないときは「`docs/2-basic-design/design-system.md` と `lib/core/theme/` から Design System を作って」と頼めば作り直せる）
 
 ## 今のずれと提案
 

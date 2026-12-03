@@ -65,7 +65,7 @@ app.*.map.json
 worktrees
 
 # 画面遷移図の画像を撮っている途中の一時フォルダ（tool/design_preview/capture.mjs。Ctrl+C で止めると残ることがある）
-docs/.screen-flow-capturing/
+docs/2-basic-design/.screen-flow-capturing/
 
 # 手元で見た目を比べるゴールデンテストと画像（test/support/golden_support.dart。コミットしない）
 test/local_golden/

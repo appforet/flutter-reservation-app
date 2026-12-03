@@ -13,7 +13,7 @@ import 'package:reservation_app/core/widgets/app_icon.dart';
 /// 文字を読むと、地図があるように聞こえるため）。中身の説明は、使う画面が見出しや
 /// 文字で出す。
 ///
-/// デザイン案: docs/design/*.dc.html の `background:soft;color:pd;gap:6px` の枠
+/// デザイン案: docs/2-basic-design/design/*.dc.html の `background:soft;color:pd;gap:6px` の枠
 class AppPlaceholderBox extends StatelessWidget {
   const AppPlaceholderBox({
     required this.glyph,

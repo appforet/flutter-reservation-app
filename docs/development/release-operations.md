@@ -6,7 +6,7 @@
 
 ## 1. 前提と方針
 
-- **main にマージしても、デプロイはしない。** main へのマージで動くのは検査（[CI](../.github/workflows/ci.yml)）だけ。
+- **main にマージしても、デプロイはしない。** main へのマージで動くのは検査（[CI](../../.github/workflows/ci.yml)）だけ。
 - **テスト版は手動で上げる。** GitHub Actions の手動のボタン（`workflow_dispatch`）で、TestFlight と Google Play の内部テストへ上げる。テスト版は毎日出すものではないので、マージのたびには上げない。
 - **本番の公開は人が行う。** 審査への提出と公開は、ストアの管理画面から人が行う。CI の鍵には、本番に出す権限を持たせない（[5.](#5-必要な鍵の一覧)）。
 - **CI の鍵は、GitHub の Environment secrets にだけ置く。** 開発者の Mac やリポジトリには置かず、ビルドと署名は CI だけで行う。Secrets はあとから読み出せないので、元のファイルは、鍵の管理者だけが開けるパスワード管理ツールに 1 部だけ保管する（[8.](#8-鍵をなくしたとき漏れたとき)）。
@@ -159,7 +159,7 @@ jobs:
 
 | ジョブ | アクションの使い方 | 理由 |
 | --- | --- | --- |
-| CI（鍵なし） | `subosito/flutter-action` を SHA で固定（[setup-flutter/action.yml](../.github/actions/setup-flutter/action.yml) の 1 か所）。GitHub 社のものはタグで指定 | キャッシュがあり速い。Secrets を渡していないので、取られて困るものがほとんどない |
+| CI（鍵なし） | `subosito/flutter-action` を SHA で固定（[setup-flutter/action.yml](../../.github/actions/setup-flutter/action.yml) の 1 か所）。GitHub 社のものはタグで指定 | キャッシュがあり速い。Secrets を渡していないので、取られて困るものがほとんどない |
 | テスト版のアップロード（鍵あり） | `actions/checkout` だけを SHA で固定。Flutter は公式のリポジトリから、JDK はマシンのものを使う | 鍵のそばで動く外部のコードを減らす。キャッシュがない分、1〜2 分遅くなる |
 
 Flutter を入れる公式のアクションはありません（`subosito/flutter-action` は個人のもの、`dart-lang/setup-dart` は Flutter を入れない）。公式のリポジトリから入れるには、次のように書きます。

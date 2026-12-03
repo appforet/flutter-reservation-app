@@ -41,7 +41,7 @@ abstract final class MenuEditKeys {
 /// メニュー登録。追加（`/staff/menus/new`）と編集（`/staff/menus/:menuId`）。
 /// 要件 54・55・59〜62、#33 要件 21、#99。
 ///
-/// デザイン案: docs/design/AdminMenuEdit.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminMenuEdit.dc.html
 ///
 /// 「メニュー画像を追加」の枠・メニュー名（文字数つき）・所要時間・料金と、
 /// 「保存する」を置く。保存済みのメニューには「このメニューを削除」も置く。
@@ -410,7 +410,7 @@ Future<bool> showDeleteMenuDialog(
 /// 削除しますか？」、本文「削除すると元に戻せません。…」、ボタン「削除する」（danger）
 /// 「キャンセル」。
 ///
-/// デザイン案: docs/design/DialogsAdmin.dc.html（A-01）
+/// デザイン案: docs/2-basic-design/design/DialogsAdmin.dc.html（A-01）
 class DeleteMenuDialog extends StatelessWidget {
   const DeleteMenuDialog({required this.menuName, super.key});
 
@@ -522,7 +522,7 @@ class _PriceField extends StatelessWidget {
 
 /// 「メニュー画像を追加」の枠。押すと「準備中です」と出し、何も保存しない。
 ///
-/// デザイン案: docs/design/AdminMenuEdit.dc.html の
+/// デザイン案: docs/2-basic-design/design/AdminMenuEdit.dc.html の
 /// `height:180px;border-radius:16px;border:2px dashed line;`
 /// `background:surface;color:pd`
 class _ImageUploadBox extends StatelessWidget {

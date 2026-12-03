@@ -71,7 +71,7 @@ abstract final class StaffHomeKeys {
 
 /// 管理者のホーム（`/staff/home`。スタッフの最初の画面、#87 要件 13・14・28・29）。
 ///
-/// デザイン案: docs/design/AdminDashboard.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminDashboard.dc.html
 ///
 /// 上から、本日の日付、本日の予約・今週の予約の件数と本日の空きの枠数、本日の
 /// スケジュール（予約一覧へ）、管理メニューの「営業時間・予約枠」「メニューを登録」。

@@ -1,11 +1,11 @@
-<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。画像は tool/design_preview/capture.mjs で撮り直す。 -->
+<!-- 生成ファイル: tool/design_preview/build.mjs が docs/2-basic-design/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。画像は tool/design_preview/capture.mjs で撮り直す。 -->
 
 # 画面遷移図
 
 お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案で示します。
 画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
 
-- 図の画像は、`docs/client/screen-flow.html`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
+- 図の画像は、`docs/2-basic-design/client/screen-flow.html`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
 - 各節の最初の図は、端末の画面の大きさで最初に見えるところだけです。スクロールして見る部分も含めた画面の全体は、「画面」に載せています。
 - 「手順で見る」は、図と同じ定義から作っているので、図のつながりを文字で追えます。
 - 直し方は、[client-materials.md の「デザインを更新する手順」](client-materials.md#3-デザインを更新する手順)を見てください。

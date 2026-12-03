@@ -5,9 +5,9 @@ import 'package:reservation_app/core/theme/app_colors.dart';
 
 /// お店のロゴ（ななかまどの葉と実）。飾りなので、読み上げでは読まない。
 ///
-/// デザイン案: docs/design/Welcome.dc.html のロゴの SVG（`viewBox="0 0 64 64"`。
+/// デザイン案: docs/2-basic-design/design/Welcome.dc.html のロゴの SVG（`viewBox="0 0 64 64"`。
 /// 茎は primary の線、葉は primary の楕円、実は accent の円）を、そのまま写したもの。
-/// ホームの上部（docs/design/Home.dc.html の `svg viewBox="0 0 64 64"`）も同じ絵。
+/// ホームの上部（docs/2-basic-design/design/Home.dc.html の `svg viewBox="0 0 64 64"`）も同じ絵。
 class AppLogo extends StatelessWidget {
   const AppLogo({required this.size, super.key});
 

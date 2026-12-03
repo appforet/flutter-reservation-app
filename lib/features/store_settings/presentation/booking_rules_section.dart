@@ -24,7 +24,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// すぐ保存する（休業日の追加・削除と同じ）。保存中は、どの行も押せず、保存している
 /// 行に進行表示を出す。読み込み中・失敗は、このカードの場所に出す。
 ///
-/// デザイン案: docs/design/AdminSchedule.dc.html の「予約枠の設定」の 2 つ目のカード
+/// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「予約枠の設定」の 2 つ目のカード
 class BookingRulesSection extends ConsumerStatefulWidget {
   const BookingRulesSection({super.key});
 
@@ -226,7 +226,7 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection>
 /// 再試行を「予約枠の設定」の中に 2 つ出さない）。読み上げでは、ボタンごとに
 /// 「予約枠の間隔、30分、選択中」のように、名前・値・選択の状態を読む。
 ///
-/// デザイン案: docs/design/AdminSchedule.dc.html の「予約枠の設定」の 1 つ目のカードの
+/// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「予約枠の設定」の 1 つ目のカードの
 /// 1 行目（`min-height:60px;padding:8px 16px`。デザイン案の「15分」は出さない）
 class SlotIntervalRow extends ConsumerStatefulWidget {
   const SlotIntervalRow({super.key});

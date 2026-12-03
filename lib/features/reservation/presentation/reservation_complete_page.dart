@@ -23,7 +23,7 @@ abstract final class ReservationCompleteKeys {
 /// 手順の表示と上部のバーは出さない。端末の「戻る」はメニュー選択に戻り、
 /// 内容の確認には戻らない（要件 28。完了画面はメニュー選択の上に置き換えて開く）。
 ///
-/// デザイン案: docs/design/BookDone.dc.html
+/// デザイン案: docs/2-basic-design/design/BookDone.dc.html
 class ReservationCompletePage extends ConsumerWidget {
   const ReservationCompletePage({super.key});
 

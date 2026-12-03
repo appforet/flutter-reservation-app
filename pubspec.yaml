@@ -85,7 +85,7 @@ flutter_launcher_icons:
     background_color: "#3D7A5A"
     theme_color: "#3D7A5A"
 
-# 起動画面（要件 6）。デザイン案の「スプラッシュ」（docs/design/Main.dc.html）。
+# 起動画面（要件 6）。デザイン案の「スプラッシュ」（docs/2-basic-design/design/Main.dc.html）。
 # 作り直すときは、上のアイコンと同じく `sh tool/app_icon/regenerate.sh`。
 # Web は、このツールだと消すためにパッケージを実行時に読み込む必要があるので、web/index.html に手で書いてある。
 flutter_native_splash:

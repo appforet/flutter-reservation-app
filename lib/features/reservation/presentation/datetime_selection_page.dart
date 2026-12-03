@@ -74,7 +74,7 @@ abstract final class DatetimeSelectionKeys {
 /// 選んだメニューの欄と、週の空き枠の表を出す。◎ を押すと、その日時を選ぶ
 /// （下の欄の「選択中の日時」に出る）。「確認画面へ」で内容の確認に進む。
 ///
-/// デザイン案: docs/design/BookDate.dc.html
+/// デザイン案: docs/2-basic-design/design/BookDate.dc.html
 class DatetimeSelectionPage extends ConsumerStatefulWidget {
   const DatetimeSelectionPage({this.initialDate, super.key});
 

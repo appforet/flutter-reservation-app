@@ -7,7 +7,7 @@
 // ここでだけ通る。
 //
 // 前提: エミュレータを起動し、`make seed` で初期データ（サンプル予約を含む）を入れておく。
-// 実行は ChromeDriver を起動したうえで、次のコマンドで行う（手順は docs/development.md）。
+// 実行は ChromeDriver を起動したうえで、次のコマンドで行う（手順は docs/development/development.md）。
 //
 //   flutter drive --driver=test_driver/integration_test.dart \
 //     --target=integration_test/reservation_test.dart \

@@ -12,7 +12,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 ///
 /// 色・角・文字は主ボタン（`AppPrimaryButton`）と同じく [AppTheme.primaryButtonStyle] で決め、
 /// ここでは最小の大きさ（横幅いっぱい）だけを差し替える。処理中は、文字を出さず進行表示だけを出す。
-/// デザイン案: docs/design/AdminSchedule.dc.html の「保存する」
+/// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「保存する」
 class SaveButton extends StatelessWidget {
   const SaveButton({
     required this.buttonKey,

@@ -2,23 +2,23 @@
 
 要件を決めてから `main` に入れるまでの手順と、仕様書・作業項目の Issue の書き方です。
 
-- 今の要件は [prd.md](prd.md)、構成と図は [architecture.md](architecture.md)、用語は [GLOSSARY.md](../GLOSSARY.md) にあります。
-- 書き方・コミット・PR・レビューの決まりの正本は [CLAUDE.md](../CLAUDE.md) です。ここには、流れを追うのに要る決まりだけを書きます。食い違ったら CLAUDE.md に従い、この文書を直してください。
+- 今の要件は [requirements.md](../1-requirements/requirements.md)、構成と図は [architecture.md](../3-detailed-design/architecture.md)、用語は [GLOSSARY.md](../../GLOSSARY.md) にあります。
+- 書き方・コミット・PR・レビューの決まりの正本は [CLAUDE.md](../../CLAUDE.md) です。ここには、流れを追うのに要る決まりだけを書きます。食い違ったら CLAUDE.md に従い、この文書を直してください。
 
 ## ACT について
 
 これまでの仕様書と作業項目は、有料のツール ACT（Agentic Coding Toolkit。Code with Andrea）のスキル（`act-interview` など）で作ってきました。
 
-- ACT の本体はリポジトリに入っておらず、開発者ごとに買って自分の PC に入れます。リポジトリにあるのは、ACT のスキルが読む設定の [.act/](../.act/) だけです。アプリのビルド・テスト・動作は、ACT に依存しません。
+- ACT の本体はリポジトリに入っておらず、開発者ごとに買って自分の PC に入れます。リポジトリにあるのは、ACT のスキルが読む設定の [.act/](../../.act/) だけです。アプリのビルド・テスト・動作は、ACT に依存しません。
 - **ACT がなくても、この文書の手順で同じ形の Issue を作れます。** 仕様書と作業項目は普通の GitHub Issue で、ACT がなくても読めます。
 - ACT を持っている人は、下の「[ACT を使うとき](#act-を使うとき)」の表のスキルで、同じ手順を進められます。成果物の形は、どちらでも同じにします。
 
 ## 全体の流れ
 
-1. **要件を読む**: [docs/prd.md](prd.md) を今の要件として読み、どの節を変えるかを決めます。今後の候補は prd.md の「今後の候補」にあります。
+1. **要件を読む**: [docs/1-requirements/requirements.md](../1-requirements/requirements.md) を今の要件として読み、どの節を変えるかを決めます。今後の候補は requirements.md の「今後の候補」にあります。
 2. **質問で決める**: 決めていない点を 1 つずつ質問にして、推奨の答えと理由を付けて決めます。決めたことは、仕様書の Interview Ledger に残します（下の書き方）。
 3. **仕様書を作る**: 決めたことを仕様書の Issue にまとめます。ラベルは `spec` です。
-4. **仕様書を見直す**: 今のコード・prd.md・architecture.md と食い違っていないか、足りない状態（読み込み中・失敗・空など）がないかを確かめて、仕様書を直します。
+4. **仕様書を見直す**: 今のコード・requirements.md・architecture.md と食い違っていないか、足りない状態（読み込み中・失敗・空など）がないかを確かめて、仕様書を直します。
 5. **作業項目に分ける**: 仕様書を、1 つずつ動くものを作れる作業項目の Issue に分けます。ラベルは `work-item` で、仕様書の子の Issue（`gh issue create --parent <仕様書の番号>`）にします。
 6. **実装する**: 作業項目 1 つにつき、ブランチ 1 本と PR 1 つにします。
 7. **レビューとマージ**: PR ごとにレビューを行い、指摘への対応を済ませてから、`main` にスカッシュマージします。
@@ -139,13 +139,13 @@ Negative Requirements:
   git branch -D feat/135-create-profile
   ```
 - 判定・変換・計算は、TDD（失敗するテストを 1 つ書く → 通る最小の実装 → 整える）で進めます。
-- 画面を変えたら、スクリーンショットとデザイン案（`docs/design/`）を並べて PR に貼ります。
+- 画面を変えたら、スクリーンショットとデザイン案（`docs/2-basic-design/design/`）を並べて PR に貼ります。
 - 確かめるコマンドは `fvm flutter analyze` と `fvm flutter test` です（Flutter の版を `.fvmrc` で固定しているので、`fvm` を通す）。
-- 要件を変える PR では、同じ PR で [docs/prd.md](prd.md) を直します。データの形・処理の順番・構成・画面のつながりを変えるときは、[docs/architecture.md](architecture.md) の図も直します。
+- 要件を変える PR では、同じ PR で [docs/1-requirements/requirements.md](../1-requirements/requirements.md) を直します。データの形・処理の順番・構成・画面のつながりを変えるときは、[docs/3-detailed-design/architecture.md](../3-detailed-design/architecture.md) の図も直します。
 
 ## PR・レビュー・マージ
 
-- コミットメッセージ、レビューの接頭辞（`[must]` など）、指摘への返信とスレッドの解決のしかたは [CLAUDE.md](../CLAUDE.md) に従います。
+- コミットメッセージ、レビューの接頭辞（`[must]` など）、指摘への返信とスレッドの解決のしかたは [CLAUDE.md](../../CLAUDE.md) に従います。
 - PR の本文で作業項目を閉じるときは `Closes #番号`、仕様書に触れるときは `Refs #番号`（閉じない）を使います。
 - `main` へはスカッシュマージします。本番への反映（`firebase deploy` など）は、権限を持つ人が行います。
 
@@ -161,7 +161,7 @@ ACT を持っている人は、各手順を次のスキルで進められます�
 | 5. 作業項目に分ける | `act-create-issues-flutter` |
 | 6. 実装する | `act-implement-flutter`、`act-git-worktree` |
 
-- ACT が仕様書を GitHub Issue に書くのは、[.act/config.yaml](../.act/config.yaml) の設定によるものです。
+- ACT が仕様書を GitHub Issue に書くのは、[.act/config.yaml](../../.act/config.yaml) の設定によるものです。
 - ACT は `## Interview Ledger` の見出しを区切りとして読むので、この見出しは変えないでください。
 - ACT は、ラベル（`spec`・`work-item`）も子の Issue（sub-issue）の関係も付けません。ACT を使ったときも、Issue を作ったあとに手で付けます。
 

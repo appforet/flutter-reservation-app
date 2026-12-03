@@ -156,7 +156,7 @@ final class WriteFailureHandler {
 /// 出すのは [WriteFailureHandler] だけ（書き込みで認証の失効が分かったとき）。
 /// アプリを開いたときや役割を読むときの失効では出さない（#87 要件 36）。
 ///
-/// デザイン案: docs/design/DialogsUser.dc.html（D-11）。本文はデザイン案のものを
+/// デザイン案: docs/2-basic-design/design/DialogsUser.dc.html（D-11）。本文はデザイン案のものを
 /// 使わない（Firebase Authentication のログインは決まった時間では切れないため）。
 class SessionExpiredDialog extends StatelessWidget {
   const SessionExpiredDialog({super.key});

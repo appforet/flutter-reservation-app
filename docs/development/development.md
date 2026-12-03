@@ -52,12 +52,12 @@ make test-integration # 統合テスト（6. の準備が要る）
 - 画面・コントローラー・サービスは、リポジトリのクラス越しに Firebase を使います。テストでは、`implements` した手書きの偽物に Riverpod の上書きで差し替えます。準備（`test/support/app_harness.dart`）ですべてをまとめて差し替えるので、差し替え忘れで本物の Firebase に触れることはありません。時刻・乱数・環境の設定・ログ・URL を開く処理も、固定の値や記録用のものに差し替えます（テスト方針 1）。
 - 偽物のリポジトリは Stream で値を流し直せるので、リアルタイムの更新と、確定の時点での競合を再現できます。
 - 呼ばれ方そのもの（どのメソッドを何回呼んだか）を確かめたい単体テストでは、`mocktail` を使ってよいことにしています。`pubspec.yaml` には、最初に使う作業項目で足します（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 2・技術的な決定 32）。
-- 層の依存の向き（[architecture.md](architecture.md#フォルダの層)）は、import を読むテスト（[test/architecture/](../test/architecture/)。`make test` に含む）で確かめます。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（テスト方針 12）。
+- 層の依存の向き（[architecture.md](../3-detailed-design/architecture.md#フォルダの層)）は、import を読むテスト（[test/architecture/](../../test/architecture/)。`make test` に含む）で確かめます。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（テスト方針 12）。
 - 見た目の画像比較テストと、本物の Firebase に接続するテストは書いていません（手元だけで見た目を比べる補助は `test/support/golden_support.dart`）。
 
 ### CI
 
-- [ci.yml](../.github/workflows/ci.yml) は、PR と `main` へのプッシュのたびに次を行います。iOS / Android のビルドは含めません。
+- [ci.yml](../../.github/workflows/ci.yml) は、PR と `main` へのプッシュのたびに次を行います。iOS / Android のビルドは含めません。
   - `check`: コード生成・静的解析・テスト（カバー率）・Web 版のビルド
   - `firebase`: ルールとスクリプトのテスト
   - `integration`: 統合テスト
@@ -123,7 +123,7 @@ make check-firebase  # 上の全部（CI の firebase と同じ）
 
 ## 6. 統合テスト（Web とエミュレータ）
 
-[integration_test/reservation_test.dart](../integration_test/reservation_test.dart) は、Chrome でアプリを起動し、エミュレータに本物のリポジトリの実装で接続して、次の 2 つを確かめます。
+[integration_test/reservation_test.dart](../../integration_test/reservation_test.dart) は、Chrome でアプリを起動し、エミュレータに本物のリポジトリの実装で接続して、次の 2 つを確かめます。
 
 - 匿名のお客さんが予約の流れを最後まで進むと、マイページの「ご予約中」に出て、予約詳細で「予約確定」と出る。
 - サンプル予約と同じ時間に直接予約を作ろうとすると、枠の競合のエラーになる。
@@ -172,6 +172,6 @@ README の画像（`docs/screenshots/`）は、テストの偽物のリポジト
 make screenshots   # docs/screenshots/ を撮り直す
 ```
 
-- 撮る画面とデータは [tool/screenshots/readme_screenshots_test.dart](../tool/screenshots/readme_screenshots_test.dart) にあります。390×844 を 2 倍の解像度で撮り、日時は 2026-11-12（木）9:00 に固定しています。
+- 撮る画面とデータは [tool/screenshots/readme_screenshots_test.dart](../../tool/screenshots/readme_screenshots_test.dart) にあります。390×844 を 2 倍の解像度で撮り、日時は 2026-11-12（木）9:00 に固定しています。
 - 文字の描かれ方が OS で違うので、Mac で撮ります。画面の確かめではないので、`make test` と CI には入れていません。
 - 見た目を変えたら撮り直し、README の画像の説明（`alt`）も合わせて直します。

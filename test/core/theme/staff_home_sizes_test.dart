@@ -4,7 +4,7 @@ import 'package:reservation_app/core/theme/staff_home_sizes.dart';
 
 /// 管理者のホームの寸法が、デザイン案の inline style の値と同じか（テスト方針 4）。
 ///
-/// デザイン案: docs/design/AdminDashboard.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminDashboard.dc.html
 void main() {
   test('管理者のホームの寸法が、デザイン案（AdminDashboard）の値と同じ', () {
     // 本文 `gap:24px`（余白は AppSizes.pagePadding）、section `gap:12px`

@@ -9,7 +9,7 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 /// （ボタンに重ならない、#53）。下の余白には、端末の下の安全な領域と下のタブの
 /// ぶん（外枠が `MediaQuery` の `padding` で渡す）を足す。
 ///
-/// デザイン案: docs/design/BookMenu.dc.html・BookDate.dc.html・BookConfirm.dc.html の
+/// デザイン案: docs/2-basic-design/design/BookMenu.dc.html・BookDate.dc.html・BookConfirm.dc.html の
 /// 下の欄（`padding:14px 16px 30px;background:surface;border-top:1px solid line;`
 /// `gap:10px`）
 class BookingActionBar extends StatelessWidget {

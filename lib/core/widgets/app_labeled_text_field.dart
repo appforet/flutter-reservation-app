@@ -15,7 +15,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// 入力欄の高さ 52 は最小の値で、文字の大きさを上げると入力欄が伸びる。
 /// 読み上げでは、ラベル（と「必須」）を入力欄の名前として読む。
 ///
-/// デザイン案: docs/design/SignUp.dc.html・Login.dc.html の入力欄
+/// デザイン案: docs/2-basic-design/design/SignUp.dc.html・Login.dc.html の入力欄
 /// （`height:52px;padding:0 14px;border:1px solid line;border-radius:12px;`
 /// `font-size:16px`）
 class AppLabeledTextField extends StatelessWidget {

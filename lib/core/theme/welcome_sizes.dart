@@ -3,7 +3,7 @@ import 'package:flutter/painting.dart';
 /// ようこその画面の寸法と文字の大きさ。デザイン案の inline style の値を名前付きの
 /// 定数にしたもの（#87 の技術的な決定 1）。画面に共通の部品の寸法は `AppSizes` にある。
 ///
-/// デザイン案: docs/design/Welcome.dc.html
+/// デザイン案: docs/2-basic-design/design/Welcome.dc.html
 abstract final class WelcomeSizes {
   /// 写真の場所の高さ（`height:400px`）。
   static const double heroHeight = 400;

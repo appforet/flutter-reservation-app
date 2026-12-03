@@ -47,7 +47,7 @@ Future<void> logout(BuildContext context, WidgetRef ref) async {
 /// アドレスとパスワードでログインします。」、匿名のアカウント（[anonymous]）には
 /// 「ログアウトすると、このデモで入れた予約は見られなくなります」。
 ///
-/// デザイン案: docs/design/DialogsUser.dc.html（D-07）
+/// デザイン案: docs/2-basic-design/design/DialogsUser.dc.html（D-07）
 class LogoutDialog extends StatelessWidget {
   const LogoutDialog({required this.anonymous, super.key});
 

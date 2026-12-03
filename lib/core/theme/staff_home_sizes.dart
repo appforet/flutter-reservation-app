@@ -4,7 +4,7 @@ import 'package:flutter/painting.dart';
 /// 定数にしたもの（#87 要件 5、技術的な決定 1）。画面に共通の部品の寸法は `AppSizes`、
 /// 本日のスケジュールの行の寸法は `StaffReservationsSizes` にある。
 ///
-/// デザイン案: docs/design/AdminDashboard.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminDashboard.dc.html
 abstract final class StaffHomeSizes {
   /// 本文のまとまりの間隔（`gap:24px`）。
   static const double sectionGap = 24;

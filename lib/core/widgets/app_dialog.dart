@@ -59,8 +59,8 @@ typedef AppDialogDetail = ({String label, String value});
 ///
 /// 上のボタンは `true`、下のボタンは `false` で閉じる。出すときは [showAppDialog] を使う。
 ///
-/// デザイン案: docs/design/DialogsUser.dc.html（D-01・D-07）、
-/// docs/design/DialogsAdmin.dc.html（A-01・A-04・A-06）
+/// デザイン案: docs/2-basic-design/design/DialogsUser.dc.html（D-01・D-07）、
+/// docs/2-basic-design/design/DialogsAdmin.dc.html（A-01・A-04・A-06）
 /// （`width:300px;padding:24px 20px 18px;border-radius:20px;gap:14px`）
 class AppDialog extends StatelessWidget {
   const AppDialog({

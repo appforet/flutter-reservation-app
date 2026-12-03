@@ -1,7 +1,7 @@
 # 整体院の予約アプリ（Flutter × Firebase）
 
 [![CI](https://github.com/appforet/flutter-reservation-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/appforet/flutter-reservation-app/actions/workflows/ci.yml)
-[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fappforet%2Fflutter-reservation-app%2Fbadges%2Fcoverage.json)](docs/development.md#テストの種類)
+[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fappforet%2Fflutter-reservation-app%2Fbadges%2Fcoverage.json)](docs/development/development.md#テストの種類)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 1 人で営業している整体院（架空の 1 店舗）のための予約アプリです。お客さんはメニューと空き枠を選んで予約・キャンセルでき、スタッフは予約の一覧と、営業時間・休業日・メニューを管理できます。
@@ -51,7 +51,7 @@ Web・iOS・Android を同じ Flutter のコードで作り、データは Fireb
 </tr>
 </table>
 
-画面はスマホの幅（390）で作っており、Web 版を広い画面で開くと、中央に同じ幅で表示します。画像はテストの偽物のデータで撮っています（[撮り直し方](docs/development.md#7-readme-のスクリーンショット)）。公開デモでは新規登録を受け付けていないので、アカウント登録の「登録する」は押せません（「お客さんとして試す」で入れます）。
+画面はスマホの幅（390）で作っており、Web 版を広い画面で開くと、中央に同じ幅で表示します。画像はテストの偽物のデータで撮っています（[撮り直し方](docs/development/development.md#7-readme-のスクリーンショット)）。公開デモでは新規登録を受け付けていないので、アカウント登録の「登録する」は押せません（「お客さんとして試す」で入れます）。
 
 ## 主な機能
 
@@ -69,9 +69,9 @@ Web・iOS・Android を同じ Flutter のコードで作り、データは Fireb
 
 **二重予約を防ぐ仕組み**
 
-予約が占める時間を 30 分ごとの「占有の記録」として、開始時刻をドキュメント ID にして書きます。予約と占有の記録を 1 回のトランザクションで書くので、2 人がほぼ同時に同じ時間を確定しても、成功するのは 1 人だけです。セキュリティルールでも同じ決まりを確かめるので、アプリを通さずに API を呼んでも二重予約は作れません。Cloud Functions は使っていません（[シーケンス図](docs/architecture.md#予約の確定と二重予約の防止)）。
+予約が占める時間を 30 分ごとの「占有の記録」として、開始時刻をドキュメント ID にして書きます。予約と占有の記録を 1 回のトランザクションで書くので、2 人がほぼ同時に同じ時間を確定しても、成功するのは 1 人だけです。セキュリティルールでも同じ決まりを確かめるので、アプリを通さずに API を呼んでも二重予約は作れません。Cloud Functions は使っていません（[シーケンス図](docs/3-detailed-design/architecture.md#予約の確定と二重予約の防止)）。
 
-詳しい決まりは [要件定義](docs/prd.md) に、画面のつながりは [画面遷移図](docs/screen-flow.md) にあります。
+詳しい決まりは [要件定義](docs/1-requirements/requirements.md) に、画面のつながりは [画面遷移図](docs/2-basic-design/screen-flow.md) にあります。
 
 ## 技術スタック
 
@@ -98,22 +98,22 @@ make dev          # ターミナル 2: エミュレータに接続して、ア�
 make check        # 静的解析とテスト
 ```
 
-テストの種類、開発者用のスクリプト、統合テストの動かし方は [開発ガイド](docs/development.md) にあります。
+テストの種類、開発者用のスクリプト、統合テストの動かし方は [開発ガイド](docs/development/development.md) にあります。
 
 ## ドキュメント
 
 | 文書 | 内容 |
 | --- | --- |
-| [docs/prd.md](docs/prd.md) | 要件定義（今の要件の正本） |
-| [docs/screen-flow.md](docs/screen-flow.md) | 画面遷移図 |
-| [docs/architecture.md](docs/architecture.md) | 構成図・フォルダの層・データモデル・シーケンス図 |
-| [docs/design-system.md](docs/design-system.md) | 色・文字・余白・部品・言葉づかいの決まり |
-| [docs/development.md](docs/development.md) | 開発ガイド（手元での動かし方・テスト・スクリプト） |
-| [docs/development-process.md](docs/development-process.md) | 仕様書・作業項目・PR の進め方 |
-| [docs/operations.md](docs/operations.md) | 公開デモの運用（本番の準備と公開・毎日のリセット） |
-| [docs/tradeoffs.md](docs/tradeoffs.md) | 割り切った点と今後の拡張、わざと公開している値 |
-| [docs/client-materials.md](docs/client-materials.md) | クライアント向けの資料と、画面のデザイン案の更新手順 |
-| [docs/release-operations.md](docs/release-operations.md) | 実際の案件でのリリースと鍵の管理の設計（このプロジェクトでは実施していない） |
+| [docs/1-requirements/requirements.md](docs/1-requirements/requirements.md) | 要件定義（今の要件の正本） |
+| [docs/2-basic-design/screen-flow.md](docs/2-basic-design/screen-flow.md) | 画面遷移図 |
+| [docs/3-detailed-design/architecture.md](docs/3-detailed-design/architecture.md) | 構成図・フォルダの層・データモデル・シーケンス図 |
+| [docs/2-basic-design/design-system.md](docs/2-basic-design/design-system.md) | 色・文字・余白・部品・言葉づかいの決まり |
+| [docs/development/development.md](docs/development/development.md) | 開発ガイド（手元での動かし方・テスト・スクリプト） |
+| [docs/development/development-process.md](docs/development/development-process.md) | 仕様書・作業項目・PR の進め方 |
+| [docs/development/operations.md](docs/development/operations.md) | 公開デモの運用（本番の準備と公開・毎日のリセット） |
+| [docs/development/tradeoffs.md](docs/development/tradeoffs.md) | 割り切った点と今後の拡張、わざと公開している値 |
+| [docs/2-basic-design/client-materials.md](docs/2-basic-design/client-materials.md) | クライアント向けの資料と、画面のデザイン案の更新手順 |
+| [docs/development/release-operations.md](docs/development/release-operations.md) | 実際の案件でのリリースと鍵の管理の設計（このプロジェクトでは実施していない） |
 | [GLOSSARY.md](GLOSSARY.md) | 用語集 |
 | [SECURITY.md](SECURITY.md) | 脆弱性の報告 |
 

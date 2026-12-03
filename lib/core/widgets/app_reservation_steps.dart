@@ -12,7 +12,7 @@ enum ReservationStep { menu, datetime, confirm }
 /// 済んだ手順はチェックの丸、今の手順は番号の丸（どちらもメインの色）、まだの手順は
 /// 枠線の丸で見分ける。済んだ手順のあとの線はメインの色になる。
 ///
-/// デザイン案: docs/design/BookMenu.dc.html・BookDate.dc.html・BookConfirm.dc.html の
+/// デザイン案: docs/2-basic-design/design/BookMenu.dc.html・BookDate.dc.html・BookConfirm.dc.html の
 /// `aria-label="ステップ n / 3"`
 class AppReservationSteps extends StatelessWidget {
   const AppReservationSteps({required this.current, super.key});

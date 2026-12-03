@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// 画面遷移図の画像（docs/screen-flow/ の PNG）を、ヘッドレスの Chrome で撮り直す。
+// 画面遷移図の画像（docs/2-basic-design/screen-flow/ の PNG）を、ヘッドレスの Chrome で撮り直す。
 //
-//   node tool/design_preview/build.mjs     先に生成する（docs/client/ と docs/screen-flow.md）
+//   node tool/design_preview/build.mjs     先に生成する（docs/2-basic-design/client/ と docs/2-basic-design/screen-flow.md）
 //   node tool/design_preview/capture.mjs   そのあとに撮る
 //
-// 撮るもの（どちらも docs/client/screen-flow.html から読み取る）:
-//   docs/screen-flow/<図の id>.png              図ごとの全体（画面と矢印）。画面遷移図のページの図の部分を撮る
-//   docs/screen-flow/screens/<画面>.png         画面 1 枚ずつ（幅 390px で、スクロールで隠れる部分も含めた全体）
-//   docs/screen-flow/screens/<画面>-notabs.png  下のタブを隠した画面（SCREEN_FLOW の hideTabs）
-// 画像の名前の決まりは build.mjs の screenImage と同じ。docs/screen-flow/ は丸ごと作り直す。
+// 撮るもの（どちらも docs/2-basic-design/client/screen-flow.html から読み取る）:
+//   docs/2-basic-design/screen-flow/<図の id>.png              図ごとの全体（画面と矢印）。画面遷移図のページの図の部分を撮る
+//   docs/2-basic-design/screen-flow/screens/<画面>.png         画面 1 枚ずつ（幅 390px で、スクロールで隠れる部分も含めた全体）
+//   docs/2-basic-design/screen-flow/screens/<画面>-notabs.png  下のタブを隠した画面（SCREEN_FLOW の hideTabs）
+// 画像の名前の決まりは build.mjs の screenImage と同じ。docs/2-basic-design/screen-flow/ は丸ごと作り直す。
 //
-// docs/client/ を 127.0.0.1 の一時的なサーバーで配って開く（file:// だと、図の中の iframe の読み込みを待てないため）。
+// docs/2-basic-design/client/ を 127.0.0.1 の一時的なサーバーで配って開く（file:// だと、図の中の iframe の読み込みを待てないため）。
 // フォントは Google Fonts から読むので、ネットにつながっている必要がある。
 // 必要なもの: Node.js 22 以上（WebSocket を使う）と Google Chrome。依存パッケージなし。
 // Chrome の場所は CHROME 環境変数で変えられる。
@@ -23,13 +23,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CLIENT_DIR = path.join(ROOT, 'docs/client');
-const OUT_DIR = path.join(ROOT, 'docs/screen-flow');
+const CLIENT_DIR = path.join(ROOT, 'docs/2-basic-design/client');
+const OUT_DIR = path.join(ROOT, 'docs/2-basic-design/screen-flow');
 /**
- * 撮っている途中の画像を置くフォルダ。全部撮れたら OUT_DIR と入れ替える（同じ docs/ の中なので、名前の変更で済む）。
+ * 撮っている途中の画像を置くフォルダ。全部撮れたら OUT_DIR と入れ替える（同じ docs/2-basic-design/ の中なので、名前の変更で済む）。
  * Ctrl+C で止めると finally が走らずに残るので、.gitignore に入れてある。
  */
-const WORK_DIR = path.join(ROOT, 'docs/.screen-flow-capturing');
+const WORK_DIR = path.join(ROOT, 'docs/2-basic-design/.screen-flow-capturing');
 const CHROME = [
   process.env.CHROME,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -53,7 +53,7 @@ if (!CHROME) throw new Error('Google Chrome が見つかりません。CHROME �
 if (typeof WebSocket === 'undefined') throw new Error('Node.js 22 以上で実行してください（WebSocket を使います）');
 
 // ---------------------------------------------------------------------------
-// docs/client/ を配る一時的なサーバー
+// docs/2-basic-design/client/ を配る一時的なサーバー
 // ---------------------------------------------------------------------------
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript' };
@@ -68,7 +68,7 @@ function serve() {
       return;
     }
     const file = path.join(CLIENT_DIR, rel.endsWith('/') ? `${rel}index.html` : rel);
-    // docs/client/ の外（名前の頭が同じ docs/client-x なども）は読ませない
+    // docs/2-basic-design/client/ の外（名前の頭が同じ docs/2-basic-design/client-x なども）は読ませない
     const inside = path.relative(CLIENT_DIR, file);
     if (inside.startsWith('..') || path.isAbsolute(inside) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404).end();
@@ -226,7 +226,7 @@ async function main() {
   const diagrams = [...flowHtml.matchAll(/<div class="flow flow-([\w-]+)">/g)].map((m) => m[1]);
   // 図の中の画面: src="design/screens/Home.html#phone" や "#phone-notabs"
   const shots = [...new Set([...flowHtml.matchAll(/<iframe src="(design\/screens\/[\w-]+\.html#phone(?:-notabs)?)"/g)].map((m) => m[1]))];
-  if (!diagrams.length || !shots.length) throw new Error('docs/client/screen-flow.html から図と画面を読み取れません。先に build.mjs で生成してください');
+  if (!diagrams.length || !shots.length) throw new Error('docs/2-basic-design/client/screen-flow.html から図と画面を読み取れません。先に build.mjs で生成してください');
 
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -290,7 +290,7 @@ async function main() {
     await page.close();
     fs.rmSync(OUT_DIR, { recursive: true, force: true });
     fs.renameSync(WORK_DIR, OUT_DIR);
-    console.log(`docs/screen-flow/ に、図 ${diagrams.length} 枚と画面 ${shots.length} 枚を撮りました`);
+    console.log(`docs/2-basic-design/screen-flow/ に、図 ${diagrams.length} 枚と画面 ${shots.length} 枚を撮りました`);
   } finally {
     fs.rmSync(WORK_DIR, { recursive: true, force: true });
     cdp?.close();

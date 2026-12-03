@@ -24,8 +24,8 @@ abstract final class ReservationSummaryKeys {
 /// 予約日の年が今年と違うとき（年をまたぐ予約）は、日時に年を付ける
 /// （「2027年1月5日（火）10:00〜11:00」）。
 ///
-/// デザイン案: docs/design/BookConfirm.dc.html の `section` と
-/// docs/design/BookDone.dc.html の予約の内容（`padding:4px 16px;border-radius:16px`）
+/// デザイン案: docs/2-basic-design/design/BookConfirm.dc.html の `section` と
+/// docs/2-basic-design/design/BookDone.dc.html の予約の内容（`padding:4px 16px;border-radius:16px`）
 class ReservationSummaryCard extends ConsumerWidget {
   const ReservationSummaryCard({
     required this.menu,

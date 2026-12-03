@@ -6,7 +6,7 @@ import 'package:reservation_app/core/theme/my_page_sizes.dart';
 /// マイページと予約詳細の寸法が、デザイン案の inline style の値と同じか
 /// （テスト方針 4）。
 ///
-/// デザイン案: docs/design/MyPage.dc.html・docs/design/ReservationDetail.dc.html
+/// デザイン案: docs/2-basic-design/design/MyPage.dc.html・docs/2-basic-design/design/ReservationDetail.dc.html
 void main() {
   test('マイページの寸法が、デザイン案（MyPage）の値と同じ', () {
     // 本文 `gap:24px`（余白は AppSizes.pagePadding）、見出しと中身 `gap:12px`

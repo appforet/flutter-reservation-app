@@ -40,7 +40,7 @@ abstract final class BusinessHoursKeys {
 /// 「営業日にする」のスイッチを並べる。編集した内容は [onChanged] で渡し、保存は
 /// 画面（`SchedulePage`）の「保存する」で行う。
 ///
-/// デザイン案: docs/design/AdminSchedule.dc.html の「曜日ごとの営業時間」
+/// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「曜日ごとの営業時間」
 class BusinessHoursCard extends StatelessWidget {
   const BusinessHoursCard({
     required this.hours,

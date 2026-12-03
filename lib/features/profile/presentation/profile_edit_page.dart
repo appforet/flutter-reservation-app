@@ -62,7 +62,7 @@ abstract final class ProfileEditKeys {
 /// - 入力が開いたときの値から変わっていれば、上部のバーの戻る・端末の戻る・下のタブで
 ///   離れる前に D-09 を出す（#134 要件 42）。Web 版のブラウザの戻るなどでは出さない。
 ///
-/// デザイン案: docs/design/ProfileEdit.dc.html
+/// デザイン案: docs/2-basic-design/design/ProfileEdit.dc.html
 class ProfileEditPage extends ConsumerStatefulWidget {
   const ProfileEditPage({super.key});
 
@@ -534,7 +534,7 @@ class _ProfileTextField extends StatelessWidget {
 /// （主ボタン）。「保存せずに戻る」なら `true` で閉じる。外を押したとき・端末の戻るでは
 /// `false`（とどまる）。
 ///
-/// デザイン案: docs/design/DialogsUser.dc.html（D-09）
+/// デザイン案: docs/2-basic-design/design/DialogsUser.dc.html（D-09）
 class DiscardChangesDialog extends StatelessWidget {
   const DiscardChangesDialog({super.key});
 

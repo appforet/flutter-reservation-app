@@ -28,8 +28,8 @@ Future<bool> showCancelReservationDialog(
 /// - スタッフ（A-06）: アイコンなし、題名「{お客さんの名前} 様の予約をキャンセル」、
 ///   ボタン「キャンセルを確定」「戻る」（理由の選択とお知らせの送信は置かない）
 ///
-/// デザイン案: docs/design/DialogsUser.dc.html（D-01）、
-/// docs/design/DialogsAdmin.dc.html（A-06）
+/// デザイン案: docs/2-basic-design/design/DialogsUser.dc.html（D-01）、
+/// docs/2-basic-design/design/DialogsAdmin.dc.html（A-06）
 class CancelReservationDialog extends StatelessWidget {
   const CancelReservationDialog({
     required this.reservation,

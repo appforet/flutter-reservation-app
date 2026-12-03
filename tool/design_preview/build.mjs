@@ -1,26 +1,26 @@
 #!/usr/bin/env node
-// デザインの元データ（docs/design/）から、誰でも見られる静的なプレビューを生成する。
+// デザインの元データ（docs/2-basic-design/design/）から、誰でも見られる静的なプレビューを生成する。
 //
-//   node tool/design_preview/build.mjs          生成する（docs/client/design/ を作り直す）
+//   node tool/design_preview/build.mjs          生成する（docs/2-basic-design/client/design/ を作り直す）
 //   node tool/design_preview/build.mjs --check  生成結果がコミット済みのものと同じか確かめる
 //
 // 入力:
-//   docs/design/canvas.json   画面の並び順・グループ（見出しメモ）・メモ
-//   docs/design/*.dc.html     Artifact の Design 形式の画面（1 ファイル 1 画面）
+//   docs/2-basic-design/design/canvas.json   画面の並び順・グループ（見出しメモ）・メモ
+//   docs/2-basic-design/design/*.dc.html     Artifact の Design 形式の画面（1 ファイル 1 画面）
 //   このファイルの SCREEN_FLOW  画面遷移図に載せる画面・つながり・矢印の言葉
 // 出力:
-//   docs/client/design/index.html          画面一覧（canvas.json の並びどおり）
-//   docs/client/design/screens/<名前>.html  画面ごとの静的 HTML（単体で開ける）
-//   docs/client/screen-flow.html           画面遷移図（素人向けのページ。SCREEN_FLOW から作る）
-//   docs/screen-flow.md                   画面遷移図の Markdown 版（GitHub の上で読める。SCREEN_FLOW から作る）
+//   docs/2-basic-design/client/design/index.html          画面一覧（canvas.json の並びどおり）
+//   docs/2-basic-design/client/design/screens/<名前>.html  画面ごとの静的 HTML（単体で開ける）
+//   docs/2-basic-design/client/screen-flow.html           画面遷移図（素人向けのページ。SCREEN_FLOW から作る）
+//   docs/2-basic-design/screen-flow.md                   画面遷移図の Markdown 版（GitHub の上で読める。SCREEN_FLOW から作る）
 //
-// docs/screen-flow.md に貼る画像（docs/screen-flow/ の PNG）は、ブラウザで撮るので、このスクリプトでは作らない。
+// docs/2-basic-design/screen-flow.md に貼る画像（docs/2-basic-design/screen-flow/ の PNG）は、ブラウザで撮るので、このスクリプトでは作らない。
 // capture.mjs で撮り直す。--check では、画像の中身は比べず、要る画像がそろっているか・要らない画像がないかだけを見る
 // （PNG はフォントや OS で 1 ピクセル単位に変わるので、撮り直して同じかは比べられない）。
 //
 // 一覧ページのレイアウトはこのスクリプトだけで決まる。生成のたびに形が変わることはない。
 // 出力ファイルは直接編集せず、元データを直してから生成し直すこと。
-// docs/client/design/ は丸ごと作り直すが、docs/client/ の直下は screen-flow.html だけを書く
+// docs/2-basic-design/client/design/ は丸ごと作り直すが、docs/2-basic-design/client/ の直下は screen-flow.html だけを書く
 // （手書きの index.html と reservation-overview.html には触らない）。
 // 依存パッケージなし（Node.js 18 以上）。
 
@@ -30,14 +30,14 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC_DIR = path.join(ROOT, 'docs/design');
-const OUT_DIR = path.join(ROOT, 'docs/client/design');
-const FLOW_FILE = path.join(ROOT, 'docs/client/screen-flow.html');
+const SRC_DIR = path.join(ROOT, 'docs/2-basic-design/design');
+const OUT_DIR = path.join(ROOT, 'docs/2-basic-design/client/design');
+const FLOW_FILE = path.join(ROOT, 'docs/2-basic-design/client/screen-flow.html');
 /** GitHub の上でそのまま読める画面遷移図（Markdown）と、そこに貼る画像のフォルダ。画像は capture.mjs が撮る。 */
-const FLOW_DOC_FILE = path.join(ROOT, 'docs/screen-flow.md');
-const FLOW_IMAGE_DIR = path.join(ROOT, 'docs/screen-flow');
+const FLOW_DOC_FILE = path.join(ROOT, 'docs/2-basic-design/screen-flow.md');
+const FLOW_IMAGE_DIR = path.join(ROOT, 'docs/2-basic-design/screen-flow');
 const GENERATED_NOTE =
-  '<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ から作成。直接編集しないこと。 -->';
+  '<!-- 生成ファイル: tool/design_preview/build.mjs が docs/2-basic-design/design/ から作成。直接編集しないこと。 -->';
 
 /**
  * 画面遷移図から画面を開くときに、URL の後ろに付ける印。
@@ -352,7 +352,7 @@ ${GENERATED_NOTE}
 <main>
 ${sections}
 </main>
-<footer>docs/design/ の元データから生成</footer>
+<footer>docs/2-basic-design/design/ の元データから生成</footer>
 <script>
   // 枠の幅に合わせて画面を縮小する（スマホ幅で 0.75 倍が入らないとき用）
   const fit = () => document.querySelectorAll('.frame').forEach((frame) => {
@@ -368,7 +368,7 @@ ${sections}
 }
 
 // ---------------------------------------------------------------------------
-// 画面遷移図（docs/client/screen-flow.html）
+// 画面遷移図（docs/2-basic-design/client/screen-flow.html）
 // ---------------------------------------------------------------------------
 
 /**
@@ -376,7 +376,7 @@ ${sections}
  *
  * - screens:  載せる画面（canvas.json のファイル名 → 図に出す名前）。図に出す名前は、今のアプリの画面の
  *             呼び方にそろえるため、canvas.json の title（デザイン案の画面の名前）とは別に書く。
- *             呼び方は、docs/architecture.md の機能の表・説明での画面の呼び方（例: 管理者のホーム・
+ *             呼び方は、docs/3-detailed-design/architecture.md の機能の表・説明での画面の呼び方（例: 管理者のホーム・
  *             スタッフの予約一覧・お店・メニュー管理）に合わせる。画面の上に出す題（ARB の *Title。
  *             例: 管理者メニュー・予約管理・お店情報）とは、同じとは限らない。
  * - excluded: 載せない画面と、その理由。canvas.json の画面は、screens か excluded のどちらかに必ず入れる
@@ -553,7 +553,7 @@ const SCREEN_FLOW = {
  * 前は 7 枚を本文の幅に収めるため矢印を 46px にしていて、言葉が 1 行 3〜4 文字で縦に長く折り返し、読めなかった。
  * いまは、いちばん長い言葉（空いている時間（◎）を選んで「確認画面へ」を押す）が 2 行に収まる幅にしている。
  * 図は本文の幅を超えるので、横にスクロールして見る（狭いときと同じく、ヒントを出す）。
- * docs/screen-flow/ の図の画像は、スクロールを止めて全体を撮る（capture.mjs）。
+ * docs/2-basic-design/screen-flow/ の図の画像は、スクロールを止めて全体を撮る（capture.mjs）。
  */
 const FLOW_SIZE = {
   screen: 150, // 縮小した画面の幅（実物 390px の約 38%）
@@ -780,10 +780,10 @@ ${d.notes.map((t) => `      <li>${escapeHtml(t)}</li>`).join('\n')}
   });
 
   // 見た目の値（色・フォント・文字の大きさ・余白・本文の幅・暗い表示）は、
-  // docs/client/reservation-overview.html の <style> から写したもの。共有の CSS ファイルには切り出していない。
+  // docs/2-basic-design/client/reservation-overview.html の <style> から写したもの。共有の CSS ファイルには切り出していない。
   // 説明資料の見た目を変えたときは、ここも手で合わせること（逆に、ここだけを変えて説明資料とずらさない）。
   return `<!doctype html>
-<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。 -->
+<!-- 生成ファイル: tool/design_preview/build.mjs が docs/2-basic-design/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -899,13 +899,13 @@ ${diagrams.map((d) => d.html).join('\n')}
 }
 
 // ---------------------------------------------------------------------------
-// 画面遷移図の Markdown 版（docs/screen-flow.md）
+// 画面遷移図の Markdown 版（docs/2-basic-design/screen-flow.md）
 // ---------------------------------------------------------------------------
 
-/** 画面の画像の名前（docs/screen-flow/screens/ の中）。capture.mjs も、同じ決まりで名前を付ける。 */
+/** 画面の画像の名前（docs/2-basic-design/screen-flow/screens/ の中）。capture.mjs も、同じ決まりで名前を付ける。 */
 const screenImage = (file, hideTabs) => `${file.replace(/\.dc\.html$/, '')}${hideTabs ? '-notabs' : ''}.png`;
 
-/** docs/screen-flow.md に貼る画像の一覧（docs/screen-flow/ からの相対パス）。 */
+/** docs/2-basic-design/screen-flow.md に貼る画像の一覧（docs/2-basic-design/screen-flow/ からの相対パス）。 */
 function flowImages() {
   const images = new Set();
   const visit = (node) => {
@@ -964,14 +964,14 @@ function buildScreenFlowMarkdown() {
   const excluded = Object.entries(SCREEN_FLOW.excluded).map(
     ([file, reason]) => `| ${file.replace(/\.dc\.html$/, '')} | ${reason} |`,
   );
-  return `<!-- 生成ファイル: tool/design_preview/build.mjs が docs/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。画像は tool/design_preview/capture.mjs で撮り直す。 -->
+  return `<!-- 生成ファイル: tool/design_preview/build.mjs が docs/2-basic-design/design/ と画面のつながりの定義（SCREEN_FLOW）から作成。直接編集しないこと。画像は tool/design_preview/capture.mjs で撮り直す。 -->
 
 # 画面遷移図
 
 お客さんとスタッフが、どのボタンを押してどの画面へ進むかを、画面のデザイン案で示します。
 画面はデザイン案で、実際のアプリと細かい点が違うことがあります。
 
-- 図の画像は、\`docs/client/screen-flow.html\`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
+- 図の画像は、\`docs/2-basic-design/client/screen-flow.html\`（clone して手元のブラウザで見る版。Hosting には上げていない）を撮ったものです。
 - 各節の最初の図は、端末の画面の大きさで最初に見えるところだけです。スクロールして見る部分も含めた画面の全体は、「画面」に載せています。
 - 「手順で見る」は、図と同じ定義から作っているので、図のつながりを文字で追えます。
 - 直し方は、[client-materials.md の「デザインを更新する手順」](client-materials.md#3-デザインを更新する手順)を見てください。
@@ -986,7 +986,7 @@ ${excluded.join('\n')}
 `;
 }
 
-/** docs/screen-flow/ の画像の、足りないもの・要らないもの。 */
+/** docs/2-basic-design/screen-flow/ の画像の、足りないもの・要らないもの。 */
 function checkFlowImages() {
   const expected = flowImages();
   const existing = listFiles(FLOW_IMAGE_DIR).filter((f) => f.endsWith('.png')).sort();
@@ -1037,8 +1037,8 @@ const printImages = (log) => {
 };
 
 if (process.argv.includes('--check')) {
-  // docs/client/design/ は、中の不要なファイルも検査する。
-  // screen-flow.html は 1 ファイルだけを比べる（docs/client/ の直下のほかのファイルは見ない）。
+  // docs/2-basic-design/client/design/ は、中の不要なファイルも検査する。
+  // screen-flow.html は 1 ファイルだけを比べる（docs/2-basic-design/client/ の直下のほかのファイルは見ない）。
   const existing = listFiles(OUT_DIR).sort();
   const expected = [...files.keys()].sort();
   const stale = expected.filter((rel) => {
@@ -1057,8 +1057,8 @@ if (process.argv.includes('--check')) {
         ? '生成結果が元データと一致しません。node tool/design_preview/build.mjs で生成し直してください:'
         : '画面遷移図の画像がそろっていません。node tool/design_preview/capture.mjs で撮り直してください:',
     );
-    for (const rel of stale) console.error(`  更新が必要: docs/client/design/${rel}`);
-    for (const rel of extra) console.error(`  不要なファイル: docs/client/design/${rel}`);
+    for (const rel of stale) console.error(`  更新が必要: docs/2-basic-design/client/design/${rel}`);
+    for (const rel of extra) console.error(`  不要なファイル: docs/2-basic-design/client/design/${rel}`);
     if (flowStale) console.error(`  更新が必要: ${FLOW_REL}`);
     if (flowDocStale) console.error(`  更新が必要: ${FLOW_DOC_REL}`);
     if (imagesStale) {
@@ -1067,7 +1067,7 @@ if (process.argv.includes('--check')) {
     }
     process.exit(1);
   }
-  console.log(`docs/client/design/（${files.size} ファイル）・${FLOW_REL}・${FLOW_DOC_REL} は最新で、${FLOW_IMAGE_REL}/ の画像もそろっています（画像の中身は比べていません）`);
+  console.log(`docs/2-basic-design/client/design/（${files.size} ファイル）・${FLOW_REL}・${FLOW_DOC_REL} は最新で、${FLOW_IMAGE_REL}/ の画像もそろっています（画像の中身は比べていません）`);
 } else {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   for (const [rel, content] of files) {
@@ -1077,7 +1077,7 @@ if (process.argv.includes('--check')) {
   }
   fs.writeFileSync(FLOW_FILE, flow);
   fs.writeFileSync(FLOW_DOC_FILE, flowDoc);
-  console.log(`docs/client/design/ に ${files.size} ファイルと、${FLOW_REL}・${FLOW_DOC_REL} を生成しました`);
+  console.log(`docs/2-basic-design/client/design/ に ${files.size} ファイルと、${FLOW_REL}・${FLOW_DOC_REL} を生成しました`);
   console.log(`画像は撮り直していません。デザインやつながりを変えたときは node tool/design_preview/capture.mjs を実行してください`);
   if (images.missing.length || images.extra.length) printImages(console.log);
 }

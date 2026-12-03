@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 
-/// 部品の寸法と文字の大きさ。デザイン案（`docs/design/`）の inline style の値を
+/// 部品の寸法と文字の大きさ。デザイン案（`docs/2-basic-design/design/`）の inline style の値を
 /// 名前付きの定数にしたもの（要件 5、技術的な決定 1）。
 ///
 /// 高さは最小の値として使う（`minHeight`）。文字の大きさを上げたときは部品が伸び、
@@ -282,7 +282,7 @@ abstract final class AppSizes {
   /// 入力欄の右のアイコン（パスワードの表示の切り替え）の大きさ。
   static const double inputIconSize = 22;
 
-  // メニュー管理（docs/design/AdminMenu.dc.html）
+  // メニュー管理（docs/2-basic-design/design/AdminMenu.dc.html）
 
   /// 「新しいメニューを登録」と一覧のカードの間隔（`gap:14px`）。
   static const double menuListGap = 14;
@@ -314,7 +314,7 @@ abstract final class AppSizes {
   /// メニューの行の、名前と印（「非公開」）の間隔（`gap:6px`）。
   static const double menuRowBadgeGap = 6;
 
-  // メニュー登録（docs/design/AdminMenuEdit.dc.html）
+  // メニュー登録（docs/2-basic-design/design/AdminMenuEdit.dc.html）
 
   /// メニュー登録の、画像・入力欄・ボタンのまとまりの間隔（`gap:20px`）。
   static const double menuEditSectionGap = 20;
@@ -384,7 +384,7 @@ abstract final class AppSizes {
   /// 枠の中の余白（狭い枠で、文字が縁に付かないように）。
   static const double placeholderPadding = 4;
 
-  // 欄の見出しと、行を並べたカード（docs/design/AdminSchedule.dc.html の
+  // 欄の見出しと、行を並べたカード（docs/2-basic-design/design/AdminSchedule.dc.html の
   // h2 `margin:0 4px;font-size:13px;font-weight:700;color:sub`、欄の間は `gap:24px`、
   // 見出しとカードの間は `gap:8px`、行は `min-height:56px;padding:8px 16px`、
   // 行の間の線は `height:1px;margin-left:16px`）
@@ -416,7 +416,7 @@ abstract final class AppSizes {
   /// カードの中の行の間の線の、左の字下げ。
   static const double listDividerIndent = 16;
 
-  // 営業時間・予約枠（docs/design/AdminSchedule.dc.html）
+  // 営業時間・予約枠（docs/2-basic-design/design/AdminSchedule.dc.html）
 
   /// 曜日の行の、部品の間隔（`gap:10px`）。
   static const double scheduleRowGap = 10;
@@ -521,7 +521,7 @@ abstract final class AppSizes {
   /// 休業日の行の削除のアイコンの大きさ。
   static const double closedDayRemoveIconSize = 20;
 
-  // 予約の流れの画面（docs/design/BookMenu・BookDate・BookConfirm・BookDone）
+  // 予約の流れの画面（docs/2-basic-design/design/BookMenu・BookDate・BookConfirm・BookDone）
 
   /// 予約の流れの本文の見出しの文字の大きさ（h2 `font-size:20px`、Zen Maru Gothic 700）。
   static const double bookingHeadingFontSize = 20;
@@ -586,7 +586,7 @@ abstract final class AppSizes {
   /// 選択の印の中の点の大きさ（`12×12`）。
   static const double radioDotSize = 12;
 
-  // 日時選択（docs/design/BookDate.dc.html）
+  // 日時選択（docs/2-basic-design/design/BookDate.dc.html）
 
   /// 日時選択の本文の部品の間隔（`gap:14px`）。
   static const double bookingDateGap = 14;
@@ -753,7 +753,7 @@ abstract final class AppSizes {
   /// 内容の確認のキャンセル受付期限の 1 行の行の高さ。
   static const double bookingConfirmNoteLineHeight = 1.6;
 
-  // 予約完了（docs/design/BookDone.dc.html）
+  // 予約完了（docs/2-basic-design/design/BookDone.dc.html）
 
   /// 予約完了の本文の余白（`padding:110px 24px 40px`。上は、上部の安全な領域の
   /// ぶん（デザイン案の上部のバーの `padding-top:52px`）を引いた値）。
@@ -788,7 +788,7 @@ abstract final class AppSizes {
   /// 予約完了の見出しの下の文の行の高さ。
   static const double bookingDoneMessageLineHeight = 1.8;
 
-  // ダイアログ（docs/design/DialogsUser.dc.html・DialogsAdmin.dc.html の
+  // ダイアログ（docs/2-basic-design/design/DialogsUser.dc.html・DialogsAdmin.dc.html の
   // `width:300px;padding:24px 20px 18px;border-radius:20px;gap:14px`）
 
   /// ダイアログの幅。
@@ -866,7 +866,7 @@ abstract final class AppSizes {
   /// ダイアログのボタンの上の、ほかの間隔に足す空き（`margin-top:4px`）。
   static const double dialogButtonsTopMargin = 4;
 
-  // 選択肢のボトムシート（docs/design/SheetsToasts.dc.html の S-01。
+  // 選択肢のボトムシート（docs/2-basic-design/design/SheetsToasts.dc.html の S-01。
   // `padding:10px 16px 28px;border-radius:24px 24px 0 0;gap:12px`、
   // つまみ 40×5・角丸 3、
   // 題名 16px、選択肢の行 `min-height:56px;padding:0 6px;gap:14px;font-size:16px` と
@@ -919,7 +919,7 @@ abstract final class AppSizes {
   /// 「キャンセル」の文字の大きさ（700）。
   static const double sheetCancelFontSize = 15;
 
-  // トースト（画面下部の通知。docs/design/SheetsToasts.dc.html の
+  // トースト（画面下部の通知。docs/2-basic-design/design/SheetsToasts.dc.html の
   // `min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;gap:10px`）
 
   /// トーストの最小の高さ。
@@ -949,7 +949,7 @@ abstract final class AppSizes {
   /// トーストを出している時間（デザイン案の「約 3 秒」）。
   static const Duration toastDuration = Duration(seconds: 3);
 
-  // 下のタブ（docs/design/Home.dc.html などの `nav`。`padding:6px 8px 26px`、
+  // 下のタブ（docs/2-basic-design/design/Home.dc.html などの `nav`。`padding:6px 8px 26px`、
   // 各タブは `padding:8px 0;gap:4px`、印は 56×30・角丸 15、アイコンは 22、
   // 名前は `font-size:11px`（選んでいるタブは 700、ほかは 500））
 

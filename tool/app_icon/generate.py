@@ -1,7 +1,7 @@
 """アプリのアイコンと起動画面の元画像を作るスクリプト（要件 6）。
 
-デザイン案の「アプリアイコン・ロゴ」の A 案（docs/design/AppIcon.dc.html）と
-「スプラッシュ」（docs/design/Main.dc.html）の寸法・色をそのまま写して、
+デザイン案の「アプリアイコン・ロゴ」の A 案（docs/2-basic-design/design/AppIcon.dc.html）と
+「スプラッシュ」（docs/2-basic-design/design/Main.dc.html）の寸法・色をそのまま写して、
 tool/app_icon/images/ に元画像を書く。各プラットフォームの画像は、この元画像から
 flutter_launcher_icons と flutter_native_splash（設定は pubspec.yaml の下）で作る。
 ふだんは、ここまでをまとめて行う `sh tool/app_icon/regenerate.sh` を実行する。
