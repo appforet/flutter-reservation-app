@@ -69,7 +69,7 @@ Web・iOS・Android を同じ Flutter のコードで作り、データは Fireb
 
 **二重予約を防ぐ仕組み**
 
-予約が占める時間を 30 分ごとの「占有の記録」として、開始時刻をドキュメント ID にして書きます。予約と占有の記録を 1 回のトランザクションで書くので、2 人がほぼ同時に同じ時間を確定しても、成功するのは 1 人だけです。セキュリティルールでも同じ決まりを確かめるので、アプリを通さずに API を呼んでも二重予約は作れません。Cloud Functions は使っていません（[シーケンス図](docs/3-detailed-design/architecture.md#予約の確定と二重予約の防止)）。
+予約が占める時間を 30 分ごとの「占有の記録」として、開始時刻をドキュメント ID にして書きます。予約と占有の記録を 1 回のトランザクションで書くので、2 人がほぼ同時に同じ時間を確定しても、成功するのは 1 人だけです。セキュリティルールでも同じ決まりを確かめるので、アプリを通さずに API を呼んでも二重予約は作れません。Cloud Functions は使っていません（[シーケンス図](docs/3-detailed-design/sequences.md#予約の確定と二重予約の防止)）。
 
 詳しい決まりは [要件定義](docs/1-requirements/requirements.md) に、画面のつながりは [画面遷移図](docs/2-basic-design/screen-flow.md) にあります。
 
@@ -106,7 +106,9 @@ make check        # 静的解析とテスト
 | --- | --- |
 | [docs/1-requirements/requirements.md](docs/1-requirements/requirements.md) | 要件定義（今の要件の正本） |
 | [docs/2-basic-design/screen-flow.md](docs/2-basic-design/screen-flow.md) | 画面遷移図 |
-| [docs/3-detailed-design/architecture.md](docs/3-detailed-design/architecture.md) | 構成図・フォルダの層・データモデル・シーケンス図 |
+| [docs/3-detailed-design/architecture.md](docs/3-detailed-design/architecture.md) | 構成図・フォルダの層・図を直すルール |
+| [docs/3-detailed-design/data-model.md](docs/3-detailed-design/data-model.md) | データモデル |
+| [docs/3-detailed-design/sequences.md](docs/3-detailed-design/sequences.md) | シーケンス図 |
 | [docs/2-basic-design/design-system.md](docs/2-basic-design/design-system.md) | 色・文字・余白・部品・言葉づかいの決まり |
 | [docs/development/development.md](docs/development/development.md) | 開発ガイド（手元での動かし方・テスト・スクリプト） |
 | [docs/development/development-process.md](docs/development/development-process.md) | 仕様書・作業項目・PR の進め方 |
