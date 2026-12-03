@@ -72,7 +72,7 @@ make staff-role TARGET=production ARGS="grant --email someone@example.com"
 
 ## 5. 毎日のリセット
 
-[reset-demo.yml](../../.github/workflows/reset-demo.yml) が、毎日 0:17（日本時間）に `make seed TARGET=production ARGS=--yes` を実行して、公開デモを初期状態に戻します。中身は [development.md](development.md#初期データの投入リセット)、順番は [architecture.md](../3-detailed-design/sequences.md#毎日のリセット) にあります。Actions → 「公開デモのリセット」→ **Run workflow**（`main`）で手動でも実行できます。
+[reset-demo.yml](../../.github/workflows/reset-demo.yml) が、毎日 0:17（日本時間）に `make seed TARGET=production ARGS=--yes` を実行して、公開デモを初期状態に戻します。中身は [development.md](development.md#初期データの投入リセット)、順番は [sequences.md](../3-detailed-design/sequences.md#毎日のリセット) にあります。Actions → 「公開デモのリセット」→ **Run workflow**（`main`）で手動でも実行できます。
 
 - GitHub の定期実行は、数時間遅れたり、動かなかったりします。2026 年 11 月は 5 時間 45 分〜8 時間半遅れ、朝 9 時ごろに動きました。動かない日もありました（[#69](https://github.com/appforet/flutter-reservation-app/issues/69)）。時刻を変えても遅れは減らず、同じ時期にほかのリポジトリでも同じ遅れが報告されていました。
 - 0:17 に 1 回だけ動かし、遅れて朝に済むことは許容しています（[#83](https://github.com/appforet/flutter-reservation-app/issues/83)）。前日の 23 時台に動かす案は、遅れたかどうかで、サンプル予約の 1 日目が訪問者から見て当日にも翌日にもなるので採っていません。

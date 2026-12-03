@@ -2,7 +2,7 @@
 
 要件を決めてから `main` に入れるまでの手順と、仕様書・作業項目の Issue の書き方です。
 
-- 今の要件は [requirements.md](../1-requirements/requirements.md)、構成と図は [architecture.md](../3-detailed-design/architecture.md)、用語は [GLOSSARY.md](../../GLOSSARY.md) にあります。
+- 今の要件は [requirements.md](../1-requirements/requirements.md)、構成は [architecture.md](../3-detailed-design/architecture.md)、データモデルは [data-model.md](../3-detailed-design/data-model.md)、処理の順番は [sequences.md](../3-detailed-design/sequences.md)、用語は [GLOSSARY.md](../../GLOSSARY.md) にあります。
 - 書き方・コミット・PR・レビューの決まりの正本は [CLAUDE.md](../../CLAUDE.md) です。ここには、流れを追うのに要る決まりだけを書きます。食い違ったら CLAUDE.md に従い、この文書を直してください。
 
 ## ACT について
@@ -18,7 +18,7 @@
 1. **要件を読む**: [docs/1-requirements/requirements.md](../1-requirements/requirements.md) を今の要件として読み、どの節を変えるかを決めます。今後の候補は requirements.md の「今後の候補」にあります。
 2. **質問で決める**: 決めていない点を 1 つずつ質問にして、推奨の答えと理由を付けて決めます。決めたことは、仕様書の Interview Ledger に残します（下の書き方）。
 3. **仕様書を作る**: 決めたことを仕様書の Issue にまとめます。ラベルは `spec` です。
-4. **仕様書を見直す**: 今のコード・requirements.md・architecture.md と食い違っていないか、足りない状態（読み込み中・失敗・空など）がないかを確かめて、仕様書を直します。
+4. **仕様書を見直す**: 今のコード・requirements.md・詳細設計書（architecture.md・data-model.md・sequences.md）と食い違っていないか、足りない状態（読み込み中・失敗・空など）がないかを確かめて、仕様書を直します。
 5. **作業項目に分ける**: 仕様書を、1 つずつ動くものを作れる作業項目の Issue に分けます。ラベルは `work-item` で、仕様書の子の Issue（`gh issue create --parent <仕様書の番号>`）にします。
 6. **実装する**: 作業項目 1 つにつき、ブランチ 1 本と PR 1 つにします。
 7. **レビューとマージ**: PR ごとにレビューを行い、指摘への対応を済ませてから、`main` にスカッシュマージします。
@@ -141,7 +141,7 @@ Negative Requirements:
 - 判定・変換・計算は、TDD（失敗するテストを 1 つ書く → 通る最小の実装 → 整える）で進めます。
 - 画面を変えたら、スクリーンショットとデザイン案（`docs/2-basic-design/design/`）を並べて PR に貼ります。
 - 確かめるコマンドは `fvm flutter analyze` と `fvm flutter test` です（Flutter の版を `.fvmrc` で固定しているので、`fvm` を通す）。
-- 要件を変える PR では、同じ PR で [docs/1-requirements/requirements.md](../1-requirements/requirements.md) を直します。データの形・処理の順番・構成・画面のつながりを変えるときは、[docs/3-detailed-design/architecture.md](../3-detailed-design/architecture.md) の図も直します。
+- 要件を変える PR では、同じ PR で [docs/1-requirements/requirements.md](../1-requirements/requirements.md) を直します。データの形・処理の順番・構成・画面のつながりを変えるときは、[docs/3-detailed-design/architecture.md](../3-detailed-design/architecture.md#3-図を直すルール) の「図を直すルール」に従って図も直します。
 
 ## PR・レビュー・マージ
 
