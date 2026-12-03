@@ -27,40 +27,22 @@ make dev         # ターミナル 2: アプリを Chrome で起動する（make
 
 ## 3. テスト
 
+テストの種類と方針は [test-plan.md](../4-test/test-plan.md) にあります。
+
 ```sh
 make check            # コード生成・静的解析・テスト
 make check-firebase   # スクリプトの型の検査と、ルール・スクリプトのテスト（エミュレータを自動で起動する）
-make test-integration # 統合テスト（6. の準備が要る）
+make test-integration # E2E テスト（Flutter では integration test と呼ぶもの。6. の準備が要る）
 ```
 
-ルールのテストと統合テストは、エミュレータが要るので `make check` には入れていません。
-
-### テストの種類
-
-合格ラインのカバー率は設けていません。README のバッジは、`main` の行のカバー率です（テストで読み込まれた `lib/` のファイルを数え、生成されたファイルも含む）。
-
-| 種類 | 対象 | 実行 |
-| --- | --- | --- |
-| 単体テスト | 空き枠の計算・予約できる期間・キャンセルの期限・同時 3 件・入力チェック。境界の値を含める | `make test` |
-| ウィジェットテスト | 画面ごとの読み込み中・空・失敗・成功、ボタンの状態、二度押し、枠の競合 | `make test` |
-| ロボットテスト | 画面をまたぐ一連の操作。偽物のリポジトリで動かす | `make test`（`test/robot/`） |
-| セキュリティルールのテスト | 二重予約・他人の予約・役割・期限・項目と大きさの制限 | `make test-rules` |
-| 統合テスト | Chrome とエミュレータで、本物のリポジトリの実装を動かす | `make test-integration` |
-
-### テストの方針
-
-- 画面・コントローラー・サービスは、リポジトリのクラス越しに Firebase を使います。テストでは、`implements` した手書きの偽物に Riverpod の上書きで差し替えます。準備（`test/support/app_harness.dart`）ですべてをまとめて差し替えるので、差し替え忘れで本物の Firebase に触れることはありません。時刻・乱数・環境の設定・ログ・URL を開く処理も、固定の値や記録用のものに差し替えます（テスト方針 1）。
-- 偽物のリポジトリは Stream で値を流し直せるので、リアルタイムの更新と、確定の時点での競合を再現できます。
-- 呼ばれ方そのもの（どのメソッドを何回呼んだか）を確かめたい単体テストでは、`mocktail` を使ってよいことにしています。`pubspec.yaml` には、最初に使う作業項目で足します（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 2・技術的な決定 32）。
-- 層の依存の向き（[architecture.md](../3-detailed-design/architecture.md#フォルダの層)）は、import を読むテスト（[test/architecture/](../../test/architecture/)。`make test` に含む）で確かめます。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（テスト方針 12）。
-- 見た目の画像比較テストと、本物の Firebase に接続するテストは書いていません（手元だけで見た目を比べる補助は `test/support/golden_support.dart`）。
+ルールのテストと E2E テストは、エミュレータが要るので `make check` には入れていません。
 
 ### CI
 
 - [ci.yml](../../.github/workflows/ci.yml) は、PR と `main` へのプッシュのたびに次を行います。iOS / Android のビルドは含めません。
   - `check`: コード生成・静的解析・テスト（カバー率）・Web 版のビルド
   - `firebase`: ルールとスクリプトのテスト
-  - `integration`: 統合テスト
+  - `integration`: E2E テスト
 - `main` へのプッシュでは、`coverage-badge` がカバー率をバッジ用のブランチ（`badges`）の `coverage.json` に書きます。外部のサービスやシークレットは使わず、shields.io がこのファイルを読んで表示します。
 
 ## 4. 開発者用のスクリプト
@@ -121,7 +103,7 @@ make check-firebase  # 上の全部（CI の firebase と同じ）
 - テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のデータは消えません。
 - 30 分の単位は、Dart（`slot_minutes.dart`）・ルール（`slotMinutes()`）・Node.js（`constants.ts` の `SLOT_MINUTES`）の 1 か所ずつにまとめています。
 
-## 6. 統合テスト（Web とエミュレータ）
+## 6. E2E テスト（Web とエミュレータ）
 
 [integration_test/reservation_test.dart](../../integration_test/reservation_test.dart) は、Chrome でアプリを起動し、エミュレータに本物のリポジトリの実装で接続して、次の 2 つを確かめます。
 

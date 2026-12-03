@@ -7,7 +7,7 @@ import 'package:reservation_app/core/logging/app_logger.dart';
 ///
 /// リポジトリのプロバイダーは、自分で Firebase の実装を作るので、ここでは
 /// 差し替えない（技術的な決定 24・25）。実装は初めて使われるときに作られるので、
-/// [startFirebase] より後になる。`main.dart` と統合テスト（`integration_test/`）の
+/// [startFirebase] より後になる。`main.dart` と E2E テスト（`integration_test/`）の
 /// 両方がこれを使い、同じ起動の手順でアプリを動かす。
 ProviderContainer createAppContainer() => ProviderContainer();
 

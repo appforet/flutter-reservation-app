@@ -1,6 +1,6 @@
 # プルリクエストごとに、コード生成・静的解析・テスト（カバー率の計測）・Web 版のビルドと、
 # セキュリティルール・開発者用のスクリプトのテスト（Firebase のエミュレータ）と、
-# 統合テスト（Chrome とエミュレータ）を行う。
+# E2E テスト（Chrome とエミュレータ）を行う。
 # iOS / Android のビルドは含めない。本番への反映（firebase deploy など）も行わない。
 #
 # main へのプッシュ（PR のマージ）でも動かす。
@@ -91,7 +91,7 @@ jobs:
       - name: セキュリティルールと開発者用のスクリプトのテスト
         run: make test-firebase
 
-  # 統合テスト（Web とエミュレータ、integration_test/）。Chrome でアプリを動かし、本物のリポジトリの実装で
+  # E2E テスト（Web とエミュレータ、integration_test/）。Chrome でアプリを動かし、本物のリポジトリの実装で
   # エミュレータ（Auth と Firestore）に接続して確かめる。手順は手元と同じく make test-integration
   # （エミュレータを使い捨てで起動し、make seed で初期データを入れてから flutter drive を実行する）。
   # エミュレータだけに接続するので、本物の Firebase には書き込まない。
@@ -125,7 +125,7 @@ jobs:
           cat chromedriver.log
           exit 1
 
-      - name: 統合テスト（Web とエミュレータ）
+      - name: E2E テスト（Web とエミュレータ）
         run: make test-integration
 
       # flutter drive の途中で Chrome が落ちた・版が合わないなどのときに、原因を追えるようにする。
