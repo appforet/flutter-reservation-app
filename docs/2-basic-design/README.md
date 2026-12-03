@@ -10,9 +10,9 @@
 | --- | --- | --- | --- | --- |
 | 1 | 2026-11-14 | デザイン案の初版（14 画面）。画面の配置と、水色を基調にした色を確定 | リポジトリの所有者 | [#1](https://github.com/appforet/flutter-reservation-app/issues/1) の L23・[#18](https://github.com/appforet/flutter-reservation-app/pull/18) |
 | 2 | 2026-11-19 | ホームを足し、メニュー選択・日時選択（週の表）・内容の確認・完了・スタッフのメニューの画面と、下のタブを直した | リポジトリの所有者 | [#33](https://github.com/appforet/flutter-reservation-app/issues/33)・[#35](https://github.com/appforet/flutter-reservation-app/issues/35)・[#39](https://github.com/appforet/flutter-reservation-app/pull/39) |
-| 3 | 2026-11-25 | デザイン案を新しいもの（25 画面・森グリーン）に置き換えた | リポジトリの所有者 | [#87](https://github.com/appforet/flutter-reservation-app/issues/87) の L1・[#103](https://github.com/appforet/flutter-reservation-app/pull/103) |
+| 3 | 2026-11-25 | デザイン案を新しいもの（25 枚）に置き換え、配色を森グリーンに決めた | リポジトリの所有者 | [#87](https://github.com/appforet/flutter-reservation-app/issues/87) の L1・L2・[#103](https://github.com/appforet/flutter-reservation-app/pull/103) |
 | 4 | 2026-11-26 | ダイアログ・ボトムシート・トーストの 3 枚を足した | リポジトリの所有者 | [#113](https://github.com/appforet/flutter-reservation-app/pull/113) |
-| 5 | 2026-11-29 | ホームの今日の空き時間を消し、日時選択に今日の列（2 案のうち案 B）と電話のダイアログを足した | リポジトリの所有者 | [#152](https://github.com/appforet/flutter-reservation-app/pull/152)・[#153](https://github.com/appforet/flutter-reservation-app/pull/153) |
+| 5 | 2026-11-29 | ホームの今日の空き時間を消し、日時選択に今日の列（2 案のうち案 B）と電話のダイアログを足した | リポジトリの所有者 | [#151](https://github.com/appforet/flutter-reservation-app/pull/151)・[#152](https://github.com/appforet/flutter-reservation-app/pull/152)・[#153](https://github.com/appforet/flutter-reservation-app/pull/153) |
 
 - 日付は、デザイン案を取り込んだ PR をマージした日（日本時間）です。
 
