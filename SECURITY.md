@@ -21,11 +21,11 @@
 
 ## 弱点として扱わないもの
 
-次のものは、わざと公開しています。理由は [docs/tradeoffs.md](docs/tradeoffs.md) に書いています。
+次のものは、わざと公開しています。理由は [docs/development/tradeoffs.md](docs/development/tradeoffs.md) に書いています。
 
-- `lib/firebase_options.dart` などに入っている Firebase の API キーとプロジェクト ID（[説明](docs/tradeoffs.md#firebase_optionsdart)）
-- 「スタッフとして試す」で使う、デモ用スタッフアカウントのメールアドレスとパスワード（[説明](docs/tradeoffs.md#デモ用スタッフアカウントの値)）
+- `lib/firebase_options.dart` などに入っている Firebase の API キーとプロジェクト ID（[説明](docs/development/tradeoffs.md#firebase_optionsdart)）
+- 「スタッフとして試す」で使う、デモ用スタッフアカウントのメールアドレスとパスワード（[説明](docs/development/tradeoffs.md#デモ用スタッフアカウントの値)）
 
-公開デモのデータ（アカウント・予約・設定）は、毎日初期状態に戻ります。デモ用スタッフアカウントで設定やパスワードを変えられることは、想定のうえで割り切っています（[割り切った点](docs/tradeoffs.md#2-割り切った点)）。
+公開デモのデータ（アカウント・予約・設定）は、毎日初期状態に戻ります。デモ用スタッフアカウントで設定やパスワードを変えられることは、想定のうえで割り切っています（[割り切った点](docs/development/tradeoffs.md#2-割り切った点)）。
 
 公開デモへの負荷試験や、大量のリクエストを送ることはやめてください。

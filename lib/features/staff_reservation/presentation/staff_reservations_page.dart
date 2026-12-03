@@ -85,7 +85,7 @@ const staffDatePickerRangeDays = 365;
 
 /// スタッフの予約一覧（`/staff/reservations`、要件 44〜47・62、#100）。
 ///
-/// デザイン案: docs/design/AdminReservations.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminReservations.dc.html
 ///
 /// 上から、選んだ日の年月と「日付を選ぶ」・前の週・次の週、週（月曜〜日曜）の日付の
 /// 切り替え（日ごとの予約の件数と「休」）、状態での絞り込み（すべて / 予約確定 /

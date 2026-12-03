@@ -45,7 +45,7 @@ const closedDaysSelectableDays = 365;
 /// 今日以降の休業日の一覧（「11/25（水）」の形。行ごとに削除のボタン）と、
 /// 「休業日を追加」（押すと日付を選ぶ）を出す。追加・削除は、押したときにすぐ保存する。
 ///
-/// デザイン案: docs/design/AdminSchedule.dc.html の「臨時休業・受付停止」
+/// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「臨時休業・受付停止」
 class ClosedDaysSection extends ConsumerStatefulWidget {
   const ClosedDaysSection({super.key});
 

@@ -33,7 +33,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// 題名の右に付ける印（スタッフの画面の「管理者」）。`null` なら付けない。
   ///
-  /// デザイン案: docs/design/AdminSchedule.dc.html などの管理者の画面の h1 の中の印
+  /// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html などの管理者の画面の h1 の中の印
   final String? badge;
 
   /// 戻るの Key。

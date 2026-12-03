@@ -36,7 +36,7 @@ abstract final class WeekTableKeys {
 /// 横には並べきり（横スクロールなし）、縦は営業時間のすべての行を並べる。表の中では
 /// スクロールせず、画面の本文全体のスクロールで見る（高さの制約のない場所に置く）。
 ///
-/// デザイン案: docs/design/BookDate.dc.html の `role="table"`
+/// デザイン案: docs/2-basic-design/design/BookDate.dc.html の `role="table"`
 class WeekTable extends StatelessWidget {
   const WeekTable({
     required this.grid,

@@ -7,7 +7,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// パスワードの入力欄。右のボタンで、入力した文字を見せるか隠すかを切り替える。
 ///
-/// デザイン案: docs/design/Login.dc.html・SignUp.dc.html のパスワードの入力欄
+/// デザイン案: docs/2-basic-design/design/Login.dc.html・SignUp.dc.html のパスワードの入力欄
 /// （右に 44×44 の「パスワードを表示」のボタン、目のアイコン 22px・線の太さ 1.8・sub の色）
 class PasswordField extends StatefulWidget {
   const PasswordField({

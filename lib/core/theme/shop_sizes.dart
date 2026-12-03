@@ -3,7 +3,7 @@ import 'package:flutter/painting.dart';
 /// お店の画面の寸法と文字の大きさ。デザイン案の inline style の値を名前付きの定数に
 /// したもの（要件 5、技術的な決定 1）。画面に共通の部品の寸法は `AppSizes` にある。
 ///
-/// デザイン案: docs/design/ShopInfo.dc.html
+/// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html
 abstract final class ShopSizes {
   /// 本文の下の余白。デザイン案は 32（`padding:8px 16px 32px`、`AppSizes.pagePadding`
   /// と同じ）だが、いちばん下の院内の様子の枠は地の色が付いていて、下のタブの線に

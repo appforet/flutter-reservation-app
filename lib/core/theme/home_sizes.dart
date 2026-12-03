@@ -3,7 +3,7 @@ import 'package:flutter/painting.dart';
 /// ホームの寸法と文字の大きさ。デザイン案の inline style の値を名前付きの定数に
 /// したもの（要件 5、技術的な決定 1）。画面に共通の部品の寸法は `AppSizes` にある。
 ///
-/// デザイン案: docs/design/Home.dc.html
+/// デザイン案: docs/2-basic-design/design/Home.dc.html
 abstract final class HomeSizes {
   /// 上部の余白（`padding:52px 16px 8px` の左右と下。上は端末の上の余白に任せる）。
   static const EdgeInsets headerPadding = EdgeInsets.fromLTRB(16, 8, 16, 8);

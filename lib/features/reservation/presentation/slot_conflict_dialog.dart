@@ -16,7 +16,7 @@ Future<void> showSlotConflictDialog(BuildContext context) => showAppDialog(
 /// 入りました」、本文「申し訳ありません。別の日時をお選びください。」、ボタン
 /// 「日時を選び直す」の 1 つ。
 ///
-/// デザイン案: docs/design/DialogsUser.dc.html（D-05）
+/// デザイン案: docs/2-basic-design/design/DialogsUser.dc.html（D-05）
 class SlotConflictDialog extends StatelessWidget {
   const SlotConflictDialog({super.key});
 

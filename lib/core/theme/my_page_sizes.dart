@@ -6,7 +6,7 @@ import 'package:flutter/painting.dart';
 /// 画面に共通の部品の寸法は `AppSizes` にある。ここには、この 2 つの画面にだけ出る
 /// 部品の値を置く。高さは最小の値として使う。
 ///
-/// デザイン案: docs/design/MyPage.dc.html・docs/design/ReservationDetail.dc.html
+/// デザイン案: docs/2-basic-design/design/MyPage.dc.html・docs/2-basic-design/design/ReservationDetail.dc.html
 abstract final class MyPageSizes {
   // 本文（`gap:24px`。余白は `AppSizes.pagePadding`）
 
@@ -121,7 +121,7 @@ abstract final class MyPageSizes {
   static const double actionRowChevronSize = 18;
 }
 
-/// 予約詳細の寸法と文字の大きさ（デザイン案: docs/design/ReservationDetail.dc.html）。
+/// 予約詳細の寸法と文字の大きさ（デザイン案: docs/2-basic-design/design/ReservationDetail.dc.html）。
 abstract final class ReservationDetailSizes {
   // 日時のカード（`padding:22px 16px;gap:10px;border-radius:20px;background:soft`、
   // 日付 24px Zen Maru Gothic 700、時刻 20px 700）

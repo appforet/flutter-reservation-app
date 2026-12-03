@@ -24,7 +24,7 @@ enum MenuImagePlaceholderSize {
 /// 飾りなので、読み上げでは読まない（メニュー名は各画面が文字で出す）。見た目と読み上げの
 /// 扱いは、共通の [AppPlaceholderBox] で決める。
 ///
-/// デザイン案: docs/design/AdminMenu.dc.html・BookMenu.dc.html・Home.dc.html の
+/// デザイン案: docs/2-basic-design/design/AdminMenu.dc.html・BookMenu.dc.html・Home.dc.html の
 /// `background:soft;color:pd;gap:6px` の枠
 class MenuImagePlaceholder extends StatelessWidget {
   const MenuImagePlaceholder({

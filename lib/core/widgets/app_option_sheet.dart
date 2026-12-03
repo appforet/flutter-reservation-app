@@ -58,7 +58,7 @@ Future<({T value})?> showAppOptionSheet<T>(
 /// チェックの印）・「キャンセル」（枠線のボタン）を並べる。文字を大きくしたときは、
 /// 中が縦に動き、「キャンセル」まで届く。
 ///
-/// デザイン案: docs/design/SheetsToasts.dc.html の S-01
+/// デザイン案: docs/2-basic-design/design/SheetsToasts.dc.html の S-01
 class AppOptionSheet<T> extends StatelessWidget {
   const AppOptionSheet({
     required this.title,

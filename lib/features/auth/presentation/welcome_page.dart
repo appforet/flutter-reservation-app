@@ -39,7 +39,7 @@ abstract final class WelcomeKeys {
 /// ログイン・新規登録の画面の操作（「お客さんとして試す」など）の処理中に戻ると、
 /// その画面はもう失敗を出せないので、この画面がいちばん上にあるときは、ここで出す。
 ///
-/// デザイン案: docs/design/Welcome.dc.html
+/// デザイン案: docs/2-basic-design/design/Welcome.dc.html
 class WelcomePage extends ConsumerStatefulWidget {
   const WelcomePage({super.key});
 

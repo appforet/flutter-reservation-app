@@ -10,7 +10,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 ///
 /// 押す対象の Key は、画面が [key] に渡す（カード全体が押せる）。
 ///
-/// デザイン案: docs/design/BookMenu.dc.html のメニューのボタン
+/// デザイン案: docs/2-basic-design/design/BookMenu.dc.html のメニューのボタン
 /// （`padding:14px;border-radius:16px;gap:14px`、画像の置き場は 72×72・角丸 12、
 /// 選択の印は 24×24）
 class MenuOptionCard extends StatelessWidget {

@@ -23,7 +23,7 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// （#87 要件 12）。デザイン案にない「お客さんとして試す」「スタッフとして試す」は、
 /// いちばん下の「デモ」の区切りの下に置く（#87 要件 11）。
 ///
-/// デザイン案: docs/design/Login.dc.html
+/// デザイン案: docs/2-basic-design/design/Login.dc.html
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 

@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 
-/// アプリの色（20 色）。デザイン案（`docs/design/`）の色を、デザイン案の名前のまま
+/// アプリの色（20 色）。デザイン案（`docs/2-basic-design/design/`）の色を、デザイン案の名前のまま
 /// 置く（技術的な決定 1）。
 ///
 /// 内訳:

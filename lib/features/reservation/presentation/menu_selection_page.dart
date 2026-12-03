@@ -46,7 +46,7 @@ abstract final class MenuSelectionKeys {
 /// 公開中のメニューを読み込んでから、その ID のメニューを選んで日時選択に置き換えて進む。
 /// 見つからない・非公開のときは、メニュー選択のまま止まる（要件 66、技術的な決定 25）。
 ///
-/// デザイン案: docs/design/BookMenu.dc.html
+/// デザイン案: docs/2-basic-design/design/BookMenu.dc.html
 class MenuSelectionPage extends ConsumerStatefulWidget {
   const MenuSelectionPage({this.menuId, super.key});
 

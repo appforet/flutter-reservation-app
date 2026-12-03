@@ -9,7 +9,7 @@ typedef WeeklyHoursGroup = ({
   JstTime closeTime,
 });
 
-/// お店の画面の営業時間と定休日（docs/design/ShopInfo.dc.html）。
+/// お店の画面の営業時間と定休日（docs/2-basic-design/design/ShopInfo.dc.html）。
 ///
 /// 曜日ごとの営業時間を、同じ時刻の曜日で 1 行にまとめる。行は、月曜から数えて
 /// 最初に出てくる曜日の順に並べる。営業しない曜日と、決まっていない曜日は定休日。

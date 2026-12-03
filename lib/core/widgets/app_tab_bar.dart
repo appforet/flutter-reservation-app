@@ -35,7 +35,7 @@ class AppTabDestination {
 /// - 名前の文字は、文字の大きさの設定に合わせて [maxLabelTextScale] 倍まで大きくする。
 ///   4 つのタブを幅 390 の画面に並べても、名前が切れたりはみ出したりしない上限。
 ///
-/// デザイン案: docs/design/Home.dc.html などの `nav`
+/// デザイン案: docs/2-basic-design/design/Home.dc.html などの `nav`
 /// （`padding:6px 8px 26px;background:surface;border-top:1px solid line`）
 class AppTabBar extends StatelessWidget {
   const AppTabBar({

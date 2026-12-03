@@ -33,7 +33,7 @@ void showAppSnackBar(
 /// [messenger] に画面下部の通知を出す。画面を移る前に [ScaffoldMessenger] を
 /// 取り出しておき、移ったあとに出すときに使う。[messageKey] は文言の Text に付ける Key。
 ///
-/// デザイン案: docs/design/SheetsToasts.dc.html の T-02・T-03・T-07
+/// デザイン案: docs/2-basic-design/design/SheetsToasts.dc.html の T-02・T-03・T-07
 /// （`min-height:52px;padding:8px 10px 8px 16px;border-radius:14px;gap:10px`、
 /// 文字は `font-size:14px;font-weight:500`）
 void showAppSnackBarOn(

@@ -4,7 +4,7 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 /// スタッフの予約一覧の寸法と文字の大きさ。デザイン案の inline style の値を名前付きの
 /// 定数にしたもの（要件 5、技術的な決定 1）。画面に共通の部品の寸法は `AppSizes` にある。
 ///
-/// デザイン案: docs/design/AdminReservations.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminReservations.dc.html
 abstract final class StaffReservationsSizes {
   /// 本文のまとまりの間隔（`gap:16px`）。
   static const double sectionGap = 16;

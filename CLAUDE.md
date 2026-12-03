@@ -6,7 +6,7 @@ ACT workflow semantics, Workflow Storage selection, artifact vocabulary, and dom
 
 ## ACT 運用ルール
 
-ACT（Code with Andrea の有料のツール）の本体はリポジトリに入っておらず、開発者ごとに自分の PC に入れる。ACT のスキルがない環境では、`.act/` は使われないので、[docs/development-process.md](docs/development-process.md) の手順で同じ形の仕様書・作業項目を作る。この節のルールは、ACT を使わないときも同じように守る。
+ACT（Code with Andrea の有料のツール）の本体はリポジトリに入っておらず、開発者ごとに自分の PC に入れる。ACT のスキルがない環境では、`.act/` は使われないので、[docs/development/development-process.md](docs/development/development-process.md) の手順で同じ形の仕様書・作業項目を作る。この節のルールは、ACT を使わないときも同じように守る。
 
 - ACT の質問・仕様書・作業項目の本文は日本語で書く（見出し・Status 等のキーワード・L# の ID は英語のまま）
 - 仕様書・作業項目の見出しには、英語の後ろに全角かっこで日本語を併記する（例: `## Requirements（要件）`）。ただし `## Interview Ledger` は ACT が区切りとして読むので、文字を変えない
@@ -16,8 +16,8 @@ ACT（Code with Andrea の有料のツール）の本体はリポジトリに入
 - コミットメッセージは Conventional Commits 形式。種類（feat/fix など）とスコープは英語、要約と本文は日本語で書く
 - 検証コマンド: fvm flutter analyze / fvm flutter test（Flutter の版は `.fvmrc` で 3.47.5 に固定している。fvm を通さない `flutter` では動かない）
 - firebase deploy などの本番反映は実行しない（ユーザーが行う）
-- 要件を変えるとき（実装・レビューとも）は、同じ PR で [docs/prd.md](docs/prd.md)（今の要件の正本）を直す。置き換えた要件は消して今の形だけを書き、節の「出どころ」に仕様書の番号を足す。新しい仕様書を作るときは、docs/prd.md を今の要件として読む
-- データの形・処理の順番・構成・画面のつながりを変えるとき（実装・レビューとも）は、[docs/architecture.md](docs/architecture.md) の「図を直すルール」に従い、同じ PR で該当する図を直す
+- 要件を変えるとき（実装・レビューとも）は、同じ PR で [docs/1-requirements/requirements.md](docs/1-requirements/requirements.md)（今の要件の正本）を直す。置き換えた要件は消して今の形だけを書き、節の「出どころ」に仕様書の番号を足す。新しい仕様書を作るときは、docs/1-requirements/requirements.md を今の要件として読む
+- データの形・処理の順番・構成・画面のつながりを変えるとき（実装・レビューとも）は、[docs/3-detailed-design/architecture.md](docs/3-detailed-design/architecture.md) の「図を直すルール」に従い、同じ PR で該当する図を直す
 
 ## PR のレビューのルール
 

@@ -95,7 +95,7 @@ const scheduleCapacity = 1;
 /// 「保存する」を置く。「保存する」で保存するのは、曜日ごとの営業時間だけ。予約の決まりと
 /// 休業日の追加・削除は、選んだとき・押したときにすぐ保存する。
 ///
-/// デザイン案: docs/design/AdminSchedule.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html
 class SchedulePage extends ConsumerStatefulWidget {
   const SchedulePage({super.key});
 

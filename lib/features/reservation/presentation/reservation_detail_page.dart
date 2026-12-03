@@ -75,7 +75,7 @@ abstract final class ReservationDetailKeys {
 /// 予約の決まりの設定を読めないときは、既定の値では動かず、予約と同じ読み込みの
 /// 失敗（再試行）を出す（#112 要件 20）。
 ///
-/// デザイン案: docs/design/ReservationDetail.dc.html
+/// デザイン案: docs/2-basic-design/design/ReservationDetail.dc.html
 class ReservationDetailPage extends ConsumerStatefulWidget {
   const ReservationDetailPage({required this.reservationId, super.key});
 

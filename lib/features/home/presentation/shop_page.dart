@@ -79,7 +79,7 @@ abstract final class ShopKeys {
 /// （[lastReceptionMinutesBeforeClose]、#132）。
 /// 「予約する」はメニュー選択（`/reserve`）に進む。
 ///
-/// デザイン案: docs/design/ShopInfo.dc.html
+/// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html
 class ShopPage extends ConsumerStatefulWidget {
   const ShopPage({super.key});
 
@@ -150,7 +150,7 @@ class _ShopPageState extends ConsumerState<ShopPage>
 /// 値を出し続ける。
 /// ログインしていない人はメニューを読めないので、最終受付の注記は出さない。
 ///
-/// デザイン案: docs/design/ShopInfo.dc.html
+/// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html
 class WelcomeShopPage extends ConsumerStatefulWidget {
   const WelcomeShopPage({super.key});
 
@@ -222,7 +222,7 @@ class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
 /// 部品にはしない（ただの表示）。住所は、予約詳細と同じ架空の住所（`storeAddress`）。
 /// デザイン案の写真・特徴の印・紹介文は、まだ出さない。
 ///
-/// デザイン案: docs/design/ShopInfo.dc.html
+/// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html
 class ShopInfoView extends ConsumerWidget {
   const ShopInfoView({
     required this.hoursSection,
@@ -497,7 +497,7 @@ class _HoursRows extends StatelessWidget {
 
 /// お店の画面の欄の 1 行（左にアイコン、右に名前と中身）。
 ///
-/// デザイン案: docs/design/ShopInfo.dc.html の `section` の中の行
+/// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html の `section` の中の行
 /// （`padding:12px 0;gap:12px`、名前は 12px sub、中身は 15px ink・行の高さ 1.6）
 class ShopInfoRow extends StatelessWidget {
   const ShopInfoRow({
@@ -553,7 +553,7 @@ class ShopInfoRow extends StatelessWidget {
 
 /// 見出しの付いた欄（「地図」「院長紹介」「院内の様子」）。
 ///
-/// デザイン案: docs/design/ShopInfo.dc.html の `section`（`gap:12px`、見出しは h2 18px）
+/// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html の `section`（`gap:12px`、見出しは h2 18px）
 class _HeadedSection extends StatelessWidget {
   const _HeadedSection({required this.title, required this.child});
 
@@ -573,7 +573,7 @@ class _HeadedSection extends StatelessWidget {
 
 /// 院長紹介のカード（仮の表示）。左に写真の丸い枠、右に「院長」・名前・紹介文。
 ///
-/// デザイン案: docs/design/ShopInfo.dc.html の院長紹介（`padding:16px;gap:14px`、
+/// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html の院長紹介（`padding:16px;gap:14px`、
 /// 写真 84×84 の丸、「院長」12px sub、名前 17px 太字、紹介文 13px・行の高さ 1.75）
 class _DirectorCard extends StatelessWidget {
   const _DirectorCard({super.key});
@@ -649,7 +649,7 @@ class _DirectorCard extends StatelessWidget {
 
 /// 院内の様子（仮の表示）。写真の代わりの枠を 3 つ、同じ幅で横に並べる。
 ///
-/// デザイン案: docs/design/ShopInfo.dc.html の院内の様子
+/// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html の院内の様子
 /// （`grid-template-columns:repeat(3, minmax(0, 1fr));gap:8px`、
 /// 枠は高さ 104・角丸 12・文字 12px）
 class _InteriorTiles extends StatelessWidget {

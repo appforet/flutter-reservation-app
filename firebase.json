@@ -38,12 +38,12 @@
     "redirects": [
       {
         "source": "/client",
-        "destination": "https://github.com/appforet/flutter-reservation-app/blob/main/docs/screen-flow.md",
+        "destination": "https://github.com/appforet/flutter-reservation-app/blob/main/docs/2-basic-design/screen-flow.md",
         "type": 302
       },
       {
         "source": "/client/**",
-        "destination": "https://github.com/appforet/flutter-reservation-app/blob/main/docs/screen-flow.md",
+        "destination": "https://github.com/appforet/flutter-reservation-app/blob/main/docs/2-basic-design/screen-flow.md",
         "type": 302
       }
     ],

@@ -22,7 +22,7 @@ Future<bool> showSettingsImpactDialog(
 /// デザイン案の予約の一覧と「予約を確認する」は置かない（ダイアログには件数しか
 /// 渡していないため。仕様書 #87 の後続の Spec 5）。
 ///
-/// デザイン案: docs/design/DialogsAdmin.dc.html（A-04）
+/// デザイン案: docs/2-basic-design/design/DialogsAdmin.dc.html（A-04）
 class SettingsImpactDialog extends StatelessWidget {
   const SettingsImpactDialog({required this.count, super.key});
 

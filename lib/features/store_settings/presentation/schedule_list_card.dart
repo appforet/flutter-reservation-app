@@ -5,7 +5,7 @@ import 'package:reservation_app/core/widgets/app_card.dart';
 
 /// 営業時間・予約枠の画面の、行を並べたカード。行の間を線で区切る。
 ///
-/// デザイン案: docs/design/AdminSchedule.dc.html の各欄のカード
+/// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の各欄のカード
 /// （`background:surface;border:1px solid line;border-radius:16px` と、行の間の
 /// `height:1px;background:line;margin-left:16px`）
 class ScheduleListCard extends StatelessWidget {

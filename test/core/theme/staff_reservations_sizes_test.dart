@@ -5,7 +5,7 @@ import 'package:reservation_app/core/theme/staff_reservations_sizes.dart';
 /// スタッフの予約一覧の寸法が、デザイン案の inline style の値と同じか
 /// （テスト方針 4）。
 ///
-/// デザイン案: docs/design/AdminReservations.dc.html
+/// デザイン案: docs/2-basic-design/design/AdminReservations.dc.html
 void main() {
   test('スタッフの予約一覧の寸法が、デザイン案（AdminReservations）の値と同じ', () {
     // 本文 `gap:16px`（余白は AppSizes.pagePadding）

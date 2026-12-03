@@ -81,7 +81,7 @@ abstract final class HomeKeys {
 ///
 /// 開いたまま、次回のご予約の開始時刻を過ぎたら描き直す。
 ///
-/// デザイン案: docs/design/Home.dc.html
+/// デザイン案: docs/2-basic-design/design/Home.dc.html
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 

@@ -4,7 +4,7 @@
 /// 画面に共通の部品の寸法は `AppSizes` にある（本文の余白 `pagePadding`、欄の間隔
 /// `formGap`、入力欄の高さ `inputHeight` など）。ここには、この画面にだけ出る値を置く。
 ///
-/// デザイン案: docs/design/ProfileEdit.dc.html
+/// デザイン案: docs/2-basic-design/design/ProfileEdit.dc.html
 abstract final class ProfileEditSizes {
   /// 姓と名・セイとメイを横に並べるときの間隔（`grid-template-columns:repeat(2,1fr);gap:12px`）。
   static const double nameColumnGap = 12;

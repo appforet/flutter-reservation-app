@@ -19,7 +19,7 @@ enum AppBadgeTone {
 /// 札は 1 行で、幅が足りないときは末尾を「…」で省く。狭い `Row` に置くときは、
 /// `Flexible` で包んで幅の上限を渡す（包まないと、文字を大きくしたときにはみ出す）。
 ///
-/// デザイン案: docs/design/MyPage.dc.html などの
+/// デザイン案: docs/2-basic-design/design/MyPage.dc.html などの
 /// `font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px`
 class AppStatusBadge extends StatelessWidget {
   const AppStatusBadge({required this.label, required this.tone, super.key});

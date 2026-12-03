@@ -14,7 +14,7 @@ enum AppCardTone {
 /// カード（要件 7）。角丸 16 の地に中身を置く。[onTap] を渡すと押せる。
 ///
 /// デザイン案: `background:surface;border:1px solid line;border-radius:16px` と
-/// docs/design/MyPage.dc.html の「ご予約中」（`background:soft;border-radius:16px`）
+/// docs/2-basic-design/design/MyPage.dc.html の「ご予約中」（`background:soft;border-radius:16px`）
 class AppCard extends StatelessWidget {
   const AppCard({
     required this.child,
