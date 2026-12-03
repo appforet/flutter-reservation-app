@@ -102,24 +102,17 @@ make check        # 静的解析とテスト
 
 ## ドキュメント
 
-| 文書 | 内容 |
-| --- | --- |
-| [docs/1-requirements/requirements.md](docs/1-requirements/requirements.md) | 要件定義（今の要件の正本） |
-| [docs/2-basic-design/screen-flow.md](docs/2-basic-design/screen-flow.md) | 画面遷移図 |
-| [docs/3-detailed-design/architecture.md](docs/3-detailed-design/architecture.md) | 構成図・フォルダの層・クリーンアーキテクチャとの違い・図を直すルール |
-| [docs/3-detailed-design/data-model.md](docs/3-detailed-design/data-model.md) | データモデル |
-| [docs/3-detailed-design/sequences.md](docs/3-detailed-design/sequences.md) | シーケンス図 |
-| [docs/2-basic-design/design-system.md](docs/2-basic-design/design-system.md) | 色・文字・余白・部品・言葉づかいの決まり |
-| [docs/development/development.md](docs/development/development.md) | 開発ガイド（手元での動かし方・テスト・スクリプト） |
-| [docs/development/development-process.md](docs/development/development-process.md) | 仕様書・作業項目・PR の進め方 |
-| [docs/development/operations.md](docs/development/operations.md) | 公開デモの運用（本番の準備と公開・毎日のリセット） |
-| [docs/development/tradeoffs.md](docs/development/tradeoffs.md) | 割り切った点と今後の拡張、わざと公開している値 |
-| [docs/2-basic-design/client-materials.md](docs/2-basic-design/client-materials.md) | クライアント向けの資料と、画面のデザイン案の更新手順 |
-| [docs/development/release-operations.md](docs/development/release-operations.md) | 実際の案件でのリリースと鍵の管理の設計（このプロジェクトでは実施していない） |
-| [GLOSSARY.md](GLOSSARY.md) | 用語集 |
-| [SECURITY.md](SECURITY.md) | 脆弱性の報告 |
+文書の一覧と、読む人ごとの入口は [docs/README.md](docs/README.md)（文書の地図）にあります。文書は V 字の段階ごとのフォルダに分けています。
 
-要件と決めた理由は、仕様書の Issue（`spec` のラベル。最初は [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）に残しています。
+| 段階 | 内容 |
+| --- | --- |
+| [要件定義書](docs/1-requirements/) | 今の要件の正本と、最初の依頼 |
+| [基本設計書](docs/2-basic-design/) | 画面遷移図・デザイン案・お客様向けの構成図と扱うデータの項目・お客様の承認の記録 |
+| [詳細設計書](docs/3-detailed-design/) | 構成図・フォルダの層・データモデル・シーケンス図・図を直すルール |
+| [テスト](docs/4-test/) | テスト計画 |
+| [開発と運用](docs/development/) | 手元での開発・仕様書と PR の進め方・公開デモの運用 |
+
+用語は [GLOSSARY.md](GLOSSARY.md)、脆弱性の報告は [SECURITY.md](SECURITY.md) にあります。要件と決めた理由は、仕様書の Issue（`spec` のラベル。最初は [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）に残しています。
 
 ## ライセンス
 
