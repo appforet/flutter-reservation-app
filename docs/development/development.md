@@ -32,17 +32,17 @@ make dev         # ターミナル 2: アプリを Chrome で起動する（make
 ```sh
 make check            # コード生成・静的解析・テスト
 make check-firebase   # スクリプトの型の検査と、ルール・スクリプトのテスト（エミュレータを自動で起動する）
-make test-integration # 統合テスト（6. の準備が要る）
+make test-integration # E2E テスト（Flutter では integration test と呼ぶもの。6. の準備が要る）
 ```
 
-ルールのテストと統合テストは、エミュレータが要るので `make check` には入れていません。
+ルールのテストと E2E テストは、エミュレータが要るので `make check` には入れていません。
 
 ### CI
 
 - [ci.yml](../../.github/workflows/ci.yml) は、PR と `main` へのプッシュのたびに次を行います。iOS / Android のビルドは含めません。
   - `check`: コード生成・静的解析・テスト（カバー率）・Web 版のビルド
   - `firebase`: ルールとスクリプトのテスト
-  - `integration`: 統合テスト
+  - `integration`: E2E テスト
 - `main` へのプッシュでは、`coverage-badge` がカバー率をバッジ用のブランチ（`badges`）の `coverage.json` に書きます。外部のサービスやシークレットは使わず、shields.io がこのファイルを読んで表示します。
 
 ## 4. 開発者用のスクリプト
@@ -103,7 +103,7 @@ make check-firebase  # 上の全部（CI の firebase と同じ）
 - テスト用のプロジェクト（`demo-reservation-app`）を使うので、開発用のデータは消えません。
 - 30 分の単位は、Dart（`slot_minutes.dart`）・ルール（`slotMinutes()`）・Node.js（`constants.ts` の `SLOT_MINUTES`）の 1 か所ずつにまとめています。
 
-## 6. 統合テスト（Web とエミュレータ）
+## 6. E2E テスト（Web とエミュレータ）
 
 [integration_test/reservation_test.dart](../../integration_test/reservation_test.dart) は、Chrome でアプリを起動し、エミュレータに本物のリポジトリの実装で接続して、次の 2 つを確かめます。
 

@@ -98,7 +98,7 @@ make dev          # ターミナル 2: エミュレータに接続して、ア�
 make check        # 静的解析とテスト
 ```
 
-テストの種類、開発者用のスクリプト、統合テストの動かし方は [開発ガイド](docs/development/development.md) にあります。
+テストの種類は [テスト計画](docs/4-test/test-plan.md)、開発者用のスクリプトと E2E テスト（Flutter では integration test と呼ぶもの）の動かし方は [開発ガイド](docs/development/development.md) にあります。
 
 ## ドキュメント
 
