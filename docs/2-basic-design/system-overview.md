@@ -8,16 +8,25 @@
 
 ```mermaid
 flowchart LR
-    Customer["お客さん<br/>スマホ・パソコンのブラウザ"]
-    Staff["スタッフ<br/>（画面では「管理者」）"]
-    App["予約アプリ<br/>Web・iOS・Android で同じ画面"]
-    Firebase["Firebase<br/>ログイン・データの保存・Web 版の配信"]
-    GitHub["GitHub<br/>公開デモのデータを毎日元に戻す"]
+    subgraph Devices["使う人の端末"]
+        CA["お客さんのアプリ<br/>スマホ・パソコンのブラウザ"]
+        SA["スタッフのアプリ<br/>（画面では「管理者」）"]
+    end
 
-    Customer -- "予約・キャンセル・プロフィール" --> App
-    Staff -- "予約の確認・営業時間・メニュー" --> App
-    App -- "読み書き" --> Firebase
-    GitHub -- "毎日" --> Firebase
+    subgraph Server["サーバー（Firebase）"]
+        Hosting["Web 版の配信"]
+        Auth["ログイン"]
+        DB["データの保存<br/>予約・メニュー・営業時間など"]
+    end
+
+    GitHub["GitHub"]
+
+    CA -. "Web 版のアプリを読み込む" .-> Hosting
+    CA -- "ログイン" --> Auth
+    SA -- "ログイン" --> Auth
+    CA <-- "送る: 予約・キャンセル・プロフィール<br/>受け取る: 空き状況・自分の予約" --> DB
+    SA <-- "送る: 営業時間・メニュー・キャンセル<br/>受け取る: 予約の一覧" --> DB
+    GitHub -- "毎日、公開デモのデータを元に戻す" --> DB
 ```
 
 - お客さんとスタッフは、同じアプリを使います。ログインしたアカウントで、出る画面が変わります。
