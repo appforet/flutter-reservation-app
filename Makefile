@@ -130,14 +130,14 @@ test-rules: node-modules ## セキュリティルールのテストを実行す�
 test-firebase: node-modules ## セキュリティルールと開発者用のスクリプトのテストをまとめて実行する
 	$(FIREBASE) emulators:exec --config $(TEST_FIREBASE_CONFIG) --only auth,firestore --project $(TEST_FIREBASE_PROJECT) "npm --prefix $(FIREBASE_TOOLS_DIR) test"
 
-# 統合テスト（Web とエミュレータ、integration_test/）。先に ChromeDriver をポート 4444 で起動しておく（docs/development/development.md）。
+# E2E テスト（Web とエミュレータ、integration_test/）。先に ChromeDriver をポート 4444 で起動しておく（docs/development/development.md）。
 # エミュレータを使い捨てで起動し、初期データを入れてから実行して、終わったら止める。開発用のエミュレータ
 # （make emulators）とポートが同じなので、make emulators は止めてから実行する。保存してある開発用のデータ
 # （.emulator-data）は読み書きしない。
 # プロジェクトは開発用と同じ（FIREBASE_PROJECT）にする。アプリの接続先のプロジェクト ID（lib/firebase_options.dart）と
 # 合わせるため。エミュレータだけに接続するので、本物の Firebase には書き込まない。
 # make check には入れない（Node.js・Java・Chrome・ChromeDriver が要るため）。CI では integration ジョブで実行する。
-test-integration: node-modules ## 統合テスト（Web とエミュレータ）を実行する（ChromeDriver をポート 4444 で起動し、make emulators は止めておく）
+test-integration: node-modules ## E2E テスト（Web とエミュレータ）を実行する（ChromeDriver をポート 4444 で起動し、make emulators は止めておく）
 	$(FIREBASE) emulators:exec --only auth,firestore --project $(FIREBASE_PROJECT) \
 		"$(MAKE) seed && $(FLUTTER) drive --driver=test_driver/integration_test.dart --target=integration_test/reservation_test.dart -d web-server --dart-define-from-file=config/dev.json"
 

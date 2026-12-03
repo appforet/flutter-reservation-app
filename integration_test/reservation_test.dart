@@ -1,4 +1,4 @@
-// 統合テスト（Testing Strategy 7〜9・11、L13）: Web（Chrome）でアプリを起動し、
+// E2E テスト（Testing Strategy 7〜9・11、L13）: Web（Chrome）でアプリを起動し、
 // Firebase のエミュレータ（Auth と Firestore）に、偽物ではない本物のリポジトリの実装
 // （lib/app_container.dart のつなぎ方。main.dart と同じ）で接続して確かめる。
 //
