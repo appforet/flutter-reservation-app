@@ -1,4 +1,4 @@
-# 要件定義（PRD）
+# 要件定義書
 
 アプリが**いま**どう動くかをまとめた、要件の正本です。
 
@@ -327,3 +327,4 @@
 | [#87](https://github.com/appforet/flutter-reservation-app/issues/87) | 新しいデザイン案の適用 |
 | [#112](https://github.com/appforet/flutter-reservation-app/issues/112) | スタッフの予約枠の設定 |
 | [#134](https://github.com/appforet/flutter-reservation-app/issues/134) | お客さんのプロフィール |
+| [#191](https://github.com/appforet/flutter-reservation-app/issues/191) | 文書の構成（要件は変えていない） |
