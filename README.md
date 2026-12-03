@@ -1,7 +1,7 @@
 # 整体院の予約アプリ（Flutter × Firebase）
 
 [![CI](https://github.com/appforet/flutter-reservation-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/appforet/flutter-reservation-app/actions/workflows/ci.yml)
-[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fappforet%2Fflutter-reservation-app%2Fbadges%2Fcoverage.json)](docs/development/development.md#テストの種類)
+[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fappforet%2Fflutter-reservation-app%2Fbadges%2Fcoverage.json)](docs/4-test/test-plan.md#1-テストの種類)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 1 人で営業している整体院（架空の 1 店舗）のための予約アプリです。お客さんはメニューと空き枠を選んで予約・キャンセルでき、スタッフは予約の一覧と、営業時間・休業日・メニューを管理できます。
