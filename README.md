@@ -106,7 +106,7 @@ make check        # 静的解析とテスト
 | --- | --- |
 | [docs/1-requirements/requirements.md](docs/1-requirements/requirements.md) | 要件定義（今の要件の正本） |
 | [docs/2-basic-design/screen-flow.md](docs/2-basic-design/screen-flow.md) | 画面遷移図 |
-| [docs/3-detailed-design/architecture.md](docs/3-detailed-design/architecture.md) | 構成図・フォルダの層・図を直すルール |
+| [docs/3-detailed-design/architecture.md](docs/3-detailed-design/architecture.md) | 構成図・フォルダの層・クリーンアーキテクチャとの違い・図を直すルール |
 | [docs/3-detailed-design/data-model.md](docs/3-detailed-design/data-model.md) | データモデル |
 | [docs/3-detailed-design/sequences.md](docs/3-detailed-design/sequences.md) | シーケンス図 |
 | [docs/2-basic-design/design-system.md](docs/2-basic-design/design-system.md) | 色・文字・余白・部品・言葉づかいの決まり |

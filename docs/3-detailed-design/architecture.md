@@ -157,18 +157,14 @@ flowchart LR
 
 ## 2. クリーンアーキテクチャとの違い
 
-クリーンアーキテクチャのうち、依存の向きの決まりだけを取り入れ、クラスの分け方は取り入れていません（技術的な決定 25）。
+層の分け方と依存の向きは、flutter-firebase-masterclass の controller-service-repository の形に合わせています（技術的な決定 25、#1 L26）。その結果、クリーンアーキテクチャのうち、依存の向きの決まりは取り入れ、クラスの分け方は取り入れていません。
 
-取り入れた点:
-
-- 依存の向きを一方向にします（`presentation` → `application` → `data` → `domain`）。
-- `domain` は Flutter・Firebase・Riverpod に依存しません。
-- この 2 つは、import を読むテスト（[test/architecture/](../../test/architecture/)）で守ります（テスト方針 12）。
+取り入れた点: [フォルダの層](#フォルダの層)の決まりのうち、依存の向きを一方向にすること、`domain` が Flutter・Firebase・Riverpod に依存しないこと、それを import を読むテストで守ること（テスト方針 12）。
 
 取り入れない点と理由:
 
-- リポジトリの抽象（インターフェース）を `domain` に置きません。Dart は具体的なクラスも `implements` で偽物にできるので、抽象を置いてもテストのしやすさが変わらないためです（[フォルダの層](#フォルダの層)）。
-- ユースケースのクラスを操作ごとに作りません。手順がある所（予約の確定・キャンセルなど）は `application` 層のサービスがその役割をしており、ほかの操作はリポジトリを呼ぶだけになるためです。
+- リポジトリの抽象（インターフェース）を `domain` に置きません。Dart は具体的なクラスも `implements` で偽物にできるので、抽象を置いてもテストのしやすさが変わらないためです（技術的な決定 25。[フォルダの層](#フォルダの層)）。
+- ユースケースのクラスを操作ごとに作りません。手順がある所（予約の確定・キャンセルなど）は `application` 層のサービスがその役割をしており、ほかの操作はリポジトリを呼ぶだけになるためです。公式のガイドも、use-case は要るときだけ足し、view model がリポジトリを直接使う形も認めています。
 
 [Flutter の公式の構成](https://docs.flutter.dev/app-architecture/guide)（UI 層・Data 層・任意の domain 層）との対応は、次のとおりです。
 
@@ -178,10 +174,10 @@ flowchart LR
 | Data 層の repository | `data` のリポジトリ |
 | Data 層の service（外部の API を包む） | 置きません。リポジトリが Firestore・Auth を直接読み書きします |
 | 任意の domain 層（use-case。複数のリポジトリを組み合わせる） | `application` のサービスとプロバイダー |
-| － | `domain`（データの型と、純粋なロジック） |
+| domain model（リポジトリが返すデータの型。公式の例では `lib/domain/models/`） | `domain`（データの型と、純粋なロジック） |
 
 - 公式の「service」は Data 層の一番下の部品で、このプロジェクトの `application` のサービスとは別のものです。
-- 公式の「domain 層」は use-case の層で、このプロジェクトの `domain`（型とロジック）とは中身が違います。
+- 公式の「domain 層」（use-case）と「domain model」（型）は別のもので、このプロジェクトの `domain` は後者に当たります。
 
 ## 3. 図を直すルール
 
