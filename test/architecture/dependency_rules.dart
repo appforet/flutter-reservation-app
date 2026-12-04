@@ -148,13 +148,13 @@ const _coreProviderFolders = [
   'firebase',
 ];
 
-/// 「画面をまたぐ状態」のファイル（#202 要件 22）。画面は直接読まない。
 /// MVVM の決まりの対象外のファイル。画面ではない `app.dart` の中で出す、デモ用スタッフの
 /// 注意書き（#202 要件 11）。
 const _outOfMvvmScope = {
   'lib/features/auth/presentation/demo_staff_notice.dart',
 };
 
+/// 「画面をまたぐ状態」のファイル（#202 要件 22）。画面は直接読まない。
 const crossScreenStateFiles = {
   'lib/features/reservation/presentation/reservation_flow.dart',
   'lib/features/reservation/presentation/reservation_confirmation.dart',
