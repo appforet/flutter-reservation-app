@@ -861,4 +861,50 @@ void main() {
       expect(app.location, AppRoutes.staffMenus);
     });
   });
+
+  group('閉じている途中に、もう一度開いたとき', () {
+    /// メニュー管理に戻り、閉じるアニメーションが終わる前に、[location] をもう一度開く。
+    Future<void> reopenWhileClosing(
+      WidgetTester tester,
+      AppHarness app,
+      String location,
+    ) async {
+      app.router.go(AppRoutes.staffMenus);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      app.router.go(location);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('追加の画面は、前の画面の入力と ID を引き継がず、空の入力で開き、新しい ID に書く', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository();
+      final app = await _openNew(tester, menus: menus);
+      await _fillRequired(app, name: '前のメニュー');
+      await app.tap(MenuEditKeys.save);
+
+      await reopenWhileClosing(tester, app, AppRoutes.staffMenuNew);
+
+      expect(_fieldText(tester, MenuEditKeys.name), isEmpty);
+      expect(find.byKey(MenuEditKeys.delete), findsNothing);
+
+      await _fillRequired(app, name: '次のメニュー');
+      await app.tap(MenuEditKeys.save);
+
+      expect(menus.writes, ['addMenu:new-1', 'addMenu:new-2']);
+    });
+
+    testWidgets('編集の画面は、前の画面の編集の途中の入力を引き継がず、保存済みの内容で開く', (
+      tester,
+    ) async {
+      final menu = seedMenus.first;
+      final app = await _openEdit(tester, menu.id);
+      await app.enterText(MenuEditKeys.name, '編集の途中');
+
+      await reopenWhileClosing(tester, app, AppRoutes.staffMenuEdit(menu.id));
+
+      expect(_fieldText(tester, MenuEditKeys.name), menu.name);
+    });
+  });
 }
