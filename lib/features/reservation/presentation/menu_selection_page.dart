@@ -13,11 +13,10 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
-import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_option_card.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/reservation/presentation/menu_selection_view_model.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニュー選択の Key（文言の変更で壊れないもの）。
@@ -98,7 +97,7 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
       setState(() => _pendingMenuId = null);
       return;
     }
-    ref.invalidate(reservationFlowProvider);
+    ref.read(menuSelectionViewModelProvider.notifier).restartFlow();
     _started = true;
     _openPendingMenu();
   }
@@ -108,17 +107,18 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
     // 「予約する」タブなどで別のページに替わり、閉じる途中の画面は何もしない。
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final menuId = _pendingMenuId;
-    final menus = ref.read(publishedMenusProvider);
-    if (!_started || menuId == null || !menus.hasValue) return;
-    final menu = menus.requireValue.where((menu) => menu.id == menuId);
-    if (menu.isEmpty) {
+    if (!_started || menuId == null) return;
+    // 前に選んでいたメニュー・日時は残さず、このメニューで始める。
+    final started = ref
+        .read(menuSelectionViewModelProvider.notifier)
+        .startWith(menuId);
+    // 公開中のメニューがまだ届いていない。届いたら、下の `ref.listen` でまた呼ぶ。
+    if (started == null) return;
+    if (!started) {
       setState(() => _pendingMenuId = null);
       return;
     }
     _pendingMenuId = null;
-    // 前に選んでいたメニュー・日時は残さず、このメニューで始める。
-    ref.invalidate(reservationFlowProvider);
-    ref.read(reservationFlowProvider.notifier).selectMenu(menu.first);
     // `go` で開くと、画面の積み重ねは「メニュー選択 → 日時選択」になり、「戻る」で
     // `?menuId=` の付かないメニュー選択に戻る（#33 要件 11）。Web の履歴には、
     // 新しい項目を足さずに置き換えるよう `Router.neglect` で包む。
@@ -128,15 +128,15 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final menus = ref.watch(publishedMenusProvider);
-    ref.listen(publishedMenusProvider, (previous, next) {
+    final menus = ref.watch(menuSelectionViewModelProvider);
+    ref.listen(menuSelectionViewModelProvider, (previous, next) {
       if (_pendingMenuId == null || !next.hasValue) return;
       WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingMenu());
     });
     // 選ぶメニューが決まるまでは、一覧を出さずに読み込み中のままにする
     // （日時選択に進むときに、一覧を一瞬出さない）。失敗は失敗の表示にする。
     final shown = _pendingMenuId != null && !menus.hasError
-        ? const AsyncLoading<List<Menu>>()
+        ? const AsyncLoading<MenuSelectionUiState>()
         : menus;
     // 下の欄は、本文が一覧を出しているときだけ出す（失敗・読み込み中の表示と
     // そろえる。前の値が残ったままのエラーでも、「日時を選ぶ」を出さない）。
@@ -153,41 +153,31 @@ class _MenuSelectionPageState extends ConsumerState<MenuSelectionPage> {
           Expanded(
             child: AsyncSection(
               value: shown,
-              onRetry: () => ref.invalidate(publishedMenusProvider),
-              data: (menus) => _MenuList(menus: menus),
+              onRetry: ref
+                  .read(menuSelectionViewModelProvider.notifier)
+                  .retryMenus,
+              data: (state) => _MenuList(state: state),
             ),
           ),
         ],
       ),
       // 画面下部の通知は、この欄の上に出る（ボタンに重ならない、#53）。
-      bottomNavigationBar: listed == null || listed.isEmpty
+      bottomNavigationBar: listed == null || listed.menus.isEmpty
           ? null
-          : _NextBar(menus: listed),
+          : _NextBar(selected: listed.selected),
     );
   }
 }
 
-/// 選んでいるメニュー（予約の流れで選んだ ID の、今の公開中のメニュー）。
-///
-/// 選んだあとにメニューが非公開になったときは、選んでいないことにする。予約が
-/// 完了した流れ（完了画面から戻ったとき）のメニューも、選んでいないことにする。
-Menu? _selectedOf(WidgetRef ref, List<Menu> menus) {
-  final id = ref.watch(
-    reservationFlowProvider.select((d) => d.completed ? null : d.menu?.id),
-  );
-  if (id == null) return null;
-  return menus.where((menu) => menu.id == id).firstOrNull;
-}
-
 class _MenuList extends ConsumerWidget {
-  const _MenuList({required this.menus});
+  const _MenuList({required this.state});
 
-  final List<Menu> menus;
+  final MenuSelectionUiState state;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final selected = _selectedOf(ref, menus);
+    final MenuSelectionUiState(:menus, :selected) = state;
     const padding = AppSizes.pagePadding;
     return ListView(
       // 下の欄がないとき（メニューがないとき）は、MediaQuery の下の余白
@@ -228,8 +218,9 @@ class _MenuList extends ConsumerWidget {
             key: MenuSelectionKeys.card(menu.id),
             menu: menu,
             selected: menu.id == selected?.id,
-            onTap: () =>
-                ref.read(reservationFlowProvider.notifier).selectMenu(menu),
+            onTap: () => ref
+                .read(menuSelectionViewModelProvider.notifier)
+                .selectMenu(menu),
           ),
         ],
         // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
@@ -241,9 +232,10 @@ class _MenuList extends ConsumerWidget {
 
 /// 下の欄: 「選択中」のメニューと「日時を選ぶ」。
 class _NextBar extends ConsumerStatefulWidget {
-  const _NextBar({required this.menus});
+  const _NextBar({required this.selected});
 
-  final List<Menu> menus;
+  /// 選んでいるメニュー。`null` なら、まだ選んでいない。
+  final Menu? selected;
 
   @override
   ConsumerState<_NextBar> createState() => _NextBarState();
@@ -253,7 +245,7 @@ class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
   void _open(Menu menu) => navigateOnce(() {
     // 選んだあとにスタッフが料金などを変えていたら、今のメニューで進む
     // （同じ ID なので、選んでいた日時は残る）。
-    ref.read(reservationFlowProvider.notifier).selectMenu(menu);
+    ref.read(menuSelectionViewModelProvider.notifier).selectMenu(menu);
     // 積み重ねて開き、日時選択の「戻る」でメニュー選択に戻れるようにする。
     unawaited(context.push(AppRoutes.reserveDatetime));
   });
@@ -261,7 +253,7 @@ class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final selected = _selectedOf(ref, widget.menus);
+    final selected = widget.selected;
     return BookingActionBar(
       label: l10n.selectedMenuLabel,
       value: Text(

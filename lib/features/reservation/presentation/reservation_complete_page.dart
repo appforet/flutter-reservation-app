@@ -8,7 +8,7 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_complete_view_model.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -30,13 +30,11 @@ class ReservationCompletePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final draft = ref.watch(reservationFlowProvider);
-    final menu = draft.menu;
-    final startAt = draft.startAt;
+    final state = ref.watch(reservationCompleteViewModelProvider);
     const padding = AppSizes.bookingDonePadding;
     return Scaffold(
       // 予約が完了していないときは、経路の redirect でメニュー選択に戻す。
-      body: menu == null || startAt == null
+      body: state == null
           ? const SizedBox.shrink()
           : SafeArea(
               // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
@@ -79,7 +77,11 @@ class ReservationCompletePage extends ConsumerWidget {
                               color: AppColors.sub,
                             ),
                           ),
-                          ReservationSummaryCard(menu: menu, startAt: startAt),
+                          ReservationSummaryCard(
+                            menu: state.menu,
+                            startAt: state.startAt,
+                            showsYear: state.showsYear,
+                          ),
                           const Spacer(),
                           AppPrimaryButton(
                             key: ReservationCompleteKeys.backToHome,

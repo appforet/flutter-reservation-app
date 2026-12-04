@@ -39,7 +39,7 @@ sequenceDiagram
 - ルールは、占有の記録を予約と同じ書き込みの中でだけ作れるようにします。アプリを通さずに書いても、二重予約は作れません（技術的な決定 50〜52）。
 - 15 秒のタイムアウトのあとに確定し直すときは、同じ予約 ID で送ります。前の確定が成立していれば、何も書かずに成功とします（技術的な決定 56）。
 
-関係するコード: [reservation_service.dart](../../lib/features/reservation/application/reservation_service.dart)・[reservation_repository.dart](../../lib/features/reservation/data/reservation_repository.dart)・[reservation_confirm_controller.dart](../../lib/features/reservation/presentation/reservation_confirm_controller.dart)・[firestore.rules](../../firestore.rules)
+関係するコード: [reservation_service.dart](../../lib/features/reservation/application/reservation_service.dart)・[reservation_repository.dart](../../lib/features/reservation/data/reservation_repository.dart)・[reservation_confirmation.dart](../../lib/features/reservation/presentation/reservation_confirmation.dart)・[firestore.rules](../../firestore.rules)
 
 ## 予約のキャンセル
 

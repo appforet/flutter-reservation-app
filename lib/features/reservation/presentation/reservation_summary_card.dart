@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -22,14 +20,16 @@ abstract final class ReservationSummaryKeys {
 /// 日時（「11月24日（火）12:00〜13:00」）とメニュー（「全身整体コース（60分）」）を
 /// 出し、内容の確認では料金とお名前も出す（[showPrice]・[customerName]）。
 /// 予約日の年が今年と違うとき（年をまたぐ予約）は、日時に年を付ける
-/// （「2027年1月5日（火）10:00〜11:00」）。
+/// （「2027年1月5日（火）10:00〜11:00」）。今年かどうかは、時計を読まずに
+/// 画面から受け取る（[showsYear]。#202 要件 9）。
 ///
 /// デザイン案: docs/2-basic-design/design/BookConfirm.dc.html の `section` と
 /// docs/2-basic-design/design/BookDone.dc.html の予約の内容（`padding:4px 16px;border-radius:16px`）
-class ReservationSummaryCard extends ConsumerWidget {
+class ReservationSummaryCard extends StatelessWidget {
   const ReservationSummaryCard({
     required this.menu,
     required this.startAt,
+    required this.showsYear,
     this.showPrice = false,
     this.customerName,
     super.key,
@@ -40,6 +40,9 @@ class ReservationSummaryCard extends ConsumerWidget {
   /// 開始時刻（UTC）。
   final DateTime startAt;
 
+  /// 日時に年を付けるか（予約日の年が今年と違うとき）。
+  final bool showsYear;
+
   /// 料金の行を出すか。
   final bool showPrice;
 
@@ -47,19 +50,18 @@ class ReservationSummaryCard extends ConsumerWidget {
   final String? customerName;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final name = customerName;
     final date = JstDate.fromInstant(startAt);
-    final thisYear = JstDate.fromInstant(ref.watch(clockProvider).now()).year;
     final rows = [
       _Row(
         icon: AppIconGlyph.calendar,
         label: l10n.reservationDateTimeLabel,
         value: l10n.reservationDateTimeValue(
-          date.year == thisYear
-              ? l10n.monthDayWeekdayOf(date)
-              : l10n.yearMonthDayWeekdayOf(date),
+          showsYear
+              ? l10n.yearMonthDayWeekdayOf(date)
+              : l10n.monthDayWeekdayOf(date),
           l10n.timeRangeOf(startAt, menu.durationMinutes),
         ),
         valueKey: ReservationSummaryKeys.dateTime,
