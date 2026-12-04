@@ -62,7 +62,7 @@ class SettingsImpactService {
     readRange,
     required StoreSchedule Function(StoreSchedule current) applyChange,
   }) async {
-    // このサービスのプロバイダーは自動で破棄されるので、ViewModel が `ref.read`
+    // このサービスのプロバイダーは自動で破棄されるので、コントローラーが `ref.read`
     // したあと、すぐに破棄される（画面が開いていても）。await のあとに [ref] を
     // 使わないよう、使うものは await より前にすべて取り出しておく。
     final settingsRepository = ref.read(storeSettingsRepositoryProvider);
