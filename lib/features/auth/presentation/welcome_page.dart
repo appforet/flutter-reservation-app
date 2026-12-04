@@ -12,8 +12,8 @@ import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_logo.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
-import 'package:reservation_app/features/auth/presentation/login_controller.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/welcome_view_model.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -52,9 +52,10 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    ref.listen(loginControllerProvider, (_, next) {
-      final error = next.error;
-      if (error == null) return;
+    ref.listen(welcomeViewModelProvider, (previous, next) {
+      final error = next.loginError;
+      // 失敗が新しく届いたときだけ出す（次の操作を始めると、前の失敗は消える）。
+      if (error == null || error == previous?.loginError) return;
       // ログイン・新規登録の画面が上にあるときは、その画面が出す（同じ通知を 2 回
       // 出さない。ログイン・新規登録の画面の listen と同じ条件）。
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;

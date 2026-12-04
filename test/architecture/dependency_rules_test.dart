@@ -14,10 +14,7 @@ import 'dependency_rules.dart';
 /// （#202 技術的な決定 3）。画面を 1 つ直すたびに、その行を消す。最後の作業項目で
 /// 一覧を空にして、例外の仕組みごと消す。
 const _notYetMvvm = {
-  'lib/features/auth/presentation/login_page.dart',
   'lib/features/auth/presentation/logout.dart',
-  'lib/features/auth/presentation/signup_page.dart',
-  'lib/features/auth/presentation/welcome_page.dart',
   'lib/features/home/presentation/home_page.dart',
   'lib/features/home/presentation/home_providers.dart',
   'lib/features/home/presentation/shop_page.dart',

@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
@@ -16,12 +14,10 @@ import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
-import 'package:reservation_app/features/auth/presentation/login_controller.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/password_field.dart';
-import 'package:reservation_app/features/auth/presentation/signup_controller.dart';
+import 'package:reservation_app/features/auth/presentation/signup_view_model.dart';
 import 'package:reservation_app/features/profile/domain/profile_draft.dart';
-import 'package:reservation_app/features/profile/domain/profile_input.dart';
 import 'package:reservation_app/features/profile/presentation/profile_form_fields.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -88,15 +84,22 @@ class _SignupPageState extends ConsumerState<SignupPage> {
 
   JstDate? _birthDate;
 
-  /// 「登録する」を押したときに見つかった、欄ごとの誤り。
-  Map<ProfileDraftField, ProfileFieldError> _errors = const {};
+  SignupViewModel get _viewModel => ref.read(signupViewModelProvider.notifier);
 
   @override
   void initState() {
     super.initState();
     for (final MapEntry(key: field, value: controller)
         in _controllers.entries) {
-      controller.addListener(() => _clearError(field));
+      controller.addListener(() => _onFieldChanged(field));
+    }
+    for (final controller in [_email, _password]) {
+      controller.addListener(
+        () => _viewModel.editAccount(
+          email: _email.text,
+          password: _password.text,
+        ),
+      );
     }
     for (final field in profileKanaFields) {
       final node = _focusNodes[field]!;
@@ -120,15 +123,14 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     super.dispose();
   }
 
-  /// 直した欄のエラーは消す（もう一度「登録する」を押したときに確かめ直す）。
-  void _clearError(ProfileDraftField field) {
-    if (!_errors.containsKey(field)) return;
-    setState(() => _errors = {..._errors}..remove(field));
-  }
+  /// [field] の欄が変わったことを、ViewModel に知らせる（直した欄のエラーは消え、
+  /// もう一度「登録する」を押したときに確かめ直す）。
+  void _onFieldChanged(ProfileDraftField field) =>
+      _viewModel.editField(field, _draft);
 
   void _setBirthDate(JstDate? date) {
     setState(() => _birthDate = date);
-    _clearError(ProfileDraftField.birthDate);
+    _onFieldChanged(ProfileDraftField.birthDate);
   }
 
   String _text(ProfileDraftField field) => _controllers[field]!.text;
@@ -143,41 +145,24 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     birthDate: _birthDate,
   );
 
-  /// 必須の欄がすべて埋まっているか（#134 要件 19）。
-  bool get _requiredFilled =>
-      _draft.requiredFilled &&
-      _email.text.trim().isNotEmpty &&
-      _password.text.isNotEmpty;
-
-  void _signUp() {
-    // 公開デモのビルドでは登録しない（#87 要件 26）。「登録する」を押せなくして
-    // いるが、ボタンを通らない呼び出し（入力欄の完了キーなど）が増えても、本番の
-    // Firebase Auth にアカウントを作らないよう、ここでも止める。
-    if (!ref.read(appEnvironmentProvider).useEmulator) return;
+  Future<void> _signUp() async {
     for (final field in profileKanaFields) {
       convertKanaIn(_controllers[field]!);
     }
-    final result = _draft.check(now: ref.read(clockProvider).now());
-    final profile = result.fields;
-    if (profile == null) {
-      setState(() => _errors = result.errors);
-      final first = result.errors.keys.first;
-      revealProfileField(
-        focusNode: _focusNodes[first]!,
-        fieldKey: _fieldKeys[first]!,
-      );
-      return;
-    }
-    ref
-        .read(signupControllerProvider.notifier)
-        .signUp(profile: profile, email: _email.text, password: _password.text)
-        .ignore();
+    // 成功・失敗は状態の変化（ログイン状態の変化と、この画面の listen）で受け取る。
+    // 合わない欄があれば、その最初の欄にフォーカスと表示を移す（#134 要件 20）。
+    final result = await _viewModel.signUp();
+    if (result is! SignupInvalid || !mounted) return;
+    revealProfileField(
+      focusNode: _focusNodes[result.firstError]!,
+      fieldKey: _fieldKeys[result.firstError]!,
+    );
   }
 
   Future<void> _pickBirthDate() async {
     final picked = await pickProfileBirthDate(
       context,
-      today: birthDateLastOf(ref.read(clockProvider).now()),
+      today: _viewModel.birthDateLast(),
       current: _birthDate,
     );
     if (picked == null || !mounted) return;
@@ -187,11 +172,10 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final signupEnabled = ref.watch(appEnvironmentProvider).useEmulator;
-    final state = ref.watch(signupControllerProvider);
-    final login = ref.watch(loginControllerProvider);
-    final busy = state.isLoading || login.running != null;
-    final emailInUse = state.error is EmailAlreadyInUseException;
+    final state = ref.watch(signupViewModelProvider);
+    final signupEnabled = state.signupEnabled;
+    final busy = state.busy;
+    final errors = state.errors;
     // 読むだけの欄の文は、描くたびに今の値にそろえる。
     final birthDateText = profileBirthDateText(l10n, _birthDate);
     if (_birthDateText.text != birthDateText) {
@@ -199,24 +183,24 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     }
     final birthDate = _birthDate;
 
-    ref
-      ..listen(signupControllerProvider, (_, next) {
+    ref.listen(signupViewModelProvider, (previous, next) {
+      // 登録の失敗は、処理中から失敗に変わったときに出す（失敗は、やり直している間も
+      // 持ったままなので、値が変わったかでは見分けない）。
+      if ((previous?.signingUp ?? false) && !next.signingUp) {
         // 使用済みのメールアドレスは、入力欄の下に出す。
-        final message = switch (next) {
-          AsyncError(isLoading: false, error: EmailAlreadyInUseException()) =>
-            null,
-          AsyncError(isLoading: false, error: TooManyRequestsException()) =>
-            l10n.tooManyRequests,
-          AsyncError(isLoading: false) => l10n.saveFailed,
-          _ => null,
+        final message = switch (next.signupError) {
+          null || EmailAlreadyInUseException() => null,
+          TooManyRequestsException() => l10n.tooManyRequests,
+          _ => l10n.saveFailed,
         };
-        if (message == null) return;
-        showAppSnackBar(context, message, kind: AppToastKind.error);
-      })
+        if (message != null) {
+          showAppSnackBar(context, message, kind: AppToastKind.error);
+        }
+      }
       // 「お客さんとして試す」の失敗（下にログイン画面やようこそがあっても、ここで出す）。
-      ..listen(loginControllerProvider, (_, next) {
-        final error = next.error;
-        if (error == null) return;
+      // 失敗が新しく届いたときだけ出す（次の操作を始めると、前の失敗は消える）。
+      final error = next.loginError;
+      if (error != null && error != previous?.loginError) {
         // 処理中に戻るを押して、この画面が閉じていく途中なら、前に戻った画面
         // （ログイン画面かようこそ）が出す（その画面の listen と同じ条件で、2 回出さない）。
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
@@ -225,7 +209,8 @@ class _SignupPageState extends ConsumerState<SignupPage> {
           loginFailureMessage(l10n, error),
           kind: AppToastKind.error,
         );
-      });
+      }
+    });
 
     Widget text(
       ProfileDraftField field,
@@ -243,7 +228,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
       isRequired: true,
       hintText: hintText,
       helperText: helperText,
-      errorText: profileFieldErrorText(l10n, field, _errors[field]),
+      errorText: profileFieldErrorText(l10n, field, errors[field]),
       keyboardType: keyboardType,
       autofillHints: autofillHints,
       textInputAction: TextInputAction.next,
@@ -322,7 +307,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                           controller: _email,
                           isRequired: true,
                           hintText: l10n.emailHint,
-                          errorText: emailInUse ? l10n.emailAlreadyInUse : null,
+                          errorText: state.emailInUse
+                              ? l10n.emailAlreadyInUse
+                              : null,
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
                           textInputAction: TextInputAction.next,
@@ -350,7 +337,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                           errorText: profileFieldErrorText(
                             l10n,
                             ProfileDraftField.birthDate,
-                            _errors[ProfileDraftField.birthDate],
+                            errors[ProfileDraftField.birthDate],
                           ),
                           // 任意なので、選んだあとは空に戻せる（#134 要件 24）。
                           suffixIcon: birthDate == null
@@ -364,16 +351,14 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                                   color: AppColors.sub,
                                 ),
                         ),
-                        _SubmitButton(
-                          listenable: Listenable.merge([
-                            ..._controllers.values,
-                            _email,
-                            _password,
-                          ]),
-                          filled: () => _requiredFilled,
-                          enabled: signupEnabled && !busy,
-                          busy: state.isLoading,
-                          onPressed: _signUp,
+                        // 必須の欄がすべて埋まるまで押せない（#134 要件 19）。
+                        AppPrimaryButton(
+                          key: SignupPage.submitButtonKey,
+                          label: l10n.signupButton,
+                          busy: state.signingUp,
+                          onPressed: state.canSubmit
+                              ? () => unawaited(_signUp())
+                              : null,
                         ),
                         if (!signupEnabled) ...[
                           Text(
@@ -388,12 +373,8 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                           AppOutlinedButton(
                             key: SignupPage.tryAsCustomerKey,
                             label: l10n.tryAsCustomer,
-                            busy: login.running == LoginAction.tryAsCustomer,
-                            onPressed: busy
-                                ? null
-                                : ref
-                                      .read(loginControllerProvider.notifier)
-                                      .tryAsCustomer,
+                            busy: state.tryingAsCustomer,
+                            onPressed: busy ? null : _viewModel.tryAsCustomer,
                           ),
                         ],
                       ],
@@ -405,44 +386,6 @@ class _SignupPageState extends ConsumerState<SignupPage> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// 「登録する」。必須の欄がすべて埋まるまで押せない（#134 要件 19）。
-///
-/// 入力のたびに作り直すのは、このボタンだけにする。
-class _SubmitButton extends StatelessWidget {
-  const _SubmitButton({
-    required this.listenable,
-    required this.filled,
-    required this.enabled,
-    required this.busy,
-    required this.onPressed,
-  });
-
-  /// 必須の欄の入力。
-  final Listenable listenable;
-
-  /// 必須の欄がすべて埋まっているか。
-  final bool Function() filled;
-
-  /// 入力のほかの理由で押せないときは `false`（公開デモのビルド・処理中）。
-  final bool enabled;
-
-  final bool busy;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: listenable,
-      builder: (context, _) => AppPrimaryButton(
-        key: SignupPage.submitButtonKey,
-        label: AppLocalizations.of(context).signupButton,
-        busy: busy,
-        onPressed: enabled && filled() ? onPressed : null,
       ),
     );
   }

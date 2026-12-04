@@ -1,4 +1,6 @@
+import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/signed_out_landing.dart';
+import 'package:reservation_app/features/auth/application/app_session_provider.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -17,6 +19,10 @@ part 'auth_service.g.dart';
 /// サービスにしている（技術的な決定 25 は、リポジトリを直接呼ぶことを許すだけで、
 /// 求めてはいない）。ログイン中のアカウントを読むだけの処理（例: 予約の確定の
 /// サービスの `currentUser`）は、今までどおりリポジトリから直接読む。
+///
+/// 「ログアウト」の操作（マイページ・管理者のホーム・役割の読み込みに失敗した画面）の
+/// 処理も、ここに置く（#202 要件 9）。確認のダイアログ（`LogoutDialog`）は、呼ぶ側が
+/// 出し、本文に使う匿名かどうかは [isAnonymousOrUnknown] で得る。
 class AuthService {
   AuthService(this.ref);
 
@@ -35,6 +41,34 @@ class AuthService {
       landing.reset();
       rethrow;
     }
+  }
+
+  /// ログアウトの確認の本文を、匿名のアカウント向けにするか。
+  ///
+  /// 匿名アカウントは、ログアウトすると二度とログインできない（要件 10）ので、本文で
+  /// 知らせる。ログイン状態を戻している途中などで匿名かどうか分からないときも `true`。
+  bool get isAnonymousOrUnknown =>
+      ref.read(authRepositoryProvider).currentUser?.isAnonymous ?? true;
+
+  /// ログアウトする（「ログアウト」の確認で「ログアウト」を選んだあと）。ログアウト
+  /// したあとの画面の移動は、行き先の振り分けに任せる。
+  ///
+  /// 失敗は記録して、`false` を返す（投げない）。呼び出し元の画面がなくなっても
+  /// 動く（このサービスは破棄されない）。
+  Future<bool> logout() async {
+    final logger = ref.read(appLoggerProvider);
+    try {
+      await ref.read(authRepositoryProvider).signOut();
+    } on Object catch (error, stackTrace) {
+      logger.error('ログアウトできませんでした', error: error, stackTrace: stackTrace);
+      return false;
+    }
+    // ログイン状態の購読が失敗して終わっていると、ログアウトしたことが届かない。
+    // 再試行と同じく読み直して、ログアウトの状態にする。
+    if (ref.read(authUserProvider).hasError) {
+      ref.invalidate(authUserProvider);
+    }
+    return true;
   }
 }
 

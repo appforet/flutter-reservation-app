@@ -1,43 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
-import 'package:reservation_app/features/auth/application/app_session_provider.dart';
-import 'package:reservation_app/features/auth/data/auth_repository.dart';
+import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
-/// ログアウトする。マイページ・管理者のホームと、役割の読み込みに失敗した画面から使う。
+/// ログアウトの確認（[LogoutDialog]）を出し、「ログアウト」を選んだときだけ [logout]
+/// （`AuthService.logout`）を呼ぶ（#87 要件 32、L17。前は匿名アカウントのときだけ
+/// 出していた）。ログアウトしたあとの画面の移動は、行き先の振り分けに任せる。
 ///
-/// 先に確認（[LogoutDialog]）を出し、「ログアウト」を選んだときだけログアウトする
-/// （#87 要件 32、L17。前は匿名アカウントのときだけ出していた）。ログアウトしたあとの
-/// 画面の移動は、行き先の振り分けに任せる。[context] は、ダイアログを出せる
-/// （[Navigator] の下にある）ものを渡す。
-Future<void> logout(BuildContext context, WidgetRef ref) async {
-  // ダイアログやログアウトを待つ間に呼び出し元の画面がなくなることがあるので、
-  // 使うものは先に取り出しておく。
-  final container = ProviderScope.containerOf(context, listen: false);
-  final repository = ref.read(authRepositoryProvider);
-  final logger = ref.read(appLoggerProvider);
-  // 匿名アカウントは、ログアウトすると二度とログインできない（要件 10）ので、本文で
-  // 知らせる。ログイン状態を戻している途中などで匿名かどうか分からないときも同じ本文。
-  final anonymous = repository.currentUser?.isAnonymous ?? true;
+/// [context] は、ダイアログを出せる（[Navigator] の下にある）ものを渡す。[anonymous] は
+/// 本文を匿名のアカウント向けにするか（`AuthService.isAnonymousOrUnknown`）。
+Future<void> confirmAndLogout(
+  BuildContext context, {
+  required bool anonymous,
+  required Future<void> Function() logout,
+}) async {
   final confirmed = await showAppDialog(
     context,
     builder: (context) => LogoutDialog(anonymous: anonymous),
   );
   if (!confirmed) return;
-  try {
-    await repository.signOut();
-  } on Object catch (error, stackTrace) {
-    logger.error('ログアウトできませんでした', error: error, stackTrace: stackTrace);
-    return;
-  }
-  // ログイン状態の購読が失敗して終わっていると、ログアウトしたことが届かない。
-  // 再試行と同じく読み直して、ログアウトの状態にする。
-  if (container.read(authUserProvider).hasError) {
-    container.invalidate(authUserProvider);
-  }
+  await logout();
+}
+
+/// ログアウトする。まだ ViewModel の形に作り直していない、マイページ・管理者のホームから
+/// 使う（#202 要件 9。#208・#209 で、各画面の ViewModel の操作に置き換える）。
+///
+/// 確認は [confirmAndLogout] で出し、ログアウトの処理は `AuthService` に任せる。
+Future<void> logout(BuildContext context, WidgetRef ref) {
+  // ダイアログやログアウトを待つ間に呼び出し元の画面がなくなることがあるので、
+  // 使うものは先に取り出しておく（サービスは破棄されない）。
+  final service = ref.read(authServiceProvider);
+  return confirmAndLogout(
+    context,
+    anonymous: service.isAnonymousOrUnknown,
+    logout: service.logout,
+  );
 }
 
 /// ログアウトの確認（D-07）。ログアウトのアイコン、題名「ログアウトしますか？」、

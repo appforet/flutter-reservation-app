@@ -11,7 +11,7 @@ import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
-import 'package:reservation_app/features/auth/presentation/login_controller.dart';
+import 'package:reservation_app/features/auth/presentation/login_view_model.dart';
 import 'package:reservation_app/features/auth/presentation/password_field.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -62,12 +62,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.dispose();
   }
 
+  LoginViewModel get _viewModel => ref.read(loginViewModelProvider.notifier);
+
   void _signIn() {
     // 結果は状態の変化（画面の表示とログイン状態の変化）で受け取る。
-    ref
-        .read(loginControllerProvider.notifier)
-        .signIn(email: _email.text, password: _password.text)
-        .ignore();
+    _viewModel.signIn(email: _email.text, password: _password.text).ignore();
   }
 
   /// 準備中の部品を押したとき。何も保存せず、ログインもしない（#87 要件 12）。
@@ -82,13 +81,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final state = ref.watch(loginControllerProvider);
-    final controller = ref.read(loginControllerProvider.notifier);
-    final busy = state.running != null;
+    final state = ref.watch(loginViewModelProvider);
+    final viewModel = _viewModel;
+    final busy = state.busy;
 
-    ref.listen(loginControllerProvider, (_, next) {
-      final error = next.error;
-      if (error == null || next.showsInvalidCredential) return;
+    ref.listen(loginViewModelProvider, (previous, next) {
+      final error = next.loginError;
+      // 失敗が新しく届いたときだけ出す（次の操作を始めると、前の失敗は消える）。
+      if (error == null || error == previous?.loginError) return;
+      if (next.showsInvalidCredential) return;
       // 新規登録画面が上にあるときは、その画面の「お客さんとして試す」の失敗なので、
       // 新規登録画面が出す。前に出ている画面だけが出すことにして、同じ通知を 2 回
       // 出さない（新規登録画面・ようこその listen も同じ条件）。処理中にこの画面から
@@ -153,7 +154,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         AppPrimaryButton(
                           key: LoginPage.loginButtonKey,
                           label: l10n.loginButton,
-                          busy: state.running == LoginAction.email,
+                          busy: state.signingIn,
                           onPressed: busy ? null : _signIn,
                         ),
                       ],
@@ -191,15 +192,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       AppOutlinedButton(
                         key: LoginPage.tryAsCustomerKey,
                         label: l10n.tryAsCustomer,
-                        busy: state.running == LoginAction.tryAsCustomer,
-                        onPressed: busy ? null : controller.tryAsCustomer,
+                        busy: state.tryingAsCustomer,
+                        onPressed: busy ? null : viewModel.tryAsCustomer,
                       ),
                       AppOutlinedButton(
                         key: LoginPage.tryAsStaffKey,
                         label: l10n.tryAsStaff,
                         tone: AppOutlinedButtonTone.neutral,
-                        busy: state.running == LoginAction.tryAsStaff,
-                        onPressed: busy ? null : controller.tryAsStaff,
+                        busy: state.tryingAsStaff,
+                        onPressed: busy ? null : viewModel.tryAsStaff,
                       ),
                     ],
                   ),
