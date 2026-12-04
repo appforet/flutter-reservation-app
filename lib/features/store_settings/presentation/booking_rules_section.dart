@@ -1,19 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncValue;
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_option_sheet.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
-import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_list_card.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
-import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 「予約枠の設定」の、予約の決まりの行のカード（#112 要件 1・3〜7）。
@@ -24,13 +20,32 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// すぐ保存する（休業日の追加・削除と同じ）。保存中は、どの行も押せず、保存している
 /// 行に進行表示を出す。読み込み中・失敗は、このカードの場所に出す。
 ///
+/// 値と保存の操作は、画面（`SchedulePage`）から受け取る（#202 要件 9）。
+///
 /// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「予約枠の設定」の 2 つ目のカード
-class BookingRulesSection extends ConsumerStatefulWidget {
-  const BookingRulesSection({super.key});
+class BookingRulesSection extends StatefulWidget {
+  const BookingRulesSection({
+    required this.rules,
+    required this.busy,
+    required this.onRetry,
+    required this.onSave,
+    super.key,
+  });
+
+  /// 予約の決まりの設定。
+  final AsyncValue<BookingRules> rules;
+
+  /// 予約の決まりを保存している間か（どの行も押せない）。
+  final bool busy;
+
+  /// 読み込みの「再試行」。
+  final VoidCallback onRetry;
+
+  /// 予約の決まりを保存し、結果を知らせる（[SaveBookingRules]）。
+  final SaveBookingRules onSave;
 
   @override
-  ConsumerState<BookingRulesSection> createState() =>
-      _BookingRulesSectionState();
+  State<BookingRulesSection> createState() => _BookingRulesSectionState();
 }
 
 /// 予約の決まりの行。
@@ -38,36 +53,17 @@ enum _RuleRowId { bookingDaysAhead, sameDayCutoff, cancelDeadline }
 
 /// 予約の決まりの設定を保存し、結果を知らせる（[BookingRulesSection] と
 /// [SlotIntervalRow] で同じにする。#112 要件 4）。
-mixin _BookingRulesWriter<W extends ConsumerStatefulWidget>
-    on ConsumerState<W> {
-  /// [rules] を保存し、結果を知らせる。
-  ///
-  /// 書き込みの間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを
-  /// 出してログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく
-  /// （休業日の追加・削除と同じ）。
-  Future<void> saveRules(BookingRules rules) async {
-    final l10n = AppLocalizations.of(context);
-    final onFailure = WriteFailureHandler.of(
-      context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+///
+/// 保存の直前の値（読めていなければ [current]）に、[change] で選んだ項目だけを
+/// 差し替えて書く（ほかの端末でほかの設定が変わっていても元に戻さない）。今と同じ値なら
+/// 書かない。
+typedef SaveBookingRules =
+    Future<void> Function(
+      BookingRules current,
+      BookingRules Function(BookingRules latest) change,
     );
-    final result = await ref
-        .read(bookingRulesEditorProvider.notifier)
-        .save(rules);
-    switch (result) {
-      case AsyncError(:final error):
-        await onFailure(error);
-      case AsyncData(value: true) when mounted:
-        showWriteSucceeded(context, l10n.saved);
-      case _:
-        break;
-    }
-  }
-}
 
-class _BookingRulesSectionState extends ConsumerState<BookingRulesSection>
-    with _BookingRulesWriter {
+class _BookingRulesSectionState extends State<BookingRulesSection> {
   /// シートを開いている間か。開いている間の二度押しで、シートを重ねて開かない。
   bool _choosing = false;
 
@@ -78,7 +74,8 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection>
   ///
   /// シートは [current]（開いた時点の値）の [valueOf] で開く。保存は、保存の直前の
   /// 値に、選んだ項目だけを [apply] で差し替えて書く（シートを開いている間に、ほかの
-  /// 端末でほかの設定が変わっていても元に戻さない）。今と同じ値なら書かない。
+  /// 端末でほかの設定が変わっていても元に戻さない）。今と同じ値なら書かない
+  /// （[SaveBookingRules]）。
   Future<void> _choose<T>(
     BookingRules current, {
     required _RuleRowId row,
@@ -87,7 +84,7 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection>
     required T Function(BookingRules rules) valueOf,
     required BookingRules Function(BookingRules rules, T value) apply,
   }) async {
-    if (_choosing || ref.read(bookingRulesEditorProvider).isLoading) return;
+    if (_choosing || widget.busy) return;
     _choosing = true;
     final ({T value})? chosen;
     try {
@@ -101,11 +98,10 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection>
       _choosing = false;
     }
     if (chosen == null || !mounted) return;
-    final latest = ref.read(bookingRulesProvider).value ?? current;
-    if (chosen.value == valueOf(latest)) return;
+    final value = chosen.value;
     setState(() => _savingRow = row);
     try {
-      await saveRules(apply(latest, chosen.value));
+      await widget.onSave(current, (latest) => apply(latest, value));
     } finally {
       if (mounted) setState(() => _savingRow = null);
     }
@@ -114,15 +110,15 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final busy = ref.watch(bookingRulesEditorProvider).isLoading;
+    final busy = widget.busy;
     // 進行表示は、押した行に出す（保存の状態だけでは、どの行か分からないため）。
     // 画面を開き直したあとなどで行が分からないときは、出さずに押せないだけにする。
     _RuleRowId? savingRow() => busy ? _savingRow : null;
     return KeyedSubtree(
       key: ScheduleKeys.bookingRules,
       child: AsyncSection(
-        value: ref.watch(bookingRulesProvider),
-        onRetry: () => ref.invalidate(bookingRulesProvider),
+        value: widget.rules,
+        onRetry: widget.onRetry,
         data: (rules) => ScheduleListCard(
           children: [
             _RuleRow(
@@ -226,29 +222,45 @@ class _BookingRulesSectionState extends ConsumerState<BookingRulesSection>
 /// 再試行を「予約枠の設定」の中に 2 つ出さない）。読み上げでは、ボタンごとに
 /// 「予約枠の間隔、30分、選択中」のように、名前・値・選択の状態を読む。
 ///
+/// 値と保存の操作は、画面（`SchedulePage`）から受け取る（#202 要件 9）。
+///
 /// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「予約枠の設定」の 1 つ目のカードの
 /// 1 行目（`min-height:60px;padding:8px 16px`。デザイン案の「15分」は出さない）
-class SlotIntervalRow extends ConsumerStatefulWidget {
-  const SlotIntervalRow({super.key});
+class SlotIntervalRow extends StatefulWidget {
+  const SlotIntervalRow({
+    required this.rules,
+    required this.busy,
+    required this.onSave,
+    super.key,
+  });
+
+  /// 予約の決まりの設定（[BookingRulesSection] と同じもの）。
+  final AsyncValue<BookingRules> rules;
+
+  /// 予約の決まりを保存している間か（押せない）。
+  final bool busy;
+
+  /// 予約の決まりを保存し、結果を知らせる（[SaveBookingRules]）。
+  final SaveBookingRules onSave;
 
   @override
-  ConsumerState<SlotIntervalRow> createState() => _SlotIntervalRowState();
+  State<SlotIntervalRow> createState() => _SlotIntervalRowState();
 }
 
-class _SlotIntervalRowState extends ConsumerState<SlotIntervalRow>
-    with _BookingRulesWriter {
+class _SlotIntervalRowState extends State<SlotIntervalRow> {
   /// 保存している間隔（進行表示を出すボタン）。保存していなければ `null`。
   int? _savingMinutes;
 
   /// 間隔を [minutes] にして保存する。保存の直前の値に、間隔だけを差し替えて書く
   /// （ほかの端末でほかの設定が変わっていても元に戻さない）。今と同じなら書かない。
   Future<void> _select(BookingRules current, int minutes) async {
-    if (ref.read(bookingRulesEditorProvider).isLoading) return;
-    final latest = ref.read(bookingRulesProvider).value ?? current;
-    if (latest.slotIntervalMinutes == minutes) return;
+    if (widget.busy) return;
     setState(() => _savingMinutes = minutes);
     try {
-      await saveRules(latest.copyWith(slotIntervalMinutes: minutes));
+      await widget.onSave(
+        current,
+        (latest) => latest.copyWith(slotIntervalMinutes: minutes),
+      );
     } finally {
       if (mounted) setState(() => _savingMinutes = null);
     }
@@ -257,8 +269,8 @@ class _SlotIntervalRowState extends ConsumerState<SlotIntervalRow>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final busy = ref.watch(bookingRulesEditorProvider).isLoading;
-    final value = ref.watch(bookingRulesProvider);
+    final busy = widget.busy;
+    final value = widget.rules;
     // 読み込むまでは、選ばれていない、押せない切り替えにする。
     final rules = AsyncSection.showsData(value) ? value.requireValue : null;
     return KeyedSubtree(
