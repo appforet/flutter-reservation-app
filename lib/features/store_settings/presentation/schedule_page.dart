@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
+import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
@@ -13,15 +14,14 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/presentation/booking_rules_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_list_card.dart';
+import 'package:reservation_app/features/store_settings/presentation/schedule_view_model.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
-import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 営業時間・予約枠の画面の Key（文言の変更で壊れないもの）。
@@ -110,13 +110,20 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   /// [_draft] の元にした、保存済みの営業時間。
   BusinessHours? _saved;
 
+  ScheduleViewModel get _viewModel =>
+      ref.read(scheduleViewModelProvider.notifier);
+
   @override
   void initState() {
     super.initState();
     // 届いた値の反映は、描画（build）ではなく、届いたときに行う。
-    ref.listenManual(businessHoursProvider, (_, next) {
-      if (next case AsyncData(:final value)) _receive(value);
-    }, fireImmediately: true);
+    ref.listenManual(
+      scheduleViewModelProvider.select((state) => state.businessHours),
+      (_, next) {
+        if (next case AsyncData(:final value)) _receive(value);
+      },
+      fireImmediately: true,
+    );
   }
 
   /// 保存済みの営業時間 [hours] が届いたら、編集の元にする。
@@ -131,34 +138,54 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     });
   }
 
-  /// [draft] を保存する。予約済みの予約にかかるときは、先に確認を出す（要件 53）。
-  /// 「戻る」なら保存せず、入力した内容はそのまま残す。
+  /// 予約への影響の確認（要件 53）。画面を離れていたら、保存しない。
+  Future<bool> _confirmImpact(int count) async =>
+      mounted && await showSettingsImpactDialog(context, count: count);
+
+  /// 営業時間・休業日・予約の決まりの書き込み [write] を行い、結果を知らせる。
   ///
-  /// 保存の間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを出して
-  /// ログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく。
-  Future<void> _save(BusinessHours draft) async {
+  /// 書き込みの間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを
+  /// 出してログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく。
+  Future<void> _write(
+    Future<ScheduleWriteResult?> Function(ScheduleViewModel viewModel) write,
+  ) async {
     final l10n = AppLocalizations.of(context);
-    final onFailure = WriteFailureHandler.of(
+    final viewModel = _viewModel;
+    final onFailure = WriteFailureHandler(
       context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+      signOut: viewModel.signOutAfterSessionExpired,
     );
-    final result = await ref
-        .read(businessHoursSaverProvider.notifier)
-        .save(
-          draft,
-          confirm: (count) async =>
-              mounted && await showSettingsImpactDialog(context, count: count),
-        );
-    switch (result) {
-      case AsyncError(:final error):
+    switch (await write(viewModel)) {
+      case ScheduleWriteFailed(:final error):
         await onFailure(error);
-      case AsyncData(value: true) when mounted:
+      case ScheduleWriteSucceeded() when mounted:
         showWriteSucceeded(context, l10n.saved);
       case _:
         break;
     }
   }
+
+  /// [draft] を保存する。予約済みの予約にかかるときは、先に確認を出す（要件 53）。
+  /// 「戻る」なら保存せず、入力した内容はそのまま残す。
+  Future<void> _save(BusinessHours draft) => _write(
+    (viewModel) => viewModel.saveBusinessHours(draft, confirm: _confirmImpact),
+  );
+
+  /// 予約の決まりを保存する（[BookingRulesSection]・[SlotIntervalRow] の
+  /// `onSave`）。
+  Future<void> _saveBookingRules(
+    BookingRules current,
+    BookingRules Function(BookingRules latest) change,
+  ) => _write((viewModel) => viewModel.saveBookingRules(current, change));
+
+  /// [date] を休業日に追加する。予約済みの予約にかかるときは、追加の前に確認を出す
+  /// （要件 53）。
+  Future<void> _addClosedDate(JstDate date) => _write(
+    (viewModel) => viewModel.addClosedDate(date, confirm: _confirmImpact),
+  );
+
+  Future<void> _removeClosedDate(JstDate date) =>
+      _write((viewModel) => viewModel.removeClosedDate(date));
 
   void _update(int weekday, DayHours hours) =>
       setState(() => _draft = _draft!.withDay(weekday, hours));
@@ -166,9 +193,11 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final saving = ref.watch(businessHoursSaverProvider).isLoading;
+    final state = ref.watch(scheduleViewModelProvider);
+    final viewModel = _viewModel;
+    final saving = state.savingBusinessHours;
 
-    final hours = ref.watch(businessHoursProvider);
+    final hours = state.businessHours;
     // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
     final draft = AsyncSection.showsData(hours) ? _draft : null;
     return Scaffold(
@@ -192,7 +221,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                 label: l10n.scheduleBusinessHoursHeading,
                 child: AsyncSection(
                   value: hours,
-                  onRetry: () => ref.invalidate(businessHoursProvider),
+                  onRetry: viewModel.retryBusinessHours,
                   data: (_) => draft == null
                       ? const LoadingSection()
                       : BusinessHoursCard(
@@ -204,20 +233,40 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
               ),
               _Group(
                 label: l10n.scheduleSlotsHeading,
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: AppSizes.groupGap,
                   children: [
                     ScheduleListCard(
-                      children: [SlotIntervalRow(), _CapacityRow()],
+                      children: [
+                        SlotIntervalRow(
+                          rules: state.bookingRules,
+                          busy: state.savingBookingRules,
+                          onSave: _saveBookingRules,
+                        ),
+                        const _CapacityRow(),
+                      ],
                     ),
-                    BookingRulesSection(),
+                    BookingRulesSection(
+                      rules: state.bookingRules,
+                      busy: state.savingBookingRules,
+                      onRetry: viewModel.retryBookingRules,
+                      onSave: _saveBookingRules,
+                    ),
                   ],
                 ),
               ),
               _Group(
                 label: l10n.scheduleClosedDaysHeading,
-                child: const ClosedDaysSection(),
+                child: ClosedDaysSection(
+                  today: state.today,
+                  dates: state.closedDates,
+                  busy: state.savingClosedDays,
+                  onRetry: viewModel.retryClosedDates,
+                  firstSelectableDay: viewModel.closedDayFirstSelectable,
+                  onAdd: _addClosedDate,
+                  onRemove: _removeClosedDate,
+                ),
               ),
               // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
               const SnackBarInsetSpacer(),

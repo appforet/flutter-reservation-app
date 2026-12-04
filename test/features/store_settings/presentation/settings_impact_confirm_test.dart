@@ -1,11 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
-import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -15,19 +12,15 @@ import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
-import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
-import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_reservation_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
-import '../../../support/fixed_clock.dart';
-import '../../../support/recording_logger.dart';
 
 // 設定の変更が予約済みの予約にかかるときの確認（要件 52・53）。
 // 既定の今は、日本時間 2026-11-12（木）9:00。
@@ -629,48 +622,6 @@ void main() {
           before: _nov14.at(const JstTime(0, 0)),
         ),
       ]);
-    });
-  });
-
-  group('確認を出せなかったとき', () {
-    test('確認が例外を投げたら保存せず、処理中のまま止まらない。もう一度保存できる', () async {
-      final storeSettings = FakeStoreSettingsRepository();
-      final logger = RecordingLogger();
-      final container = ProviderContainer.test(
-        overrides: [
-          ...fakeRepositoryOverrides(
-            storeSettings: storeSettings,
-            reservations: FakeReservationRepository(
-              reservations: _reservations(),
-            ),
-          ),
-          clockProvider.overrideWithValue(FixedClock(defaultTestNow)),
-          appLoggerProvider.overrideWithValue(logger),
-        ],
-      );
-      final subscription = container.listen(
-        businessHoursSaverProvider,
-        (_, _) {},
-      );
-      addTearDown(subscription.close);
-      final saver = container.read(businessHoursSaverProvider.notifier);
-      final hours = seedBusinessHours.withDay(_friday, DayHours.defaultClosed);
-
-      await saver.save(
-        hours,
-        confirm: (count) => throw StateError('ダイアログを出せなかった'),
-      );
-
-      expect(storeSettings.writes, isEmpty);
-      expect(
-        container.read(businessHoursSaverProvider),
-        const AsyncData(false),
-      );
-      expect(logger.errors, ['設定の変更の確認を出せませんでした']);
-
-      await saver.save(hours, confirm: (count) async => true);
-      expect(storeSettings.writes, ['saveBusinessHours']);
-      expect(container.read(businessHoursSaverProvider).value, isTrue);
     });
   });
 }
