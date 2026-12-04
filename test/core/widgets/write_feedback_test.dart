@@ -11,7 +11,7 @@ import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// [showWriteFailure] を呼べる画面を出し、その context を返す。
-Future<({BuildContext context})> _pump(WidgetTester tester) async {
+Future<BuildContext> _pump(WidgetTester tester) async {
   late BuildContext pageContext;
   await tester.pumpWidget(
     MaterialApp(
@@ -27,7 +27,7 @@ Future<({BuildContext context})> _pump(WidgetTester tester) async {
       ),
     ),
   );
-  return (context: pageContext);
+  return pageContext;
 }
 
 void main() {
@@ -39,7 +39,7 @@ void main() {
       var signOutCalls = 0;
 
       final done = showWriteFailure(
-        page.context,
+        page,
         const WriteSessionExpiredException(),
         signOut: () async => signOutCalls++,
       );
@@ -75,7 +75,7 @@ void main() {
 
       unawaited(
         showWriteFailure(
-          page.context,
+          page,
           const WriteSessionExpiredException(),
           signOut: () async {},
         ),
@@ -97,7 +97,7 @@ void main() {
 
       unawaited(
         showWriteFailure(
-          page.context,
+          page,
           const WriteSessionExpiredException(),
           signOut: () async => signOutCalls++,
         ),
@@ -115,7 +115,7 @@ void main() {
       var signOutCalls = 0;
 
       final done = showWriteFailure(
-        page.context,
+        page,
         const WriteSessionExpiredException(),
         signOut: () async => signOutCalls++,
       );
@@ -132,15 +132,15 @@ void main() {
       final page = await _pump(tester);
       var signOutCalls = 0;
       final handler = WriteFailureHandler(
-        page.context,
+        page,
         signOut: () async => signOutCalls++,
       );
       // 書き込みの間に、別の画面に移った。
-      Navigator.of(page.context).pushReplacement(
+      Navigator.of(page).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => const Scaffold()),
       );
       await tester.pumpAndSettle();
-      expect(page.context.mounted, isFalse);
+      expect(page.mounted, isFalse);
 
       final done = handler(const WriteSessionExpiredException());
       await tester.pumpAndSettle();
@@ -157,7 +157,7 @@ void main() {
       final page = await _pump(tester);
       var signOutCalls = 0;
       final handler = WriteFailureHandler(
-        page.context,
+        page,
         signOut: () async => signOutCalls++,
       );
       // アプリの Navigator ごとなくなった。
@@ -175,11 +175,11 @@ void main() {
       var signOutCalls = 0;
       Future<void> signOut() async => signOutCalls++;
       final first = WriteFailureHandler(
-        page.context,
+        page,
         signOut: signOut,
       );
       final second = WriteFailureHandler(
-        page.context,
+        page,
         signOut: signOut,
       );
 
@@ -220,11 +220,11 @@ void main() {
       }
 
       final first = WriteFailureHandler(
-        page.context,
+        page,
         signOut: signOut,
       );
       final second = WriteFailureHandler(
-        page.context,
+        page,
         signOut: signOut,
         failedMessage: '削除できませんでした',
       );
@@ -248,7 +248,7 @@ void main() {
       final page = await _pump(tester);
 
       final done = showWriteFailure(
-        page.context,
+        page,
         const WriteSessionExpiredException(),
         signOut: () async => throw StateError('ログアウトできない'),
       );
@@ -267,7 +267,7 @@ void main() {
     var signOutCalls = 0;
 
     await showWriteFailure(
-      page.context,
+      page,
       const WriteNetworkException(),
       signOut: () async => signOutCalls++,
     );
@@ -281,7 +281,7 @@ void main() {
     final page = await _pump(tester);
 
     await showWriteFailure(
-      page.context,
+      page,
       const WriteNetworkException(),
       signOut: () async {},
       failedMessage: '削除できませんでした',
@@ -301,14 +301,14 @@ void main() {
   testWidgets('成功は成功の通知、失敗は失敗の通知（danger の地）で出す', (tester) async {
     final page = await _pump(tester);
 
-    showWriteSucceeded(page.context, '保存しました');
+    showWriteSucceeded(page, '保存しました');
     await tester.pump();
     expect(
       tester.widget<AppToastContent>(find.byType(AppToastContent)).kind,
       AppToastKind.success,
     );
 
-    showWriteFailed(page.context);
+    showWriteFailed(page);
     await tester.pumpAndSettle();
     expect(
       tester.widget<AppToastContent>(find.byType(AppToastContent)).kind,
