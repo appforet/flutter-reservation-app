@@ -42,8 +42,11 @@ class _Subject {
     DateTime? now,
     BookingRules rules = BookingRules.defaults,
     bool selectMenu = true,
+    bool holdRules = false,
   }) : clock = FixedClock(now ?? _now),
-       storeSettings = FakeStoreSettingsRepository()..bookingRules.emit(rules) {
+       storeSettings = FakeStoreSettingsRepository()
+         ..bookingRules.emit(rules)
+         ..bookingRules.hold = holdRules {
     container = ProviderContainer.test(
       overrides: [
         ...fakeRepositoryOverrides(
@@ -113,10 +116,9 @@ void main() {
       );
     });
 
-    test('予約の決まりを読み込んでいる間は、予約できる期間も空き枠も読み込み中', () {
-      final subject = _Subject();
-      subject.storeSettings.bookingRules.hold = true;
-      subject.container.invalidate(datetimeSelectionViewModelProvider);
+    test('予約の決まりを読み込んでいる間は、予約できる期間も空き枠も読み込み中', () async {
+      final subject = _Subject(holdRules: true);
+      await subject.settle();
 
       expect(subject.state.period.isLoading, isTrue);
       expect(subject.state.availability.isLoading, isTrue);

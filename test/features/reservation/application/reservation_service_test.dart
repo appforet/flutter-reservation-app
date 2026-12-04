@@ -84,7 +84,7 @@ void main() {
     ],
   );
 
-  // コントローラーと同じく、購読せずに読んで、すぐ呼ぶ。サービスのプロバイダーは
+  // ViewModel と同じく、購読せずに読んで、すぐ呼ぶ。サービスのプロバイダーは
   // keepAlive なので、書き込みの間に破棄されることはない。
   ReservationService service() =>
       newContainer().read(reservationServiceProvider);
