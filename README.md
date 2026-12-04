@@ -109,7 +109,7 @@ make check        # 静的解析とテスト
 | [要件定義書](docs/1-requirements/) | 今の要件の正本と、最初の依頼 |
 | [基本設計書](docs/2-basic-design/) | 画面遷移図・デザイン案・お客様向けの構成図と扱うデータの項目・承認の対象と記録 |
 | [詳細設計書](docs/3-detailed-design/) | 構成図・フォルダの層・データモデル・シーケンス図・図を直すルール |
-| [テスト](docs/4-test/) | テスト計画 |
+| [テスト](docs/4-test/) | テスト計画・総合テスト仕様書・受入テストの項目 |
 | [開発と運用](docs/development/) | 手元での開発・仕様書と PR の進め方・公開デモの運用 |
 
 用語は [GLOSSARY.md](GLOSSARY.md)、脆弱性の報告は [SECURITY.md](SECURITY.md) にあります。要件と決めた理由は、仕様書の Issue（`spec` のラベル。最初は [Issue #1](https://github.com/appforet/flutter-reservation-app/issues/1)）に残しています。
