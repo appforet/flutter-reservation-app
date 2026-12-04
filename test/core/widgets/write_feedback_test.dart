@@ -287,6 +287,95 @@ void main() {
     });
   });
 
+  group('WidgetRef を受け取らない形（#202 要件 9）', () {
+    testWidgets('認証の失効は、D-11 を出し、閉じたら渡したログアウトを呼ぶ', (tester) async {
+      final page = await _pump(tester, RecordingLogger());
+      var signOutCalls = 0;
+
+      final done = showWriteFailure(
+        page.context,
+        const WriteSessionExpiredException(),
+        signOut: () async => signOutCalls++,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SessionExpiredDialog), findsOneWidget);
+      expect(signOutCalls, 0);
+
+      await tester.tap(find.byKey(SessionExpiredDialog.confirmKey));
+      await tester.pumpAndSettle();
+      await done;
+
+      expect(signOutCalls, 1);
+      expect(find.byKey(WriteFeedbackKeys.failed), findsNothing);
+    });
+
+    testWidgets('書き込みの前に作っておけば、画面を離れたあとでもダイアログを出す', (tester) async {
+      final page = await _pump(tester, RecordingLogger());
+      var signOutCalls = 0;
+      final handler = WriteFailureHandler(
+        page.context,
+        signOut: () async => signOutCalls++,
+      );
+      Navigator.of(page.context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+      );
+      await tester.pumpAndSettle();
+      expect(page.context.mounted, isFalse);
+
+      final done = handler(const WriteSessionExpiredException());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SessionExpiredDialog.confirmKey));
+      await tester.pumpAndSettle();
+      await done;
+
+      expect(signOutCalls, 1);
+    });
+
+    testWidgets('ログアウトできなかったときは、失敗を出す（記録は、渡したログアウトの側で行う）', (
+      tester,
+    ) async {
+      final logger = RecordingLogger();
+      final page = await _pump(tester, logger);
+
+      final done = showWriteFailure(
+        page.context,
+        const WriteSessionExpiredException(),
+        signOut: () async => throw StateError('ログアウトできない'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SessionExpiredDialog.confirmKey));
+      await tester.pumpAndSettle();
+      await done;
+      await tester.pump();
+
+      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
+      expect(logger.errors, isEmpty);
+    });
+
+    testWidgets('認証の失効でなければ、ログアウトせずに、渡した文で失敗を出す', (tester) async {
+      final page = await _pump(tester, RecordingLogger());
+      var signOutCalls = 0;
+
+      await showWriteFailure(
+        page.context,
+        const WriteNetworkException(),
+        signOut: () async => signOutCalls++,
+        failedMessage: '削除できませんでした',
+      );
+      await tester.pump();
+
+      expect(signOutCalls, 0);
+      expect(
+        find.descendant(
+          of: find.byKey(WriteFeedbackKeys.failed),
+          matching: find.text('削除できませんでした'),
+          matchRoot: true,
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
   testWidgets('認証の失効でなければ、ログアウトせずに失敗を出す', (tester) async {
     final logger = RecordingLogger();
     final page = await _pump(tester, logger);
