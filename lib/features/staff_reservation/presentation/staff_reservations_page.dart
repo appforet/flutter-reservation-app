@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
@@ -17,23 +15,12 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/reservation/application/day_slot_sources_provider.dart';
-import 'package:reservation_app/features/reservation/data/availability_repository.dart';
-import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
-import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
-import 'package:reservation_app/features/reservation/domain/open_slots.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_counts.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
-import 'package:reservation_app/features/reservation/domain/slot_minutes.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
-import 'package:reservation_app/features/staff_reservation/presentation/staff_reservation_cancel_controller.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservation_row.dart';
-import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_providers.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
-import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/staff_reservation/presentation/staff_reservations_view_model.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// スタッフの予約一覧の Key（文言の変更で壊れないもの）。
@@ -100,56 +87,39 @@ class StaffReservationsPage extends ConsumerStatefulWidget {
       _StaffReservationsPageState();
 }
 
-class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
-    with RefreshTimer {
-  /// 状態での絞り込み。`null` なら「すべて」。画面を閉じると「すべて」に戻る。
-  ReservationDisplayStatus? _filter;
-
-  /// キャンセルの処理中の予約の ID。
-  String? _cancellingId;
-
+class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
   /// 確認のダイアログを開いてから、キャンセルの処理が終わるまでの間か。
   /// この間は、次の「キャンセル」を受け付けない（ダイアログが 2 つ開かないようにする）。
   bool _cancelInProgress = false;
 
+  /// アプリが前面に戻ったことを知るためのもの。
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、その時点の
+    // 時刻で求め直させ、タイマーも仕掛け直させる（#202 要件 18）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) {
+          ref.read(staffReservationsViewModelProvider.notifier).refresh();
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final now = ref.read(clockProvider).now();
-    final today = JstDate.fromInstant(now);
-    final date = ref.watch(staffSelectedDateProvider);
-    final provider = staffReservationsOnProvider(date);
-    final busy = ref.watch(staffReservationCancelControllerProvider).isLoading;
-    final reservations = ref.watch(provider);
-    final sources = ref.watch(daySlotSourcesProvider(date));
-    final openSlots = sources.whenData(
-      (sources) => openSlotStartsOn(
-        date: date,
-        // 絞り込み・件数・カードと同じ時刻で数える。
-        now: now,
-        hours: sources.hours,
-        closedDates: sources.closedDates,
-        occupiedSlotStarts: sources.occupiedSlotStarts,
-        // スタッフの予約一覧の「空き N枠」は、当日予約の締切によらず、今より後の
-        // 空いた予約枠を数える（#112 要件 18 の対象は、ホームと管理者のホームだけ）。
-        sameDayCutoffHours: null,
-        // 予約枠の間隔によらず、占有の記録の 30 分ごとに数える（#112 要件 18 で
-        // 間隔で数えるのは、ホームと管理者のホームだけ。当日予約の締切と同じく、
-        // ここは担当者の時間がどれだけ空いているかを表すため）。
-        slotIntervalMinutes: slotMinutes,
-      ),
-    );
-    // 開いたまま時間がたったときに描き直す。次のうち、いちばん早いもの:
-    // - 出ている予約のうち、いちばん近い「これからの予約」の開始時刻（その予約を
-    //   「来店済み」にして「キャンセル」を消す、要件 46）
-    // - 今日のいちばん近い空きの予約枠の開始時刻（空きの枠数を減らす）
-    // - 次の日本時間の 0:00（今日の印を付け替える。読み込み中・失敗のときも要る
-    //   ので、データを読めたときだけでなく、描くたびに求める）
-    final deadlines = [
-      ?_nextCancelDeadline(reservations.value ?? const [], now),
-      ?openSlots.value?.firstOrNull,
-    ]..sort();
-    scheduleRefresh(now: now, deadline: deadlines.firstOrNull);
+    final state = ref.watch(staffReservationsViewModelProvider);
+    final viewModel = ref.read(staffReservationsViewModelProvider.notifier);
     const gap = SizedBox(height: StaffReservationsSizes.sectionGap);
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -164,32 +134,32 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
         ),
         children: [
           _MonthHeader(
-            date: date,
-            onPick: () => unawaited(_pickDate(date: date, today: today)),
-            onMoveWeek: (weeks) => ref
-                .read(staffSelectedDateProvider.notifier)
-                .move(weeks * DateTime.daysPerWeek),
+            date: state.selectedDate,
+            onPick: () => unawaited(
+              _pickDate(date: state.selectedDate, today: state.today),
+            ),
+            onMoveWeek: (weeks) =>
+                weeks < 0 ? viewModel.previousWeek() : viewModel.nextWeek(),
           ),
           gap,
           _WeekStrip(
-            selected: date,
-            today: today,
-            onSelect: ref.read(staffSelectedDateProvider.notifier).select,
+            days: state.week,
+            selected: state.selectedDate,
+            today: state.today,
+            onSelect: viewModel.selectDate,
           ),
           gap,
           AsyncSection(
-            value: reservations,
-            onRetry: () => _retryWeek(date),
-            data: (reservations) => _DayReservations(
-              date: date,
-              reservations: reservations,
-              openSlots: openSlots,
-              onRetrySlots: () => _retrySlotSources(date),
-              now: now,
-              filter: _filter,
-              onFilter: (filter) => setState(() => _filter = filter),
-              busy: busy,
-              cancellingId: busy ? _cancellingId : null,
+            value: state.day,
+            onRetry: viewModel.retry,
+            data: (day) => _DayReservations(
+              date: state.selectedDate,
+              day: day,
+              openSlotCount: state.openSlotCount,
+              onRetrySlots: viewModel.retrySlots,
+              filter: state.filter,
+              onFilter: viewModel.selectFilter,
+              cancellingId: state.cancellingId,
               onCancel: (reservation) => unawaited(_cancel(reservation)),
             ),
           ),
@@ -198,36 +168,6 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
         ],
       ),
     );
-  }
-
-  /// 選んだ日を含む週の予約と、空きの枠数に使うもの（「休」に使う営業時間・休業日を
-  /// 含む）を読み直す（予約の「再試行」）。週の日付の札の件数も同じ購読から出すので、
-  /// 7 日とも読み直す。通信できないときは空きの枠数も読めていないので、1 回で両方を
-  /// 読み直す。
-  void _retryWeek(JstDate date) {
-    for (final day in reservationWeekOf(date)) {
-      ref.invalidate(staffReservationsOnProvider(day));
-    }
-    _retrySlotSources(date);
-  }
-
-  /// 空きの枠数に使うものを読み直す（「再試行」）。
-  void _retrySlotSources(JstDate date) => ref
-    ..invalidate(businessHoursProvider)
-    ..invalidate(weekClosedDatesSource(date))
-    ..invalidate(assignedStaffMemberProvider)
-    ..invalidate(occupiedSlotsOnProvider(date));
-
-  /// [reservations] のうち、いちばん近い「これからの予約」の開始時刻。なければ `null`。
-  DateTime? _nextCancelDeadline(List<Reservation> reservations, DateTime now) {
-    DateTime? next;
-    for (final reservation in reservations) {
-      if (canStaffCancel(reservation, now: now) &&
-          (next == null || reservation.startAt.isBefore(next))) {
-        next = reservation.startAt;
-      }
-    }
-    return next;
   }
 
   /// 日付を選ぶ（年月の右の「日付を選ぶ」）。
@@ -252,8 +192,8 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
     );
     if (picked == null || !mounted) return;
     ref
-        .read(staffSelectedDateProvider.notifier)
-        .select(JstDate(picked.year, picked.month, picked.day));
+        .read(staffReservationsViewModelProvider.notifier)
+        .selectDate(JstDate(picked.year, picked.month, picked.day));
   }
 
   /// 確認のダイアログを出し、「キャンセルを確定」ならキャンセルする（要件 46・59・62）。
@@ -277,27 +217,22 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage>
     );
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
-    final canceller = ref.read(
-      staffReservationCancelControllerProvider.notifier,
-    );
+    final viewModel = ref.read(staffReservationsViewModelProvider.notifier);
     // 認証の失効は、ダイアログ（D-11）を出してからログイン画面へ（要件 63、#87
     // 要件 36）。それ以外は、画面を移動せずに「保存できませんでした。…」を出す
     // （要件 59）。キャンセルの間に画面を離れても知らせられるよう、先に取り出しておく。
-    final onFailure = WriteFailureHandler.of(
+    final onFailure = WriteFailureHandler(
       context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+      signOut: viewModel.signOutAfterSessionExpired,
     );
-    setState(() => _cancellingId = reservation.id);
-    final result = await canceller.cancel(reservation);
     // 確認の間に開始時刻を過ぎていたとき（結果が null）は、何も書いていない。
-    // 描き直して、「キャンセル」を消す。
-    if (mounted) setState(() => _cancellingId = null);
+    // 表示は ViewModel が求め直して、「キャンセル」を消す。
+    final result = await viewModel.cancel(reservation);
     switch (result) {
-      case AsyncData() when mounted:
+      case StaffReservationsCancelSucceeded() when mounted:
         // 元の画面のまま、画面下部に出す（要件 62）。
         showWriteSucceeded(context, l10n.reservationCancelled);
-      case AsyncError(:final error):
+      case StaffReservationsCancelFailed(:final error):
         await onFailure(error);
       case _:
         break;
@@ -414,22 +349,22 @@ class _MonthHeader extends StatelessWidget {
 /// #87 要件 29）を出す。定休日・休業日で予約がない日は、件数の代わりに「休」を出す
 /// （お休みの日に入っている予約は、見落とさないよう件数を出す）。
 /// 選んだ日は primary の地、今日は primary の枠線にする。
-class _WeekStrip extends ConsumerWidget {
+class _WeekStrip extends StatelessWidget {
   const _WeekStrip({
+    required this.days,
     required this.selected,
     required this.today,
     required this.onSelect,
   });
 
+  /// 週（月曜〜日曜）の日付の札。
+  final List<StaffWeekDay> days;
   final JstDate selected;
   final JstDate today;
   final ValueChanged<JstDate> onSelect;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final week = reservationWeekOf(selected);
-    final hours = ref.watch(businessHoursProvider).value;
-    final closedDates = ref.watch(weekClosedDatesSource(selected)).value;
+  Widget build(BuildContext context) {
     // 札の押せる範囲は、札どうしの間（dayGap）の半分ずつまで広げる（狭い端末でも
     // 44 以上にする、#87 要件 5）。両端の札の外側の余白は、本文の左右の余白に
     // はみ出させ、札の見た目の位置はデザイン案のままにする。
@@ -445,7 +380,7 @@ class _WeekStrip extends ConsumerWidget {
           offset: const Offset(-halfGap, 0),
           child: Row(
             children: [
-              for (final date in week)
+              for (final day in days)
                 Flexible(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
@@ -454,19 +389,13 @@ class _WeekStrip extends ConsumerWidget {
                           StaffReservationsSizes.dayGap,
                     ),
                     child: _DayButton(
-                      key: StaffReservationsKeys.day(date),
-                      date: date,
-                      selected: date == selected,
-                      isToday: date == today,
-                      count: switch (ref.watch(
-                        staffReservationsOnProvider(date),
-                      )) {
-                        AsyncValue(:final value?, hasError: false) =>
-                          bookedReservationCount(value),
-                        _ => null,
-                      },
-                      closed: _isClosed(date, hours, closedDates),
-                      onTap: () => onSelect(date),
+                      key: StaffReservationsKeys.day(day.date),
+                      date: day.date,
+                      selected: day.date == selected,
+                      isToday: day.date == today,
+                      count: day.count,
+                      closed: day.closed,
+                      onTap: () => onSelect(day.date),
                     ),
                   ),
                 ),
@@ -476,15 +405,6 @@ class _WeekStrip extends ConsumerWidget {
       ),
     );
   }
-
-  /// [date] が定休日・休業日か。読み込む前は `false`（「休」を出さない）。
-  static bool _isClosed(
-    JstDate date,
-    BusinessHours? hours,
-    Set<JstDate>? closedDates,
-  ) =>
-      (closedDates?.contains(date) ?? false) ||
-      (hours != null && hours.of(date) == null);
 }
 
 /// 週の日付の切り替えの 1 日の札。
@@ -613,50 +533,37 @@ class _DayButton extends StatelessWidget {
 class _DayReservations extends StatelessWidget {
   const _DayReservations({
     required this.date,
-    required this.reservations,
-    required this.openSlots,
+    required this.day,
+    required this.openSlotCount,
     required this.onRetrySlots,
-    required this.now,
     required this.filter,
     required this.onFilter,
-    required this.busy,
     required this.cancellingId,
     required this.onCancel,
   });
 
   final JstDate date;
 
-  /// 選んだ日の予約（開始時刻の順。並べ替えはリポジトリが行う）。
-  final List<Reservation> reservations;
+  /// 選んだ日の予約と件数。
+  final StaffDayReservations day;
 
-  /// 選んだ日の空きの予約枠の開始時刻。
-  final AsyncValue<List<DateTime>> openSlots;
+  /// 選んだ日の空きの枠数。
+  final AsyncValue<int> openSlotCount;
   final VoidCallback onRetrySlots;
-  final DateTime now;
   final ReservationDisplayStatus? filter;
   final ValueChanged<ReservationDisplayStatus?> onFilter;
 
-  /// キャンセルの処理中か。処理中は、どの「キャンセル」も押せない。
-  final bool busy;
-
   /// キャンセルの処理中の予約の ID。その「キャンセル」に進行表示を出す。
+  /// 処理中（`null` でない）は、どの「キャンセル」も押せない。
   final String? cancellingId;
   final ValueChanged<Reservation> onCancel;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // 絞り込み・件数・カードは、同じ時刻（now）で決めた表示を使う。
-    final statuses = {
-      for (final reservation in reservations)
-        reservation.id: reservationDisplayStatusOf(reservation, now: now),
-    };
     int countOf(ReservationDisplayStatus status) =>
-        statuses.values.where((s) => s == status).length;
-    final shown = [
-      for (final reservation in reservations)
-        if (filter == null || statuses[reservation.id] == filter) reservation,
-    ];
+        day.statusCounts[status] ?? 0;
+    final shown = day.shown;
     const gap = SizedBox(height: StaffReservationsSizes.sectionGap);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -665,7 +572,7 @@ class _DayReservations extends StatelessWidget {
           selected: filter,
           onSelect: onFilter,
           labels: {
-            null: l10n.staffFilterAll(reservations.length),
+            null: l10n.staffFilterAll(day.allCount),
             ReservationDisplayStatus.upcoming: l10n.staffFilterUpcoming(
               countOf(ReservationDisplayStatus.upcoming),
             ),
@@ -680,8 +587,8 @@ class _DayReservations extends StatelessWidget {
         gap,
         _DaySummary(
           date: date,
-          bookedCount: bookedReservationCount(reservations),
-          openSlots: openSlots,
+          bookedCount: day.bookedCount,
+          openSlotCount: openSlotCount,
           onRetrySlots: onRetrySlots,
         ),
         gap,
@@ -693,7 +600,7 @@ class _DayReservations extends StatelessWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                for (final (index, reservation) in shown.indexed) ...[
+                for (final (index, item) in shown.indexed) ...[
                   if (index > 0)
                     const Divider(
                       height: AppSizes.dividerThickness,
@@ -702,17 +609,19 @@ class _DayReservations extends StatelessWidget {
                       color: AppColors.line,
                     ),
                   StaffReservationRow(
-                    key: StaffReservationsKeys.row(reservation.id),
-                    reservation: reservation,
-                    status: statuses[reservation.id]!,
-                    statusKey: StaffReservationsKeys.status(reservation.id),
+                    key: StaffReservationsKeys.row(item.reservation.id),
+                    reservation: item.reservation,
+                    status: item.status,
+                    statusKey: StaffReservationsKeys.status(
+                      item.reservation.id,
+                    ),
                     // 「キャンセル」はこれからの予約だけ（デザイン案の電話のボタンの場所）。
-                    action: canStaffCancel(reservation, now: now)
+                    action: item.canCancel
                         ? _CancelButton(
-                            reservationId: reservation.id,
-                            busy: busy,
-                            cancelling: cancellingId == reservation.id,
-                            onCancel: () => onCancel(reservation),
+                            reservationId: item.reservation.id,
+                            busy: cancellingId != null,
+                            cancelling: cancellingId == item.reservation.id,
+                            onCancel: () => onCancel(item.reservation),
                           )
                         : null,
                   ),
@@ -829,31 +738,31 @@ class _FilterChip extends StatelessWidget {
 /// 選んだ日の予約の件数と空きの枠数「11月20日（金）予約 5件・空き 9枠」。
 ///
 /// 件数は予約済みの予約（来店済みを含み、キャンセル済みは数えない、#87 要件 29）。
-/// 空きの枠数は [openSlotStartsOn] の数（要件 27）。空きの枠数を読み込む前は件数だけを
+/// 空きの枠数は `openSlotStartsOn` の数（要件 27）。空きの枠数を読み込む前は件数だけを
 /// 出し、読み込めなかったときは、その旨と「再試行」を出す（予約のカードは出したまま）。
 class _DaySummary extends StatelessWidget {
   const _DaySummary({
     required this.date,
     required this.bookedCount,
-    required this.openSlots,
+    required this.openSlotCount,
     required this.onRetrySlots,
   });
 
   final JstDate date;
   final int bookedCount;
-  final AsyncValue<List<DateTime>> openSlots;
+  final AsyncValue<int> openSlotCount;
   final VoidCallback onRetrySlots;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final day = l10n.monthDayWeekdayOf(date);
-    final failed = openSlots.hasError && !openSlots.isLoading;
-    final text = switch (openSlots) {
+    final failed = openSlotCount.hasError && !openSlotCount.isLoading;
+    final text = switch (openSlotCount) {
       AsyncValue(:final value?) when !failed => l10n.staffDaySummary(
         day,
         bookedCount,
-        value.length,
+        value,
       ),
       _ => l10n.staffDaySummaryWithoutSlots(day, bookedCount),
     };

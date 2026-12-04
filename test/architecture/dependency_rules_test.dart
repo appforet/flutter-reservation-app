@@ -24,8 +24,6 @@ const _notYetMvvm = {
   'lib/features/reservation/presentation/reservation_complete_page.dart',
   'lib/features/reservation/presentation/reservation_confirm_page.dart',
   'lib/features/reservation/presentation/reservation_summary_card.dart',
-  'lib/features/staff_home/presentation/staff_home_page.dart',
-  'lib/features/staff_reservation/presentation/staff_reservations_page.dart',
 };
 
 void main() {
