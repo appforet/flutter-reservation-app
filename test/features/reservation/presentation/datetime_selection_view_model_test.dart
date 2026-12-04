@@ -268,6 +268,37 @@ void main() {
       });
     });
 
+    // 内容の確認を開いている間（日時選択の購読が止まっている間）に締切を過ぎ、
+    // 上部バーの「戻る」で日時選択に戻ったとき。この経路では、内容の確認は予約できる
+    // 期間を求め直させないので、求め直すのはこの仕組みだけになる（PR #228 のレビュー）。
+    test('購読が止まっている間に締切を過ぎたら、また購読されたときに、すぐ求め直す', () {
+      fakeAsync((async) {
+        // 当日予約は、開始の 1 時間前まで。11:00 の予約枠の締切は 10:00。
+        final subject = _Subject(
+          rules: const BookingRules(sameDayCutoffHours: 1),
+        );
+        _settle(async);
+        expect(subject.markAt(_today, _eleven), SlotMark.available);
+
+        subject.subscription.pause();
+        _settle(async);
+        // 止まっている間は、タイマーを残さない。
+        expect(_refreshTimers(async), isEmpty);
+        subject.clock.current = DateTime.parse('2026-11-12T10:30:00+09:00');
+        async.elapse(const Duration(hours: 1, minutes: 30));
+        _settle(async);
+
+        subject.subscription.resume();
+        _settle(async);
+
+        expect(subject.markAt(_today, _eleven), SlotMark.notAccepting);
+        expect(
+          subject.markAt(_today, const JstTime(12, 0)),
+          SlotMark.available,
+        );
+      });
+    });
+
     test('画面を閉じたら、求め直すタイマーを残さない', () {
       fakeAsync((async) {
         final subject = _Subject();

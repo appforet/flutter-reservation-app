@@ -178,8 +178,11 @@ void main() {
   });
 
   group('予約を確定する', () {
-    test('処理中になったことと、終わって結果が出たことが、購読している画面に届く。'
-        'そのあと予約の決まりが更新されても、処理中には戻らない', () async {
+    // 書き込みを待たせずに、すぐ終わらせる。確定の状態（ReservationConfirmation）の
+    // 処理中は、ViewModel が求め直す前に終わるので、ViewModel が自分で処理中を
+    // 持っていないと、画面に処理中が届かず、結果も出せない（PR #228）。
+    test('書き込みがすぐ終わっても、処理中になったことと、終わって結果が出たことが、'
+        '購読している画面に届く。そのあと予約の決まりが更新されても、処理中には戻らない', () async {
       final subject = _Subject();
       await subject.settle();
       subject.states.clear();
@@ -353,6 +356,10 @@ void main() {
       await subject.settle();
       subject.subscription.close();
       await subject.settle();
+      expect(
+        subject.container.exists(reservationConfirmViewModelProvider),
+        isFalse,
+      );
 
       subject.reservations.createGate!.complete();
 

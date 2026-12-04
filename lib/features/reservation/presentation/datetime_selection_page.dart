@@ -63,6 +63,12 @@ abstract final class DatetimeSelectionKeys {
   static const body = Key('datetime.body');
 }
 
+/// 電話番号に電話をかける処理を作るもの（ViewModel の `phoneCaller`）。ダイアログを
+/// 待つ間に画面の部分がなくなることがあるので、待つ前に作れるよう、処理そのものでは
+/// なく、処理を作るものを部品に渡す。
+typedef _PhoneCallerFactory =
+    Future<void> Function() Function(String phoneNumber);
+
 /// 予約の流れの 2: 日時選択（`/reserve/datetime`、#33 要件 28〜44）。
 ///
 /// 選んだメニューの欄と、週の空き枠の表を出す。◎ を押すと、その日時を選ぶ
@@ -555,7 +561,7 @@ Future<void> _showSameDayCallDialog(
   BuildContext context,
   Menu menu,
   DateTime startAt, {
-  required Future<void> Function() Function(String phoneNumber) phoneCaller,
+  required _PhoneCallerFactory phoneCaller,
 }) async {
   final l10n = AppLocalizations.of(context);
   final phoneNumber = l10n.storePhoneNumber;
@@ -607,7 +613,7 @@ class _SameDayNotice extends StatelessWidget {
   final int? cutoffHours;
 
   /// 電話番号に電話をかける処理を作る（ViewModel の操作）。
-  final Future<void> Function() Function(String phoneNumber) phoneCaller;
+  final _PhoneCallerFactory phoneCaller;
 
   @override
   Widget build(BuildContext context) {
