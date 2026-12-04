@@ -25,3 +25,21 @@ V 字の段階（単体テスト・結合テスト・総合テスト・受入テ
 - 呼ばれ方そのもの（どのメソッドを何回呼んだか）を確かめたい単体テストでは、`mocktail` を使ってよいことにしています。`pubspec.yaml` には、最初に使う作業項目で足します（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 2・技術的な決定 32）。
 - 層の依存の向き（[architecture.md](../3-detailed-design/architecture.md#フォルダの層)）は、import を読むテスト（[test/architecture/](../../test/architecture/)。`make test` に含む）で確かめます。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 12）。
 - 見た目の画像比較テストと、本物の Firebase に接続するテストは書いていません（手元だけで見た目を比べる補助は `test/support/golden_support.dart`）。
+
+## 3. 総合テストと受入テスト
+
+- 総合テストの手順と仕様書は [system-test/](system-test/README.md)、受入テストの項目は [acceptance-test/](acceptance-test/README.md) にあります。
+- 総合テストには、要件定義書のうち、手元の環境（Web 版とエミュレータ）の画面から確かめられる要件をすべて入れています。入れていない要件と、それを確かめているテストは次のとおりです。
+
+| 要件 | 入れない理由 | 確かめているテスト |
+| --- | --- | --- |
+| 4.1-6 のうち、公開デモで「登録する」を押せないこと | 公開デモでしか起きない | ウィジェットテスト（[signup_page_test.dart](../../test/features/auth/presentation/signup_page_test.dart) の「公開デモのビルド」） |
+| 4.5-3 のうち、スタッフにはプロフィールを作らないことと、作れなかったときの再試行とログアウト | 画面に出ない・手元で作成だけを失敗させる方法がない | ウィジェットテスト（[profile_setup_test.dart](../../test/app/profile_setup_test.dart) の「スタッフでログインしても、プロフィールを作らない」「作れなかったとき」） |
+| 4.5-9 公開デモのプロフィール編集の注意書き | 公開デモでしか出ない | ウィジェットテスト（[profile_edit_page_test.dart](../../test/features/profile/presentation/profile_edit_page_test.dart) の「公開デモのビルドの注意書き」） |
+| 5 のうち、設定がない・選択肢の外の値のときの既定の値 | 画面から設定を壊せない | 単体テスト（[booking_rules_firestore_test.dart](../../test/features/store_settings/data/booking_rules_firestore_test.dart)） |
+| 5 のうち、セキュリティルールでも保証すること | 画面を通らない書き込みを防ぐもの | セキュリティルールのテスト（[tool/firebase/test/rules/](../../tool/firebase/test/rules/)） |
+| 6-6 書き込みでログインが無効と分かったとき | 手元で起こす方法がない（`make seed` でアカウントを消しても、ダイアログは出なかった） | ウィジェットテスト（[write_feedback_test.dart](../../test/core/widgets/write_feedback_test.dart) の「認証の失効」） |
+| 6-8 のうち、押せる部分が 44×44 以上 | 目では測れない | 単体テスト（[app_theme_test.dart](../../test/core/theme/app_theme_test.dart) の「触れる部分は 44×44 以上」） |
+| 7-1 公開デモの公開 | 公開デモの運用 | 確かめていない（CI の `check` は Web 版のビルドまで） |
+| 7-2 訪問者の個人情報を持たない、デモ用スタッフは架空のメールアドレス | 公開デモの運用 | デモ用スタッフの値が、スクリプトと同じであることだけ単体テスト（[demo_staff_account_test.dart](../../test/features/auth/domain/demo_staff_account_test.dart)） |
+| 7-5 毎日のリセット | 画面から確かめられない | スクリプトのテスト（[reset_demo_data.test.ts](../../tool/firebase/test/scripts/reset_demo_data.test.ts)）。定期実行そのものは確かめていない |
