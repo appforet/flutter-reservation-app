@@ -76,12 +76,17 @@ String? _violation(_Location from, String uri, String? targetPath) {
   return null;
 }
 
+/// import・export の文（`;` まで）。
+Iterable<String> _directives(String source) => RegExp(
+  r'^\s*(?:import|export)\s[^;]*;',
+  multiLine: true,
+).allMatches(source).map((match) => match.group(0)!.trim());
+
 /// import・export の URI。条件付きの import（`if (...) '...'`）の URI も含める。
 Iterable<String> _directiveUris(String source) sync* {
-  final directive = RegExp(r'^\s*(?:import|export)\s[^;]*;', multiLine: true);
   final quoted = RegExp('''['"]([^'"]+)['"]''');
-  for (final match in directive.allMatches(source)) {
-    for (final uri in quoted.allMatches(match.group(0)!)) {
+  for (final directive in _directives(source)) {
+    for (final uri in quoted.allMatches(directive)) {
       yield uri.group(1)!;
     }
   }
@@ -120,10 +125,165 @@ class _Location {
 
   bool get isRouting => isCore && _segments[2] == 'routing';
 
+  /// `lib/core/` の直下のフォルダ。`lib/core/` の外なら null。
+  String? get coreFolder => isCore ? _segments[2] : null;
+
   /// 機能の中の層。機能の外のファイルや、層に入っていないファイルなら null。
   String? get layer {
     if (!isFeature || _segments.length < 5) return null;
     final layer = _segments[3];
     return _layers.contains(layer) ? layer : null;
+  }
+}
+
+/// 画面のファイルが import しない `lib/core/` のフォルダ（プロバイダーがあるもの）。
+/// 時計・環境の設定・店舗の ID などは、ViewModel の中で読む（#202 要件 3）。
+const _coreProviderFolders = [
+  'clock',
+  'environment',
+  'store',
+  'logging',
+  'random',
+  'url',
+  'firebase',
+];
+
+/// 「画面をまたぐ状態」のファイル（#202 要件 22）。画面は直接読まない。
+/// MVVM の決まりの対象外のファイル。画面ではない `app.dart` の中で出す、デモ用スタッフの
+/// 注意書き（#202 要件 11）。
+const _outOfMvvmScope = {
+  'lib/features/auth/presentation/demo_staff_notice.dart',
+};
+
+const crossScreenStateFiles = {
+  'lib/features/reservation/presentation/reservation_flow.dart',
+  'lib/features/reservation/presentation/reservation_confirmation.dart',
+};
+
+/// [sources] の `lib/features/*/presentation/` のファイルのうち、MVVM の決まり
+/// （#202 テストの方針 5）に違反するものを、1 件 1 行の説明にして返す。
+///
+/// [exceptions] は、まだ作り直していないファイル（#202 技術的な決定 3）。その違反は
+/// 出さない。一覧にあるのに決まりを守っているファイルと、一覧にあるのにないファイルは、
+/// 消し忘れとして違反にする。
+List<String> findPresentationViolations(
+  Map<String, String> sources, {
+  Set<String> exceptions = const {},
+}) {
+  final violations = <String>[];
+  for (final MapEntry(key: path, value: source) in sources.entries) {
+    if (_Location.of(path).layer != 'presentation' ||
+        _outOfMvvmScope.contains(path)) {
+      continue;
+    }
+    final found = _presentationViolations(path, source, sources).toList();
+    if (exceptions.contains(path)) {
+      if (found.isEmpty) {
+        violations.add('$path: 決まりを守っているので、例外の一覧から消す');
+      }
+      continue;
+    }
+    for (final reason in found) {
+      violations.add('$path: $reason');
+    }
+  }
+  for (final path in exceptions) {
+    if (!sources.containsKey(path)) {
+      violations.add('$path: 例外の一覧にあるが、ファイルがない');
+    }
+  }
+  return violations;
+}
+
+Iterable<String> _presentationViolations(
+  String path,
+  String source,
+  Map<String, String> sources,
+) sync* {
+  if (_isPage(path)) {
+    final viewModel = _viewModelOf(path);
+    if (!sources.containsKey(viewModel)) {
+      yield '$viewModel がない（画面ごとに ViewModel を作る）';
+    }
+    yield* _pageViolations(path, source);
+  } else if (_isViewModel(path)) {
+    yield* _viewModelViolations(path, source);
+  } else if (!crossScreenStateFiles.contains(path)) {
+    yield* _partViolations(source);
+  }
+}
+
+/// ViewModel のファイルが import しないもの（#202 要件 13・17）。
+const _forbiddenInViewModel = [
+  'package:flutter/material.dart',
+  'package:flutter/widgets.dart',
+  'package:go_router/',
+];
+
+/// ViewModel は、ほかの ViewModel・画面の部品・go_router・文言を読まない
+/// （#202 要件 13・17・20）。
+Iterable<String> _viewModelViolations(String path, String source) sync* {
+  for (final uri in _directiveUris(source)) {
+    final target = _resolve(path, uri);
+    final reason = switch (target) {
+      _ when _forbiddenInViewModel.any(uri.startsWith) =>
+        'ViewModel は BuildContext・画面の部品・go_router を使わない',
+      final t? when _isViewModel(t) => 'ViewModel は、ほかの ViewModel を読まない',
+      final t? when t.startsWith('lib/l10n/') => 'ViewModel は文言を持たない',
+      _ => null,
+    };
+    if (reason != null) yield '$uri を参照している（$reason）';
+  }
+}
+
+/// `flutter_riverpod` の import のうち、部品に許すもの（`AsyncValue` を引数で受け取る）。
+final _riverpodAsyncValueOnly = RegExp(
+  r'''^import\s+['"]package:flutter_riverpod/flutter_riverpod\.dart['"]\s+'''
+  r'show\s+AsyncValue\s*;$',
+);
+
+/// 部品のファイルは、プロバイダーを読まない。値とコールバックを引数で受け取る
+/// （#202 要件 9・10）。
+Iterable<String> _partViolations(String source) sync* {
+  for (final directive in _directives(source)) {
+    final text = directive.replaceAll(RegExp(r'\s+'), ' ');
+    if (!text.contains("'package:flutter_riverpod/") &&
+        !text.contains('"package:flutter_riverpod/')) {
+      continue;
+    }
+    if (_riverpodAsyncValueOnly.hasMatch(text)) continue;
+    yield '$text（部品は flutter_riverpod を import しない。AsyncValue を'
+        ' 受け取るときは show AsyncValue を付ける）';
+  }
+}
+
+bool _isPage(String path) => path.endsWith('_page.dart');
+
+bool _isViewModel(String path) => path.endsWith('_view_model.dart');
+
+/// 画面のファイル [pagePath] と同じ名前の ViewModel のファイル。
+String _viewModelOf(String pagePath) =>
+    pagePath.replaceFirst(RegExp(r'_page\.dart$'), '_view_model.dart');
+
+/// 画面のファイルが読んでよいのは、自分の ViewModel だけ（#202 要件 3）。
+Iterable<String> _pageViolations(String path, String source) sync* {
+  for (final uri in _directiveUris(source)) {
+    final target = _resolve(path, uri);
+    if (target == null) continue;
+    final to = _Location.of(target);
+    final reason = switch (to) {
+      _ when to.layer == 'data' || to.layer == 'application' =>
+        '画面は ${to.layer} を読まない。ViewModel の中で読む',
+      _ when to.isCore && _coreProviderFolders.contains(to.coreFolder) =>
+        '画面は lib/core/${to.coreFolder}/ のプロバイダーを読まない。ViewModel の中で読む',
+      _ when _isViewModel(target) && target != _viewModelOf(path) =>
+        '画面は自分のもの以外の ViewModel を読まない',
+      _ when crossScreenStateFiles.contains(target) =>
+        '画面は「画面をまたぐ状態」を直接読まない。ViewModel の中で読む',
+      _ when target.endsWith('_providers.dart') =>
+        '画面は *_providers.dart を読まない。ViewModel の中で読む',
+      _ => null,
+    };
+    if (reason != null) yield '$uri を参照している（$reason）';
   }
 }
