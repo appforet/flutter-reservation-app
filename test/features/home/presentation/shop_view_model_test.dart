@@ -69,7 +69,10 @@ class _Subject {
       ],
     );
     // 画面を開く。画面が開いている間と同じく、購読を続ける（自動で破棄されないように）。
-    container.listen(shopViewModelProvider(audience), (_, _) {});
+    subscription = container.listen(
+      shopViewModelProvider(audience),
+      (_, _) {},
+    );
   }
 
   final ShopAudience audience;
@@ -79,6 +82,7 @@ class _Subject {
   final urlOpener = RecordingUrlOpener();
   final logger = RecordingLogger();
   late final ProviderContainer container;
+  late final ProviderSubscription<ShopUiState> subscription;
 
   ShopUiState get state => container.read(shopViewModelProvider(audience));
 
@@ -327,6 +331,53 @@ void _dayChangeTests() {
           );
         });
       });
+    }
+
+    // 見えていないタブの画面は、購読が止まる。止まっている間はタイマーを残さず、
+    // また見えたら、止まっている間に過ぎた 0:00 の分を、すぐ求め直す。
+    for (final updatedWhilePaused in [false, true]) {
+      test(
+        '購読が止まっている間に 0:00 を過ぎたら、また購読されたときに範囲を求め直す'
+        '${updatedWhilePaused ? '（止まっている間に営業時間が更新されたときも）' : ''}',
+        () {
+          fakeAsync((async) {
+            final storeSettings = FakeStoreSettingsRepository(
+              closedDates: {_today, _nov25, _dec13},
+            );
+            final subject = _Subject(
+              storeSettings: storeSettings,
+              now: DateTime.parse('2026-11-12T23:50:00+09:00'),
+            );
+            _settle(async);
+            expect(
+              subject.state.hours.requireValue.closedDays,
+              [_today, _nov25],
+            );
+
+            subject.subscription.pause();
+            _settle(async);
+            expect(_refreshTimers(async), isEmpty);
+
+            subject.clock.current = DateTime.parse(
+              '2026-11-13T00:30:00+09:00',
+            );
+            async.elapse(const Duration(minutes: 40));
+            if (updatedWhilePaused) {
+              storeSettings.businessHours.emit(
+                storeSettings.businessHours.value,
+              );
+            }
+            _settle(async);
+
+            subject.subscription.resume();
+            _settle(async);
+            expect(
+              subject.state.hours.requireValue.closedDays,
+              [_nov25, _dec13],
+            );
+          });
+        },
+      );
     }
 
     test('日付が変わったら、前の日に読めた営業時間は持ち続けない（ログインしていない人）', () {

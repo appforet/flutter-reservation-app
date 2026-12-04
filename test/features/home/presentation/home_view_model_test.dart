@@ -305,6 +305,29 @@ void _timeTests() {
           ..elapse(const Duration(seconds: 1))
           ..elapse(Duration.zero);
         expect(subject.state.nextReservation.requireValue?.id, 'tomorrow');
+
+        // 1 回求め直したあとも、次の時刻（明日の予約の開始時刻より早い、次の 0:00）に
+        // 仕掛け直している。
+        expect(
+          _refreshTimers(async).single.duration,
+          const Duration(hours: 6),
+        );
+        subject.clock.current = DateTime.parse('2026-11-13T00:00:00+09:00');
+        async
+          ..elapse(const Duration(hours: 6))
+          ..elapse(Duration.zero);
+        expect(subject.state.nextReservation.requireValue?.id, 'tomorrow');
+
+        // 0:00 のあとは、明日の予約の開始時刻に仕掛け直し、過ぎるとなくなる。
+        expect(
+          _refreshTimers(async).single.duration,
+          const Duration(hours: 10),
+        );
+        subject.clock.current = DateTime.parse('2026-11-13T10:00:00+09:00');
+        async
+          ..elapse(const Duration(hours: 10))
+          ..elapse(Duration.zero);
+        expect(subject.state.nextReservation.requireValue, isNull);
       });
     });
 
