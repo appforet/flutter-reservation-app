@@ -329,3 +329,4 @@
 | [#112](https://github.com/appforet/flutter-reservation-app/issues/112) | スタッフの予約枠の設定 |
 | [#134](https://github.com/appforet/flutter-reservation-app/issues/134) | お客さんのプロフィール |
 | [#191](https://github.com/appforet/flutter-reservation-app/issues/191) | 文書の構成（要件は変えていない） |
+| [#202](https://github.com/appforet/flutter-reservation-app/issues/202) | 構成の作り直し（要件は変えていない） |

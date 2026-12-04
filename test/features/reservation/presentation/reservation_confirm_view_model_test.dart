@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/profile/domain/customer_profile.dart';
@@ -376,6 +377,18 @@ void main() {
       await subject.viewModel.signOutAfterSessionExpired();
 
       expect(subject.auth.calls, contains('signOut'));
+    });
+
+    test('ログアウトに失敗したら、記録して投げる', () async {
+      final subject = _Subject();
+      await subject.settle();
+      subject.auth.signOutError = const AuthNetworkException();
+
+      await expectLater(
+        subject.viewModel.signOutAfterSessionExpired(),
+        throwsA(isA<AuthNetworkException>()),
+      );
+      expect(subject.logger.errors, ['認証の失効のあと、ログアウトできませんでした']);
     });
   });
 }

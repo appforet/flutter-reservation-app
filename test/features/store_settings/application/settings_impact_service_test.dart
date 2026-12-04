@@ -37,7 +37,7 @@ void main() {
   late RecordingLogger logger;
   late ProviderContainer container;
 
-  // コントローラーと同じく、購読せずに読んで、すぐ呼ぶ（プロバイダーが破棄された
+  // ViewModel と同じく、購読せずに読んで、すぐ呼ぶ（プロバイダーが破棄された
   // あとに Ref を使っていれば、失敗する）。
   SettingsImpactService service() =>
       container.read(settingsImpactServiceProvider);

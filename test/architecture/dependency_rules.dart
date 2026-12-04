@@ -169,36 +169,12 @@ const crossScreenStateFiles = {
 
 /// [sources] の `lib/features/*/presentation/` のファイルのうち、MVVM の決まり
 /// （#202 テストの方針 5）に違反するものを、1 件 1 行の説明にして返す。
-///
-/// [exceptions] は、まだ作り直していないファイル（#202 技術的な決定 3）。その違反は
-/// 出さない。一覧にあるのに決まりを守っているファイルと、一覧にあるのにないファイルは、
-/// 消し忘れとして違反にする。
-List<String> findPresentationViolations(
-  Map<String, String> sources, {
-  Set<String> exceptions = const {},
-}) {
+List<String> findPresentationViolations(Map<String, String> sources) {
   final violations = <String>[];
   for (final MapEntry(key: path, value: source) in sources.entries) {
-    if (!_isMvvmTarget(path)) {
-      if (exceptions.contains(path)) {
-        violations.add('$path: 例外の一覧にあるが、MVVM の決まりの対象ではない');
-      }
-      continue;
-    }
-    final found = _presentationViolations(path, source, sources).toList();
-    if (exceptions.contains(path)) {
-      if (found.isEmpty) {
-        violations.add('$path: 決まりを守っているので、例外の一覧から消す');
-      }
-      continue;
-    }
-    for (final reason in found) {
+    if (!_isMvvmTarget(path)) continue;
+    for (final reason in _presentationViolations(path, source, sources)) {
       violations.add('$path: $reason');
-    }
-  }
-  for (final path in exceptions) {
-    if (!sources.containsKey(path)) {
-      violations.add('$path: 例外の一覧にあるが、ファイルがない');
     }
   }
   return violations;

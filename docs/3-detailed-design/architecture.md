@@ -129,6 +129,8 @@ ViewModel の形:
 
 - ViewModel は `BuildContext`・go_router・文言を持ちません。`ProviderContainer` だけで単体テストができるようにするためです。画面の移動を ViewModel に入れると、今の移動の動きを作り直すことになり、動きが変わる危険も増えます。
 - 操作の途中の確認（予約への影響の確認など）は、画面が操作にコールバックで渡します。認証の失効のあとのログアウトは ViewModel の操作にし、画面が `WriteFailureHandler` に渡します。
+- 操作の結果を表示する値にも持つのは、内容の確認だけです。確定の結果を表示する値に入れ、画面が「処理中 → 処理中でない」の変わり目を listen して、移動・ダイアログ・通知を出します。画面を離れても確定を続けるため、結果は操作の戻り値ではなく「画面をまたぐ状態」から届くからです（#202 要件 16。要件 14 の例外）。
+- 予約の流れの画面（日時選択・内容の確認・完了）の ViewModel は `XxxUiState?` を返し、`null` を「選んだものが足りず、経路の redirect で戻す前」の意味に使います。画面は `null` のとき、中身を出しません。
 - 操作で変わる値（処理中・入力チェックの結果など）は、ViewModel のフィールドに持ち、`build` が走り直すたびに表示する値に入れ直します。`build` が watch しているデータが更新されても、処理中の表示と二度押しの止めが消えないようにするためです。
 - 画面の下の部品・ダイアログは、プロバイダーを読まず、値とコールバックを引数で受け取ります。部品が自分で読めると、ファイルを分けるだけで「画面が読むのは ViewModel だけ」が破れるためです。
 
@@ -144,7 +146,7 @@ ViewModel が読んでよいもの:
 | 予約の流れの下書き（[reservation_flow.dart](../../lib/features/reservation/presentation/reservation_flow.dart)） | 選んだメニューと日時 | メニュー選択から完了まで、4 つの画面で使う |
 | 予約の確定の状態（[reservation_confirmation.dart](../../lib/features/reservation/presentation/reservation_confirmation.dart)） | 選んだメニューと日時ごとの、確定の処理中と結果 | 画面を離れても確定を続け、同じ予約の ID で送り直す |
 
-- この決まり（画面・部品・ViewModel のファイルが import してよいもの、画面ごとの ViewModel のファイル）は、import を読むテスト（[test/architecture/](../../test/architecture/)）で確かめています。作り直しの途中の画面・部品は、テストの中の例外の一覧にあります（#202 技術的な決定 3）。
+- この決まり（画面・部品・ViewModel のファイルが import してよいもの、画面ごとの ViewModel のファイル）は、import を読むテスト（[test/architecture/](../../test/architecture/)）で確かめています。
 - 画面ではない `app.dart`（ルーターとセッションを読む）と、その中で出すデモ用スタッフの注意書き、ルーティングは、この決まりの対象外です。
 
 ### 作って届けるまでの構成
