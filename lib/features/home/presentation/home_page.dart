@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
@@ -17,16 +15,10 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/home/domain/weekly_hours.dart';
-import 'package:reservation_app/features/menu/data/menu_repository.dart';
+import 'package:reservation_app/features/home/presentation/home_view_model.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
-import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
-import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
-import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
-import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// ホームの Key（文言の変更で壊れないもの）。
@@ -79,7 +71,7 @@ abstract final class HomeKeys {
 /// （後続の Spec で足す）。今日の空き時間の欄は、#151 で消した（時刻を押しても
 /// その時刻を選んだ状態で予約に進めず、分かりにくいため。デザイン案からも消した）。
 ///
-/// 開いたまま、次回のご予約の開始時刻を過ぎたら描き直す。
+/// 開いたまま、次回のご予約の開始時刻を過ぎたら描き直す（求め直すのは [HomeViewModel]）。
 ///
 /// デザイン案: docs/2-basic-design/design/Home.dc.html
 class HomePage extends ConsumerStatefulWidget {
@@ -89,8 +81,28 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage>
-    with SingleNavigation, RefreshTimer {
+class _HomePageState extends ConsumerState<HomePage> with SingleNavigation {
+  /// アプリが前面に戻ったことを知るためのもの。
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、その時点の
+    // 時刻で求め直させ、タイマーも仕掛け直させる（#202 要件 18）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.read(homeViewModelProvider.notifier).refresh();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   /// [menu] を選んだ状態で、「予約する」タブの日時選択を開く（#33 要件 11）。
   ///
   /// ホームは予約の流れの状態をさわらず、メニューの ID を URL で渡す。予約の機能が
@@ -100,7 +112,7 @@ class _HomePageState extends ConsumerState<HomePage>
 
   /// 「予約する」タブのメニュー選択に、最初から進む（マイページの「予約する」と同じ）。
   void _startReservation() => navigateOnce(() {
-    ref.invalidate(reservationFlowProvider);
+    ref.read(homeViewModelProvider.notifier).startReservation();
     context.go(AppRoutes.reserve);
   });
 
@@ -112,17 +124,9 @@ class _HomePageState extends ConsumerState<HomePage>
 
   @override
   Widget build(BuildContext context) {
-    final now = ref.read(clockProvider).now();
-    final nextReservation = ref
-        .watch(signedInCustomerReservationsProvider)
-        .whenData(
-          (reservations) => CustomerReservationList.split(
-            reservations,
-            now: now,
-          ).upcoming.firstOrNull,
-        );
-    // 開いたまま、次回のご予約の開始時刻を過ぎたら描き直す（過ぎた予約を出し続けない）。
-    scheduleRefresh(now: now, deadline: nextReservation.value?.startAt);
+    final nextReservation = ref.watch(
+      homeViewModelProvider.select((state) => state.nextReservation),
+    );
 
     const gap = SizedBox(height: HomeSizes.sectionGap);
     return Scaffold(
@@ -147,7 +151,9 @@ class _HomePageState extends ConsumerState<HomePage>
                 key: HomeKeys.nextReservationSection,
                 child: AsyncSection(
                   value: nextReservation,
-                  onRetry: () => ref.invalidate(customerReservationsProvider),
+                  onRetry: ref
+                      .read(homeViewModelProvider.notifier)
+                      .retryNextReservation,
                   data: (reservation) => _NextReservationCard(
                     reservation: reservation,
                     onOpen: _openDetail,
@@ -238,7 +244,11 @@ class _Greeting extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     // お名前はプロフィールから出す。読めないときは出さない（#134 要件 4・31）。
-    final name = ref.watch(signedInCustomerNameProvider) ?? '';
+    final name =
+        ref.watch(
+          homeViewModelProvider.select((state) => state.customerName),
+        ) ??
+        '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HomeSizes.greetingGap,
@@ -581,8 +591,10 @@ class _MenuSection extends ConsumerWidget {
         KeyedSubtree(
           key: HomeKeys.menuSection,
           child: AsyncSection(
-            value: ref.watch(publishedMenusProvider),
-            onRetry: () => ref.invalidate(publishedMenusProvider),
+            value: ref.watch(
+              homeViewModelProvider.select((state) => state.menus),
+            ),
+            onRetry: ref.read(homeViewModelProvider.notifier).retryMenus,
             data: (menus) => menus.isEmpty
                 ? _Padded(
                     _EmptyText(
@@ -689,7 +701,9 @@ class _ShopInfoCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     const radius = BorderRadius.all(Radius.circular(HomeSizes.shopCardRadius));
     // 要約に要るのは毎週の営業時間だけなので、休業日は待たない。
-    final hours = ref.watch(businessHoursProvider);
+    final hours = ref.watch(
+      homeViewModelProvider.select((state) => state.hours),
+    );
     final showsHours = AsyncSection.showsData(hours);
     final card = Semantics(
       button: true,
@@ -723,10 +737,7 @@ class _ShopInfoCard extends ConsumerWidget {
                       ),
                       if (showsHours)
                         Text(
-                          _hoursSummary(
-                            l10n,
-                            WeeklyHours.of(hours.requireValue),
-                          ),
+                          _hoursSummary(l10n, hours.requireValue),
                           key: HomeKeys.hoursSummary,
                           style: const TextStyle(
                             fontSize: HomeSizes.shopCardDetailFontSize,
@@ -759,7 +770,7 @@ class _ShopInfoCard extends ConsumerWidget {
           key: HomeKeys.hoursSection,
           child: AsyncSection(
             value: hours,
-            onRetry: () => ref.invalidate(businessHoursProvider),
+            onRetry: ref.read(homeViewModelProvider.notifier).retryHours,
             data: (_) => const SizedBox.shrink(),
           ),
         ),

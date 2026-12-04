@@ -3,15 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/shop_sizes.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
-import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_placeholder_box.dart';
@@ -22,9 +19,7 @@ import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/home/domain/last_reception.dart';
 import 'package:reservation_app/features/home/domain/weekly_hours.dart';
-import 'package:reservation_app/features/home/presentation/home_providers.dart';
-import 'package:reservation_app/features/menu/data/menu_repository.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
+import 'package:reservation_app/features/home/presentation/shop_view_model.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// お店の画面の Key（文言の変更で壊れないもの）。
@@ -71,12 +66,12 @@ abstract final class ShopKeys {
 
 /// お客さんのお店のタブ（`/shop`、#87 の表の「お店」）。
 ///
-/// 営業時間・休業日は [homeHoursProvider] で読み、
+/// 営業時間・休業日は [ShopViewModel] から受け取り、
 /// 読めないときはエラーと「再試行」を出す（#87 要件 25 の後半）。
-/// 最終受付の注記は、公開中のメニュー（ホームと同じ [publishedMenusProvider]）の
+/// 最終受付の注記は、公開中のメニュー（ホームと同じもの）の
 /// いちばん短い所要時間から求め、メニューが読めるまでは出さない。予約枠の間隔
-/// （[bookingRulesProvider]）が 60 分のときと、予約の決まりが読めるまでも出さない
-/// （[lastReceptionMinutesBeforeClose]、#132）。
+/// が 60 分のときと、予約の決まりが読めるまでも出さない
+/// （[lastReceptionMinutesBeforeClose]、#132。求めるのは [ShopViewModel]）。
 /// 「予約する」はメニュー選択（`/reserve`）に進む。
 ///
 /// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html
@@ -87,31 +82,17 @@ class ShopPage extends ConsumerStatefulWidget {
   ConsumerState<ShopPage> createState() => _ShopPageState();
 }
 
-class _ShopPageState extends ConsumerState<ShopPage>
-    with SingleNavigation, DayChangeTimer {
+class _ShopPageState extends ConsumerState<ShopPage> with SingleNavigation {
+  ShopViewModelProvider get _viewModel =>
+      shopViewModelProvider(ShopAudience.customer);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // 開いたまま日付が変わったら、休業日の範囲（今日〜30 日後）を求め直す
-    // （ホームと同じ。昨日の休業日を出し続けない）。
-    callOnDayChange(
-      today: ref.watch(homeClosedDaysRangeProvider).from,
-      now: ref.read(clockProvider).now(),
-      onDayChange: () => ref.invalidate(homeClosedDaysRangeProvider),
-    );
-    // 予約枠の間隔（#126）も見る。間隔が 60 分のときと、メニュー・予約の決まりが
-    // 読めるまでは、注記を出さない（#132。誤った最終受付を出さない）。
-    final lastReceptionMinutes = switch ((
-      ref.watch(publishedMenusProvider),
-      ref.watch(bookingRulesProvider),
-    )) {
-      (AsyncData(value: final menus), AsyncData(value: final rules)) =>
-        lastReceptionMinutesBeforeClose(
-          menus,
-          slotIntervalMinutes: rules.slotIntervalMinutes,
-        ),
-      _ => null,
-    };
+    // 開いたまま日付が変わったら、休業日の範囲（今日〜30 日後）を求め直すのは、
+    // ViewModel（昨日の休業日を出し続けない）。
+    final state = ref.watch(_viewModel);
+    final viewModel = ref.read(_viewModel.notifier);
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppTopBar(title: l10n.shopPageTitle),
@@ -119,11 +100,11 @@ class _ShopPageState extends ConsumerState<ShopPage>
         hoursSection: KeyedSubtree(
           key: ShopKeys.hoursSection,
           child: AsyncSection(
-            value: ref.watch(homeHoursProvider),
-            onRetry: () => retryHomeHours(ref),
+            value: state.hours,
+            onRetry: viewModel.retryHours,
             data: (data) => ShopHoursRows(
-              hours: WeeklyHours.of(data.hours),
-              lastReceptionMinutes: lastReceptionMinutes,
+              hours: data.hours,
+              lastReceptionMinutes: state.lastReceptionMinutes,
               temporaryClosures: [
                 for (final date in data.closedDays)
                   l10n.monthDayWeekdayOf(date),
@@ -132,6 +113,7 @@ class _ShopPageState extends ConsumerState<ShopPage>
           ),
         ),
         onReserve: () => navigateOnce(() => context.go(AppRoutes.reserve)),
+        onCall: (phoneNumber) => unawaited(viewModel.callPhone(phoneNumber)),
       ),
     );
   }
@@ -143,11 +125,12 @@ class _ShopPageState extends ConsumerState<ShopPage>
 /// 出さず、上部のバーの戻るでようこそに戻る。「予約する」はログイン画面に進み、
 /// 「電話する」はログインしていなくても使える。
 ///
-/// 営業時間・休業日は、ホームと同じプロバイダー（[homeHoursProvider]）で読む。
+/// 営業時間・休業日は、お客さんのお店のタブと同じ ViewModel（[ShopViewModel]）から
+/// 受け取る。
 /// 読めないとき（ルールをまだ本番に反映していない・通信できないなど）は、エラーと
 /// 「再試行」の代わりに、ARB の固定の文言（初期データの営業時間・定休日の目安、
 /// [ShopFallbackHoursRows]）を出す。一度読めたあとに失敗したときは、読めていた
-/// 値を出し続ける。
+/// 値（[ShopUiState.lastHours]）を出し続ける。
 /// ログインしていない人はメニューを読めないので、最終受付の注記は出さない。
 ///
 /// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html
@@ -159,30 +142,19 @@ class WelcomeShopPage extends ConsumerStatefulWidget {
 }
 
 class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
-    with SingleNavigation, DayChangeTimer {
-  /// 最後に読めた営業時間・休業日。一度読めたあとに購読が失敗したときは、固定の
-  /// 文言ではなく、これを出し続ける（実際の営業時間を、初期データの目安で上書き
-  /// しない）。
-  HomeHours? _lastHours;
+    with SingleNavigation {
+  ShopViewModelProvider get _viewModel =>
+      shopViewModelProvider(ShopAudience.signedOut);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // 開いたまま日付が変わったら、休業日の範囲を求め直す（お客さんのお店のタブと同じ）。
-    // 前の日の範囲の休業日は、出し続けない。
-    callOnDayChange(
-      today: ref.watch(homeClosedDaysRangeProvider).from,
-      now: ref.read(clockProvider).now(),
-      onDayChange: () {
-        _lastHours = null;
-        ref.invalidate(homeClosedDaysRangeProvider);
-      },
-    );
-    final hours = ref.watch(homeHoursProvider);
-    if (hours case AsyncData(:final value)) _lastHours = value;
-    final hoursSection = switch ((hours, _lastHours)) {
+    // 開いたまま日付が変わったら、休業日の範囲を求め直すのは、ViewModel（お客さんの
+    // お店のタブと同じ）。前の日の範囲の休業日は、出し続けない。
+    final state = ref.watch(_viewModel);
+    final hoursSection = switch ((state.hours, state.lastHours)) {
       (_, final value?) => ShopHoursRows(
-        hours: WeeklyHours.of(value.hours),
+        hours: value.hours,
         temporaryClosures: [
           for (final date in value.closedDays) l10n.monthDayWeekdayOf(date),
         ],
@@ -204,6 +176,8 @@ class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
           child: hoursSection,
         ),
         onReserve: () => navigateOnce(() => context.push(AppRoutes.login)),
+        onCall: (phoneNumber) =>
+            unawaited(ref.read(_viewModel.notifier).callPhone(phoneNumber)),
       ),
     );
   }
@@ -213,8 +187,8 @@ class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
 ///
 /// 経路に依存しないので、ログインしていない人のお店の画面（`/welcome/shop`、#97）
 /// からも使う。営業時間・定休日の行（[hoursSection]）と、「予約する」の行き先
-/// （[onReserve]）は、使う画面が渡す。住所・アクセス・駐車場・電話番号の行と
-/// 「電話する」は、ここで持つ。
+/// （[onReserve]）、「電話する」の処理（[onCall]）は、使う画面が渡す。住所・アクセス・
+/// 駐車場・電話番号の行と「電話する」のボタンは、ここで持つ。
 ///
 /// アクセス・駐車場の値と、地図・院長紹介・院内の様子は、お店の情報を持つまでの仮の表示で、
 /// デザイン案の置き場の文字（`[最寄り駅から徒歩◯分]` など）と枠をそのまま出す。
@@ -223,10 +197,11 @@ class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
 /// デザイン案の写真・特徴の印・紹介文は、まだ出さない。
 ///
 /// デザイン案: docs/2-basic-design/design/ShopInfo.dc.html
-class ShopInfoView extends ConsumerWidget {
+class ShopInfoView extends StatelessWidget {
   const ShopInfoView({
     required this.hoursSection,
     required this.onReserve,
+    required this.onCall,
     super.key,
   });
 
@@ -236,8 +211,11 @@ class ShopInfoView extends ConsumerWidget {
   /// 「予約する」を押したときの処理。
   final VoidCallback onReserve;
 
+  /// 「電話する」を押したときの処理。店舗の電話番号（ARB の `storePhoneNumber`）を渡す。
+  final ValueChanged<String> onCall;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final phoneNumber = l10n.storePhoneNumber;
     return SingleChildScrollView(
@@ -279,7 +257,7 @@ class ShopInfoView extends ConsumerWidget {
                         key: ShopKeys.call,
                         label: l10n.shopCallButton,
                         glyph: AppIconGlyph.phone,
-                        onPressed: () => unawaited(callPhone(ref, phoneNumber)),
+                        onPressed: () => onCall(phoneNumber),
                       ),
                     ),
                     Expanded(
