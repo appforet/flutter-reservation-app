@@ -173,6 +173,19 @@ void main() {
       expect(subject.state.profile.value, _profile);
     });
 
+    test('再試行でまた読めなければ、読み込みの失敗に戻る', () async {
+      final subject = _Subject();
+      await subject.settle();
+      subject.profiles.deleteProfile(_uid);
+      await subject.settle();
+
+      subject.viewModel.retry();
+      await subject.settle();
+
+      expect(subject.state.loadFailed, isTrue);
+      expect(subject.state.initial, ProfileDraft.fromFields(_fields));
+    });
+
     test('メールアドレスは、ログインのアカウントのもの。お試しのお客さんは null', () async {
       final member = _Subject();
       final guest = _Subject(
@@ -351,6 +364,22 @@ void _saveTests() {
       expect(subject.logger.errors, ['プロフィールを保存できませんでした']);
     });
 
+    test('書き込みに失敗したあとは、処理中ではなくなり、もう一度保存できる', () async {
+      final subject = _Subject();
+      await subject.settle();
+      subject.profiles.nextUpdateError = const WriteNetworkException();
+      subject.viewModel.editField(
+        ProfileDraftField.firstName,
+        ProfileDraft.fromFields(_fields).copyWith(firstName: '花'),
+      );
+      expect(await subject.viewModel.save(), isA<ProfileSaveFailed>());
+
+      expect(subject.state.saving, isFalse);
+      expect(subject.state.canSave, isTrue);
+      expect(await subject.viewModel.save(), const ProfileSaveSucceeded());
+      expect(subject.profiles.profileOf(_uid)?.fields.firstName, '花');
+    });
+
     test('変更がなければ、書き込まずに「変更なし」を返す（#134 要件 39）', () async {
       final subject = _Subject();
       await subject.settle();
@@ -446,6 +475,32 @@ void _saveTests() {
       subject.profiles.updateGate!.complete();
       await saving;
       expect(subject.profiles.updateCalls, hasLength(1));
+    });
+
+    test('処理中でないときにプロフィールが更新されても、欄ごとの誤りと編集中の入力は残る（#202 技術的な決定 7）', () async {
+      final subject = _Subject();
+      await subject.settle();
+      subject.viewModel.editField(
+        ProfileDraftField.phoneNumber,
+        ProfileDraft.fromFields(
+          _fields,
+        ).copyWith(firstName: '花', phoneNumber: '123'),
+      );
+      await subject.viewModel.save();
+      expect(subject.state.errors.keys, [ProfileDraftField.phoneNumber]);
+
+      // 別の端末で保存されて、build が走り直した。
+      subject.profiles.changeProfile(
+        _uid,
+        _fields.copyWith(bodyNote: '肩こり'),
+      );
+      await subject.settle();
+
+      expect(subject.state.profile.value?.fields.bodyNote, '肩こり');
+      expect(subject.state.errors.keys, [ProfileDraftField.phoneNumber]);
+      expect(subject.state.changed, isTrue);
+      expect(subject.state.canSave, isTrue);
+      expect(subject.state.initial, ProfileDraft.fromFields(_fields));
     });
   });
 }
