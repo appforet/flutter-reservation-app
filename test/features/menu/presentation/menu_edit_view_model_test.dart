@@ -43,6 +43,9 @@ class _Subject {
   }
 
   final String? menuId;
+
+  /// 開いた画面（画面の State が作る、画面ごとに違う値）。
+  final page = Object();
   final FakeMenuRepository menus;
   final FakeAuthRepository auth;
   final logger = RecordingLogger();
@@ -51,7 +54,7 @@ class _Subject {
 
   /// 画面を開く。画面が開いている間と同じく、購読を続ける（自動で破棄されないように）。
   void open() => subscription = container.listen(
-    menuEditViewModelProvider(menuId),
+    menuEditViewModelProvider(menuId, page),
     (_, _) {},
   );
 
@@ -59,10 +62,10 @@ class _Subject {
   void close() => subscription.close();
 
   MenuEditUiState get state =>
-      container.read(menuEditViewModelProvider(menuId));
+      container.read(menuEditViewModelProvider(menuId, page));
 
   MenuEditViewModel get viewModel =>
-      container.read(menuEditViewModelProvider(menuId).notifier);
+      container.read(menuEditViewModelProvider(menuId, page).notifier);
 
   Future<void> settle() async {
     for (var i = 0; i < 10; i++) {
@@ -103,7 +106,7 @@ void _newMenuTests() {
       expect(subject.menus.all.listenCount, 0);
     });
 
-    test('新しいメニューの ID は、開いたときに 1 回だけ決め、保存のやり直しでも同じ ID に書く', () async {
+    test('新しいメニューの ID は、開いたときに決め、保存のやり直しや続けての保存でも同じ ID に書く', () async {
       final subject = _Subject()..fillRequired();
       subject.menus.nextWriteError = const WriteNetworkException();
 
@@ -113,6 +116,24 @@ void _newMenuTests() {
       await subject.viewModel.save();
 
       expect(subject.menus.writes, ['addMenu:new-1', 'addMenu:new-1']);
+    });
+
+    test('開いた画面ごとに、別の ID と入力を持つ（閉じている途中に、もう一度開いたとき）', () async {
+      final subject = _Subject()..fillRequired(name: '前のメニュー');
+      await subject.viewModel.save();
+
+      // 前の画面が閉じきる前に、もう一度開いた。
+      final page = Object();
+      final provider = menuEditViewModelProvider(null, page);
+      subject.container.listen(provider, (_, _) {});
+      final viewModel = subject.container.read(provider.notifier)
+        ..editName('次のメニュー')
+        ..selectDuration(30)
+        ..editPrice('3000');
+
+      expect(subject.container.read(provider).exists, isFalse);
+      expect(await viewModel.save(), const MenuSaveResult.succeeded());
+      expect(subject.menus.writes, ['addMenu:new-1', 'addMenu:new-2']);
     });
   });
 }
@@ -527,7 +548,9 @@ void _sessionExpiredTests() {
       subject.close();
       await subject.settle();
       expect(
-        subject.container.exists(menuEditViewModelProvider(_menu.id)),
+        subject.container.exists(
+          menuEditViewModelProvider(_menu.id, subject.page),
+        ),
         isFalse,
       );
 

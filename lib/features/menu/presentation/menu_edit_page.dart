@@ -64,8 +64,12 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
 
+  /// この画面の ViewModel を、ほかの画面（閉じている途中の、同じルートの画面）と
+  /// 分けるための値。
+  final _page = Object();
+
   MenuEditViewModelProvider get _provider =>
-      menuEditViewModelProvider(widget.menuId);
+      menuEditViewModelProvider(widget.menuId, _page);
 
   MenuEditViewModel get _viewModel => ref.read(_provider.notifier);
 

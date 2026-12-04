@@ -93,6 +93,10 @@ sealed class MenuDeleteResult with _$MenuDeleteResult {
 /// 画面から呼ぶ操作を持つ。
 ///
 /// [menuId]（ルートの引数）が `null` なら追加、あればそのメニューの編集。
+/// [page] は、開いた画面ごとに違う値（画面の `State` が作る）。閉じるアニメーションの
+/// 間に同じルートをもう一度開いても、前の画面の ID・入力・削除の状態を引き継がない
+/// ようにするため（作り直しの前は、これらを画面の `State` ごとに持っていた。PR #219 の
+/// レビュー）。
 ///
 /// - 入力欄の文字は画面が持ち、変わるたびに [editName]・[editPrice] で受け取る。
 ///   入力チェックの結果と、保存できるかどうかは、ここで決める（#202 要件 12）。
@@ -104,10 +108,10 @@ sealed class MenuDeleteResult with _$MenuDeleteResult {
 @riverpod
 class MenuEditViewModel extends _$MenuEditViewModel {
   // 操作で変わる値は、フィールドに持ち、build が走り直すたびに表示する値に入れ直す
-  // （#202 技術的な決定 7）。build が watch しているメニューの一覧が更新されても、
-  // 入力・処理中が消えないようにするため。
+  // （#202 技術的な決定 7）。編集の画面の build は、watch しているメニューの一覧が
+  // 更新されるたびに走り直すので、そのときに入力・処理中が消えないようにするため。
 
-  /// フィールドの最初の値を入れたか（build は一覧が届くたびに走り直す）。
+  /// フィールドの最初の値を入れたか（編集の画面の build は、一覧が届くたびに走り直す）。
   bool _started = false;
 
   /// 保存先のメニューの ID。追加の画面では、開いたときに決めた新しい ID。
@@ -143,7 +147,7 @@ class MenuEditViewModel extends _$MenuEditViewModel {
   late AppLogger _logger;
 
   @override
-  MenuEditUiState build(String? menuId) {
+  MenuEditUiState build(String? menuId, Object page) {
     _authService = ref.read(authServiceProvider);
     _logger = ref.read(appLoggerProvider);
     if (!_started) {
