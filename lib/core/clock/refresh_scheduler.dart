@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:reservation_app/core/time/jst.dart';
 
 /// 開いたまま、表示を求め直す時刻になったときに [onRefresh] を呼ぶタイマー。
-/// ViewModel が持つ（#202 要件 18）。`State` の mixin（`RefreshTimer`）と同じ時刻と
-/// 条件で鳴らす。
+/// ViewModel が持つ（#202 要件 18）。
 ///
 /// ViewModel は、表示する値を求めるたびに [schedule] を呼ぶ。求め直す時刻は、渡した
 /// `deadline`（キャンセル受付期限・開始時刻など）と、次の日本時間の 0:00 の早いほう。
-/// `deadline` を渡さなければ、日が変わったときだけ呼ぶ（`DayChangeTimer` の代わり）。
+/// `deadline` を渡さなければ、日が変わったときだけ呼ぶ。
 /// 同じ時刻で何度呼んでも、タイマーを仕掛けるのは 1 回だけ。
 ///
 /// ViewModel の `build` で、次の 3 つをつなぐ。

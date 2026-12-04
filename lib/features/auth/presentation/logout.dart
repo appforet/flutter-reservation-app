@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
-import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// ログアウトの確認（[LogoutDialog]）を出し、「ログアウト」を選んだときだけ [logout]
@@ -22,21 +20,6 @@ Future<void> confirmAndLogout(
   );
   if (!confirmed) return;
   await logout();
-}
-
-/// ログアウトする。まだ ViewModel の形に作り直していない、マイページ・管理者のホームから
-/// 使う（#202 要件 9。#208・#209 で、各画面の ViewModel の操作に置き換える）。
-///
-/// 確認は [confirmAndLogout] で出し、ログアウトの処理は `AuthService` に任せる。
-Future<void> logout(BuildContext context, WidgetRef ref) {
-  // ダイアログやログアウトを待つ間に呼び出し元の画面がなくなることがあるので、
-  // 使うものは先に取り出しておく（サービスは破棄されない）。
-  final service = ref.read(authServiceProvider);
-  return confirmAndLogout(
-    context,
-    anonymous: service.isAnonymousOrUnknown,
-    logout: service.logout,
-  );
 }
 
 /// ログアウトの確認（D-07）。ログアウトのアイコン、題名「ログアウトしますか？」、

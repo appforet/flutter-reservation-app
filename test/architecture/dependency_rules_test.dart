@@ -10,13 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'dependency_rules.dart';
 
-/// MVVM の決まりの例外。まだ ViewModel の形に作り直していない画面・部品
-/// （#202 技術的な決定 3）。画面を 1 つ直すたびに、その行を消す。最後の作業項目で
-/// 一覧を空にして、例外の仕組みごと消す。
-const _notYetMvvm = {
-  'lib/features/auth/presentation/logout.dart',
-};
-
 void main() {
   _mvvmRules();
 
@@ -33,17 +26,14 @@ void main() {
       expect(findDependencyViolations(sources), isEmpty);
     });
 
-    test('presentation の MVVM の決まりに違反する import がない（例外の一覧のほか）', () {
+    test('presentation の MVVM の決まりに違反する import がない', () {
       final sources = readLibSources(Directory('lib'));
 
       expect(
         sources.keys.where((path) => path.contains('/presentation/')),
         isNotEmpty,
       );
-      expect(
-        findPresentationViolations(sources, exceptions: _notYetMvvm),
-        isEmpty,
-      );
+      expect(findPresentationViolations(sources), isEmpty);
     });
 
     test('生成されたファイルは読まない', () {
@@ -322,53 +312,6 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
         });
 
         expect(violations, isEmpty);
-      });
-    });
-
-    group('例外の一覧（作り直しの途中。#202 技術的な決定 3）', () {
-      const page = 'lib/features/menu/presentation/menu_edit_page.dart';
-
-      test('一覧にあるファイルの違反は、出さない', () {
-        final violations = findPresentationViolations(
-          {
-            page: "import 'package:reservation_app/features/menu/data/a.dart';",
-          },
-          exceptions: {page},
-        );
-
-        expect(violations, isEmpty);
-      });
-
-      test('一覧にあるのに決まりを守っているファイルは、違反になる（消し忘れ）', () {
-        final violations = findPresentationViolations(
-          {
-            page: '',
-            'lib/features/menu/presentation/menu_edit_view_model.dart': '',
-          },
-          exceptions: {page},
-        );
-
-        expect(violations, [contains('例外の一覧から消す')]);
-      });
-
-      for (final (name, path) in [
-        ('presentation の外のファイル', 'lib/features/menu/data/menu_repository.dart'),
-        ('対象外のファイル', 'lib/features/auth/presentation/demo_staff_notice.dart'),
-      ]) {
-        test('一覧に$nameがあるときは、違反になる（決まりの対象ではない）', () {
-          final violations = findPresentationViolations(
-            {path: ''},
-            exceptions: {path},
-          );
-
-          expect(violations, [contains('決まりの対象ではない')]);
-        });
-      }
-
-      test('一覧にあるのにファイルがないときは、違反になる', () {
-        final violations = findPresentationViolations({}, exceptions: {page});
-
-        expect(violations, [contains('ファイルがない')]);
       });
     });
 

@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
-import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
@@ -47,31 +45,12 @@ void showWriteFailed(BuildContext context, {String? message}) {
 ///   終わってから完了する
 /// - それ以外: [showWriteFailed]（文は [failedMessage]。`null` なら「保存できませんでした。…」）
 ///
-/// `lib/core/` は機能を参照しない（技術的な決定 24）ので、ログアウトの処理
-/// （`auth` のサービスの `signOutAfterSessionExpired`）は呼び出し元の画面から受け取る。
+/// `lib/core/` は機能を参照しない（技術的な決定 24）ので、ログアウトの処理は呼び出し元から
+/// 受け取る。[signOut] は、画面の ViewModel の、認証の失効のあとのログアウトの操作
+/// （#202 要件 9・13）。ログアウトの失敗の記録は、[signOut] の側で行う（ここでは記録しない）。
 ///
 /// 枠の競合（要件 31）は、予約の確定の画面が先に受け持つ。ここに届いたときは
 /// 書き込みの失敗として出す。
-///
-/// まだ ViewModel の形に作り直していない画面のためのもの（#202 要件 9）。作り直した
-/// 画面は、[showWriteFailure] を使う。
-Future<void> handleWriteFailure(
-  BuildContext context,
-  WidgetRef ref,
-  Object error, {
-  required Future<void> Function() signOut,
-  String? failedMessage,
-}) => WriteFailureHandler.of(
-  context,
-  ref,
-  signOut: signOut,
-  failedMessage: failedMessage,
-)(error);
-
-/// [handleWriteFailure] と同じことを、`WidgetRef` を受け取らずに行う（#202 要件 9）。
-///
-/// [signOut] は、画面の ViewModel の、認証の失効のあとのログアウトの操作。ログアウトの
-/// 失敗の記録は、[signOut] の側で行う（ここでは記録しない）。
 Future<void> showWriteFailure(
   BuildContext context,
   Object error, {
@@ -83,12 +62,11 @@ Future<void> showWriteFailure(
   failedMessage: failedMessage,
 )(error);
 
-/// [handleWriteFailure] を、書き込みの前に必要なもの（通知とダイアログの出し先・文・
-/// 記録）を取り出しておいて行うもの。書き込みの間に画面を離れても、失敗を知らせ、
+/// [showWriteFailure] を、書き込みの前に必要なもの（通知とダイアログの出し先・文）を
+/// 取り出しておいて行うもの。書き込みの間に画面を離れても、失敗を知らせ、
 /// 認証の失効ならダイアログを出してログアウトできる（#99、#87 要件 36）。
 final class WriteFailureHandler {
-  /// [context] から、失敗の表示に要るものを今のうちに取り出す（`WidgetRef` を
-  /// 受け取らない形。#202 要件 9）。
+  /// [context] から、失敗の表示に要るものを今のうちに取り出す。
   ///
   /// [signOut] は、画面の ViewModel の、認証の失効のあとのログアウトの操作。
   /// ログアウトの失敗の記録は、[signOut] の側で行う（ここでは記録しない）。
@@ -96,41 +74,15 @@ final class WriteFailureHandler {
     BuildContext context, {
     required Future<void> Function() signOut,
     String? failedMessage,
-  }) : this._(context, signOut: signOut, failedMessage: failedMessage);
-
-  /// [context] と [ref] から、失敗の表示に要るものを今のうちに取り出す。
-  ///
-  /// まだ ViewModel の形に作り直していない画面のためのもの（#202 要件 9）。
-  WriteFailureHandler.of(
-    BuildContext context,
-    WidgetRef ref, {
-    required Future<void> Function() signOut,
-    String? failedMessage,
-  }) : this._(
-         context,
-         signOut: signOut,
-         failedMessage: failedMessage,
-         logger: ref.read(appLoggerProvider),
-       );
-
-  WriteFailureHandler._(
-    BuildContext context, {
-    required Future<void> Function() signOut,
-    String? failedMessage,
-    AppLogger? logger,
   }) : _messenger = ScaffoldMessenger.of(context),
        // 画面を離れても出せるよう、ダイアログはアプリの一番上の Navigator に出す。
        _navigator = Navigator.of(context, rootNavigator: true),
        _message = failedMessage ?? AppLocalizations.of(context).saveFailed,
-       _logger = logger,
        _signOut = signOut;
 
   final ScaffoldMessengerState _messenger;
   final NavigatorState _navigator;
   final String _message;
-
-  /// ログアウトの失敗を記録する先。`null` なら記録しない（受け取ったログアウトの処理の側で記録する）。
-  final AppLogger? _logger;
   final Future<void> Function() _signOut;
 
   /// 出している最中の D-11 とログアウト（アプリの Navigator ごとに 1 つ）。結果は
@@ -139,7 +91,7 @@ final class WriteFailureHandler {
     'WriteFailureHandler._expiring',
   );
 
-  /// 失敗 [error] を、種類ごとの画面の動きにする（[handleWriteFailure]）。
+  /// 失敗 [error] を、種類ごとの画面の動きにする（[showWriteFailure]）。
   ///
   /// 認証の失効が 2 つの書き込みで同時に分かったときは、ダイアログを重ねず、
   /// ログアウトも 1 回だけにする。あとから分かったものは、先のものが終わるのを待つ。
@@ -174,12 +126,8 @@ final class WriteFailureHandler {
     try {
       await _signOut();
       return true;
-    } on Object catch (signOutError, stackTrace) {
-      _logger?.error(
-        '認証の失効のあと、ログアウトできませんでした',
-        error: signOutError,
-        stackTrace: stackTrace,
-      );
+    } on Object {
+      // 記録は、受け取ったログアウトの処理の側で行う。
       return false;
     }
   }
