@@ -20,9 +20,6 @@ const _notYetMvvm = {
   'lib/features/reservation/presentation/reservation_complete_page.dart',
   'lib/features/reservation/presentation/reservation_confirm_page.dart',
   'lib/features/reservation/presentation/reservation_summary_card.dart',
-  'lib/features/store_settings/presentation/booking_rules_section.dart',
-  'lib/features/store_settings/presentation/closed_days_section.dart',
-  'lib/features/store_settings/presentation/schedule_page.dart',
 };
 
 void main() {

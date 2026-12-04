@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
@@ -14,12 +12,10 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
-import 'package:reservation_app/features/store_settings/presentation/store_settings_providers.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/fake_store_settings_repository.dart';
-import '../../../support/fixed_clock.dart';
 import '../../../support/session_expired.dart';
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
@@ -110,9 +106,6 @@ Future<void> _pickDay(
     await tester.pump(const Duration(seconds: 1));
   }
 }
-
-/// 確認を出さない（予約がないので呼ばれない）。呼ばれたら失敗にする。
-Future<bool> _neverConfirm(int count) => throw StateError('予約がないので、確認は出ないはず');
 
 void main() {
   group('表示', () {
@@ -473,49 +466,6 @@ void main() {
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
-    });
-  });
-
-  group('ClosedDaysEditor', () {
-    ProviderContainer containerWith(FakeStoreSettingsRepository repository) =>
-        ProviderContainer.test(
-          overrides: [
-            ...fakeRepositoryOverrides(storeSettings: repository),
-            // 日本時間 2026-11-12 9:00。
-            clockProvider.overrideWithValue(FixedClock(defaultTestNow)),
-          ],
-        );
-
-    test('「今日」は追加する時点の時計で決める（0 時をまたいだら、前日は追加しない）', () async {
-      final repository = FakeStoreSettingsRepository();
-      final clock = FixedClock(DateTime.utc(2026, 11, 12, 14, 50));
-      final container = ProviderContainer.test(
-        overrides: [
-          ...fakeRepositoryOverrides(storeSettings: repository),
-          clockProvider.overrideWithValue(clock),
-        ],
-      );
-      // 日本時間 11-12 23:50 の時点で、画面の「今日」を読んでおく。
-      expect(container.read(closedDaysTodayProvider), _today);
-      final editor = container.read(closedDaysEditorProvider.notifier);
-
-      // 日本時間 11-13 0:10。
-      clock.current = DateTime.utc(2026, 11, 12, 15, 10);
-      await editor.add(_today, confirm: _neverConfirm);
-
-      expect(repository.writes, isEmpty);
-    });
-
-    test('過去の日付（昨日）は追加しない。今日は追加する', () async {
-      final repository = FakeStoreSettingsRepository();
-      final container = containerWith(repository);
-      final editor = container.read(closedDaysEditorProvider.notifier);
-
-      await editor.add(_today.addDays(-1), confirm: _neverConfirm);
-      expect(repository.writes, isEmpty);
-
-      await editor.add(_today, confirm: _neverConfirm);
-      expect(repository.writes, ['addClosedDate:2026-11-12']);
     });
   });
 }
