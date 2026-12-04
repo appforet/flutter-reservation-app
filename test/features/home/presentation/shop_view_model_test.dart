@@ -16,6 +16,7 @@ import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/home/presentation/shop_view_model.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
+import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -363,9 +364,9 @@ void _dayChangeTests() {
             );
             async.elapse(const Duration(minutes: 40));
             if (updatedWhilePaused) {
-              storeSettings.businessHours.emit(
-                storeSettings.businessHours.value,
-              );
+              // 今と違う値を流す（同じ値は、Riverpod が == で落とし、build が
+              // 走り直さない）。
+              storeSettings.businessHours.emit(BusinessHours.allClosed);
             }
             _settle(async);
 
@@ -374,6 +375,11 @@ void _dayChangeTests() {
             expect(
               subject.state.hours.requireValue.closedDays,
               [_nov25, _dec13],
+            );
+            // 止まっている間に流れた営業時間も、出している（build が走り直した）。
+            expect(
+              subject.state.hours.requireValue.hours.groups,
+              updatedWhilePaused ? isEmpty : isNotEmpty,
             );
           });
         },
