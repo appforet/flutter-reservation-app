@@ -437,6 +437,35 @@ void main() {
       expect(subject.storeSettings.writes, ['saveBusinessHours']);
     });
 
+    test('確認を出している間の二度目は、何もしない', () async {
+      final subject = _Subject(
+        reservations: FakeReservationRepository(
+          reservations: _fridayReservation(),
+        ),
+      );
+      await subject.settle();
+      final confirming = Completer<bool>();
+
+      final first = subject.viewModel.saveBusinessHours(
+        _fridayClosed(),
+        confirm: (_) => confirming.future,
+      );
+      await subject.settle();
+      // 確認を出している間は、処理中にしない（進行表示を出さない）。
+      expect(subject.state.savingBusinessHours, isFalse);
+      expect(
+        await subject.viewModel.saveBusinessHours(
+          _fridayClosed(),
+          confirm: _neverConfirm,
+        ),
+        isNull,
+      );
+
+      confirming.complete(true);
+      expect(await first, isA<ScheduleWriteSucceeded>());
+      expect(subject.storeSettings.writes, ['saveBusinessHours']);
+    });
+
     test('書き込みの失敗は、失敗を返して記録する', () async {
       final subject = _Subject();
       await subject.settle();
@@ -621,6 +650,121 @@ void main() {
       expect(subject.state.savingBusinessHours, isFalse);
       expect(subject.state.savingClosedDays, isFalse);
       expect(subject.state.savingBookingRules, isFalse);
+    });
+  });
+
+  group('画面を閉じたあと（#87 要件 36）', () {
+    /// 画面を閉じて、ViewModel が破棄されるまで待つ。
+    Future<void> close(_Subject subject) async {
+      subject.subscription.close();
+      await subject.settle();
+      expect(subject.container.exists(scheduleViewModelProvider), isFalse);
+    }
+
+    test('営業時間の書き込みの間に閉じても、書き込みを続けて結果を返す', () async {
+      final subject = _Subject();
+      await subject.settle();
+      final gate = subject.storeSettings.writeGate = Completer<void>();
+
+      final saving = subject.viewModel.saveBusinessHours(
+        _fridayClosed(),
+        confirm: _neverConfirm,
+      );
+      await subject.settle();
+      await close(subject);
+
+      gate.complete();
+      expect(await saving, isA<ScheduleWriteSucceeded>());
+      expect(subject.storeSettings.businessHours.value, _fridayClosed());
+    });
+
+    test('休業日の書き込みの間に閉じても、書き込みを続けて結果を返す', () async {
+      final subject = _Subject();
+      await subject.settle();
+      final gate = subject.storeSettings.writeGate = Completer<void>();
+
+      final adding = subject.viewModel.addClosedDate(
+        _nov25,
+        confirm: _neverConfirm,
+      );
+      await subject.settle();
+      await close(subject);
+
+      gate.complete();
+      expect(await adding, isA<ScheduleWriteSucceeded>());
+      expect(subject.storeSettings.closed.value, {_nov25});
+    });
+
+    test('予約の決まりの書き込みの間に閉じても、書き込みを続け、失敗も返して記録する', () async {
+      final subject = _Subject();
+      await subject.settle();
+      final opened = subject.state.bookingRules.requireValue;
+      final gate = subject.storeSettings.writeGate = Completer<void>();
+      subject.storeSettings.nextWriteError = const WriteNetworkException();
+
+      final saving = subject.viewModel.saveBookingRules(
+        opened,
+        (rules) => rules.copyWith(bookingDaysAhead: 90),
+      );
+      await subject.settle();
+      await close(subject);
+
+      gate.complete();
+      expect(await saving, isA<ScheduleWriteFailed>());
+      expect(subject.storeSettings.writes, ['saveBookingRules']);
+      expect(subject.logger.errors, ['予約の決まりの設定を保存できませんでした']);
+    });
+
+    test('予約の数え上げの間に閉じたら、書き込まずに null を返す', () async {
+      final reservations = FakeReservationRepository(
+        reservations: _fridayReservation(),
+      );
+      final subject = _Subject(reservations: reservations);
+      await subject.settle();
+      final gate = reservations.fetchBookedGate = Completer<void>();
+
+      final saving = subject.viewModel.saveBusinessHours(
+        _fridayClosed(),
+        confirm: _neverConfirm,
+      );
+      await subject.settle();
+      await close(subject);
+
+      gate.complete();
+      expect(await saving, isNull);
+      expect(subject.storeSettings.writes, isEmpty);
+    });
+
+    test('確認を出している間に閉じたら、「保存する」を選んでも書き込まずに null を返す', () async {
+      final subject = _Subject(
+        reservations: FakeReservationRepository(
+          reservations: _fridayReservation(),
+        ),
+      );
+      await subject.settle();
+      final confirming = Completer<bool>();
+
+      final adding = subject.viewModel.addClosedDate(
+        _nov13,
+        confirm: (_) => confirming.future,
+      );
+      await subject.settle();
+      await close(subject);
+
+      confirming.complete(true);
+      expect(await adding, isNull);
+      expect(subject.storeSettings.writes, isEmpty);
+    });
+
+    test('破棄されたあとに認証の失効のあとのログアウトを呼んでも、ログアウトする（#99）', () async {
+      final subject = _Subject();
+      await subject.settle();
+      final signOut = subject.viewModel.signOutAfterSessionExpired;
+      await close(subject);
+
+      await signOut();
+
+      expect(subject.auth.calls, contains('signOut'));
     });
   });
 
