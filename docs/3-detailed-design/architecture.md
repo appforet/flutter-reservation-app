@@ -1,6 +1,6 @@
 # 詳細設計書: 全体の構成
 
-この文書で分かること: アプリの層と依存の決まり（クリーンアーキテクチャとの違いを含む）、動いているときと作って届けるまでの構成、図を直すルール。
+この文書で分かること: アプリの層と依存の決まり（クリーンアーキテクチャとの違いを含む）、画面と ViewModel の役割の分け方、動いているときと作って届けるまでの構成、図を直すルール。
 
 開発者・PM 向けに、アプリの構成・データ・処理の順番を、図と短い説明でまとめた資料です。細部は、リンク先のコードと [firestore.rules](../../firestore.rules) を正とします。
 
@@ -13,7 +13,7 @@
 
 ### 動いているときの構成
 
-この図で分かること: 操作が画面 → 状態管理 → サービス → リポジトリを通って Firebase に届くこと。書き込みはトランザクションで行い、セキュリティルールが判定すること。
+この図で分かること: 操作が画面 → ViewModel → サービス → リポジトリを通って Firebase に届くこと。書き込みはトランザクションで行い、セキュリティルールが判定すること。
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ flowchart LR
 
     subgraph App["Flutter アプリ（Web・iOS・Android で同じコード）"]
         UI["画面"]
-        State["状態管理"]
+        State["ViewModel<br/>画面ごとの表示する値と操作"]
         Service["サービス<br/>複数のリポジトリを組み合わせる"]
         Repo["リポジトリ"]
     end
@@ -61,7 +61,7 @@ flowchart LR
 - 実線は書くとき、点線は読むときの流れです。読める範囲もセキュリティルールが判定します。
 - Cloud Functions は使いません。二重予約などの正しさは、トランザクションとセキュリティルールで守ります（技術的な決定 2・6）。
 - 書き込みはすべてトランザクションで行います。オフラインのときに保留されて、あとから送られないようにするためです（技術的な決定 9）。
-- 画面・状態管理・サービスは Firebase を直接呼ばず、リポジトリ越しに使います。テストでは、リポジトリを偽物に差し替えます（テスト方針 1）。
+- 画面・ViewModel・サービスは Firebase を直接呼ばず、リポジトリ越しに使います。テストでは、リポジトリを偽物に差し替えます（テスト方針 1）。
 - スマホ版はストアに出さず、開発者がシミュレータで動かして確かめるだけです（技術的な決定 35）。
 
 ### フォルダの層
@@ -70,7 +70,7 @@ flowchart LR
 
 | 層 | 置くもの | 図の役割 |
 | --- | --- | --- |
-| `presentation` | 画面と、画面の状態を持つコントローラー | 画面・状態管理 |
+| `presentation` | 画面と、画面ごとの ViewModel（[画面と ViewModel](#画面と-viewmodelmvvm)） | 画面・ViewModel |
 | `application` | 複数のリポジトリを組み合わせるサービスとプロバイダー | サービス |
 | `data` | リポジトリ（Firestore・Auth を読み書きするクラス）と、そのプロバイダー | リポジトリ |
 | `domain` | データの型と、純粋なロジック | － |
@@ -94,6 +94,58 @@ flowchart LR
 
 - 機能をまたぐもの（ルーター・時計・共通の部品・テーマなど）は [lib/core/](../../lib/core/) に置きます（技術的な決定 24）。`lib/core/` は機能を参照しません。ルーティング（`lib/core/routing/`）だけは例外で、画面と、振り分けに要る状態を参照します。
 - 主なパッケージ: Riverpod（コード生成。技術的な決定 26）・go_router（技術的な決定 28）・freezed（技術的な決定 27）。
+
+### 画面と ViewModel（MVVM）
+
+`presentation` は、画面 1 枚につき 1 つの ViewModel を置きます（#202）。画面が読むのは、自分の ViewModel だけです。表示する値と操作の置き場所を 1 つにして、表示の決まり（期限・今日・読み込み中など）を、画面を作らずに単体テストで確かめられるようにするためです。
+
+```mermaid
+flowchart LR
+    Page["画面<br/>XxxPage"] -- "操作を呼ぶ" --> VM["ViewModel<br/>XxxViewModel"]
+    VM -. "表示する値<br/>XxxUiState" .-> Page
+    Page -- "値とコールバック" --> Part["部品・ダイアログ"]
+    VM --> App["application・data<br/>のプロバイダー"]
+    VM --> Core["lib/core/<br/>時計・環境の設定など"]
+    VM --> Cross["画面をまたぐ状態"]
+```
+
+ViewModel の形:
+
+- Riverpod の Notifier で、名前は画面に合わせて `XxxViewModel` にします。ファイルは `xxx_page.dart` の隣の `xxx_view_model.dart` で、表示する値の型 `XxxUiState`（freezed）も同じファイルに書きます。ルートの引数で中身が決まる画面は、引数を取る family にしてよいです。
+- 表示する値は、画面がそのまま出せる形にまとめます。読み込み中・失敗は `AsyncValue` で表し、画面全体で 1 つなら `AsyncValue<XxxUiState>`、部分ごとに出す画面は `XxxUiState` の項目ごとに持ちます。手本のプロフィール編集は後者で、最初に届くまでは画面全体で読み込み中を出しますが、そのあとは読み直しに失敗しても入力欄を出したままエラーを上に出すため、`profile` の項目に `AsyncValue` を持たせています。
+- 操作は、画面のボタンなどから呼ぶメソッドです。「再試行」の読み直しも操作にします（画面は `ref.invalidate` を呼びません）。
+- 自動で破棄されるものにします。画面を閉じたあとに購読を残さないためです。書き込みの間に画面を閉じても結果を知らせられるよう、書き込みの操作と、そのあとに呼ばれる操作（認証の失効のあとのログアウト）は、待つ前に要るものを読んでおき、待ったあとは `ref.mounted` を確かめるほかは `ref` を使いません。
+- 手本は、プロフィール編集の [profile_edit_view_model.dart](../../lib/features/profile/presentation/profile_edit_view_model.dart) と、その単体テストです。
+
+画面と ViewModel の役割の分け方:
+
+| 画面（`XxxPage`） | ViewModel |
+| --- | --- |
+| 入力欄の文字・フォーカス・スクロールの位置（`TextEditingController` など） | 入力チェックの結果と、保存できるかどうか |
+| 画面の移動・ダイアログ・画面下部の通知。操作の結果を見て決める | 書き込みの操作。結果を型で返す（何もしなかったときは `null`） |
+| 文言（l10n）と、日付・料金の書式 | 「どの状態か」を値や列挙で持つ |
+| アプリが前面に戻ったことを受けて、ViewModel の操作を呼ぶ | 時刻で変わる表示（時計を読む）と、表示を求め直すタイマー |
+| データが外から変わったときに入力欄へ写す（自分の ViewModel を listen する） | 処理中かどうか。二度押しは ViewModel の中で止める |
+
+- ViewModel は `BuildContext`・go_router・文言を持ちません。`ProviderContainer` だけで単体テストができるようにするためです。画面の移動を ViewModel に入れると、今の移動の動きを作り直すことになり、動きが変わる危険も増えます。
+- 操作の途中の確認（予約への影響の確認など）は、画面が操作にコールバックで渡します。認証の失効のあとのログアウトは ViewModel の操作にし、画面が `WriteFailureHandler` に渡します。
+- 操作で変わる値（処理中・入力チェックの結果など）は、ViewModel のフィールドに持ち、`build` が走り直すたびに表示する値に入れ直します。`build` が watch しているデータが更新されても、処理中の表示と二度押しの止めが消えないようにするためです。
+- 画面の下の部品・ダイアログは、プロバイダーを読まず、値とコールバックを引数で受け取ります。部品が自分で読めると、ファイルを分けるだけで「画面が読むのは ViewModel だけ」が破れるためです。
+
+ViewModel が読んでよいもの:
+
+- `application`・`data` のプロバイダー（ログイン状態を含む）、`lib/core/` のもの（時計・環境の設定・店舗の ID・記録など）、下の「画面をまたぐ状態」。
+- ほかの ViewModel は読みません。画面を 1 つ直したときに、別の画面が壊れないようにするためです。複数の画面が使うものは、`application` か「画面をまたぐ状態」に置きます。
+
+画面をまたぐ状態は、画面より長く続くもので、次の 2 つだけです。画面は直接読まず、ViewModel が読みます。足すときは、ここに書きます。
+
+| 状態 | 持つもの | 画面をまたぐ理由 |
+| --- | --- | --- |
+| 予約の流れの下書き（[reservation_flow.dart](../../lib/features/reservation/presentation/reservation_flow.dart)） | 選んだメニューと日時 | メニュー選択から完了まで、4 つの画面で使う |
+| 予約の確定の状態（[reservation_confirm_controller.dart](../../lib/features/reservation/presentation/reservation_confirm_controller.dart)） | 選んだメニューと日時ごとの、確定の処理中と結果 | 画面を離れても確定を続け、同じ予約の ID で送り直す |
+
+- この決まり（画面・部品・ViewModel のファイルが import してよいもの、画面ごとの ViewModel のファイル）は、import を読むテスト（[test/architecture/](../../test/architecture/)）で確かめています。作り直しの途中の画面・部品は、テストの中の例外の一覧にあります（#202 技術的な決定 3）。
+- 画面ではない `app.dart`（ルーターとセッションを読む）と、その中で出すデモ用スタッフの注意書き、ルーティングは、この決まりの対象外です。
 
 ### 作って届けるまでの構成
 
@@ -157,7 +209,9 @@ flowchart LR
 
 ## 2. クリーンアーキテクチャとの違い
 
-層の分け方と依存の向きは、flutter-firebase-masterclass の controller-service-repository の形に合わせています（技術的な決定 25、#1 L26）。その結果、クリーンアーキテクチャのうち、依存の向きの決まりは取り入れ、クラスの分け方は取り入れていません。
+層の分け方と依存の向きは、flutter-firebase-masterclass の controller-service-repository の形に合わせています（技術的な決定 25、#1 L26）。ただし `presentation` は、そこから離れ、画面ごとに ViewModel を置く形にしています（#202 要件 6。[画面と ViewModel](#画面と-viewmodelmvvm)）。`application`・`data`・`domain` の形と依存の向きは、masterclass のままです。
+
+その結果、クリーンアーキテクチャのうち、依存の向きの決まりは取り入れ、クラスの分け方は取り入れていません。
 
 取り入れた点: [フォルダの層](#フォルダの層)の決まりのうち、依存の向きを一方向にすること、`domain` が Flutter・Firebase・Riverpod に依存しないこと、それを import を読むテストで守ること（テスト方針 12）。
 
@@ -170,7 +224,7 @@ flowchart LR
 
 | 公式の構成 | このプロジェクト |
 | --- | --- |
-| UI 層（view・view model） | `presentation`（画面・コントローラー） |
+| UI 層（view・view model） | `presentation`（画面・ViewModel） |
 | Data 層の repository | `data` のリポジトリ |
 | Data 層の service（外部の API を包む） | 置きません。リポジトリが Firestore・Auth を直接読み書きします |
 | 任意の domain 層（use-case。複数のリポジトリを組み合わせる） | `application` のサービスとプロバイダー |
@@ -188,6 +242,7 @@ flowchart LR
 | Firestore のコレクションと保存する項目、読み書きの条件、アカウントに持つ項目 | `data-model.md`（図と表）と、`system-overview.md` の扱うデータの項目 |
 | 確定・キャンセルの書き込みの順番、ログインと振り分けの流れ、リセット | `sequences.md` の該当するシーケンス図 |
 | 層の分け方、機能のフォルダ、CI のジョブ、公開の手順、開発者用スクリプト・生成のスクリプトの種類、使う外部サービス | `architecture.md` の全体の構成（図と表）。基本設計書の構成図と使う外部サービスにかかわるときは `system-overview.md` も |
+| 画面と ViewModel の決まり、画面をまたぐ状態 | `architecture.md` の[画面と ViewModel](#画面と-viewmodelmvvm)（図と表） |
 | デザイン案の画面、画面のつながり | `screen-flow.md` の画面遷移図（`build.mjs` で生成し直し、`capture.mjs` で画像を撮り直す） |
 
 - 図と説明には、「未実装」「予定」のような、まだできていないことの印を残しません。

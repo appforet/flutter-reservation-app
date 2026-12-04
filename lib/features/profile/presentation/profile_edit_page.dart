@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
@@ -20,15 +18,9 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/leave_guard.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/application/app_session_provider.dart';
-import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
-import 'package:reservation_app/features/profile/data/profile_repository.dart';
-import 'package:reservation_app/features/profile/domain/customer_profile.dart';
 import 'package:reservation_app/features/profile/domain/profile_draft.dart';
-import 'package:reservation_app/features/profile/domain/profile_input.dart';
+import 'package:reservation_app/features/profile/presentation/profile_edit_view_model.dart';
 import 'package:reservation_app/features/profile/presentation/profile_form_fields.dart';
-import 'package:reservation_app/features/profile/presentation/profile_saver.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// プロフィール編集の画面の Key（文言の変更で壊れないもの）。
@@ -93,26 +85,26 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     for (final field in ProfileDraftField.values) field: GlobalKey(),
   };
 
-  /// 開いたときの値（変わったかを比べる元）。最初の読み込みまでは `null`。
-  ProfileDraft? _initial;
+  /// 開いたときの値を、入力欄に入れたか（一度だけ入れる）。
+  bool _seeded = false;
 
-  /// [_initial] の元にした、保存済みのプロフィールの項目（変更がないかを比べる元）。
-  ProfileFields? _initialFields;
+  /// 開いたときの値を入力欄に入れている途中か（その間は ViewModel に知らせない）。
+  bool _seeding = false;
 
   JstDate? _birthDate;
 
-  /// 「保存する」を押したときに見つかった、欄ごとの誤り。
-  Map<ProfileDraftField, ProfileFieldError> _errors = const {};
-
   /// 保存できて、マイページに戻っているところか（もう確かめずに離れる）。
   bool _leaving = false;
+
+  ProfileEditViewModel get _viewModel =>
+      ref.read(profileEditViewModelProvider.notifier);
 
   @override
   void initState() {
     super.initState();
     for (final MapEntry(key: field, value: controller)
         in _controllers.entries) {
-      controller.addListener(() => _onTextChanged(field));
+      controller.addListener(() => _onFieldChanged(field));
     }
     for (final field in profileKanaFields) {
       final node = _focusNodes[field]!;
@@ -121,10 +113,13 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       });
     }
     // 届いた値の反映は、描画（build）ではなく、届いたときに行う。最初の 1 回だけ。
-    ref.listenManual(signedInCustomerProfileProvider, (_, next) {
-      if (_initial != null) return;
-      if (next case AsyncData(:final value)) _seed(value.fields);
-    }, fireImmediately: true);
+    ref.listenManual(
+      profileEditViewModelProvider.select((state) => state.initial),
+      (_, initial) {
+        if (initial != null && !_seeded) _seed(initial);
+      },
+      fireImmediately: true,
+    );
   }
 
   @override
@@ -140,10 +135,11 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     super.dispose();
   }
 
-  void _seed(ProfileFields fields) {
-    final draft = ProfileDraft.fromFields(fields);
-    _initialFields = fields;
-    _initial = draft;
+  /// 開いたときの値 [draft] を、入力欄に入れる。ViewModel は同じ値を持っているので、
+  /// 入れている間は知らせない。
+  void _seed(ProfileDraft draft) {
+    _seeded = true;
+    _seeding = true;
     _controllers[ProfileDraftField.lastName]!.text = draft.lastName;
     _controllers[ProfileDraftField.firstName]!.text = draft.firstName;
     _controllers[ProfileDraftField.lastNameKana]!.text = draft.lastNameKana;
@@ -151,26 +147,22 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     _controllers[ProfileDraftField.phoneNumber]!.text = draft.phoneNumber;
     _controllers[ProfileDraftField.bodyNote]!.text = draft.bodyNote;
     _setBirthDate(draft.birthDate);
+    _seeding = false;
   }
 
   /// [field] の欄のひらがなを、カタカナに変える（#134 要件 22）。
   void _convertKana(ProfileDraftField field) =>
       convertKanaIn(_controllers[field]!);
 
-  void _onTextChanged(ProfileDraftField field) {
-    setState(() {
-      // 直した欄のエラーは消す（もう一度「保存する」を押したときに確かめ直す）。
-      if (_errors.containsKey(field)) _errors = {..._errors}..remove(field);
-    });
+  /// [field] の欄が変わったことを、ViewModel に知らせる（その欄のエラーが消える）。
+  void _onFieldChanged(ProfileDraftField field) {
+    if (_seeding) return;
+    _viewModel.editField(field, _draft);
   }
 
   void _setBirthDate(JstDate? date) {
-    setState(() {
-      _birthDate = date;
-      if (_errors.containsKey(ProfileDraftField.birthDate)) {
-        _errors = {..._errors}..remove(ProfileDraftField.birthDate);
-      }
-    });
+    setState(() => _birthDate = date);
+    _onFieldChanged(ProfileDraftField.birthDate);
   }
 
   String _text(ProfileDraftField field) => _controllers[field]!.text;
@@ -186,28 +178,13 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     bodyNote: _text(ProfileDraftField.bodyNote),
   );
 
-  /// 入力が、開いたときの値から変わっているか（D-09 を出すか）。
-  ///
-  /// 保存のときと同じく、保存する値（前後の空白を除き、カタカナに変え、電話番号を数字
-  /// だけにしたもの）で比べる。電話番号にハイフンを足しただけなら、変えていない
-  /// （PR #141 のレビュー）。確かめに通らない入力は、元の値と違えば変えたものとする。
-  bool get _changed {
-    final initial = _initial;
-    if (initial == null) return false;
-    final draft = _draft;
-    if (draft == initial) return false;
-    final fields = draft.check(now: ref.read(clockProvider).now()).fields;
-    return fields == null || fields != _initialFields;
-  }
-
-  bool get _saving => ref.read(profileSaverProvider).isLoading;
-
   /// 離れてよいか（#134 要件 40・42）。保存の処理中は離れない。入力が変わっていれば
   /// D-09 を出し、「保存せずに戻る」なら離れてよい。
   Future<bool> _confirmLeave() async {
     if (_leaving) return true;
-    if (_saving) return false;
-    if (!_changed) return true;
+    final state = ref.read(profileEditViewModelProvider);
+    if (state.saving) return false;
+    if (!state.changed) return true;
     return showAppDialog(
       context,
       builder: (_) => const DiscardChangesDialog(),
@@ -223,42 +200,34 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
 
   Future<void> _save() async {
     profileKanaFields.forEach(_convertKana);
-    final result = _draft.check(now: ref.read(clockProvider).now());
-    final fields = result.fields;
-    if (fields == null) {
-      setState(() => _errors = result.errors);
-      _showFirstError(result.errors.keys.first);
-      return;
-    }
-    final router = GoRouter.of(context);
-    if (fields == _initialFields) {
-      // 変更がなければ、書き込まずに戻る（#134 要件 39）。
-      _leaving = true;
-      router.go(AppRoutes.mypage);
-      return;
-    }
-    final uid = ref.read(signedInUidProvider);
-    if (uid == null) {
-      // ログアウトの途中など。何もしないと押しても何も起きないので、保存できなかった
-      // ことを知らせる（行き先の振り分けが、このあと画面を移す。PR #141 のレビュー）。
-      showWriteFailed(context);
-      return;
-    }
     // 保存の間に画面がなくなっても結果を知らせられるよう、先に取り出しておく。
+    final router = GoRouter.of(context);
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final onFailure = WriteFailureHandler.of(
+    final viewModel = _viewModel;
+    final onFailure = WriteFailureHandler(
       context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+      signOut: viewModel.signOutAfterSessionExpired,
     );
-    final saved = await ref
-        .read(profileSaverProvider.notifier)
-        .save(uid: uid, fields: fields);
-    switch (saved) {
-      case AsyncError(:final error):
+    switch (await viewModel.save()) {
+      case null:
+        // 保存の処理中（二度押し）。何もしない。
+        break;
+      case ProfileSaveInvalid(:final firstError):
+        if (mounted) _showFirstError(firstError);
+      case ProfileSaveUnchanged():
+        // 変更がなければ、書き込まずに戻る（#134 要件 39）。
+        if (mounted) {
+          _leaving = true;
+          router.go(AppRoutes.mypage);
+        }
+      case ProfileSaveNotSignedIn():
+        // ログアウトの途中など。何もしないと押しても何も起きないので、保存できなかった
+        // ことを知らせる（行き先の振り分けが、このあと画面を移す。PR #141 のレビュー）。
+        if (mounted) showWriteFailed(context);
+      case ProfileSaveFailed(:final error):
         await onFailure(error);
-      case AsyncData():
+      case ProfileSaveSucceeded():
         if (mounted) {
           _leaving = true;
           router.go(AppRoutes.mypage);
@@ -269,8 +238,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
           kind: AppToastKind.success,
           messageKey: WriteFeedbackKeys.succeeded,
         );
-      case AsyncLoading() || null:
-        break;
     }
   }
 
@@ -281,10 +248,10 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   );
 
   Future<void> _pickBirthDate() async {
-    if (_saving) return;
+    if (ref.read(profileEditViewModelProvider).saving) return;
     final picked = await pickProfileBirthDate(
       context,
-      now: ref.read(clockProvider).now(),
+      today: _viewModel.birthDateLast(),
       current: _birthDate,
     );
     if (picked == null || !mounted) return;
@@ -294,10 +261,8 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final saving = ref.watch(profileSaverProvider).isLoading;
-    final profile = ref.watch(signedInCustomerProfileProvider);
-    final email = ref.watch(authUserProvider).value?.email;
-    final emailText = email ?? l10n.profileEmailUnregistered;
+    final state = ref.watch(profileEditViewModelProvider);
+    final emailText = state.email ?? l10n.profileEmailUnregistered;
     // 読むだけの欄の文は、描くたびに今の値にそろえる。
     if (_emailText.text != emailText) _emailText.text = emailText;
     final birthDateText = profileBirthDateText(l10n, _birthDate);
@@ -309,7 +274,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       child: PopScope(
         // 変わっていないときは、そのまま戻す。変わっているとき・保存の処理中は、
         // 確かめてから戻す（保存の処理中は戻さない）。
-        canPop: !saving && !_changed,
+        canPop: !state.saving && !state.changed,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) unawaited(_leave());
         },
@@ -322,32 +287,22 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
           // 入れたあとに読めなくなったとき（ドキュメントがなくなったなど）は、入力欄を
           // 出したまま、その上にエラーと「再試行」を出す（入力を見えないまま捨てさせない。
           // PR #141 のレビュー）。
-          body: _initial == null
+          body: state.initial == null
               ? AsyncSection(
-                  value: profile,
-                  onRetry: _retry,
+                  value: state.profile,
+                  onRetry: _viewModel.retry,
                   // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
                   data: (_) => const LoadingSection(),
                 )
-              : _form(
-                  l10n,
-                  saving: saving,
-                  loadFailed: profile.hasError && !profile.isLoading,
-                ),
+              : _form(l10n, state),
         ),
       ),
     );
   }
 
-  void _retry() => ref.invalidate(customerProfileProvider);
-
-  /// 入力欄と「保存する」。[loadFailed] なら、いちばん上にエラーと「再試行」を出す。
-  Widget _form(
-    AppLocalizations l10n, {
-    required bool saving,
-    required bool loadFailed,
-  }) {
-    final enabled = !saving;
+  /// 入力欄と「保存する」。読めなくなったときは、いちばん上にエラーと「再試行」を出す。
+  Widget _form(AppLocalizations l10n, ProfileEditUiState state) {
+    final enabled = !state.saving;
     final birthDate = _birthDate;
     Widget text(
       ProfileDraftField field,
@@ -362,7 +317,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       controller: _controllers[field]!,
       focusNode: _focusNodes[field]!,
       enabled: enabled,
-      errorText: profileFieldErrorText(l10n, field, _errors[field]),
+      errorText: profileFieldErrorText(l10n, field, state.errors[field]),
       keyboardType: keyboardType,
       autofillHints: autofillHints,
       textInputAction: textInputAction,
@@ -376,10 +331,8 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSizes.formGap,
         children: [
-          if (loadFailed) LoadFailedSection(onRetry: _retry),
-          // 公開デモでは、デモ用スタッフアカウントを公開していて、スタッフはプロフィールを
-          // 読めるので、本物の情報を入れないよう注意を出す。
-          if (!ref.watch(appEnvironmentProvider).useEmulator)
+          if (state.loadFailed) LoadFailedSection(onRetry: _viewModel.retry),
+          if (state.showDemoNotice)
             Text(
               l10n.profileDemoNotice,
               key: ProfileEditKeys.demoNotice,
@@ -441,7 +394,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             errorText: profileFieldErrorText(
               l10n,
               ProfileDraftField.birthDate,
-              _errors[ProfileDraftField.birthDate],
+              state.errors[ProfileDraftField.birthDate],
             ),
             // 任意なので、選んだあとは空に戻せる（#134 要件 24）。
             suffixIcon: birthDate == null
@@ -470,17 +423,15 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             errorText: profileFieldErrorText(
               l10n,
               ProfileDraftField.bodyNote,
-              _errors[ProfileDraftField.bodyNote],
+              state.errors[ProfileDraftField.bodyNote],
             ),
           ),
           AppPrimaryButton(
             key: ProfileEditKeys.save,
             label: l10n.saveButton,
-            busy: saving,
+            busy: state.saving,
             busyKey: ProfileEditKeys.saving,
-            onPressed: saving || !_draft.requiredFilled
-                ? null
-                : () => unawaited(_save()),
+            onPressed: state.canSave ? () => unawaited(_save()) : null,
           ),
           // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。
           const SnackBarInsetSpacer(),

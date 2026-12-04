@@ -59,4 +59,28 @@ void main() {
     expect(opener.opened, hasLength(1));
     expect(logger.errors, hasLength(1));
   });
+
+  group('WidgetRef を受け取らない形（phoneCallerUsing。#202 要件 9）', () {
+    test('電話をかけるリンクを開く', () async {
+      final caller = phoneCallerUsing(
+        '00-0000-0000',
+        opener: opener,
+        logger: logger,
+      );
+
+      await caller();
+
+      expect(opener.opened, [telUri('00-0000-0000')]);
+      expect(logger.errors, isEmpty);
+    });
+
+    test('開けるアプリがないときは、記録だけをする', () async {
+      opener.result = false;
+
+      await phoneCallerUsing('00-0000-0000', opener: opener, logger: logger)();
+
+      expect(opener.opened, hasLength(1));
+      expect(logger.errors, hasLength(1));
+    });
+  });
 }

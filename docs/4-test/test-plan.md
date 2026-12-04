@@ -9,6 +9,7 @@ V 字の段階（単体テスト・結合テスト・総合テスト・受入テ
 | 段階 | 種類 | 対象 | 実行 |
 | --- | --- | --- | --- |
 | 単体テスト | 単体テスト | 空き枠の計算・予約できる期間・キャンセルの期限・同時 3 件・入力チェック。境界の値を含める | `make test` |
+| 単体テスト | ViewModel の単体テスト | 画面ごとの表示する値（読み込み中・失敗・空・成功、時刻の境界）と操作（結果の型、処理中の二度呼び）。画面は作らず、`ProviderContainer` に偽物のリポジトリと固定の時計を入れる | `make test` |
 | 単体テスト | ウィジェットテスト | 画面ごとの読み込み中・空・失敗・成功、ボタンの状態、二度押し、枠の競合 | `make test` |
 | 結合テスト | ロボットテスト | 画面をまたぐ一連の操作。偽物のリポジトリで動かす | `make test`（`test/robot/`） |
 | 結合テスト | セキュリティルールのテスト | 二重予約・他人の予約・役割・期限・項目と大きさの制限 | `make test-rules` |
@@ -20,10 +21,11 @@ V 字の段階（単体テスト・結合テスト・総合テスト・受入テ
 
 ## 2. テストの方針
 
-- 画面・コントローラー・サービスは、リポジトリのクラス越しに Firebase を使います。テストでは、`implements` した手書きの偽物に Riverpod の上書きで差し替えます。準備（`test/support/app_harness.dart`）ですべてをまとめて差し替えるので、差し替え忘れで本物の Firebase に触れることはありません。時刻・乱数・環境の設定・ログ・URL を開く処理も、固定の値や記録用のものに差し替えます（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 1）。
+- 画面・ViewModel・サービスは、リポジトリのクラス越しに Firebase を使います。テストでは、`implements` した手書きの偽物に Riverpod の上書きで差し替えます。準備（`test/support/app_harness.dart`）ですべてをまとめて差し替えるので、差し替え忘れで本物の Firebase に触れることはありません。時刻・乱数・環境の設定・ログ・URL を開く処理も、固定の値や記録用のものに差し替えます（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 1）。
+- ViewModel を偽物に差し替える仕組みは作りません。ウィジェットテストも、ViewModel の単体テストも、差し替えるのはリポジトリと時計などだけです（#202 技術的な決定 2）。
 - 偽物のリポジトリは Stream で値を流し直せるので、リアルタイムの更新と、確定の時点での競合を再現できます。
 - 呼ばれ方そのもの（どのメソッドを何回呼んだか）を確かめたい単体テストでは、`mocktail` を使ってよいことにしています。`pubspec.yaml` には、最初に使う作業項目で足します（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 2・技術的な決定 32）。
-- 層の依存の向き（[architecture.md](../3-detailed-design/architecture.md#フォルダの層)）は、import を読むテスト（[test/architecture/](../../test/architecture/)。`make test` に含む）で確かめます。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 12）。
+- 層の依存の向き（[architecture.md](../3-detailed-design/architecture.md#フォルダの層)）と、画面と ViewModel の決まり（[architecture.md](../3-detailed-design/architecture.md#画面と-viewmodelmvvm)）は、import を読むテスト（[test/architecture/](../../test/architecture/)。`make test` に含む）で確かめます。ほかの機能の `presentation` から画面の部品以外を使っていないかは、ファイルからは見分けにくいので、レビューで見ます（[#1](https://github.com/appforet/flutter-reservation-app/issues/1) のテスト方針 12）。
 - 見た目の画像比較テストと、本物の Firebase に接続するテストは書いていません（手元だけで見た目を比べる補助は `test/support/golden_support.dart`）。
 
 ## 3. 総合テストと受入テスト

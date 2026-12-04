@@ -232,6 +232,12 @@
 
 テストの段階の名前は、V 字モデルの段階（単体テスト → 結合テスト → 総合テスト → 受入テスト）に合わせる。段階とテストの種類の対応は [test-plan.md](docs/4-test/test-plan.md) にある。
 
+### ViewModel
+
+画面 1 枚につき 1 つ置く、その画面の表示する値（`XxxUiState`）と操作（画面のボタンなどから呼ぶメソッド）を持つ Riverpod の Notifier。名前は画面に合わせて `XxxViewModel`（例: `ProfileEditPage` → `ProfileEditViewModel`）。画面が読むのは、自分の ViewModel だけ。形と役割の分け方は [architecture.md](docs/3-detailed-design/architecture.md#画面と-viewmodelmvvm) にある。
+
+- **使わない言葉**: コントローラー（Flutter のクラスの名前の `TextEditingController` などは、そのまま）、ビューモデル
+
 ### 単体テスト
 
 V 字モデルの最初のテストの段階。関数・クラス・画面 1 つのような小さな部品を、ほかから切り離して確かめる。
