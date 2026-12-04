@@ -537,6 +537,38 @@ void main() {
     });
   });
 
+  group('開いたまま時刻が進む', () {
+    testWidgets('アプリが前面に戻ると、その時点の時刻で描き直す（開始時刻を過ぎた予約は出さない）', (
+      tester,
+    ) async {
+      final app = await _openHome(
+        tester,
+        reservations: FakeReservationRepository(
+          reservations: [
+            _reservation('next', _at(_today.addDays(1), 10)),
+            _reservation('later', _at(_today.addDays(12), 12)),
+          ],
+        ),
+      );
+      expect(
+        _textIn(HomeKeys.nextReservation, '11月13日（金）10:00〜'),
+        findsOneWidget,
+      );
+
+      // スリープ中にタイマーが進まず、次回のご予約の開始時刻を過ぎていた。
+      app.clock.current = _at(_today.addDays(1), 10, 30);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(
+        _textIn(HomeKeys.nextReservation, '11月24日（火）12:00〜'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('いちばん下', () {
     testWidgets('お店の情報までスクロールすると、タブバーに隠れずに見られる', (tester) async {
       await _openHome(tester);

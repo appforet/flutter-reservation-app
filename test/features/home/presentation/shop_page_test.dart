@@ -622,6 +622,7 @@ void main() {
               // 画面より高い欄にして、スクロールさせる。
               hoursSection: const SizedBox(height: 1000),
               onReserve: () {},
+              onCall: (_) {},
             ),
           ),
         ),
