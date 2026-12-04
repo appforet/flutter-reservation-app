@@ -3,6 +3,8 @@
 // 画面は作らずに、偽物のリポジトリと固定の時計で、表示する値と操作を確かめる。
 // 開いたまま時刻が進むときは、固定の時計の時刻を進め、タイマーは fake_async で進める
 // （#202 技術的な決定 8）。
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -400,6 +402,24 @@ void _logoutTests() {
 
       expect(await subject.viewModel.logout(), isFalse);
       expect(subject.logger.errors, ['ログアウトできませんでした']);
+    });
+
+    test('処理中に二度呼んでも、ログアウトは 1 回で、二度目は null を返す', () async {
+      final subject = _Subject();
+      await subject.settle();
+      final gate = Completer<void>();
+      subject.auth.signOutGate = gate;
+
+      final first = subject.viewModel.logout();
+      final second = await subject.viewModel.logout();
+      gate.complete();
+
+      expect(second, isNull);
+      expect(await first, isTrue);
+      expect(
+        subject.auth.calls.where((call) => call == 'signOut'),
+        hasLength(1),
+      );
     });
 
     test('画面を閉じたあとも、ログアウトできる', () async {

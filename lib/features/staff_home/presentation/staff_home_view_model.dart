@@ -74,6 +74,9 @@ class StaffHomeViewModel extends _$StaffHomeViewModel {
   /// 呼ばれても動くよう、build で先に取り出しておく（このサービスは破棄されない）。
   late AuthService _authService;
 
+  /// ログアウトの処理中か。二度押しは、ここで止める（#202 要件 15）。
+  bool _loggingOut = false;
+
   /// 時計。購読が戻ったとき（`ref` を使えない）にも読めるよう、build で取り出しておく。
   late Clock _clock;
 
@@ -235,7 +238,15 @@ class StaffHomeViewModel extends _$StaffHomeViewModel {
   /// ログアウトする（「ログアウト」の確認で「ログアウト」を選んだあと。#202 要件 9）。
   /// ログアウトしたあとの画面の移動は、行き先の振り分けに任せる。
   ///
-  /// 失敗は記録して、`false` を返す（投げない）。画面を閉じたあとも動く（`ref` を
-  /// 使わない）。
-  Future<bool> logout() => _authService.logout();
+  /// 失敗は記録して、`false` を返す（投げない）。処理中に呼んだときは、何もしないで
+  /// `null` を返す（#202 要件 14・15）。画面を閉じたあとも動く（`ref` を使わない）。
+  Future<bool?> logout() async {
+    if (_loggingOut) return null;
+    _loggingOut = true;
+    try {
+      return await _authService.logout();
+    } finally {
+      _loggingOut = false;
+    }
+  }
 }
