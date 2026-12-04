@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
+import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
@@ -296,7 +297,10 @@ void _timeTests() {
       });
     });
 
-    test('日が変わると（予約日の 0:00）、キャンセルできなくなる', () {
+    // 予約の決まりの既定（前日24時）では、キャンセル受付期限が予約日の 0:00 と重なる。
+    // この画面で日が変わって替わる表示は、この期限だけ（0:00 に鳴ること自体は、
+    // refresh_scheduler_test.dart で確かめている）。
+    test('日が変わると（予約日の 0:00。既定のキャンセル受付期限と同じ時刻）、キャンセルできなくなる', () {
       fakeAsync((async) {
         final subject = _Subject('tomorrow');
         _settle(async);
@@ -355,6 +359,36 @@ void _timeTests() {
       subject.viewModel.refresh();
 
       expect(subject.found.canCancel, isFalse);
+    });
+
+    test('refresh で、タイマーもその時点の時刻から仕掛け直す（スリープのあと）', () {
+      fakeAsync((async) {
+        final subject = _Subject('tomorrow');
+        _settle(async);
+        // 14:00 に開いたので、次の 0:00（期限）まで 10 時間。
+        expect(
+          _refreshTimers(async).single.duration,
+          const Duration(hours: 10),
+        );
+
+        // スリープ中はタイマーが進まず、時計だけが 23:00 に進んだ。
+        subject.clock.current = DateTime.parse('2026-11-12T23:00:00+09:00');
+        subject.viewModel.refresh();
+
+        expect(_refreshTimers(async).single.duration, const Duration(hours: 1));
+      });
+    });
+
+    test('購読したままコンテナを破棄しても、タイマーを残さない', () {
+      fakeAsync((async) {
+        final subject = _Subject('tomorrow');
+        _settle(async);
+        expect(_refreshTimers(async), isNotEmpty);
+
+        subject.container.dispose();
+
+        expect(_refreshTimers(async), isEmpty);
+      });
     });
 
     test('ViewModel が自動で破棄されると、タイマーを止める', () {
@@ -538,6 +572,18 @@ void _cancelTests() {
       await viewModel.signOutAfterSessionExpired();
 
       expect(subject.auth.calls, contains('signOut'));
+    });
+
+    test('ログアウトできなかったときは、記録して、失敗を投げる', () async {
+      final subject = _Subject('tomorrow');
+      await subject.settle();
+      subject.auth.signOutError = const AuthNetworkException();
+
+      await expectLater(
+        subject.viewModel.signOutAfterSessionExpired(),
+        throwsA(isA<AuthNetworkException>()),
+      );
+      expect(subject.logger.errors, ['認証の失効のあと、ログアウトできませんでした']);
     });
   });
 }
