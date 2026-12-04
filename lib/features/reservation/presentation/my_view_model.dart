@@ -172,9 +172,13 @@ class MyViewModel extends _$MyViewModel {
     // 二度押しは、ここで止める（#202 要件 15）。
     if (_loggingOut) return null;
     _setLoggingOut(true);
-    final loggedOut = await _authService.logout();
-    _setLoggingOut(false);
-    return loggedOut;
+    try {
+      return await _authService.logout();
+    } finally {
+      // 今の AuthService.logout は投げないが、投げても処理中を残さない（残ると、破棄される
+      // までログアウトの行が効かなくなる）。
+      _setLoggingOut(false);
+    }
   }
 
   /// 処理中を変え、表示する値に入れる（破棄されたあとは、フィールドだけを変える）。

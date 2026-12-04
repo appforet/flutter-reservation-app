@@ -7,8 +7,10 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/clock/clock.dart';
+import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/profile/domain/customer_profile.dart';
@@ -79,6 +81,7 @@ class _Subject {
     FakeReservationRepository? reservations,
     FakeProfileRepository? profiles,
     DateTime? now,
+    List<Override> overrides = const [],
   }) : auth = auth ?? FakeAuthRepository(signedInUser: _customer),
        reservations =
            reservations ??
@@ -93,6 +96,7 @@ class _Subject {
           profiles: this.profiles,
         ),
         clockProvider.overrideWithValue(clock),
+        ...overrides,
       ],
     );
     // 画面を開く。画面が開いている間と同じく、購読を続ける（自動で破棄されないように）。
@@ -513,6 +517,18 @@ void _operationTests() {
       expect(subject.state.loggingOut, isFalse);
     });
 
+    test('ログアウトの処理が投げても、処理中を戻し、次の logout を受け付ける', () async {
+      final subject = _Subject(
+        overrides: [authServiceProvider.overrideWith(_ThrowingAuthService.new)],
+      );
+      await subject.settle();
+
+      await expectLater(subject.viewModel.logout(), throwsStateError);
+
+      expect(subject.state.loggingOut, isFalse);
+      await expectLater(subject.viewModel.logout(), throwsStateError);
+    });
+
     test('処理中は loggingOut で、二度呼んでもログアウトは 1 回だけ（二度目は null）', () async {
       final subject = _Subject();
       await subject.settle();
@@ -571,4 +587,13 @@ void _operationTests() {
       expect(subject.auth.calls, contains('signOut'));
     });
   });
+}
+
+/// ログアウトの処理が投げる認証のサービス（今の `AuthService.logout` は投げないが、
+/// 投げても処理中が残らないことを確かめる）。
+class _ThrowingAuthService extends AuthService {
+  _ThrowingAuthService(super.ref);
+
+  @override
+  Future<bool> logout() async => throw StateError('logout failed');
 }
