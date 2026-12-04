@@ -292,6 +292,18 @@ void _mvvmRules() {
         });
       }
 
+      for (final file in ['app_router.dart', 'signed_out_landing.dart']) {
+        test('lib/core/routing/ のプロバイダーの $file を import すると違反になる', () {
+          final violations = findPresentationViolations({
+            'lib/features/menu/presentation/menu_edit_page.dart':
+                "import 'package:reservation_app/core/routing/$file';",
+            'lib/features/menu/presentation/menu_edit_view_model.dart': '',
+          });
+
+          expect(violations, [contains('core/routing/$file')]);
+        });
+      }
+
       test('自分の ViewModel・domain・lib/core/ の部品・ほかの部品は違反にならない', () {
         final violations = findPresentationViolations({
           'lib/features/menu/presentation/menu_edit_page.dart': '''
@@ -359,6 +371,20 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
         expect(violations, [contains('例外の一覧から消す')]);
       });
 
+      for (final (name, path) in [
+        ('presentation の外のファイル', 'lib/features/menu/data/menu_repository.dart'),
+        ('対象外のファイル', 'lib/features/auth/presentation/demo_staff_notice.dart'),
+      ]) {
+        test('一覧に$nameがあるときは、違反になる（決まりの対象ではない）', () {
+          final violations = findPresentationViolations(
+            {path: ''},
+            exceptions: {path},
+          );
+
+          expect(violations, [contains('決まりの対象ではない')]);
+        });
+      }
+
       test('一覧にあるのにファイルがないときは、違反になる', () {
         final violations = findPresentationViolations({}, exceptions: {page});
 
@@ -377,19 +403,28 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
         'package:flutter/widgets.dart',
         'package:go_router/go_router.dart',
         'package:reservation_app/l10n/gen/app_localizations.dart',
+        'package:flutter/cupertino.dart',
+        'package:reservation_app/features/menu/presentation/menu_edit_page.dart',
+        'package:reservation_app/core/widgets/write_feedback.dart',
+        'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart',
       ]) {
         test('$uri を import すると違反になる', () {
           final violations = findPresentationViolations({
             viewModel: "import '$uri';",
+            // 部品は、Flutter の部品を import しているファイルとして見分ける。
+            'lib/features/menu/presentation/menu_image_placeholder.dart':
+                "import 'package:flutter/material.dart';",
           });
 
           expect(violations, [contains(uri)]);
         });
       }
 
-      test('data・application・lib/core/・domain・画面をまたぐ状態・Riverpod は違反にならない', () {
-        final violations = findPresentationViolations({
-          viewModel: '''
+      test(
+        'data・application・lib/core/・domain・画面をまたぐ状態・部品ではない presentation のファイル・Riverpod は違反にならない',
+        () {
+          final violations = findPresentationViolations({
+            viewModel: '''
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -398,13 +433,20 @@ import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/features/menu/application/a.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
+import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 ''',
-        });
+            'lib/features/menu/presentation/menu_admin_providers.dart':
+                "import 'package:riverpod_annotation/riverpod_annotation.dart';",
+            'lib/features/reservation/presentation/reservation_format.dart':
+                "import 'package:reservation_app/core/time/jst.dart';",
+          });
 
-        expect(violations, isEmpty);
-      });
+          expect(violations, isEmpty);
+        },
+      );
     });
 
     group('部品のファイル', () {

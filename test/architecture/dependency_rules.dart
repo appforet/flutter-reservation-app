@@ -148,6 +148,13 @@ const _coreProviderFolders = [
   'firebase',
 ];
 
+/// 画面のファイルが import しない `lib/core/routing/` のファイル（プロバイダーがあるもの）。
+/// 行き先の名前の `app_routes.dart` は、画面が使うので入れない。
+const _routingProviderFiles = {
+  'lib/core/routing/app_router.dart',
+  'lib/core/routing/signed_out_landing.dart',
+};
+
 /// MVVM の決まりの対象外のファイル。画面ではない `app.dart` の中で出す、デモ用スタッフの
 /// 注意書き（#202 要件 11）。
 const _outOfMvvmScope = {
@@ -172,8 +179,10 @@ List<String> findPresentationViolations(
 }) {
   final violations = <String>[];
   for (final MapEntry(key: path, value: source) in sources.entries) {
-    if (_Location.of(path).layer != 'presentation' ||
-        _outOfMvvmScope.contains(path)) {
+    if (!_isMvvmTarget(path)) {
+      if (exceptions.contains(path)) {
+        violations.add('$path: 例外の一覧にあるが、MVVM の決まりの対象ではない');
+      }
       continue;
     }
     final found = _presentationViolations(path, source, sources).toList();
@@ -195,6 +204,10 @@ List<String> findPresentationViolations(
   return violations;
 }
 
+bool _isMvvmTarget(String path) =>
+    _Location.of(path).layer == 'presentation' &&
+    !_outOfMvvmScope.contains(path);
+
 Iterable<String> _presentationViolations(
   String path,
   String source,
@@ -207,34 +220,53 @@ Iterable<String> _presentationViolations(
     }
     yield* _pageViolations(path, source);
   } else if (_isViewModel(path)) {
-    yield* _viewModelViolations(path, source);
+    yield* _viewModelViolations(path, source, sources);
   } else if (!crossScreenStateFiles.contains(path)) {
     yield* _partViolations(source);
   }
 }
 
-/// ViewModel のファイルが import しないもの（#202 要件 13・17）。
-const _forbiddenInViewModel = [
+/// Flutter の部品（`BuildContext` を含む）のライブラリ。ViewModel は import しない。
+const _flutterWidgetLibraries = [
   'package:flutter/material.dart',
   'package:flutter/widgets.dart',
-  'package:go_router/',
+  'package:flutter/cupertino.dart',
 ];
 
-/// ViewModel は、ほかの ViewModel・画面の部品・go_router・文言を読まない
+/// ViewModel は、ほかの ViewModel・画面・部品・go_router・文言を読まない
 /// （#202 要件 13・17・20）。
-Iterable<String> _viewModelViolations(String path, String source) sync* {
+///
+/// 部品は、名前では見分けられないので、[_flutterWidgetLibraries] を import している
+/// presentation のファイルと、`lib/core/widgets/` のファイルとして見分ける。
+Iterable<String> _viewModelViolations(
+  String path,
+  String source,
+  Map<String, String> sources,
+) sync* {
   for (final uri in _directiveUris(source)) {
     final target = _resolve(path, uri);
     final reason = switch (target) {
-      _ when _forbiddenInViewModel.any(uri.startsWith) =>
+      _
+          when _flutterWidgetLibraries.contains(uri) ||
+              uri.startsWith('package:go_router/') =>
         'ViewModel は BuildContext・画面の部品・go_router を使わない',
       final t? when _isViewModel(t) => 'ViewModel は、ほかの ViewModel を読まない',
+      final t? when _isPage(t) => 'ViewModel は画面を読まない',
+      final t?
+          when t.startsWith('lib/core/widgets/') ||
+              (_Location.of(t).layer == 'presentation' &&
+                  _importsFlutterWidgets(sources[t])) =>
+        'ViewModel は画面の部品を読まない',
       final t? when t.startsWith('lib/l10n/') => 'ViewModel は文言を持たない',
       _ => null,
     };
     if (reason != null) yield '$uri を参照している（$reason）';
   }
 }
+
+bool _importsFlutterWidgets(String? source) =>
+    source != null &&
+    _directiveUris(source).any(_flutterWidgetLibraries.contains);
 
 /// `flutter_riverpod` の import のうち、部品に許すもの（`AsyncValue` を引数で受け取る）。
 final _riverpodAsyncValueOnly = RegExp(
@@ -276,6 +308,8 @@ Iterable<String> _pageViolations(String path, String source) sync* {
         '画面は ${to.layer} を読まない。ViewModel の中で読む',
       _ when to.isCore && _coreProviderFolders.contains(to.coreFolder) =>
         '画面は lib/core/${to.coreFolder}/ のプロバイダーを読まない。ViewModel の中で読む',
+      _ when _routingProviderFiles.contains(target) =>
+        '画面は $target のプロバイダーを読まない。ViewModel の中で読む',
       _ when _isViewModel(target) && target != _viewModelOf(path) =>
         '画面は自分のもの以外の ViewModel を読まない',
       _ when crossScreenStateFiles.contains(target) =>
