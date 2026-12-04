@@ -19,8 +19,6 @@ const _notYetMvvm = {
   'lib/features/home/presentation/home_providers.dart',
   'lib/features/home/presentation/shop_page.dart',
   'lib/features/reservation/presentation/my_page.dart',
-  'lib/features/staff_home/presentation/staff_home_page.dart',
-  'lib/features/staff_reservation/presentation/staff_reservations_page.dart',
   'lib/features/store_settings/presentation/booking_rules_section.dart',
   'lib/features/store_settings/presentation/closed_days_section.dart',
   'lib/features/store_settings/presentation/schedule_page.dart',
