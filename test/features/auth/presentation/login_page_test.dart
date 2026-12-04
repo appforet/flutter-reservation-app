@@ -15,6 +15,15 @@ import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
 import '../../../support/sequence_random.dart';
 
+/// 出ている通知を閉じる（次の通知が出たかを見分けるため）。
+Future<void> _hideSnackBar(WidgetTester tester) async {
+  ScaffoldMessenger.of(
+    tester.element(find.byType(SnackBar)),
+  ).hideCurrentSnackBar();
+  await tester.pumpAndSettle();
+  expect(find.byType(SnackBar), findsNothing);
+}
+
 void main() {
   testWidgets(
     '上から順に、見出し・入力欄とログイン・「または」・Apple と Google・新規登録の入口・「デモ」・お試しのボタンを並べる',
@@ -251,6 +260,23 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('メールアドレスまたはパスワードが違います'), findsNothing);
+    });
+
+    testWidgets('同じ失敗が続いても、失敗するたびに画面下部に出す', (tester) async {
+      final auth = FakeAuthRepository()
+        ..nextError = const AuthNetworkException();
+      final app = await AppHarness.pump(tester, auth: auth);
+      await app.openLogin();
+      await app.enterText(LoginPage.emailFieldKey, 'hanako@example.com');
+      await app.enterText(LoginPage.passwordFieldKey, 'password');
+      await app.tap(LoginPage.loginButtonKey);
+      expect(find.byType(SnackBar), findsOneWidget);
+      await _hideSnackBar(tester);
+
+      auth.nextError = const AuthNetworkException();
+      await app.tap(LoginPage.loginButtonKey);
+
+      expect(find.byType(SnackBar), findsOneWidget);
     });
 
     testWidgets('失敗の通知が出ている間にログインし直して進んでも、通知を持ち込まない（#53）', (

@@ -183,34 +183,37 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     }
     final birthDate = _birthDate;
 
-    ref.listen(signupViewModelProvider, (previous, next) {
-      // 登録の失敗は、処理中から失敗に変わったときに出す（失敗は、やり直している間も
-      // 持ったままなので、値が変わったかでは見分けない）。
-      if ((previous?.signingUp ?? false) && !next.signingUp) {
+    // 失敗は、違う失敗が届いたときだけ出す（失敗するたびに新しく作られる）。登録の
+    // 失敗は、やり直している間も持ったままなので、入力で表示する値が変わっても出し直さない。
+    ref
+      ..listen(signupViewModelProvider.select((state) => state.signupFailure), (
+        _,
+        failure,
+      ) {
         // 使用済みのメールアドレスは、入力欄の下に出す。
-        final message = switch (next.signupError) {
+        final message = switch (failure?.error) {
           null || EmailAlreadyInUseException() => null,
           TooManyRequestsException() => l10n.tooManyRequests,
           _ => l10n.saveFailed,
         };
-        if (message != null) {
-          showAppSnackBar(context, message, kind: AppToastKind.error);
-        }
-      }
+        if (message == null) return;
+        showAppSnackBar(context, message, kind: AppToastKind.error);
+      })
       // 「お客さんとして試す」の失敗（下にログイン画面やようこそがあっても、ここで出す）。
-      // 失敗が新しく届いたときだけ出す（次の操作を始めると、前の失敗は消える）。
-      final error = next.loginError;
-      if (error != null && error != previous?.loginError) {
+      ..listen(signupViewModelProvider.select((state) => state.loginFailure), (
+        _,
+        failure,
+      ) {
+        if (failure == null) return;
         // 処理中に戻るを押して、この画面が閉じていく途中なら、前に戻った画面
         // （ログイン画面かようこそ）が出す（その画面の listen と同じ条件で、2 回出さない）。
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         showAppSnackBar(
           context,
-          loginFailureMessage(l10n, error),
+          loginFailureMessage(l10n, failure.error),
           kind: AppToastKind.error,
         );
-      }
-    });
+      });
 
     Widget text(
       ProfileDraftField field,

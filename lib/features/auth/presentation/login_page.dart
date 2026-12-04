@@ -85,11 +85,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final viewModel = _viewModel;
     final busy = state.busy;
 
-    ref.listen(loginViewModelProvider, (previous, next) {
-      final error = next.loginError;
-      // 失敗が新しく届いたときだけ出す（次の操作を始めると、前の失敗は消える）。
-      if (error == null || error == previous?.loginError) return;
-      if (next.showsInvalidCredential) return;
+    // 失敗は、違う失敗が届いたときだけ出す（失敗するたびに新しく作られる）。
+    ref.listen(loginViewModelProvider.select((state) => state.loginFailure), (
+      _,
+      failure,
+    ) {
+      if (failure == null || failure.showsInvalidCredential) return;
       // 新規登録画面が上にあるときは、その画面の「お客さんとして試す」の失敗なので、
       // 新規登録画面が出す。前に出ている画面だけが出すことにして、同じ通知を 2 回
       // 出さない（新規登録画面・ようこその listen も同じ条件）。処理中にこの画面から
@@ -98,7 +99,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       // 入力欄の下に出せない失敗は、画面下部に出す。
       showAppSnackBar(
         context,
-        loginFailureMessage(l10n, error),
+        loginFailureMessage(l10n, failure.error),
         kind: AppToastKind.error,
       );
     });

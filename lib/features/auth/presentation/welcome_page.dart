@@ -52,16 +52,18 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    ref.listen(welcomeViewModelProvider, (previous, next) {
-      final error = next.loginError;
-      // 失敗が新しく届いたときだけ出す（次の操作を始めると、前の失敗は消える）。
-      if (error == null || error == previous?.loginError) return;
+    // 失敗は、違う失敗が届いたときだけ出す（失敗するたびに新しく作られる）。
+    ref.listen(welcomeViewModelProvider.select((state) => state.loginFailure), (
+      _,
+      failure,
+    ) {
+      if (failure == null) return;
       // ログイン・新規登録の画面が上にあるときは、その画面が出す（同じ通知を 2 回
       // 出さない。ログイン・新規登録の画面の listen と同じ条件）。
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
       showAppSnackBar(
         context,
-        loginFailureMessage(l10n, error),
+        loginFailureMessage(l10n, failure.error),
         kind: AppToastKind.error,
       );
     });

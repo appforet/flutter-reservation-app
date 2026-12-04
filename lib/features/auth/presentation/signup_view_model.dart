@@ -38,11 +38,12 @@ abstract class SignupUiState with _$SignupUiState {
     @Default(false) bool tryingAsCustomer,
 
     /// 最後の登録の失敗。やり直している間も持ったままにする（使用済みのメールアドレスの
-    /// 文を出したままにする）。
-    AuthException? signupError,
+    /// 文を出したままにする）。失敗するたびに新しく作られるので、違うものが届いたときに
+    /// 通知を出す。
+    SignupFailure? signupFailure,
 
-    /// ログインの操作の最後の失敗。
-    AuthException? loginError,
+    /// ログインの操作の最後の失敗。失敗するたびに新しく作られる。
+    LoginFailure? loginFailure,
 
     /// 「登録する」を押したときに見つかった、欄ごとの誤り（欄の下にエラーの文を出す）。
     @Default({}) Map<ProfileDraftField, ProfileFieldError> errors,
@@ -53,7 +54,18 @@ abstract class SignupUiState with _$SignupUiState {
   bool get busy => signingUp || loggingIn;
 
   /// 使用済みのメールアドレスか（入力欄の下に出す）。
-  bool get emailInUse => signupError is EmailAlreadyInUseException;
+  bool get emailInUse => signupFailure?.error is EmailAlreadyInUseException;
+}
+
+/// 登録の失敗。
+///
+/// 失敗するたびに新しく作り、`==` は同じ失敗かどうか（同じもの）で比べる。画面は、
+/// 違う失敗が届いたときに通知を出す（入力で表示する値が変わっても出し直さず、同じ
+/// 例外で続けて失敗しても、失敗するたびに出す。PR #220 のレビュー）。
+final class SignupFailure {
+  SignupFailure(this.error);
+
+  final AuthException error;
 }
 
 /// 「登録する」の結果（#202 要件 14）。登録の失敗の通知は、画面がこの ViewModel を
@@ -99,7 +111,7 @@ class SignupViewModel extends _$SignupViewModel {
   bool _signingUp = false;
 
   /// 最後の登録の失敗。
-  AuthException? _signupError;
+  SignupFailure? _signupFailure;
 
   @override
   SignupUiState build() {
@@ -109,7 +121,7 @@ class SignupViewModel extends _$SignupViewModel {
         signupEnabled: ref.watch(appEnvironmentProvider).useEmulator,
         loggingIn: login.running != null,
         tryingAsCustomer: login.running == LoginAction.tryAsCustomer,
-        loginError: login.error,
+        loginFailure: login.failure,
       ),
     );
   }
@@ -118,7 +130,7 @@ class SignupViewModel extends _$SignupViewModel {
   SignupUiState _withInput(SignupUiState base) {
     final next = base.copyWith(
       signingUp: _signingUp,
-      signupError: _signupError,
+      signupFailure: _signupFailure,
       errors: _errors,
     );
     return next.copyWith(
@@ -162,6 +174,9 @@ class SignupViewModel extends _$SignupViewModel {
     // いるが、ボタンを通らない呼び出し（入力欄の完了キーなど）が増えても、本番の
     // Firebase Auth にアカウントを作らないよう、ここでも止める。
     if (!ref.read(appEnvironmentProvider).useEmulator) return null;
+    // 二度押しは、ここで止める（#202 要件 15）。入力の確かめより先に止め、処理中は
+    // エラーの表示もフォーカスも動かさない（手本の ProfileEditViewModel.save と同じ順番）。
+    if (_signingUp) return null;
     final checked = _draft.check(now: ref.read(clockProvider).now());
     final profile = checked.fields;
     if (profile == null) {
@@ -169,8 +184,6 @@ class SignupViewModel extends _$SignupViewModel {
       state = _withInput(state);
       return SignupInvalid(firstError: checked.errors.keys.first);
     }
-    // 二度押しは、ここで止める（#202 要件 15）。
-    if (_signingUp) return null;
     // 成功すると画面が切り替わってこの ViewModel が破棄されるので、先に取り出しておく。
     final logger = ref.read(appLoggerProvider);
     final repository = ref.read(authRepositoryProvider);
@@ -187,7 +200,7 @@ class SignupViewModel extends _$SignupViewModel {
         onCreated: (uid) => input.remember(uid: uid, fields: profile),
       );
       if (ref.mounted) {
-        _signupError = null;
+        _signupFailure = null;
         _setSigningUp(false);
       }
       return const SignupSucceeded();
@@ -200,7 +213,7 @@ class SignupViewModel extends _$SignupViewModel {
         stackTrace: stackTrace,
       );
       if (ref.mounted) {
-        _signupError = error;
+        _signupFailure = SignupFailure(error);
         _setSigningUp(false);
       }
       return SignupFailed(error);

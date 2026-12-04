@@ -104,7 +104,7 @@ void main() {
   test('パスワードが違うと、入力欄の下に出す失敗になる', () async {
     await viewModel().signIn(email: 'hanako@example.com', password: 'wrong');
 
-    expect(state().loginError, isA<InvalidCredentialException>());
+    expect(state().loginFailure?.error, isA<InvalidCredentialException>());
     expect(state().showsInvalidCredential, isTrue);
     expect(state().busy, isFalse);
   });
@@ -114,7 +114,7 @@ void main() {
 
     await viewModel().tryAsCustomer();
 
-    expect(state().loginError, isA<InvalidCredentialException>());
+    expect(state().loginFailure?.error, isA<InvalidCredentialException>());
     expect(state().showsInvalidCredential, isFalse);
   });
 }

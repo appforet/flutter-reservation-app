@@ -581,6 +581,30 @@ void main() {
     );
   });
 
+  testWidgets('登録の失敗の通知は、失敗するたびに 1 回だけ出し、入力しても出し直さない', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository()..nextError = const AuthNetworkException();
+    final app = await _openSignup(tester, auth: auth);
+    await _fill(app);
+    await app.tap(SignupPage.submitButtonKey);
+    expect(find.byType(SnackBar), findsOneWidget);
+    ScaffoldMessenger.of(
+      tester.element(find.byType(SnackBar)),
+    ).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    // 失敗のあとに入力しても、同じ失敗の通知を出し直さない。
+    await _enter(app, ProfileDraftField.firstName, '花');
+    await _enter(app, ProfileDraftField.firstName, '花子');
+    expect(find.byType(SnackBar), findsNothing);
+
+    // もう一度（同じ失敗で）失敗すると、また出す。
+    auth.nextError = const AuthNetworkException();
+    await app.tap(SignupPage.submitButtonKey);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
   testWidgets('一時的にロックされたら、画面下部に「しばらく時間をおいて…」を出す', (tester) async {
     final auth = FakeAuthRepository()
       ..nextError = const TooManyRequestsException();

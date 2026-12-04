@@ -25,7 +25,7 @@ class _Subject {
       ],
     );
     // 画面が開いている間と同じく、購読を続ける（自動で破棄されないように）。
-    container.listen(loginAttemptProvider, (_, _) {});
+    subscription = container.listen(loginAttemptProvider, (_, _) {});
   }
 
   final auth = FakeAuthRepository()
@@ -33,6 +33,7 @@ class _Subject {
     ..uidsByEmail['hanako@example.com'] = 'c1';
   final logger = RecordingLogger();
   late final ProviderContainer container;
+  late final ProviderSubscription<LoginAttemptState> subscription;
 
   LoginAttemptState get state => container.read(loginAttemptProvider);
 
@@ -181,6 +182,35 @@ void main() {
     expect(subject.state.running, LoginAction.tryAsCustomer);
     gate.complete();
     await first;
+  });
+
+  test('同じ例外で続けて失敗しても、失敗するたびに新しい失敗になる', () async {
+    final subject = _Subject();
+    subject.auth.nextError = const AuthNetworkException();
+    await subject.attempt.tryAsStaff();
+    final first = subject.state.failure;
+
+    subject.auth.nextError = const AuthNetworkException();
+    await subject.attempt.tryAsStaff();
+
+    expect(subject.state.failure, isNotNull);
+    expect(subject.state.failure, isNot(same(first)));
+    expect(subject.state.error, same(first!.error));
+  });
+
+  test('処理中に読む ViewModel がなくなって破棄されても、投げずに失敗を記録する', () async {
+    final subject = _Subject();
+    final gate = subject.auth.gate = Completer<void>();
+    subject.auth.nextError = const AuthNetworkException();
+
+    final trying = subject.attempt.tryAsCustomer();
+    subject.subscription.close();
+    await Future<void>.delayed(Duration.zero);
+    expect(subject.container.exists(loginAttemptProvider), isFalse);
+    gate.complete();
+
+    await expectLater(trying, completes);
+    expect(subject.logger.errors, ['ログインできませんでした']);
   });
 
   test('前の失敗は、次の操作を始めると消える', () async {

@@ -29,7 +29,7 @@ void main() {
   WelcomeUiState state() => container.read(welcomeViewModelProvider);
 
   test('最初は、ログインの失敗がない', () {
-    expect(state().loginError, isNull);
+    expect(state().loginFailure?.error, isNull);
   });
 
   test('ほかの画面（ログイン・アカウント登録）で始めた操作の失敗を持つ', () async {
@@ -38,7 +38,7 @@ void main() {
     // ログイン画面で始め、処理中に戻った（ようこその ViewModel だけが残っている）。
     await container.read(loginAttemptProvider.notifier).tryAsCustomer();
 
-    expect(state().loginError, isA<AuthNetworkException>());
+    expect(state().loginFailure?.error, isA<AuthNetworkException>());
   });
 
   test('次の操作を始めると、前の失敗は消える', () async {
@@ -48,7 +48,7 @@ void main() {
 
     final retrying = container.read(loginAttemptProvider.notifier).tryAsStaff();
 
-    expect(state().loginError, isNull);
+    expect(state().loginFailure?.error, isNull);
     gate.complete();
     await retrying;
   });

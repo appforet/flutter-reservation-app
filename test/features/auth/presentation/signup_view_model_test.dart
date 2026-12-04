@@ -139,7 +139,7 @@ void main() {
         _fields,
       );
       expect(subject.state.signingUp, isFalse);
-      expect(subject.state.signupError, isNull);
+      expect(subject.state.signupFailure?.error, isNull);
     });
 
     test('メールアドレスの前後の空白は除いて登録する', () async {
@@ -222,7 +222,10 @@ void main() {
       final result = await subject.viewModel.signUp();
 
       expect(result, isA<SignupFailed>());
-      expect(subject.state.signupError, isA<EmailAlreadyInUseException>());
+      expect(
+        subject.state.signupFailure?.error,
+        isA<EmailAlreadyInUseException>(),
+      );
       expect(subject.state.emailInUse, isTrue);
       expect(subject.state.signingUp, isFalse);
       expect(subject.logger.errors, ['新規登録できませんでした']);
@@ -239,6 +242,25 @@ void main() {
 
       expect(subject.container.read(signupProfileInputProvider), isNull);
       expect(subject.state.emailInUse, isFalse);
+    });
+
+    test('失敗は、入力で表示する値が変わっても同じもので、失敗するたびに新しいものになる', () async {
+      final subject = _Subject()..fill();
+      subject.auth.nextError = const AuthNetworkException();
+      await subject.viewModel.signUp();
+      final first = subject.state.signupFailure;
+
+      subject.viewModel.editField(
+        ProfileDraftField.firstName,
+        _draft.copyWith(firstName: '花'),
+      );
+      expect(subject.state.signupFailure, same(first));
+
+      // 同じ（const の）例外で、もう一度失敗する。
+      subject.auth.nextError = const AuthNetworkException();
+      await subject.viewModel.signUp();
+      expect(subject.state.signupFailure, isNotNull);
+      expect(subject.state.signupFailure, isNot(same(first)));
     });
 
     test('やり直している間も、前の失敗（使用済みのメールアドレス）を出したままにする', () async {
@@ -300,10 +322,35 @@ void main() {
       test('処理中に画面を閉じても、登録は続き、結果を返す', () async {
         subject.subscription.close();
         await Future<void>.delayed(Duration.zero);
+        expect(subject.container.exists(signupViewModelProvider), isFalse);
         gate.complete();
 
         expect(await first, const SignupSucceeded());
         expect(subject.auth.calls, ['signUp:hanako@example.com']);
+      });
+
+      test('処理中に画面を閉じたあとに失敗しても、投げずに失敗を返し、登録の入力を捨てて記録する', () async {
+        subject.auth.nextError = const AuthNetworkException();
+        subject.subscription.close();
+        await Future<void>.delayed(Duration.zero);
+        expect(subject.container.exists(signupViewModelProvider), isFalse);
+        gate.complete();
+
+        expect(await first, isA<SignupFailed>());
+        expect(subject.container.read(signupProfileInputProvider), isNull);
+        expect(subject.logger.errors, ['新規登録できませんでした']);
+      });
+
+      test('処理中は、入力を合わない値に直して呼んでも、確かめずに null を返す', () async {
+        subject.viewModel.editField(
+          ProfileDraftField.lastNameKana,
+          _draft.copyWith(lastNameKana: 'yamada'),
+        );
+
+        expect(await subject.viewModel.signUp(), isNull);
+        expect(subject.state.errors, isEmpty);
+        gate.complete();
+        await first;
       });
     });
   });
@@ -323,7 +370,7 @@ void main() {
       await trying;
 
       expect(subject.state.tryingAsCustomer, isFalse);
-      expect(subject.state.loginError, isA<AuthNetworkException>());
+      expect(subject.state.loginFailure?.error, isA<AuthNetworkException>());
       expect(subject.auth.calls.single, startsWith('signInAnonymously:'));
     });
 

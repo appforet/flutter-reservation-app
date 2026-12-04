@@ -1,6 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:reservation_app/features/auth/application/login_attempt.dart';
-import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'login_view_model.freezed.dart';
@@ -20,16 +19,18 @@ abstract class LoginUiState with _$LoginUiState {
     @Default(false) bool tryingAsStaff,
 
     /// 最後の操作の失敗（ログイン・アカウント登録の画面で始めたものを含む）。
-    AuthException? loginError,
-
-    /// 入力欄の下に「メールアドレスまたはパスワードが違います」を出すか（要件 7）。
-    /// 出すときは、画面下部には出さない。
-    @Default(false) bool showsInvalidCredential,
+    /// 失敗するたびに新しく作られるので、違うものが届いたときに出す。
+    LoginFailure? loginFailure,
   }) = _LoginUiState;
   const LoginUiState._();
 
   /// 処理中か。処理中はどのボタンも押せない（ほかの画面で始めた処理中を含む）。
   bool get busy => signingIn || tryingAsCustomer || tryingAsStaff;
+
+  /// 入力欄の下に「メールアドレスまたはパスワードが違います」を出すか（要件 7）。
+  /// 出すときは、画面下部には出さない。
+  bool get showsInvalidCredential =>
+      loginFailure?.showsInvalidCredential ?? false;
 }
 
 /// ログイン画面の ViewModel（#202 要件 1〜3）。
@@ -46,8 +47,7 @@ class LoginViewModel extends _$LoginViewModel {
       signingIn: attempt.running == LoginAction.email,
       tryingAsCustomer: attempt.running == LoginAction.tryAsCustomer,
       tryingAsStaff: attempt.running == LoginAction.tryAsStaff,
-      loginError: attempt.error,
-      showsInvalidCredential: attempt.showsInvalidCredential,
+      loginFailure: attempt.failure,
     );
   }
 
