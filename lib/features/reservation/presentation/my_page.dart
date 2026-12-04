@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
@@ -19,17 +17,12 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
-import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
-import 'package:reservation_app/features/profile/data/profile_repository.dart';
+import 'package:reservation_app/features/profile/domain/customer_profile.dart';
 import 'package:reservation_app/features/profile/domain/member_number.dart';
-import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
-import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
-import 'package:reservation_app/features/reservation/domain/customer_reservation_list.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
-import 'package:reservation_app/features/reservation/domain/visit_count.dart';
+import 'package:reservation_app/features/reservation/presentation/my_view_model.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// マイページの Key（文言の変更で壊れないもの）。
@@ -75,18 +68,36 @@ class MyPage extends ConsumerStatefulWidget {
   ConsumerState<MyPage> createState() => _MyPageState();
 }
 
-class _MyPageState extends ConsumerState<MyPage>
-    with SingleNavigation, RefreshTimer {
+class _MyPageState extends ConsumerState<MyPage> with SingleNavigation {
   /// ログアウトの確認やログアウトを待っている間か（続けて押されても 1 回だけにする）。
   bool _logoutInProgress = false;
+
+  /// アプリが前面に戻ったことを知るためのもの。
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、その時点の
+    // 時刻で分け直させ、タイマーも仕掛け直させる（#202 要件 18）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.read(myViewModelProvider.notifier).refresh();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final reservationsValue = ref.watch(signedInCustomerReservationsProvider);
-    // 描き直しのたびに今の時刻で求め直すので、開いたまま予約の時刻を過ぎると、
-    // 予約履歴の「来店済み」と同じ時に回数が増える（#134 要件 33）。
-    final now = ref.read(clockProvider).now();
+    final state = ref.watch(myViewModelProvider);
+    final viewModel = ref.read(myViewModelProvider.notifier);
     return Scaffold(
       appBar: AppTopBar(title: l10n.mypageTitle),
       body: ListView(
@@ -99,30 +110,19 @@ class _MyPageState extends ConsumerState<MyPage>
         ),
         children: [
           _ProfileCard(
-            // 予約が読めない間（読み込み中・失敗）は、回数を出さない（#134 要件 34）。
-            visitCount: AsyncSection.showsData(reservationsValue)
-                ? visitCountOf(reservationsValue.requireValue, now: now)
-                : null,
+            profile: state.profile,
+            visitCount: state.visitCount,
+            onRetry: viewModel.retryProfile,
           ),
           const SizedBox(height: MyPageSizes.sectionGap),
           AsyncSection(
-            value: reservationsValue,
-            onRetry: () => ref.invalidate(customerReservationsProvider),
-            data: (reservations) {
-              final list = CustomerReservationList.split(
-                reservations,
-                now: now,
-              );
-              // 開いたまま、いちばん近いご予約の開始時刻を過ぎたら、予約履歴に移して
-              // 「来店済み」にする（要件 21。開始時刻ちょうどは来店済み）。
-              scheduleRefresh(now: now, deadline: list.nextStartAt);
-              return _Reservations(
-                list: list,
-                now: now,
-                onOpen: _openDetail,
-                onReserve: _startReservation,
-              );
-            },
+            value: state.reservations,
+            onRetry: viewModel.retryReservations,
+            data: (reservations) => _Reservations(
+              reservations: reservations,
+              onOpen: _openDetail,
+              onReserve: _startReservation,
+            ),
           ),
           const SizedBox(height: MyPageSizes.sectionGap),
           _ProfileEditRow(onTap: _openProfileEdit),
@@ -135,11 +135,19 @@ class _MyPageState extends ConsumerState<MyPage>
     );
   }
 
+  /// ログアウトの確認（`LogoutDialog`）を出し、「ログアウト」を選んだときだけ
+  /// ログアウトする（要件 14、#202 要件 9）。
   Future<void> _logout() async {
     if (_logoutInProgress) return;
     _logoutInProgress = true;
+    // 確認やログアウトを待つ間にこの画面がなくなることがあるので、先に取り出しておく。
+    final viewModel = ref.read(myViewModelProvider.notifier);
     try {
-      await logout(context, ref);
+      await confirmAndLogout(
+        context,
+        anonymous: viewModel.isAnonymousOrUnknown,
+        logout: viewModel.logout,
+      );
     } finally {
       // ログアウトしたあとは、行き先の振り分けでこの画面がなくなっている。
       if (mounted) _logoutInProgress = false;
@@ -155,7 +163,7 @@ class _MyPageState extends ConsumerState<MyPage>
 
   /// 「予約する」タブのメニュー選択に、最初から進む（#33 要件 5、要件 29）。
   void _startReservation() => navigateOnce(() {
-    ref.invalidate(reservationFlowProvider);
+    ref.read(myViewModelProvider.notifier).startReservation();
     context.go(AppRoutes.reserve);
   });
 }
@@ -166,16 +174,22 @@ class _MyPageState extends ConsumerState<MyPage>
 ///
 /// プロフィールの読み込み中・読めないとき（作ったあとにドキュメントがなくなったときを
 /// 含む）は、ほかの部分と同じ進行表示・失敗の表示と「再試行」を出す（#134 要件 31）。
-class _ProfileCard extends ConsumerWidget {
-  const _ProfileCard({required this.visitCount});
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({
+    required this.profile,
+    required this.visitCount,
+    required this.onRetry,
+  });
 
+  final AsyncValue<CustomerProfile> profile;
   final int? visitCount;
+  final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return AsyncSection(
-      value: ref.watch(signedInCustomerProfileProvider),
-      onRetry: () => ref.invalidate(customerProfileProvider),
+      value: profile,
+      onRetry: onRetry,
       data: (profile) => _ProfileCardContent(
         name: profile.fullName,
         memberNumber: formatMemberNumber(profile.memberNumber),
@@ -268,14 +282,12 @@ class _ProfileCardContent extends StatelessWidget {
 /// 「ご予約中」と「予約履歴」。予約履歴がないときは、見出しごと出さない。
 class _Reservations extends StatelessWidget {
   const _Reservations({
-    required this.list,
-    required this.now,
+    required this.reservations,
     required this.onOpen,
     required this.onReserve,
   });
 
-  final CustomerReservationList list;
-  final DateTime now;
+  final MyReservations reservations;
   final ValueChanged<Reservation> onOpen;
   final VoidCallback onReserve;
 
@@ -292,10 +304,10 @@ class _Reservations extends StatelessWidget {
             title: l10n.mypageUpcomingHeading,
           ),
           children: [
-            if (list.upcoming.isEmpty)
+            if (reservations.upcoming.isEmpty)
               _NoUpcoming(onReserve: onReserve)
             else
-              for (final reservation in list.upcoming)
+              for (final reservation in reservations.upcoming)
                 _UpcomingCard(
                   key: MyPageKeys.row(reservation.id),
                   reservation: reservation,
@@ -303,7 +315,7 @@ class _Reservations extends StatelessWidget {
                 ),
           ],
         ),
-        if (list.past.isNotEmpty)
+        if (reservations.past.isNotEmpty)
           _Section(
             header: AppSectionHeader(
               key: MyPageKeys.pastHeading,
@@ -314,7 +326,7 @@ class _Reservations extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    for (final (index, reservation) in list.past.indexed) ...[
+                    for (final (index, row) in reservations.past.indexed) ...[
                       if (index > 0)
                         const Divider(
                           height: AppSizes.dividerThickness,
@@ -323,13 +335,10 @@ class _Reservations extends StatelessWidget {
                           color: AppColors.line,
                         ),
                       _HistoryRow(
-                        key: MyPageKeys.row(reservation.id),
-                        reservation: reservation,
-                        status: reservationDisplayStatusOf(
-                          reservation,
-                          now: now,
-                        ),
-                        onTap: () => onOpen(reservation),
+                        key: MyPageKeys.row(row.reservation.id),
+                        reservation: row.reservation,
+                        status: row.status,
+                        onTap: () => onOpen(row.reservation),
                       ),
                     ],
                   ],
