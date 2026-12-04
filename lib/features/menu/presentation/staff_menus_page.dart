@@ -12,8 +12,8 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
+import 'package:reservation_app/features/menu/presentation/staff_menus_view_model.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニュー管理の Key（文言の変更で壊れないもの）。
@@ -43,6 +43,7 @@ class StaffMenusPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final state = ref.watch(staffMenusViewModelProvider);
     return Scaffold(
       appBar: AppTopBar(title: l10n.menusTitle, badge: l10n.adminBadge),
       body: ListView(
@@ -60,8 +61,8 @@ class StaffMenusPage extends ConsumerWidget {
           ),
           const SizedBox(height: AppSizes.menuListGap),
           AsyncSection(
-            value: ref.watch(staffMenusProvider),
-            onRetry: () => ref.invalidate(staffMenusProvider),
+            value: state.menus,
+            onRetry: ref.read(staffMenusViewModelProvider.notifier).retry,
             data: (menus) => _MenuList(key: StaffMenusKeys.list, menus: menus),
           ),
           // 通知が出ている間も、いちばん下まで通知の上に出せる（#56）。

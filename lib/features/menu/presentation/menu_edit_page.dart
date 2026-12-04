@@ -3,9 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/store/store_id.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
@@ -18,11 +16,8 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/menu/data/menu_repository.dart';
-import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
-import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
+import 'package:reservation_app/features/menu/presentation/menu_edit_view_model.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// メニュー登録の画面の Key（文言の変更で壊れないもの）。
@@ -69,51 +64,30 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
 
-  /// 保存先のメニューの ID。追加の画面では、開いたときに決めた新しい ID。
-  late final String _menuId;
+  MenuEditViewModelProvider get _provider =>
+      menuEditViewModelProvider(widget.menuId);
 
-  /// [_menuId] のメニューが保存済みと分かっているか。分かっていなければ、保存は追加
-  /// （すでにあれば書き換え）にする。削除のボタンは、保存済みのときだけ出す。
-  late bool _exists = widget.menuId != null;
-
-  /// 削除を始めてから、メニュー管理に戻るまでの間か。この間に、消えたメニューの
-  /// 一覧が届いても、「読み込めませんでした」に切り替えない。
-  bool _deleting = false;
-
-  /// 削除が失敗と出たか（認証の失効を除く）。時間切れで失敗と出ても、実はサーバーに
-  /// 届いていることがある。そのあとメニューの消えた一覧が届いたら、削除できたものとして
-  /// メニュー管理に戻す。
-  bool _deleteFailed = false;
-
-  /// 画面で入力している内容。編集の画面では、最初の読み込みまでは `null`。
-  MenuDraft? _draft;
-
-  /// [_draft] の元にした、保存済みのメニューの内容。
-  MenuDraft? _saved;
+  MenuEditViewModel get _viewModel => ref.read(_provider.notifier);
 
   @override
   void initState() {
     super.initState();
-    _menuId =
-        widget.menuId ??
-        ref
-            .read(menuRepositoryProvider)
-            .newMenuId(storeId: ref.read(storeIdProvider));
-    if (widget.menuId == null) {
-      _show(MenuDraft.empty);
-    } else {
-      // 届いた値の反映は、描画（build）ではなく、届いたときに行う。
-      ref.listenManual(staffMenusProvider, (_, next) {
-        if (next case AsyncData(:final value)) _receive(value);
-      }, fireImmediately: true);
-    }
+    // 届いた値の反映は、描画（build）ではなく、届いたときに行う。
+    ref.listenManual(_provider.select((state) => state.draft), (_, draft) {
+      if (draft != null) _show(draft);
+    }, fireImmediately: true);
+    // 失敗と出た削除が、実はサーバーに届いていたら、メニュー管理に戻す。
+    ref.listenManual(
+      _provider.select((state) => state.deletedAfterFailure),
+      (_, deleted) {
+        if (deleted) _leaveAfterDeleted();
+      },
+    );
     _nameController.addListener(
-      () => _update((draft) => draft.copyWith(name: _nameController.text)),
+      () => _viewModel.editName(_nameController.text),
     );
     _priceController.addListener(
-      () => _update(
-        (draft) => draft.copyWith(priceText: _priceController.text),
-      ),
+      () => _viewModel.editPrice(_priceController.text),
     );
   }
 
@@ -124,80 +98,35 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     super.dispose();
   }
 
-  /// 保存済みのメニューの一覧 [menus] が届いたら、編集するメニューを編集の元にする。
-  ///
-  /// 編集していなければ、届いた値をそのまま出す（他の方が変えた内容も反映する）。
-  /// 編集の途中なら、入力した内容を消さない。
-  void _receive(List<Menu> menus) {
-    final menu = _findMenu(menus);
-    if (menu == null) {
-      if (_deleteFailed) _leaveAfterDeleted();
-      return;
-    }
-    final saved = MenuDraft.fromMenu(menu);
-    if (_draft == null || _draft == _saved) _show(saved);
-    _saved = saved;
-  }
-
-  Menu? _findMenu(List<Menu> menus) {
-    for (final menu in menus) {
-      if (menu.id == widget.menuId) return menu;
-    }
-    return null;
-  }
-
-  /// [draft] を画面に出す（入力欄の文字も書き換える）。
+  /// [draft] を入力欄に写す（文字が違う欄だけ書き換える）。
   void _show(MenuDraft draft) {
-    setState(() => _draft = draft);
     if (_nameController.text != draft.name) _nameController.text = draft.name;
     if (_priceController.text != draft.priceText) {
       _priceController.text = draft.priceText;
     }
   }
 
-  void _update(MenuDraft Function(MenuDraft draft) change) {
-    final draft = _draft;
-    if (draft == null) return;
-    final next = change(draft);
-    if (next != draft) setState(() => _draft = next);
-  }
-
-  /// 入力 [draft]（保存する値は [input]）を保存する。
-  ///
-  /// 成功したら、入力を保存した値の形（[MenuDraft.asSaved]）にそろえ、保存済みの内容と
-  /// 同じにする。名前の前後の空白や全角の数字のまま残すと、保存済みの内容と食い違って
-  /// 「編集の途中」のままになり、他の方が保存した内容が届いても表示が入れ替わらない。
+  /// 今の入力を保存する。
   ///
   /// 失敗したら、画面を移動せずに知らせる（認証の失効ならダイアログを出してログアウト
   /// する）。保存の間に画面を離れても知らせられるよう、失敗の表示に要るものは先に
   /// 取り出しておく（#87 要件 36）。
-  Future<void> _save(MenuDraft draft, MenuInput input) async {
+  Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
-    final onFailure = WriteFailureHandler.of(
+    final viewModel = _viewModel;
+    final onFailure = WriteFailureHandler(
       context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+      signOut: viewModel.signOutAfterSessionExpired,
     );
-    final result = await ref
-        .read(menuSaverProvider.notifier)
-        .save(menuId: _menuId, isNew: !_exists, menu: input);
-    switch (result) {
-      case AsyncError(:final error):
+    switch (await viewModel.save()) {
+      case null:
+        // 保存の処理中（二度押し）。何もしない。
+        return;
+      case MenuSaveFailed(:final error):
         await onFailure(error);
-        return;
-      case AsyncData():
-        break;
-      case AsyncLoading() || null:
-        return;
+      case MenuSaveSucceeded():
+        if (mounted) showWriteSucceeded(context, l10n.saved);
     }
-    if (!mounted) return;
-    showWriteSucceeded(context, l10n.saved);
-    setState(() => _exists = true);
-    final saved = draft.asSaved;
-    _saved = saved;
-    // 処理中は入力できないので、ふつうは保存した入力のまま。届いた値で入れ替わって
-    // いたときは、そちらを残す。
-    if (_draft == draft) _show(saved);
   }
 
   /// 確認のあと、メニューを削除する。成功したらメニュー管理に戻り、「削除しました」と
@@ -209,60 +138,43 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     // 題名には、入力の途中の名前ではなく、保存済みのメニュー名を出す。
     final confirmed = await showDeleteMenuDialog(
       context,
-      menuName: _saved?.name ?? '',
+      menuName: ref.read(_provider).savedName,
     );
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final viewModel = _viewModel;
     // 画面を離れたあとでも失敗を知らせられるよう、先に取り出しておく。
-    final onFailure = WriteFailureHandler.of(
+    final onFailure = WriteFailureHandler(
       context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+      signOut: viewModel.signOutAfterSessionExpired,
       failedMessage: l10n.deleteFailed,
     );
-    setState(() {
-      _deleting = true;
-      _deleteFailed = false;
-    });
-    final result = await ref
-        .read(menuDeleterProvider.notifier)
-        .delete(menuId: _menuId);
-    switch (result) {
+    switch (await viewModel.delete()) {
       case null:
         return;
-      case AsyncError(:final error):
-        final expired = error is WriteSessionExpiredException;
+      case MenuDeleteGoneAfterFailure(:final error):
+        // 失敗と出たが、メニューがもう一覧にないなら、削除は届いていた。
         if (mounted) {
-          setState(() {
-            _deleting = false;
-            _deleteFailed = !expired;
-          });
-          // 失敗と出たが、メニューがもう一覧にないなら、削除は届いていた。
-          if (!expired && _alreadyGone()) {
-            _leaveAfterDeleted();
-            return;
-          }
+          _goToMenusWithDeleted();
+          return;
         }
         await onFailure(error);
-      case AsyncData():
+      case MenuDeleteFailed(:final error):
+        await onFailure(error);
+      case MenuDeleteSucceeded():
         if (mounted) GoRouter.of(context).go(AppRoutes.staffMenus);
         _showDeleted(messenger, l10n);
-      case AsyncLoading():
-        break;
     }
-  }
-
-  /// 今ある一覧に、このメニューがないか（一覧をまだ読めていなければ `false`）。
-  bool _alreadyGone() {
-    final menus = ref.read(staffMenusProvider).value;
-    return menus != null && _findMenu(menus) == null;
   }
 
   /// 失敗と出た削除が、実はサーバーに届いていたので、メニュー管理に戻す。
   void _leaveAfterDeleted() {
-    _deleteFailed = false;
-    _deleting = true;
+    _viewModel.leaveAfterDeleted();
+    _goToMenusWithDeleted();
+  }
+
+  void _goToMenusWithDeleted() {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     GoRouter.of(context).go(AppRoutes.staffMenus);
@@ -281,16 +193,12 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final saving = ref.watch(menuSaverProvider).isLoading;
-    final busy = saving || ref.watch(menuDeleterProvider).isLoading;
-
-    final menus = widget.menuId == null ? null : ref.watch(staffMenusProvider);
+    final state = ref.watch(_provider);
+    final menus = state.menus;
     // 入力の欄と「保存する」を出すか。追加なら出す。編集なら、メニューの一覧を
     // 読み込めて、そのメニューがあるときだけ出す（削除の途中は、消えても出したまま）。
     final formShown =
-        menus == null ||
-        (AsyncSection.showsData(menus) &&
-            (_deleting || _findMenu(menus.requireValue) != null));
+        menus == null || (AsyncSection.showsData(menus) && state.hasMenu);
     return Scaffold(
       appBar: AppTopBar(
         title: l10n.menuEditorTitle,
@@ -298,38 +206,34 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
         onBack: () => context.go(AppRoutes.staffMenus),
       ),
       body: menus == null
-          ? _form(saving: saving, busy: busy)
+          ? _form(state)
           : AsyncSection(
               value: menus,
-              onRetry: () => ref.invalidate(staffMenusProvider),
+              onRetry: _viewModel.retry,
               // ないメニュー（URL の誤りなど）は、読み込めなかったものとして扱う。
               data: (_) => formShown
-                  ? _form(saving: saving, busy: busy)
-                  : LoadFailedSection(
-                      onRetry: () => ref.invalidate(staffMenusProvider),
-                    ),
+                  ? _form(state)
+                  : LoadFailedSection(onRetry: _viewModel.retry),
             ),
     );
   }
 
   /// 入力の欄と、「保存する」「このメニューを削除」。
   ///
-  /// [saving] は保存の処理中、[busy] は保存か削除の処理中（入力もボタンも押せない）。
-  Widget _form({required bool saving, required bool busy}) {
-    final draft = _draft;
+  /// 保存か削除の処理中（[MenuEditUiState.busy]）は、入力もボタンも押せない。
+  Widget _form(MenuEditUiState state) {
+    final draft = state.draft;
     // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
     if (draft == null) return const LoadingSection();
     final l10n = AppLocalizations.of(context);
+    final busy = state.busy;
     final enabled = !busy;
-    final input = draft.toInput();
     final save = AppPrimaryButton(
       key: MenuEditKeys.save,
       label: l10n.saveButton,
-      busy: saving,
+      busy: state.saving,
       busyKey: MenuEditKeys.saving,
-      onPressed: input == null || busy
-          ? null
-          : () => unawaited(_save(draft, input)),
+      onPressed: state.canSave ? () => unawaited(_save()) : null,
     );
     return ListView(
       // 下は、MediaQuery の下の余白（下のタブの中では 0）を足す。
@@ -341,26 +245,24 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
         const SizedBox(height: AppSizes.menuEditSectionGap),
         _NameField(
           controller: _nameController,
-          draft: draft,
+          length: state.nameLength,
+          error: state.nameInvalid,
           enabled: enabled,
         ),
         const SizedBox(height: AppSizes.formGap),
         _DurationSelect(
           selected: draft.durationMinutes,
-          onSelected: enabled
-              ? (minutes) =>
-                    _update((d) => d.copyWith(durationMinutes: minutes))
-              : null,
+          onSelected: enabled ? _viewModel.selectDuration : null,
         ),
         const SizedBox(height: AppSizes.formGap),
         _PriceField(
           controller: _priceController,
-          draft: draft,
+          error: state.priceInvalid,
           enabled: enabled,
         ),
         const SizedBox(height: AppSizes.menuEditSectionGap),
         save,
-        if (_exists) ...[
+        if (state.exists) ...[
           const SizedBox(height: AppSizes.textButtonGap),
           _DeleteButton(onPressed: busy ? null : () => unawaited(_delete())),
         ],
@@ -443,26 +345,25 @@ class DeleteMenuDialog extends StatelessWidget {
 class _NameField extends StatelessWidget {
   const _NameField({
     required this.controller,
-    required this.draft,
+    required this.length,
+    required this.error,
     required this.enabled,
   });
 
   final TextEditingController controller;
-  final MenuDraft draft;
+
+  /// 文字数（[MenuEditUiState.nameLength]）。
+  final int length;
+
+  /// 長すぎるか、使えない文字を含むか。空のときは、まだ入力していないだけなので、
+  /// エラーの色にはしない（保存できないだけ）。
+  final bool error;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final counter = l10n.menuNameCounter(
-      draft.trimmedName.length,
-      menuNameMaxLength,
-    );
-    // 空のときは、まだ入力していないだけなので、エラーの色にはしない（保存できないだけ）。
-    final error = switch (validateMenuName(draft.trimmedName)) {
-      MenuNameError.tooLong || MenuNameError.invalidCharacter => true,
-      MenuNameError.empty || null => false,
-    };
+    final counter = l10n.menuNameCounter(length, menuNameMaxLength);
     return AppLabeledTextField(
       label: l10n.menuNameLabel,
       fieldKey: MenuEditKeys.name,
@@ -481,20 +382,17 @@ class _NameField extends StatelessWidget {
 class _PriceField extends StatelessWidget {
   const _PriceField({
     required this.controller,
-    required this.draft,
+    required this.error,
     required this.enabled,
   });
 
   final TextEditingController controller;
-  final MenuDraft draft;
+  final bool error;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final error =
-        draft.priceText.trim().isNotEmpty &&
-        parseMenuPrice(draft.priceText) == null;
     return AppLabeledTextField(
       label: l10n.menuPriceLabel,
       fieldKey: MenuEditKeys.price,
