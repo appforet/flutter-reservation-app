@@ -3,9 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/async/combine_async.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
@@ -21,16 +18,11 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/reservation/application/signed_in_customer_reservations_provider.dart';
-import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
-import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
 import 'package:reservation_app/features/reservation/presentation/cancel_reservation_dialog.dart';
-import 'package:reservation_app/features/reservation/presentation/customer_reservation_cancel_controller.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_detail_view_model.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_display_status_badge.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 予約詳細の Key（文言の変更で壊れないもの）。
@@ -87,77 +79,53 @@ class ReservationDetailPage extends ConsumerStatefulWidget {
 }
 
 class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage>
-    with SingleNavigation, RefreshTimer {
+    with SingleNavigation {
   /// 確認のダイアログを開いてから、キャンセルの処理が終わるまでの間か。
   /// この間は、次の「予約をキャンセルする」を受け付けない（ダイアログが 2 つ開かない
   /// ようにする）。
   bool _cancelInProgress = false;
 
+  /// アプリが前面に戻ったことを知るためのもの。
+  late final AppLifecycleListener _lifecycle;
+
+  ReservationDetailViewModelProvider get _viewModel =>
+      reservationDetailViewModelProvider(widget.reservationId);
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、その時点の
+    // 時刻で求め直させ、タイマーも仕掛け直させる（#202 要件 18）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.read(_viewModel.notifier).refresh();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final busy = ref
-        .watch(customerReservationCancelControllerProvider)
-        .isLoading;
     return Scaffold(
       appBar: AppTopBar(
         title: l10n.reservationDetailTitle,
         onBack: _backToMypage,
       ),
       body: AsyncSection(
-        value: combineAsync(
-          [
-            ref.watch(signedInCustomerReservationsProvider),
-            ref.watch(bookingRulesProvider),
-          ],
-          () {
-            final reservations = ref
-                .read(signedInCustomerReservationsProvider)
-                .requireValue;
-            final rules = ref.read(bookingRulesProvider).requireValue;
-            return (reservations: reservations, rules: rules);
-          },
-        ),
-        onRetry: () => ref
-          ..invalidate(customerReservationsProvider)
-          ..invalidate(bookingRulesProvider),
-        data: (loaded) {
-          final reservation = loaded.reservations
-              .where((reservation) => reservation.id == widget.reservationId)
-              .firstOrNull;
-          if (reservation == null) return _NotFound(onBack: _backToMypage);
-          final deadlineHour = loaded.rules.customerCancelDeadlineHour;
-          final now = ref.read(clockProvider).now();
-          final status = reservationDisplayStatusOf(reservation, now: now);
-          final cancelDeadline = customerCancelDeadlineOf(
-            reservation.startAt,
-            deadlineHour: deadlineHour,
-          );
-          // 開いたまま次の時刻になったら、描き直す。
-          // - キャンセル受付期限（「予約をキャンセルする」を期限を過ぎた案内に替える、
-          //   #112 要件 16）
-          // - 開始時刻（「予約確定」から「来店済み」に替わる、要件 21）
-          // - 次の日本時間の 0:00
-          scheduleRefresh(
-            now: now,
-            deadline: status != ReservationDisplayStatus.upcoming
-                ? null
-                : now.isBefore(cancelDeadline)
-                ? cancelDeadline
-                : reservation.startAt,
-          );
-          return _Detail(
-            reservation: reservation,
-            status: status,
-            deadlineHour: deadlineHour,
-            canCancel: canCustomerCancel(
-              reservation,
-              now: now,
-              deadlineHour: deadlineHour,
-            ),
-            busy: busy,
-            onCancel: () => unawaited(_cancel(reservation)),
-          );
+        value: ref.watch(_viewModel),
+        onRetry: ref.read(_viewModel.notifier).retry,
+        data: (state) => switch (state) {
+          ReservationDetailNotFound() => _NotFound(onBack: _backToMypage),
+          final ReservationDetailFound found => _Detail(
+            state: found,
+            onCancel: () => unawaited(_cancel(found.reservation)),
+          ),
         },
       ),
     );
@@ -195,25 +163,22 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage>
     );
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
+    final viewModel = ref.read(_viewModel.notifier);
     // 認証の失効は、ダイアログ（D-11）を出してからログイン画面へ（要件 63、#87
     // 要件 36）。それ以外は、画面を移動せずに「保存できませんでした。…」を出す
     // （要件 59）。キャンセルの間に画面を離れても知らせられるよう、先に取り出しておく。
-    final onFailure = WriteFailureHandler.of(
+    final onFailure = WriteFailureHandler(
       context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+      signOut: viewModel.signOutAfterSessionExpired,
     );
-    final result = await ref
-        .read(customerReservationCancelControllerProvider.notifier)
-        .cancel(reservation);
-    // 確認の間に期限を過ぎていたとき（結果が null）は、何も書いていない。描き直して、
-    // 「キャンセルの期限を過ぎました。…」に替える。
-    if (mounted) setState(() {});
+    // 確認の間に期限を過ぎていたとき（結果が null）は、何も書いていない。表示は
+    // ViewModel が求め直して、「キャンセルの期限を過ぎました。…」に替える。
+    final result = await viewModel.cancel(reservation);
     switch (result) {
-      case AsyncData() when mounted:
+      case ReservationDetailCancelSucceeded() when mounted:
         // 元の画面のまま、画面下部に出す（要件 62）。
         showWriteSucceeded(context, l10n.reservationCancelled);
-      case AsyncError(:final error):
+      case ReservationDetailCancelFailed(:final error):
         await onFailure(error);
       case _:
         break;
@@ -267,34 +232,18 @@ EdgeInsets _bodyPadding(BuildContext context) => AppSizes.pagePadding.copyWith(
 
 /// 予約の中身。
 class _Detail extends StatelessWidget {
-  const _Detail({
-    required this.reservation,
-    required this.status,
-    required this.deadlineHour,
-    required this.canCancel,
-    required this.busy,
-    required this.onCancel,
-  });
+  const _Detail({required this.state, required this.onCancel});
 
-  final Reservation reservation;
-  final ReservationDisplayStatus status;
-
-  /// キャンセル受付期限（予約日の前日の何時まで）。
-  final int deadlineHour;
-
-  /// キャンセル受付期限より前で、お客さんがキャンセルできるか（#112 要件 12）。
-  final bool canCancel;
-
-  /// キャンセルの処理中か。処理中は「予約をキャンセルする」を押せず、進行表示を出す。
-  final bool busy;
+  final ReservationDetailFound state;
 
   final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final reservation = state.reservation;
     final id = reservation.id;
-    final upcoming = status == ReservationDisplayStatus.upcoming;
+    final upcoming = state.status == ReservationDisplayStatus.upcoming;
     return ListView(
       padding: _bodyPadding(context),
       children: [
@@ -302,18 +251,15 @@ class _Detail extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: MyPageSizes.sectionGap,
           children: [
-            _Hero(reservation: reservation, status: status),
+            _Hero(reservation: reservation, status: state.status),
             _Info(reservation: reservation),
             if (upcoming)
-              _DeadlineNotice(
-                reservation: reservation,
-                deadlineHour: deadlineHour,
-              ),
-            if (upcoming && canCancel)
+              _DeadlineNotice(lastMinute: state.cancelLastMinute),
+            if (upcoming && state.canCancel)
               _CancelButton(
                 buttonKey: ReservationDetailKeys.cancel(id),
                 progressKey: ReservationDetailKeys.cancelling(id),
-                busy: busy,
+                busy: state.cancelling,
                 onPressed: onCancel,
               )
             else if (upcoming)
@@ -489,21 +435,14 @@ class _InfoRow extends StatelessWidget {
 /// 変更・キャンセルの期限の案内。期限の時刻は、キャンセル受付期限の直前の時刻
 /// （前日18時なら「前日 17:59 まで」）を出す（#112 要件 16・21）。
 class _DeadlineNotice extends StatelessWidget {
-  const _DeadlineNotice({
-    required this.reservation,
-    required this.deadlineHour,
-  });
+  const _DeadlineNotice({required this.lastMinute});
 
-  final Reservation reservation;
-  final int deadlineHour;
+  /// キャンセルできる最後の分（キャンセル受付期限の直前の時刻）。
+  final DateTime lastMinute;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final lastMinute = customerCancelLastMinuteOf(
-      reservation.startAt,
-      deadlineHour: deadlineHour,
-    );
     return Container(
       key: ReservationDetailKeys.deadlineNotice,
       padding: ReservationDetailSizes.noticePadding,
