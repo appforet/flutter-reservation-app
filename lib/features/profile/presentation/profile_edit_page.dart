@@ -217,8 +217,10 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         if (mounted) _showFirstError(firstError);
       case ProfileSaveUnchanged():
         // 変更がなければ、書き込まずに戻る（#134 要件 39）。
-        _leaving = true;
-        router.go(AppRoutes.mypage);
+        if (mounted) {
+          _leaving = true;
+          router.go(AppRoutes.mypage);
+        }
       case ProfileSaveNotSignedIn():
         // ログアウトの途中など。何もしないと押しても何も起きないので、保存できなかった
         // ことを知らせる（行き先の振り分けが、このあと画面を移す。PR #141 のレビュー）。
@@ -330,8 +332,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         spacing: AppSizes.formGap,
         children: [
           if (state.loadFailed) LoadFailedSection(onRetry: _viewModel.retry),
-          // 公開デモでは、デモ用スタッフアカウントを公開していて、スタッフはプロフィールを
-          // 読めるので、本物の情報を入れないよう注意を出す。
           if (state.showDemoNotice)
             Text(
               l10n.profileDemoNotice,
