@@ -3,9 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/async/combine_async.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/clock/refresh_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
@@ -21,15 +18,8 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
-import 'package:reservation_app/features/reservation/application/day_slot_sources_provider.dart';
-import 'package:reservation_app/features/reservation/data/availability_repository.dart';
-import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
-import 'package:reservation_app/features/reservation/domain/open_slots.dart';
-import 'package:reservation_app/features/reservation/domain/reservation.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_counts.dart';
-import 'package:reservation_app/features/reservation/domain/reservation_display_status.dart';
+import 'package:reservation_app/features/staff_home/presentation/staff_home_view_model.dart';
 import 'package:reservation_app/features/staff_reservation/presentation/staff_reservation_row.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 管理者のホームの Key（文言の変更で壊れないもの）。
@@ -84,66 +74,36 @@ class StaffHomePage extends ConsumerStatefulWidget {
   ConsumerState<StaffHomePage> createState() => _StaffHomePageState();
 }
 
-class _StaffHomePageState extends ConsumerState<StaffHomePage>
-    with RefreshTimer {
+class _StaffHomePageState extends ConsumerState<StaffHomePage> {
   /// ログアウトの確認やログアウトを待っている間か（続けて押されても 1 回だけにする）。
   bool _logoutInProgress = false;
+
+  /// アプリが前面に戻ったことを知るためのもの。
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、その時点の
+    // 時刻で求め直させ、タイマーも仕掛け直させる（#202 要件 18）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.read(staffHomeViewModelProvider.notifier).refresh();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // 件数・状態の印・空きの枠数は、同じ時刻で求める（時計は 1 回だけ読む）。
-    final now = ref.read(clockProvider).now();
-    final today = JstDate.fromInstant(now);
-    final week = reservationWeekOf(today);
-    // 今週の予約は、スタッフの予約一覧と同じ日付ごとの読み込みを 7 日ぶん使う。
-    // 本日の件数とスケジュールは本日の分だけを見て、ほかの日の読み込みを待たない。
-    final days = [
-      for (final date in week) ref.watch(staffReservationsOnProvider(date)),
-    ];
-    final todayReservations = days[week.indexOf(today)];
-    final weekReservations = combineAsync(
-      days,
-      () => [for (final day in days) ...day.requireValue],
-    );
-    final sources = ref.watch(todaySlotSourcesProvider(today));
-    // 予約枠は設定の間隔で並べて数え、当日予約を受け付けるときは、締切を過ぎた
-    // 予約枠を数えない（#112 要件 18）。
-    // 設定を読めないときは、既定の値で数えず、空きの枠数の失敗にする（#112 要件 20）。
-    final rules = ref.watch(bookingRulesProvider);
-    final cutoffHours = rules.value?.sameDayCutoffHours;
-    final openSlots = combineAsync(
-      [sources, rules],
-      () => openSlotStartsOn(
-        date: today,
-        now: now,
-        hours: sources.requireValue.hours,
-        closedDates: sources.requireValue.closedDates,
-        occupiedSlotStarts: sources.requireValue.occupiedSlotStarts,
-        sameDayCutoffHours: rules.requireValue.sameDayCutoffHours,
-        slotIntervalMinutes: rules.requireValue.slotIntervalMinutes,
-      ),
-    );
-    // 開いたまま時間がたったときに描き直す。次のうち、いちばん早いもの:
-    // - 本日のいちばん近いこれからの予約の開始時刻（「予約確定」を「来店済み」にする）
-    // - 本日のいちばん近い空きの予約枠が数えられなくなる時刻（開始時刻。当日予約を
-    //   受け付けるときは、その締切。空きの枠数を減らす）
-    // - 次の日本時間の 0:00（本日の日付と件数を求め直す）
-    final deadlines = [
-      ?_nextStartAt(todayReservations.value ?? const [], now),
-      ?openSlots.value?.firstOrNull?.subtract(
-        Duration(hours: cutoffHours ?? 0),
-      ),
-    ]..sort();
-    scheduleRefresh(now: now, deadline: deadlines.firstOrNull);
-    bool failed(AsyncValue<Object?> value) =>
-        value.hasError && !value.isLoading;
-    // 本日の予約を読めないときは、スケジュールの場所の失敗と再試行だけを出す
-    // （通信できないときに、失敗と再試行を 2 か所に出さない）。本日の予約を読めて
-    // いるときだけ、今週の件数・空きの枠数の失敗を件数の下に出す。
-    final todayShown = AsyncSection.showsData(todayReservations);
-    final weekFailed = todayShown && failed(weekReservations);
-    final slotsFailed = todayShown && failed(openSlots);
+    final state = ref.watch(staffHomeViewModelProvider);
+    final viewModel = ref.read(staffHomeViewModelProvider.notifier);
     const sectionGap = SizedBox(height: StaffHomeSizes.sectionGap);
     const contentGap = SizedBox(height: StaffHomeSizes.sectionContentGap);
     return Scaffold(
@@ -159,30 +119,18 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
           EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         ),
         children: [
-          _DateHeader(today: today),
+          _DateHeader(today: state.today),
           sectionGap,
           _Stats(
-            todayCount: todayShown
-                ? todayBookedReservationCount(
-                    now: now,
-                    reservations: todayReservations.requireValue,
-                  )
-                : null,
-            weekCount: AsyncSection.showsData(weekReservations)
-                ? thisWeekBookedReservationCount(
-                    now: now,
-                    reservations: weekReservations.requireValue,
-                  )
-                : null,
-            openSlotCount: AsyncSection.showsData(openSlots)
-                ? openSlots.requireValue.length
-                : null,
+            todayCount: state.todayCount,
+            weekCount: state.weekCount,
+            openSlotCount: state.openSlotCount,
           ),
-          if (weekFailed || slotsFailed)
+          if (state.weekFailed || state.slotsFailed)
             _StatsLoadFailed(
-              weekFailed: weekFailed,
-              slotsFailed: slotsFailed,
-              onRetry: () => _retry(week: week, today: today),
+              weekFailed: state.weekFailed,
+              slotsFailed: state.slotsFailed,
+              onRetry: viewModel.retry,
             ),
           sectionGap,
           AppSectionHeader(
@@ -193,18 +141,9 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
           ),
           contentGap,
           AsyncSection(
-            value: todayReservations,
-            onRetry: () => _retry(week: week, today: today),
-            data: (reservations) => _Schedule(
-              // 本日の予約済みの予約（来店済みを含む）。件数の「本日の予約」と同じものを、
-              // 開始時刻の順に並べる（並べ替えはリポジトリが行う）。
-              reservations: [
-                for (final reservation in reservations)
-                  if (reservation.status == ReservationStatus.booked)
-                    reservation,
-              ],
-              now: now,
-            ),
+            value: state.schedule,
+            onRetry: viewModel.retry,
+            data: (items) => _Schedule(items: items),
           ),
           sectionGap,
           AppSectionHeader(title: l10n.staffHomeAdminMenu),
@@ -217,38 +156,18 @@ class _StaffHomePageState extends ConsumerState<StaffHomePage>
     );
   }
 
-  /// [reservations] のうち、いちばん近い「これからの予約」の開始時刻。なければ `null`。
-  DateTime? _nextStartAt(List<Reservation> reservations, DateTime now) {
-    DateTime? next;
-    for (final reservation in reservations) {
-      if (reservationDisplayStatusOf(reservation, now: now) ==
-              ReservationDisplayStatus.upcoming &&
-          (next == null || reservation.startAt.isBefore(next))) {
-        next = reservation.startAt;
-      }
-    }
-    return next;
-  }
-
-  /// 今週の予約と、空きの枠数に使うものを読み直す（どちらの「再試行」も）。
-  /// 通信できないときはどれも読めていないので、1 回ですべてを読み直す。
-  void _retry({required List<JstDate> week, required JstDate today}) {
-    for (final date in week) {
-      ref.invalidate(staffReservationsOnProvider(date));
-    }
-    ref
-      ..invalidate(bookingRulesProvider)
-      ..invalidate(businessHoursProvider)
-      ..invalidate(todayClosedDatesSource(today))
-      ..invalidate(assignedStaffMemberProvider)
-      ..invalidate(occupiedSlotsOnProvider(today));
-  }
-
+  /// ログアウトの確認を出し、「ログアウト」を選んだらログアウトする（#87 要件 32）。
   Future<void> _logout() async {
     if (_logoutInProgress) return;
     _logoutInProgress = true;
+    // 確認を待つ間にこの画面がなくなることがあるので、先に取り出しておく。
+    final viewModel = ref.read(staffHomeViewModelProvider.notifier);
     try {
-      await logout(context, ref);
+      await confirmAndLogout(
+        context,
+        anonymous: viewModel.isAnonymousOrUnknown,
+        logout: viewModel.logout,
+      );
     } finally {
       // ログアウトしたあとは、行き先の振り分けでこの画面がなくなっている。
       if (mounted) _logoutInProgress = false;
@@ -495,15 +414,14 @@ class _StatsLoadFailed extends StatelessWidget {
 
 /// 本日のスケジュール。予約がないときは「本日の予約はありません」。
 class _Schedule extends StatelessWidget {
-  const _Schedule({required this.reservations, required this.now});
+  const _Schedule({required this.items});
 
   /// 本日の予約済みの予約（開始時刻の順）。
-  final List<Reservation> reservations;
-  final DateTime now;
+  final List<StaffHomeScheduleItem> items;
 
   @override
   Widget build(BuildContext context) {
-    if (reservations.isEmpty) {
+    if (items.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(
           vertical: StaffReservationsSizes.emptyVerticalPadding,
@@ -524,7 +442,7 @@ class _Schedule extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          for (final (index, reservation) in reservations.indexed) ...[
+          for (final (index, item) in items.indexed) ...[
             if (index > 0)
               const Divider(
                 height: AppSizes.dividerThickness,
@@ -533,10 +451,10 @@ class _Schedule extends StatelessWidget {
                 color: AppColors.line,
               ),
             StaffReservationRow(
-              key: StaffHomeKeys.row(reservation.id),
-              reservation: reservation,
-              status: reservationDisplayStatusOf(reservation, now: now),
-              statusKey: StaffHomeKeys.status(reservation.id),
+              key: StaffHomeKeys.row(item.reservation.id),
+              reservation: item.reservation,
+              status: item.status,
+              statusKey: StaffHomeKeys.status(item.reservation.id),
             ),
           ],
         ],
