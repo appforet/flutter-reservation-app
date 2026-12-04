@@ -20,7 +20,6 @@ const _notYetMvvm = {
   'lib/features/home/presentation/shop_page.dart',
   'lib/features/reservation/presentation/datetime_selection_page.dart',
   'lib/features/reservation/presentation/menu_selection_page.dart',
-  'lib/features/reservation/presentation/my_page.dart',
   'lib/features/reservation/presentation/reservation_complete_page.dart',
   'lib/features/reservation/presentation/reservation_confirm_page.dart',
   'lib/features/reservation/presentation/reservation_summary_card.dart',
