@@ -401,6 +401,26 @@ void _saveTests() {
       expect(subject.state.canSave, isTrue);
     });
 
+    test('保存の間に画面を閉じても、書き込みを続けて結果を返す', () async {
+      final subject = _Subject();
+      await subject.settle();
+      subject.profiles.updateGate = Completer<void>();
+      subject.viewModel.editField(
+        ProfileDraftField.firstName,
+        ProfileDraft.fromFields(_fields).copyWith(firstName: '花'),
+      );
+
+      final saving = subject.viewModel.save();
+      await subject.settle();
+      subject.subscription.close();
+      await subject.settle();
+      expect(subject.container.exists(profileEditViewModelProvider), isFalse);
+
+      subject.profiles.updateGate!.complete();
+      expect(await saving, const ProfileSaveSucceeded());
+      expect(subject.profiles.profileOf(_uid)?.fields.firstName, '花');
+    });
+
     test('処理中にプロフィールが更新されても、処理中のまま（#202 技術的な決定 7）', () async {
       final subject = _Subject();
       await subject.settle();
@@ -439,6 +459,7 @@ void _sessionExpiredTests() {
       // 書き込みの間に、画面を閉じた。
       subject.subscription.close();
       await subject.settle();
+      expect(subject.container.exists(profileEditViewModelProvider), isFalse);
 
       await signOut();
 
