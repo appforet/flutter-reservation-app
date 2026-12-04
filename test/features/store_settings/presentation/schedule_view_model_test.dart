@@ -329,6 +329,30 @@ void main() {
       expect(subject.storeSettings.writes, isEmpty);
       expect(subject.state.savingClosedDays, isFalse);
     });
+    test('書き込みの処理中の二度目（追加・削除）は、何もしない。書き込みは 1 回', () async {
+      final subject = _Subject(
+        storeSettings: FakeStoreSettingsRepository(closedDates: {_nov25}),
+      );
+      await subject.settle();
+      final gate = subject.storeSettings.writeGate = Completer<void>();
+
+      final first = subject.viewModel.addClosedDate(
+        _nov13,
+        confirm: _neverConfirm,
+      );
+      await subject.settle();
+      expect(subject.state.savingClosedDays, isTrue);
+      expect(
+        await subject.viewModel.addClosedDate(_nov13, confirm: _neverConfirm),
+        isNull,
+      );
+      expect(await subject.viewModel.removeClosedDate(_nov25), isNull);
+
+      gate.complete();
+      expect(await first, isA<ScheduleWriteSucceeded>());
+      expect(subject.storeSettings.writes, ['addClosedDate:2026-11-13']);
+      expect(subject.state.savingClosedDays, isFalse);
+    });
   });
 
   group('休業日の削除', () {
@@ -458,6 +482,45 @@ void main() {
       expect(await first, isA<ScheduleWriteSucceeded>());
       expect(subject.storeSettings.writes, ['saveBusinessHours']);
       expect(subject.state.savingBusinessHours, isFalse);
+    });
+    test('処理中に日本時間の日付が変わっても、処理中のまま。二度目は何もしない', () {
+      fakeAsync((async) {
+        // 日本時間 11-12 23:50。
+        final subject = _Subject(now: DateTime.utc(2026, 11, 12, 14, 50));
+        _settle(async);
+        final gate = subject.storeSettings.writeGate = Completer<void>();
+
+        ScheduleWriteResult? first;
+        unawaited(
+          subject.viewModel
+              .saveBusinessHours(_fridayClosed(), confirm: _neverConfirm)
+              .then((result) => first = result),
+        );
+        _settle(async);
+        expect(subject.state.savingBusinessHours, isTrue);
+
+        // 日本時間 11-13 0:00。
+        subject.clock.current = DateTime.utc(2026, 11, 12, 15);
+        async.elapse(const Duration(minutes: 10));
+        _settle(async);
+        expect(subject.state.today, _nov13);
+        expect(subject.state.savingBusinessHours, isTrue);
+
+        ScheduleWriteResult? second = const ScheduleWriteSucceeded();
+        unawaited(
+          subject.viewModel
+              .saveBusinessHours(_fridayClosed(), confirm: _neverConfirm)
+              .then((result) => second = result),
+        );
+        _settle(async);
+        expect(second, isNull);
+
+        gate.complete();
+        _settle(async);
+        expect(first, isA<ScheduleWriteSucceeded>());
+        expect(subject.storeSettings.writes, ['saveBusinessHours']);
+        expect(subject.state.savingBusinessHours, isFalse);
+      });
     });
   });
 
