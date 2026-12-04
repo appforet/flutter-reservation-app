@@ -347,6 +347,29 @@ void _timeTests() {
       });
     });
 
+    test('日曜から月曜に変わると、今週の件数を次の週の 7 日で求め直す', () {
+      fakeAsync((async) {
+        final subject = _Subject(
+          now: DateTime.parse('2026-11-22T23:00:00+09:00'),
+        );
+        _settle(async);
+        expect(subject.state.weekCount, 5);
+
+        subject.clock.current = DateTime.parse('2026-11-23T00:00:00+09:00');
+        async.elapse(const Duration(hours: 1));
+        _settle(async);
+
+        expect(subject.state.today, const JstDate(2026, 11, 23));
+        // 次の週（11-23〜11-29）の予約済みの予約は、next-mon の 1 件だけ。
+        expect(subject.state.weekCount, 1);
+        expect(subject.scheduleIds, ['next-mon']);
+        expect(
+          subject.reservations.watchedDates,
+          contains(const JstDate(2026, 11, 29)),
+        );
+      });
+    });
+
     test('refresh で、いまの時刻で求め直す（アプリが前面に戻ったとき）', () async {
       final subject = _Subject();
       await subject.settle();
@@ -395,13 +418,14 @@ void _logoutTests() {
       expect(subject.auth.calls, contains('signOut'));
     });
 
-    test('ログアウトに失敗したら、記録して false を返す', () async {
+    test('ログアウトに失敗したら、記録して false を返し、処理中を戻す', () async {
       final subject = _Subject();
       await subject.settle();
       subject.auth.signOutError = const AuthNetworkException();
 
       expect(await subject.viewModel.logout(), isFalse);
       expect(subject.logger.errors, ['ログアウトできませんでした']);
+      expect(subject.state.loggingOut, isFalse);
     });
 
     test('処理中に二度呼んでも、ログアウトは 1 回で、二度目は null を返す', () async {
@@ -411,11 +435,13 @@ void _logoutTests() {
       subject.auth.signOutGate = gate;
 
       final first = subject.viewModel.logout();
+      expect(subject.state.loggingOut, isTrue);
       final second = await subject.viewModel.logout();
       gate.complete();
 
       expect(second, isNull);
       expect(await first, isTrue);
+      expect(subject.state.loggingOut, isFalse);
       expect(
         subject.auth.calls.where((call) => call == 'signOut'),
         hasLength(1),

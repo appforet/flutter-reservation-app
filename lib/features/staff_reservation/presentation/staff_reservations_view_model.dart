@@ -112,8 +112,7 @@ sealed class StaffReservationsCancelResult
 /// スタッフの予約一覧の ViewModel（#202 要件 1〜3・23）。表示する値
 /// （[StaffReservationsUiState]）と、画面から呼ぶ操作を持つ。
 ///
-/// 選んでいる日付と、キャンセルの処理（前の `StaffSelectedDate` と
-/// `StaffReservationCancelController`）も、ここに持つ。
+/// 選んでいる日付と、キャンセルの処理も、ここに持つ。
 ///
 /// 時刻で変わる表示（「予約確定」と「来店済み」、「キャンセル」を出すか、空きの枠数、
 /// 今日の印）は、ここで時計を読んで決め、開いたまま次の時刻になったら求め直す

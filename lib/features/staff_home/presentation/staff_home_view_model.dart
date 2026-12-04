@@ -43,6 +43,9 @@ abstract class StaffHomeUiState with _$StaffHomeUiState {
     /// 本日の予約を読めないときは、ここだけを失敗にする（通信できないときに、失敗と
     /// 再試行を 2 か所に出さない）。
     required AsyncValue<List<StaffHomeScheduleItem>> schedule,
+
+    /// ログアウトの処理中か（#202 要件 15。今の画面では出していない）。
+    @Default(false) bool loggingOut,
   }) = _StaffHomeUiState;
 }
 
@@ -173,6 +176,7 @@ class StaffHomeViewModel extends _$StaffHomeViewModel {
           : null,
       weekFailed: todayShown && failed(weekReservations),
       slotsFailed: todayShown && failed(openSlots),
+      loggingOut: _loggingOut,
       schedule: todayReservations.whenData(
         // 本日の予約済みの予約（来店済みを含む）。件数の「本日の予約」と同じものを、
         // 開始時刻の順に並べる（並べ替えはリポジトリが行う）。
@@ -242,11 +246,18 @@ class StaffHomeViewModel extends _$StaffHomeViewModel {
   /// `null` を返す（#202 要件 14・15）。画面を閉じたあとも動く（`ref` を使わない）。
   Future<bool?> logout() async {
     if (_loggingOut) return null;
-    _loggingOut = true;
+    _setLoggingOut(true);
     try {
       return await _authService.logout();
     } finally {
-      _loggingOut = false;
+      _setLoggingOut(false);
     }
+  }
+
+  /// ログアウトの処理中を変え、表示する値に入れる。ログアウトのあとは、行き先の
+  /// 振り分けで画面が閉じて、ViewModel が破棄されていることがある。
+  void _setLoggingOut(bool loggingOut) {
+    _loggingOut = loggingOut;
+    if (ref.mounted) state = state.copyWith(loggingOut: loggingOut);
   }
 }
