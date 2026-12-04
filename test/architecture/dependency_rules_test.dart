@@ -23,7 +23,6 @@ const _notYetMvvm = {
   'lib/features/home/presentation/shop_page.dart',
   'lib/features/menu/presentation/menu_edit_page.dart',
   'lib/features/menu/presentation/staff_menus_page.dart',
-  'lib/features/profile/presentation/profile_edit_page.dart',
   'lib/features/reservation/presentation/datetime_selection_page.dart',
   'lib/features/reservation/presentation/menu_selection_page.dart',
   'lib/features/reservation/presentation/my_page.dart',

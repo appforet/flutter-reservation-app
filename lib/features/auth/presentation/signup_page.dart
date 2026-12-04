@@ -177,7 +177,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   Future<void> _pickBirthDate() async {
     final picked = await pickProfileBirthDate(
       context,
-      now: ref.read(clockProvider).now(),
+      today: birthDateLastOf(ref.read(clockProvider).now()),
       current: _birthDate,
     );
     if (picked == null || !mounted) return;

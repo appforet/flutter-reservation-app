@@ -38,16 +38,16 @@ String profileBirthDateText(AppLocalizations l10n, JstDate? date) =>
 
 /// 生年月日のカレンダーを開き、選んだ日を返す。閉じたときは `null`（#134 要件 24）。
 ///
-/// 選べるのは 1900/01/01 から [now] の日本時間の今日まで。[current] は今選んでいる日。
+/// 選べるのは 1900/01/01 から [today]（日本時間の今日。`birthDateLastOf` で求める）まで。
+/// [current] は今選んでいる日。
 Future<JstDate?> pickProfileBirthDate(
   BuildContext context, {
-  required DateTime now,
+  required JstDate today,
   required JstDate? current,
 }) async {
   // 日付の選択は端末のタイムゾーンの DateTime で扱うので、日本時間の日付の年月日を
   // そのまま写す（時刻は使わない）。
   DateTime local(JstDate d) => DateTime(d.year, d.month, d.day);
-  final today = birthDateLastOf(now);
   final initial = switch (current) {
     null => today,
     _ when current.isBefore(birthDateFirst) => birthDateFirst,
