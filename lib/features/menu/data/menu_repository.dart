@@ -213,3 +213,9 @@ Stream<List<Menu>> publishedMenus(Ref ref) => ref
     .watch(menuRepositoryProvider)
     .watchAllMenus(storeId: ref.watch(storeIdProvider))
     .map(publishedMenusOf);
+
+/// スタッフのメニュー管理の一覧（非公開のものも含め、追加した順。要件 55・56）。
+@Riverpod(retry: noRetry)
+Stream<List<Menu>> staffMenus(Ref ref) => ref
+    .watch(menuRepositoryProvider)
+    .watchAllMenus(storeId: ref.watch(storeIdProvider));
