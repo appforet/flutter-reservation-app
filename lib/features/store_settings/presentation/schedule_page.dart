@@ -15,7 +15,6 @@ import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
-import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/presentation/booking_rules_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
@@ -104,39 +103,8 @@ class SchedulePage extends ConsumerStatefulWidget {
 }
 
 class _SchedulePageState extends ConsumerState<SchedulePage> {
-  /// 画面で編集している営業時間。最初の読み込みまでは `null`。
-  BusinessHours? _draft;
-
-  /// [_draft] の元にした、保存済みの営業時間。
-  BusinessHours? _saved;
-
   ScheduleViewModel get _viewModel =>
       ref.read(scheduleViewModelProvider.notifier);
-
-  @override
-  void initState() {
-    super.initState();
-    // 届いた値の反映は、描画（build）ではなく、届いたときに行う。
-    ref.listenManual(
-      scheduleViewModelProvider.select((state) => state.businessHours),
-      (_, next) {
-        if (next case AsyncData(:final value)) _receive(value);
-      },
-      fireImmediately: true,
-    );
-  }
-
-  /// 保存済みの営業時間 [hours] が届いたら、編集の元にする。
-  ///
-  /// 編集していなければ、届いた値をそのまま出す（他の方が変えた設定も反映する）。
-  /// 編集の途中なら、入力した内容を消さない。
-  void _receive(BusinessHours hours) {
-    final saved = BusinessHours.editable(hours);
-    setState(() {
-      if (_draft == null || _draft == _saved) _draft = saved;
-      _saved = saved;
-    });
-  }
 
   /// 予約への影響の確認（要件 53）。画面を離れていたら、保存しない。
   Future<bool> _confirmImpact(int count) async =>
@@ -165,10 +133,10 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     }
   }
 
-  /// [draft] を保存する。予約済みの予約にかかるときは、先に確認を出す（要件 53）。
-  /// 「戻る」なら保存せず、入力した内容はそのまま残す。
-  Future<void> _save(BusinessHours draft) => _write(
-    (viewModel) => viewModel.saveBusinessHours(draft, confirm: _confirmImpact),
+  /// 編集している営業時間を保存する。予約済みの予約にかかるときは、先に確認を出す
+  /// （要件 53）。「戻る」なら保存せず、入力した内容はそのまま残す。
+  Future<void> _save() => _write(
+    (viewModel) => viewModel.saveBusinessHours(confirm: _confirmImpact),
   );
 
   /// 予約の決まりを保存する（[BookingRulesSection]・[SlotIntervalRow] の
@@ -187,9 +155,6 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   Future<void> _removeClosedDate(JstDate date) =>
       _write((viewModel) => viewModel.removeClosedDate(date));
 
-  void _update(int weekday, DayHours hours) =>
-      setState(() => _draft = _draft!.withDay(weekday, hours));
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -198,8 +163,10 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     final saving = state.savingBusinessHours;
 
     final hours = state.businessHours;
-    // 値が届いた直後で、まだ反映していない間は、読み込み中のままにする。
-    final draft = AsyncSection.showsData(hours) ? _draft : null;
+    // 読み込み中・失敗の間は、編集の欄と「保存する」を出さない。
+    final draft = AsyncSection.showsData(hours)
+        ? state.businessHoursDraft
+        : null;
     return Scaffold(
       appBar: AppTopBar(
         title: l10n.scheduleTitle,
@@ -227,7 +194,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                       : BusinessHoursCard(
                           hours: draft,
                           enabled: !saving,
-                          onChanged: _update,
+                          onChanged: viewModel.editDay,
                         ),
                 ),
               ),
@@ -281,7 +248,9 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
               buttonKey: BusinessHoursKeys.save,
               savingKey: BusinessHoursKeys.saving,
               saving: saving,
-              onPressed: draft.canSave ? () => unawaited(_save(draft)) : null,
+              onPressed: state.canSaveBusinessHours
+                  ? () => unawaited(_save())
+                  : null,
             ),
     );
   }

@@ -91,6 +91,14 @@ class _Subject {
   ScheduleViewModel get viewModel =>
       container.read(scheduleViewModelProvider.notifier);
 
+  /// 金曜を定休日に編集して、営業時間を保存する。
+  Future<ScheduleWriteResult?> saveFridayClosed({
+    required ConfirmSettingsImpact confirm,
+  }) {
+    viewModel.editDay(_friday, DayHours.defaultClosed);
+    return viewModel.saveBusinessHours(confirm: confirm);
+  }
+
   /// 設定が届くまで待つ。
   Future<void> settle() async {
     for (var i = 0; i < 10; i++) {
@@ -213,6 +221,111 @@ void main() {
           isEmpty,
         );
       });
+    });
+  });
+
+  group('営業時間の編集', () {
+    test('届くまでは、編集の値はなく、保存できない。保存しても何もしない', () async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.businessHours.hold = true;
+      final subject = _Subject(storeSettings: storeSettings);
+      await subject.settle();
+
+      expect(subject.state.businessHoursDraft, isNull);
+      expect(subject.state.canSaveBusinessHours, isFalse);
+      expect(
+        await subject.viewModel.saveBusinessHours(confirm: _neverConfirm),
+        isNull,
+      );
+      expect(storeSettings.writes, isEmpty);
+    });
+
+    test('届いた営業時間を、決まっていない曜日を定休日で埋めて編集の元にする', () async {
+      final subject = _Subject(
+        storeSettings: FakeStoreSettingsRepository(
+          hours: BusinessHours.allClosed,
+        ),
+      );
+      await subject.settle();
+
+      expect(
+        subject.state.businessHoursDraft,
+        BusinessHours.editable(BusinessHours.allClosed),
+      );
+      expect(subject.state.canSaveBusinessHours, isTrue);
+    });
+
+    test('曜日の欄を変えると、編集の値と保存できるかが変わる', () async {
+      final subject = _Subject();
+      await subject.settle();
+
+      subject.viewModel.editDay(_friday, DayHours.defaultClosed);
+      expect(
+        subject.state.businessHoursDraft?.byWeekday[_friday],
+        DayHours.defaultClosed,
+      );
+      expect(subject.state.canSaveBusinessHours, isTrue);
+
+      subject.viewModel.editDay(
+        _friday,
+        const DayHours(
+          isOpen: true,
+          openTime: JstTime(18, 0),
+          closeTime: JstTime(10, 0),
+        ),
+      );
+      expect(subject.state.canSaveBusinessHours, isFalse);
+    });
+
+    test('編集していなければ、ほかの端末で変わった営業時間をそのまま出す', () async {
+      final subject = _Subject();
+      await subject.settle();
+
+      subject.storeSettings.businessHours.emit(_fridayClosed());
+      await subject.settle();
+
+      expect(subject.state.businessHoursDraft, _fridayClosed());
+    });
+
+    test('編集の途中なら、ほかの端末で変わった営業時間が届いても、入力した内容を消さない', () async {
+      final subject = _Subject();
+      await subject.settle();
+      const edited = DayHours(
+        isOpen: true,
+        openTime: JstTime(11, 0),
+        closeTime: JstTime(19, 0),
+      );
+      subject.viewModel.editDay(DateTime.monday, edited);
+
+      subject.storeSettings.businessHours.emit(_fridayClosed());
+      await subject.settle();
+
+      expect(subject.state.businessHours.requireValue, _fridayClosed());
+      expect(
+        subject.state.businessHoursDraft?.byWeekday[DateTime.monday],
+        edited,
+      );
+      expect(
+        subject.state.businessHoursDraft?.byWeekday[_friday],
+        seedBusinessHours.byWeekday[_friday],
+      );
+    });
+
+    test('確認で「戻る」なら、編集している内容をそのまま残す', () async {
+      final subject = _Subject(
+        reservations: FakeReservationRepository(
+          reservations: _fridayReservation(),
+        ),
+      );
+      await subject.settle();
+
+      final result = await subject.saveFridayClosed(
+        confirm: (count) async => false,
+      );
+
+      expect(result, isA<ScheduleWriteDeclined>());
+      expect(subject.state.businessHoursDraft, _fridayClosed());
+      expect(subject.storeSettings.writes, isEmpty);
     });
   });
 
@@ -387,12 +500,11 @@ void main() {
         ),
       );
       expect(invalid.canSave, isFalse);
+      subject.viewModel.editDay(_friday, invalid.byWeekday[_friday]!);
+      expect(subject.state.canSaveBusinessHours, isFalse);
 
       expect(
-        await subject.viewModel.saveBusinessHours(
-          invalid,
-          confirm: _neverConfirm,
-        ),
+        await subject.viewModel.saveBusinessHours(confirm: _neverConfirm),
         isNull,
       );
       expect(subject.storeSettings.writes, isEmpty);
@@ -402,10 +514,7 @@ void main() {
       final subject = _Subject();
       await subject.settle();
 
-      final result = await subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
-        confirm: _neverConfirm,
-      );
+      final result = await subject.saveFridayClosed(confirm: _neverConfirm);
 
       expect(result, isA<ScheduleWriteSucceeded>());
       expect(subject.storeSettings.writes, ['saveBusinessHours']);
@@ -419,8 +528,7 @@ void main() {
       );
       await subject.settle();
 
-      final declined = await subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
+      final declined = await subject.saveFridayClosed(
         confirm: (count) => throw StateError('ダイアログを出せなかった'),
       );
 
@@ -429,8 +537,7 @@ void main() {
       expect(subject.state.savingBusinessHours, isFalse);
       expect(subject.logger.errors, ['設定の変更の確認を出せませんでした']);
 
-      final saved = await subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
+      final saved = await subject.saveFridayClosed(
         confirm: (count) async => true,
       );
       expect(saved, isA<ScheduleWriteSucceeded>());
@@ -446,18 +553,12 @@ void main() {
       await subject.settle();
       final confirming = Completer<bool>();
 
-      final first = subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
-        confirm: (_) => confirming.future,
-      );
+      final first = subject.saveFridayClosed(confirm: (_) => confirming.future);
       await subject.settle();
       // 確認を出している間は、処理中にしない（進行表示を出さない）。
       expect(subject.state.savingBusinessHours, isFalse);
       expect(
-        await subject.viewModel.saveBusinessHours(
-          _fridayClosed(),
-          confirm: _neverConfirm,
-        ),
+        await subject.saveFridayClosed(confirm: _neverConfirm),
         isNull,
       );
 
@@ -471,10 +572,7 @@ void main() {
       await subject.settle();
       subject.storeSettings.nextWriteError = const WriteNetworkException();
 
-      final result = await subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
-        confirm: _neverConfirm,
-      );
+      final result = await subject.saveFridayClosed(confirm: _neverConfirm);
 
       expect(result, isA<ScheduleWriteFailed>());
       expect(subject.logger.errors, ['営業時間を保存できませんでした']);
@@ -486,17 +584,11 @@ void main() {
       await subject.settle();
       final gate = subject.storeSettings.writeGate = Completer<void>();
 
-      final first = subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
-        confirm: _neverConfirm,
-      );
+      final first = subject.saveFridayClosed(confirm: _neverConfirm);
       await subject.settle();
       expect(subject.state.savingBusinessHours, isTrue);
 
-      final second = await subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
-        confirm: _neverConfirm,
-      );
+      final second = await subject.saveFridayClosed(confirm: _neverConfirm);
       expect(second, isNull);
 
       // 処理中に、ほかの端末で予約の決まりが変わる（build が走り直す）。
@@ -521,8 +613,8 @@ void main() {
 
         ScheduleWriteResult? first;
         unawaited(
-          subject.viewModel
-              .saveBusinessHours(_fridayClosed(), confirm: _neverConfirm)
+          subject
+              .saveFridayClosed(confirm: _neverConfirm)
               .then((result) => first = result),
         );
         _settle(async);
@@ -537,8 +629,8 @@ void main() {
 
         ScheduleWriteResult? second = const ScheduleWriteSucceeded();
         unawaited(
-          subject.viewModel
-              .saveBusinessHours(_fridayClosed(), confirm: _neverConfirm)
+          subject
+              .saveFridayClosed(confirm: _neverConfirm)
               .then((result) => second = result),
         );
         _settle(async);
@@ -615,10 +707,7 @@ void main() {
       final gate = subject.storeSettings.writeGate = Completer<void>();
       final opened = subject.state.bookingRules.requireValue;
 
-      final hours = subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
-        confirm: _neverConfirm,
-      );
+      final hours = subject.saveFridayClosed(confirm: _neverConfirm);
       await subject.settle();
       expect(subject.state.savingBusinessHours, isTrue);
       expect(subject.state.savingClosedDays, isFalse);
@@ -666,10 +755,7 @@ void main() {
       await subject.settle();
       final gate = subject.storeSettings.writeGate = Completer<void>();
 
-      final saving = subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
-        confirm: _neverConfirm,
-      );
+      final saving = subject.saveFridayClosed(confirm: _neverConfirm);
       await subject.settle();
       await close(subject);
 
@@ -723,10 +809,7 @@ void main() {
       await subject.settle();
       final gate = reservations.fetchBookedGate = Completer<void>();
 
-      final saving = subject.viewModel.saveBusinessHours(
-        _fridayClosed(),
-        confirm: _neverConfirm,
-      );
+      final saving = subject.saveFridayClosed(confirm: _neverConfirm);
       await subject.settle();
       await close(subject);
 

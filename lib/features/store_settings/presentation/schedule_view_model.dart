@@ -37,6 +37,13 @@ abstract class ScheduleUiState with _$ScheduleUiState {
     /// [today] 以降の休業日（日付の順）。
     required AsyncValue<List<JstDate>> closedDates,
 
+    /// 画面で編集している営業時間（曜日ごとの欄に出す）。最初の読み込みまでは `null`。
+    BusinessHours? businessHoursDraft,
+
+    /// 編集している営業時間を保存できるか（[BusinessHours.canSave]）。処理中かどうかは
+    /// [savingBusinessHours]。
+    @Default(false) bool canSaveBusinessHours,
+
     /// 営業時間の保存の処理中か（件数の数え上げを含む。確認を出している間は含まない）。
     @Default(false) bool savingBusinessHours,
 
@@ -76,6 +83,8 @@ enum _Write { businessHours, closedDays, bookingRules }
 ///   動く（1 つが処理中でも、ほかの 2 つは保存できる。#202 要件 26）。
 /// - 保存の間に画面を離れると、この ViewModel は破棄されて状態は残らないので、失敗の
 ///   表示は、操作が返した結果で行う（#87 要件 36）。何もしなかったときは `null` を返す。
+/// - 営業時間の編集中の値も、ここで持つ（スイッチと時刻の選択だけで、入力欄の文字は
+///   ないため。#202 要件 12）。届いた営業時間は、編集の途中なら入力した内容を消さない。
 /// - 開いたまま日本時間の日付が変わったら、休業日の欄の「今日」を求め直す（過ぎた日を
 ///   一覧と日付の選択に残さない。#202 要件 18）。
 @riverpod
@@ -83,6 +92,12 @@ class ScheduleViewModel extends _$ScheduleViewModel {
   // 操作で変わる値は、フィールドに持ち、build が走り直すたびに表示する値に入れ直す
   // （#202 技術的な決定 7）。build が watch している設定が更新されても、処理中の表示と
   // 二度押しの止めが消えないようにするため。
+
+  /// 画面で編集している営業時間。最初の読み込みまでは `null`。
+  BusinessHours? _draft;
+
+  /// [_draft] の元にした、保存済みの営業時間。
+  BusinessHours? _saved;
 
   /// 処理中の保存。
   final _saving = <_Write>{};
@@ -120,14 +135,41 @@ class ScheduleViewModel extends _$ScheduleViewModel {
     final now = _clock.now();
     final today = JstDate.fromInstant(now);
     _dayChange.schedule(now: now);
+    final businessHours = ref.watch(businessHoursProvider);
+    if (businessHours case AsyncData(:final value)) _receive(value);
     return ScheduleUiState(
-      businessHours: ref.watch(businessHoursProvider),
+      businessHours: businessHours,
+      businessHoursDraft: _draft,
+      canSaveBusinessHours: _draft?.canSave ?? false,
       bookingRules: ref.watch(bookingRulesProvider),
       today: today,
       closedDates: ref.watch(upcomingClosedDatesProvider(today)),
       savingBusinessHours: _saving.contains(_Write.businessHours),
       savingClosedDays: _saving.contains(_Write.closedDays),
       savingBookingRules: _saving.contains(_Write.bookingRules),
+    );
+  }
+
+  /// 保存済みの営業時間 [hours] が届いたら、編集の元にする。
+  ///
+  /// 編集していなければ、届いた値をそのまま出す（他の方が変えた設定も反映する）。
+  /// 編集の途中なら、入力した内容を消さない。
+  void _receive(BusinessHours hours) {
+    final saved = BusinessHours.editable(hours);
+    if (_draft == null || _draft == _saved) _draft = saved;
+    _saved = saved;
+  }
+
+  /// 曜日 [weekday] の営業時間の欄が [hours] に変わった。
+  void editDay(int weekday, DayHours hours) {
+    final draft = _draft;
+    if (draft == null) return;
+    final next = draft.withDay(weekday, hours);
+    if (next == draft) return;
+    _draft = next;
+    state = state.copyWith(
+      businessHoursDraft: next,
+      canSaveBusinessHours: next.canSave,
     );
   }
 
@@ -155,18 +197,21 @@ class ScheduleViewModel extends _$ScheduleViewModel {
   /// 押した時点の時計から今日を求める（開いたまま 0 時をまたいでも、前日を選ばせない）。
   JstDate closedDayFirstSelectable() => JstDate.fromInstant(_clock.now());
 
-  /// [hours] を保存する。保存できない内容（[BusinessHours.canSave] が `false`）や、
-  /// 処理中・確認中の二度目は何もしない。
+  /// 編集している営業時間を保存する。まだ読み込んでいない、保存できない内容
+  /// （[BusinessHours.canSave] が `false`）、処理中・確認中の二度目は何もしない。
+  /// 確認で「戻る」なら保存せず、編集している内容はそのまま残す。
   ///
-  /// 保存の前に、いま保存されている設定から [hours] に変えることで、新しく営業時間の外・
-  /// 定休日にかかる予約済みの予約を [SettingsImpactService] で数え、1 件以上なら
-  /// [confirm] で確かめる（要件 53）。
-  Future<ScheduleWriteResult?> saveBusinessHours(
-    BusinessHours hours, {
+  /// 保存の前に、いま保存されている設定から編集している内容に変えることで、新しく
+  /// 営業時間の外・定休日にかかる予約済みの予約を [SettingsImpactService] で数え、
+  /// 1 件以上なら [confirm] で確かめる（要件 53）。
+  Future<ScheduleWriteResult?> saveBusinessHours({
     required ConfirmSettingsImpact confirm,
   }) async {
+    final hours = _draft;
     // 二度押しは、ここで止める（#202 要件 15）。
-    if (_busy(_Write.businessHours) || !hours.canSave) return null;
+    if (_busy(_Write.businessHours) || hours == null || !hours.canSave) {
+      return null;
+    }
     return _writeAfterImpactCheck(
       _Write.businessHours,
       count: (service) => service.countAffectedByBusinessHours(hours),
