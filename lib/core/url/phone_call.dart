@@ -6,6 +6,9 @@ import 'package:reservation_app/core/url/url_opener.dart';
 ///
 /// 開けるアプリがない（タブレット・シミュレータなど）ときや失敗したときは、
 /// 記録だけをして画面はそのままにする（案内の文言は仕様にない）。
+///
+/// まだ ViewModel の形に作り直していない画面のためのもの（#202 要件 9）。作り直した
+/// 画面は、ViewModel が [phoneCallerUsing] で作った処理を使う。
 Future<void> callPhone(WidgetRef ref, String phoneNumber) =>
     phoneCaller(ref, phoneNumber)();
 
