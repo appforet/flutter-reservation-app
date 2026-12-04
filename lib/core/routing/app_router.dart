@@ -23,8 +23,8 @@ import 'package:reservation_app/features/reservation/presentation/datetime_selec
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/my_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_complete_page.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_confirm_page.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_confirmation.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_detail_page.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/staff_home/presentation/staff_home_page.dart';
@@ -69,7 +69,7 @@ GoRouter appRouter(Ref ref) {
       if (!_isSameSignedInUser(previous, next)) {
         ref
           ..invalidate(reservationFlowProvider)
-          ..invalidate(reservationConfirmControllerProvider);
+          ..invalidate(reservationConfirmationProvider);
       }
       switch (next) {
         case SignedOut():

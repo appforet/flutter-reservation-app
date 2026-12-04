@@ -3,15 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/clock/clock.dart';
-import 'package:reservation_app/core/clock/day_change_timer.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/time/jst_format.dart';
-import 'package:reservation_app/core/url/phone_call.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_dialog.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
@@ -21,16 +18,13 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
-import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/reservation/domain/slot_availability.dart';
 import 'package:reservation_app/features/reservation/domain/week_grid.dart';
 import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/reservation/presentation/datetime_selection_view_model.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 日時選択の Key（文言の変更で壊れないもの）。
@@ -69,6 +63,12 @@ abstract final class DatetimeSelectionKeys {
   static const body = Key('datetime.body');
 }
 
+/// 電話番号に電話をかける処理を作るもの（ViewModel の `phoneCaller`）。ダイアログを
+/// 待つ間に画面の部分がなくなることがあるので、待つ前に作れるよう、処理そのものでは
+/// なく、処理を作るものを部品に渡す。
+typedef _PhoneCallerFactory =
+    Future<void> Function() Function(String phoneNumber);
+
 /// 予約の流れの 2: 日時選択（`/reserve/datetime`、#33 要件 28〜44）。
 ///
 /// 選んだメニューの欄と、週の空き枠の表を出す。◎ を押すと、その日時を選ぶ
@@ -88,8 +88,7 @@ class DatetimeSelectionPage extends ConsumerStatefulWidget {
       _DatetimeSelectionPageState();
 }
 
-class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
-    with DayChangeTimer {
+class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage> {
   /// 表に出している週の番号（最初の週が 0）。`null` なら、まだ決めていない。
   ///
   /// 週（[BookingWeek]）そのものではなく番号で持ち、予約できる期間が求め直される
@@ -102,44 +101,6 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
   /// に、その日を含む週を決めるために使い、決めたら [_weekIndex] にして消す。
   JstDate? _weekTarget;
 
-  /// 今日の予約枠の印が「−」に変わる次の時刻に、予約できる期間を求め直させる
-  /// タイマー（当日予約を受け付けるときは締切、受け付けないときは電話の印の開始
-  /// 時刻。PR #130 のレビュー）。
-  Timer? _cutoffTimer;
-
-  /// [_cutoffTimer] を、どの時刻のために仕掛けたか。
-  DateTime? _cutoffTimerAt;
-
-  @override
-  void dispose() {
-    _cutoffTimer?.cancel();
-    super.dispose();
-  }
-
-  /// 今日の予約枠の印が「−」に変わるいちばん早い時刻
-  /// （[SlotAvailability.nextTodayChangeAt]）に、予約できる期間を求め直させる（締切を
-  /// 過ぎた予約枠を ◎ のまま、過ぎた時刻を電話の印のまま残さず「−」にする。
-  /// #112 要件 15）。同じ時刻で何度呼んでも、仕掛けるのは 1 回だけ。
-  void _scheduleCutoffRefresh(Menu menu) {
-    final at = ref
-        .watch(slotAvailabilityProvider(menu.durationMinutes))
-        .value
-        ?.nextTodayChangeAt();
-    if (at == _cutoffTimerAt) return;
-    _cutoffTimer?.cancel();
-    _cutoffTimerAt = at;
-    if (at == null) return;
-    // 待ち時間は、期間を求めた時刻ではなく今の時計から数える（期間を求めたあとで、
-    // 空き枠の判定が届いたなどで締切の時刻だけが変わったときに、遅れて鳴らないように）。
-    _cutoffTimer = Timer(at.difference(ref.read(clockProvider).now()), () {
-      // 鳴ったら、仕掛けた時刻を忘れてから読み直させる。Timer は時計
-      // （clockProvider）より少し早く鳴ることがあり、そのときは同じ予約枠がまだ
-      // 予約できるので、同じ時刻にタイマーを仕掛け直す（RefreshTimer と同じ）。
-      _cutoffTimerAt = null;
-      if (mounted) ref.invalidate(bookingPeriodProvider);
-    });
-  }
-
   @override
   void didUpdateWidget(DatetimeSelectionPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -149,39 +110,28 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
     if (date != null && date != oldWidget.initialDate) _weekTarget = date;
   }
 
-  void _select(JstDate date, JstTime time) =>
-      ref.read(reservationFlowProvider.notifier).selectStartAt(date.at(time));
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final draft = ref.watch(reservationFlowProvider);
-    final menu = draft.menu;
+    final state = ref.watch(datetimeSelectionViewModelProvider);
+    final viewModel = ref.read(datetimeSelectionViewModelProvider.notifier);
     // 予約できる期間は、予約の決まりの設定から求める（#112 要件 9・10）。設定を
     // 読めないときは、既定の値で表を作らず、本文の場所に読み込みの失敗と再試行を出す
-    // （#112 要件 20）。
-    final periodValue = ref.watch(bookingPeriodProvider);
-    final period = AsyncSection.showsData(periodValue)
+    // （#112 要件 20）。開いたまま日付が変わったときなどに求め直すのは、ViewModel が行う。
+    final periodValue = state?.period;
+    final period = periodValue != null && AsyncSection.showsData(periodValue)
         ? periodValue.requireValue
         : null;
     final BookingWeek? week;
     if (period == null) {
       week = null;
     } else {
-      // 開いたまま日付が変わったら、予約できる期間を求め直す（要件 18。当日になった
-      // 日を ◎ のまま残さない）。
-      callOnDayChange(
-        today: period.today,
-        now: ref.read(clockProvider).now(),
-        onDayChange: () => ref.invalidate(bookingPeriodProvider),
-      );
-      if (menu != null) _scheduleCutoffRefresh(menu);
       final target =
           _weekTarget ??
           (_weekIndex != null
               ? null
               : widget.initialDate ??
-                    switch (draft.startAt) {
+                    switch (state?.startAt) {
                       final startAt? => JstDate.fromInstant(startAt),
                       null => period.first,
                     });
@@ -203,74 +153,46 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage>
         children: [
           const AppReservationSteps(current: ReservationStep.datetime),
           // メニューを選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
-          if (menu != null)
+          if (state != null)
             Expanded(
               child: period == null || week == null
                   ? AsyncSection(
-                      value: periodValue,
-                      onRetry: () => ref.invalidate(bookingRulesProvider),
+                      value: state.period,
+                      onRetry: viewModel.retryBookingRules,
                       data: (_) => const SizedBox.shrink(),
                     )
                   : _Body(
-                      menu: menu,
+                      state: state,
                       week: week,
-                      sameDayCutoffHours: period.sameDayCutoffHours,
                       onWeekChanged: (week) =>
                           setState(() => _weekIndex = week.index),
-                      onSelect: _select,
                     ),
             ),
         ],
       ),
       // 画面下部の通知は、この欄の上に出る（ボタンに重ならない、#53）。
-      bottomNavigationBar: menu == null ? null : _NextBar(menu: menu),
+      bottomNavigationBar: state == null
+          ? null
+          : _NextBar(selected: state.selected),
     );
   }
 }
 
-/// 選んでいる日時のうち、今も予約できるもの（◎ の枠）。
-///
-/// 確定の時点で埋まっていて日時選択に戻されたとき（#33 要件 40）や、選んだあとに
-/// 枠が埋まったときは、選んでいないことにする（埋まった日時で先に進ませない）。
-/// 表が失敗・読み込み中の表示のとき（前の値が残っていても）も、選んでいないことにする。
-DateTime? _bookableSelection(WidgetRef ref, Menu menu) {
-  final startAt = ref.watch(reservationFlowProvider.select((d) => d.startAt));
-  final value = ref.watch(slotAvailabilityProvider(menu.durationMinutes));
-  if (startAt == null || !AsyncSection.showsData(value)) return null;
-  final availability = value.requireValue;
-  final mark = availability.markAt(
-    JstDate.fromInstant(startAt),
-    JstTime.fromInstant(startAt),
-  );
-  return mark == SlotMark.available ? startAt : null;
-}
-
 class _Body extends ConsumerWidget {
   const _Body({
-    required this.menu,
+    required this.state,
     required this.week,
-    required this.sameDayCutoffHours,
     required this.onWeekChanged,
-    required this.onSelect,
   });
 
-  final Menu menu;
+  final DatetimeSelectionUiState state;
   final BookingWeek week;
-
-  /// 当日予約の締切（`null` は受け付けない）。当日の案内の文言を切り替える。
-  final int? sameDayCutoffHours;
-
   final ValueChanged<BookingWeek> onWeekChanged;
-  final void Function(JstDate date, JstTime time) onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 空き枠の購読は build の中で取る（LayoutBuilder などの builder の中で取ると、
-    // 描き直すたびに購読が切れて、つなぎ直しになる）。
-    final availability = ref.watch(
-      slotAvailabilityProvider(menu.durationMinutes),
-    );
-    final selected = _bookableSelection(ref, menu);
+    final viewModel = ref.read(datetimeSelectionViewModelProvider.notifier);
+    final DatetimeSelectionUiState(:menu, :availability, :selected) = state;
     // 週の表は、表を出すとき（AsyncSection が中身を出すとき）だけ作る。凡例の電話の
     // 印の説明も、同じ表から決める（読み込みの失敗の表示のときに残さない）。
     final grid = AsyncSection.showsData(availability)
@@ -301,14 +223,19 @@ class _Body extends ConsumerWidget {
             ),
             child: AsyncSection(
               value: availability,
-              onRetry: () => _retrySlotAvailability(ref),
+              onRetry: viewModel.retryAvailability,
               data: (availability) => _Table(
                 grid: grid!,
                 availability: availability,
                 selected: selected,
-                onSelect: onSelect,
+                onSelect: viewModel.selectSlot,
                 onCall: (date, time) => unawaited(
-                  _showSameDayCallDialog(context, ref, menu, date.at(time)),
+                  _showSameDayCallDialog(
+                    context,
+                    menu,
+                    date.at(time),
+                    phoneCaller: viewModel.phoneCaller,
+                  ),
                 ),
               ),
             ),
@@ -318,7 +245,10 @@ class _Body extends ConsumerWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _SameDayNotice(cutoffHours: sameDayCutoffHours),
+              _SameDayNotice(
+                cutoffHours: state.sameDayCutoffHours,
+                phoneCaller: viewModel.phoneCaller,
+              ),
               const SnackBarInsetSpacer(),
             ],
           ),
@@ -625,18 +555,19 @@ class _Legend extends StatelessWidget {
 /// 押したとき。デザイン案 DialogsUser の D-13）。
 ///
 /// 選んだメニュー [menu] と押したますの開始時刻 [startAt] を出し、お電話で伝えて
-/// もらう（アプリから店舗には送らない）。「電話する」で店舗に電話をかける。
+/// もらう（アプリから店舗には送らない）。「電話する」で店舗に電話をかける
+/// （電話をかける処理は、[phoneCaller] で ViewModel から受け取る）。
 Future<void> _showSameDayCallDialog(
   BuildContext context,
-  WidgetRef ref,
   Menu menu,
-  DateTime startAt,
-) async {
+  DateTime startAt, {
+  required _PhoneCallerFactory phoneCaller,
+}) async {
   final l10n = AppLocalizations.of(context);
   final phoneNumber = l10n.storePhoneNumber;
   // ダイアログを開いている間に、この画面の部分がなくなる（設定の読み込みの失敗の
   // 表示に替わるなど）ことがあるので、電話をかける処理は待つ前に作っておく。
-  final callStore = phoneCaller(ref, phoneNumber);
+  final callStore = phoneCaller(phoneNumber);
   final call = await showAppDialog(
     context,
     builder: (context) => AppDialog(
@@ -675,14 +606,17 @@ Future<void> _showSameDayCallDialog(
 /// 当日予約を受け付けないときは「当日のご予約は、お電話でお問い合わせください」、
 /// 受け付けるときは「当日のご予約は、開始の{n}時間前までアプリで受け付けます」。
 /// 電話番号のリンクは、どちらでも出す。
-class _SameDayNotice extends ConsumerWidget {
-  const _SameDayNotice({required this.cutoffHours});
+class _SameDayNotice extends StatelessWidget {
+  const _SameDayNotice({required this.cutoffHours, required this.phoneCaller});
 
   /// 当日予約の締切（`null` は受け付けない）。
   final int? cutoffHours;
 
+  /// 電話番号に電話をかける処理を作る（ViewModel の操作）。
+  final _PhoneCallerFactory phoneCaller;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final phoneNumber = l10n.storePhoneNumber;
     return Wrap(
@@ -704,7 +638,7 @@ class _SameDayNotice extends ConsumerWidget {
           link: true,
           child: InkWell(
             key: DatetimeSelectionKeys.phoneLink,
-            onTap: () => unawaited(callPhone(ref, phoneNumber)),
+            onTap: () => unawaited(phoneCaller(phoneNumber)()),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 vertical: AppSizes.phoneLinkVerticalPadding,
@@ -728,16 +662,17 @@ class _SameDayNotice extends ConsumerWidget {
 }
 
 /// 下の欄: 「選択中の日時」と「確認画面へ」。
-class _NextBar extends ConsumerStatefulWidget {
-  const _NextBar({required this.menu});
+class _NextBar extends StatefulWidget {
+  const _NextBar({required this.selected});
 
-  final Menu menu;
+  /// 選んでいる日時のうち、今も予約できるもの。`null` なら、選んでいないことにする。
+  final DateTime? selected;
 
   @override
-  ConsumerState<_NextBar> createState() => _NextBarState();
+  State<_NextBar> createState() => _NextBarState();
 }
 
-class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
+class _NextBarState extends State<_NextBar> with SingleNavigation {
   void _open() => navigateOnce(() {
     // 積み重ねて開き、内容の確認の「戻る」で日時選択に戻れるようにする。
     unawaited(context.push(AppRoutes.reserveConfirm));
@@ -746,7 +681,7 @@ class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final selected = _bookableSelection(ref, widget.menu);
+    final selected = widget.selected;
     return BookingActionBar(
       label: l10n.selectedDateTimeLabel,
       value: Text(
@@ -776,18 +711,4 @@ class _NextBarState extends ConsumerState<_NextBar> with SingleNavigation {
       ),
     );
   }
-}
-
-/// 空き枠の判定に使うものを、すべて読み直す（「再試行」）。
-void _retrySlotAvailability(WidgetRef ref) {
-  // 期間の範囲は、設定を読み直させる前に取り出しておく。
-  final range = ref.read(bookingPeriodProvider).value?.shownRange;
-  ref
-    ..invalidate(bookingRulesProvider)
-    ..invalidate(businessHoursProvider)
-    ..invalidate(assignedStaffMemberProvider);
-  if (range == null) return;
-  ref
-    ..invalidate(closedDatesProvider(range))
-    ..invalidate(occupiedSlotsProvider(range));
 }

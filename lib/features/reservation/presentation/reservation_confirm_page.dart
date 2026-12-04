@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_fonts.dart';
@@ -17,17 +16,11 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/auth/application/auth_service.dart';
-import 'package:reservation_app/features/profile/application/signed_in_customer_profile_provider.dart';
-import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
-import 'package:reservation_app/features/reservation/domain/cancellation_deadline.dart';
 import 'package:reservation_app/features/reservation/domain/reservation_rejection.dart';
 import 'package:reservation_app/features/reservation/presentation/booking_action_bar.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_confirm_controller.dart';
-import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
+import 'package:reservation_app/features/reservation/presentation/reservation_confirm_view_model.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_summary_card.dart';
 import 'package:reservation_app/features/reservation/presentation/slot_conflict_dialog.dart';
-import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 内容の確認の Key（文言の変更で壊れないもの）。
@@ -50,35 +43,34 @@ class ReservationConfirmPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final draft = ref.watch(reservationFlowProvider);
-    final menu = draft.menu;
-    final startAt = draft.startAt;
-    // 確定の処理は、選んだメニューと日時ごとに分かれている。今の選択の結果にだけ
-    // 反応し、前の流れ（処理中にタブで離れたものなど）の結果は受け取らない。
-    final controller = menu == null || startAt == null
-        ? null
-        : reservationConfirmControllerProvider(menu.id, startAt);
-    final busy = controller != null && ref.watch(controller).isLoading;
-    // 予約に写すお名前と同じもの（プロフィールのお名前、#134 要件 4）を出す。
-    // 分からない（プロフィールが読めない）ときは、確定させない（#134 要件 31）。
-    final customerName = ref.watch(signedInCustomerNameProvider);
+    final state = ref.watch(reservationConfirmViewModelProvider);
+    final busy = state?.confirming ?? false;
 
-    if (controller != null) {
-      ref.listen(controller, (previous, next) {
-        switch (next) {
-          case AsyncData() when previous?.isLoading ?? false:
-            // 完了画面は、メニュー選択の上に置き換えて開く。完了画面の「戻る」は
-            // メニュー選択に戻り、内容の確認には戻らない（要件 28）。前の失敗の
-            // 通知が出ていれば、完了画面には持ち込まない。
-            ScaffoldMessenger.of(context).removeCurrentSnackBar();
-            context.go(AppRoutes.reserveComplete);
-          case AsyncError(:final error, isLoading: false):
-            unawaited(_onFailed(context, ref, error));
-          default:
-            break;
-        }
-      });
-    }
+    // 確定の処理は、選んだメニューと日時ごとに分かれている。今の選択の確定が終わった
+    // ときにだけ反応し、前の流れ（処理中にタブで離れたものなど）の結果は受け取らない。
+    // 予約の決まりやお名前が更新されただけでは、前の結果をもう一度出さない。
+    ref.listen(reservationConfirmViewModelProvider, (previous, next) {
+      if (previous == null ||
+          next == null ||
+          !previous.confirming ||
+          next.confirming ||
+          previous.menu.id != next.menu.id ||
+          previous.startAt != next.startAt) {
+        return;
+      }
+      switch (next.result) {
+        case ReservationConfirmSucceeded():
+          // 完了画面は、メニュー選択の上に置き換えて開く。完了画面の「戻る」は
+          // メニュー選択に戻り、内容の確認には戻らない（要件 28）。前の失敗の
+          // 通知が出ていれば、完了画面には持ち込まない。
+          ScaffoldMessenger.of(context).removeCurrentSnackBar();
+          context.go(AppRoutes.reserveComplete);
+        case final result?:
+          unawaited(_onFailed(context, ref, result));
+        case null:
+          break;
+      }
+    });
 
     // 処理中は「戻る」で閉じない（閉じても処理は続くが、結果が見えなくなる）。
     return PopScope(
@@ -94,7 +86,7 @@ class ReservationConfirmPage extends ConsumerWidget {
           children: [
             const AppReservationSteps(current: ReservationStep.confirm),
             // 日時まで選ばずに開いたときは、経路の redirect でメニュー選択に戻す。
-            if (menu != null && startAt != null)
+            if (state != null)
               Expanded(
                 child: ListView(
                   padding: AppSizes.pagePadding,
@@ -114,27 +106,23 @@ class ReservationConfirmPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSizes.bookingConfirmGap),
                     ReservationSummaryCard(
-                      menu: menu,
-                      startAt: startAt,
+                      menu: state.menu,
+                      startAt: state.startAt,
+                      showsYear: state.showsYear,
                       showPrice: true,
-                      customerName: customerName,
+                      customerName: state.customerName,
                     ),
                     const SizedBox(height: AppSizes.bookingConfirmNoteGap),
                     // キャンセル受付期限の 1 行。設定を読めないときは、この場所だけに
                     // 再試行を出す（既定の値の時刻は出さない。#112 要件 20）。
                     AsyncSection(
-                      value: ref.watch(bookingRulesProvider),
-                      onRetry: () => ref.invalidate(bookingRulesProvider),
-                      data: (rules) => Text(
+                      value: state.cancelLastMinute,
+                      onRetry: ref
+                          .read(reservationConfirmViewModelProvider.notifier)
+                          .retryBookingRules,
+                      data: (cancelLastMinute) => Text(
                         l10n.confirmCancelDeadlineNote(
-                          formatTime(
-                            JstTime.fromInstant(
-                              customerCancelLastMinuteOf(
-                                startAt,
-                                deadlineHour: rules.customerCancelDeadlineHour,
-                              ),
-                            ),
-                          ),
+                          formatTime(JstTime.fromInstant(cancelLastMinute)),
                         ),
                         key: ReservationConfirmKeys.cancelDeadline,
                         style: const TextStyle(
@@ -152,7 +140,7 @@ class ReservationConfirmPage extends ConsumerWidget {
           ],
         ),
         // 画面下部の通知は、bottomNavigationBar の上に出る（ボタンに重ならない、#53）。
-        bottomNavigationBar: controller == null
+        bottomNavigationBar: state == null
             ? null
             : BookingActionBar(
                 // 処理中は押せない状態にして進行表示を出す（要件 30・60）。
@@ -161,9 +149,9 @@ class ReservationConfirmPage extends ConsumerWidget {
                   label: l10n.confirmButton,
                   busy: busy,
                   busyKey: ReservationConfirmKeys.progress,
-                  onPressed: customerName == null
+                  onPressed: state.customerName == null
                       ? null
-                      : () => unawaited(_confirm(context, ref, controller)),
+                      : () => unawaited(_confirm(context, ref)),
                 ),
               ),
       ),
@@ -175,19 +163,15 @@ class ReservationConfirmPage extends ConsumerWidget {
   /// 処理中に別のタブなどで画面を離れたときは、認証の失効だけを知らせる（ダイアログ
   /// （D-11）を出してログアウトする。#87 要件 36）。そのために、出し先などを先に
   /// 取り出しておく。それ以外の失敗は、今までどおり記録だけにする。
-  Future<void> _confirm(
-    BuildContext context,
-    WidgetRef ref,
-    ReservationConfirmControllerProvider controller,
-  ) async {
-    final onExpired = WriteFailureHandler.of(
+  Future<void> _confirm(BuildContext context, WidgetRef ref) async {
+    final viewModel = ref.read(reservationConfirmViewModelProvider.notifier);
+    final onExpired = WriteFailureHandler(
       context,
-      ref,
-      signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+      signOut: viewModel.signOutAfterSessionExpired,
     );
-    final result = await ref.read(controller.notifier).confirm();
+    final result = await viewModel.confirm();
     if (context.mounted) return;
-    if (result case AsyncError(:final WriteSessionExpiredException error)) {
+    if (result case ReservationConfirmSessionExpired(:final error)) {
       await onExpired(error);
     }
   }
@@ -196,19 +180,24 @@ class ReservationConfirmPage extends ConsumerWidget {
   Future<void> _onFailed(
     BuildContext context,
     WidgetRef ref,
-    Object error,
+    ReservationConfirmResult result,
   ) async {
     final l10n = AppLocalizations.of(context);
-    switch (error) {
-      case WriteConflictException():
+    final viewModel = ref.read(reservationConfirmViewModelProvider.notifier);
+    switch (result) {
+      case ReservationConfirmSucceeded():
+        break;
+      case ReservationConfirmSlotTaken():
         // 通知は出さず、予約の重複のダイアログ（D-05）を出す。どう閉じても
         // 日時選択に戻す（#87 要件 35）。
         await showSlotConflictDialog(context);
         if (!context.mounted) return;
         _backToDatetime(context, ref);
-      case OutsideBookingPeriodRejection():
+      case ReservationConfirmRejected(
+        rejection: OutsideBookingPeriodRejection(),
+      ):
         _backToDatetime(context, ref, message: l10n.outsideBookingPeriod);
-      case MenuChangedRejection():
+      case ReservationConfirmRejected(rejection: MenuChangedRejection()):
         // メニュー選択には最新のメニューが出ているので、選び直してもらう。
         final messenger = ScaffoldMessenger.of(context);
         context.go(AppRoutes.reserve);
@@ -217,21 +206,21 @@ class ReservationConfirmPage extends ConsumerWidget {
           l10n.menuChanged,
           kind: AppToastKind.error,
         );
-      case UpcomingLimitRejection():
+      case ReservationConfirmRejected(rejection: UpcomingLimitRejection()):
         showAppSnackBar(
           context,
           l10n.upcomingLimitReached,
           kind: AppToastKind.error,
         );
-      default:
+      case ReservationConfirmSessionExpired(:final Object error) ||
+          ReservationConfirmFailed(:final error):
         // 認証の失効は、ダイアログ（D-11）を閉じたらログアウトしてログイン画面へ
         // （要件 63、#87 要件 36）。それ以外は、画面を
         // 移動せず、選んだ内容も消さずに「保存できませんでした。…」を出す（要件 59）。
-        await handleWriteFailure(
+        await showWriteFailure(
           context,
-          ref,
           error,
-          signOut: ref.read(authServiceProvider).signOutAfterSessionExpired,
+          signOut: viewModel.signOutAfterSessionExpired,
         );
     }
   }
@@ -244,11 +233,12 @@ class ReservationConfirmPage extends ConsumerWidget {
     WidgetRef ref, {
     String? message,
   }) {
-    final startAt = ref.read(reservationFlowProvider).startAt;
+    final viewModel = ref.read(reservationConfirmViewModelProvider.notifier);
+    final startAt = ref.read(reservationConfirmViewModelProvider)?.startAt;
     final messenger = ScaffoldMessenger.of(context);
     // 開いたまま日付が変わっていたら、予約できる期間を求め直す。占有の記録と
     // 担当者は購読しているので、競合の元になった記録はもう届いている。
-    ref.invalidate(bookingPeriodProvider);
+    viewModel.refreshBookingPeriod();
     context.go(
       AppRoutes.reserveDatetime,
       extra: startAt == null ? null : JstDate.fromInstant(startAt),

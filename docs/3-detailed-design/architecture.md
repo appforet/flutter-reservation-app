@@ -142,7 +142,7 @@ ViewModel が読んでよいもの:
 | 状態 | 持つもの | 画面をまたぐ理由 |
 | --- | --- | --- |
 | 予約の流れの下書き（[reservation_flow.dart](../../lib/features/reservation/presentation/reservation_flow.dart)） | 選んだメニューと日時 | メニュー選択から完了まで、4 つの画面で使う |
-| 予約の確定の状態（[reservation_confirm_controller.dart](../../lib/features/reservation/presentation/reservation_confirm_controller.dart)） | 選んだメニューと日時ごとの、確定の処理中と結果 | 画面を離れても確定を続け、同じ予約の ID で送り直す |
+| 予約の確定の状態（[reservation_confirmation.dart](../../lib/features/reservation/presentation/reservation_confirmation.dart)） | 選んだメニューと日時ごとの、確定の処理中と結果 | 画面を離れても確定を続け、同じ予約の ID で送り直す |
 
 - この決まり（画面・部品・ViewModel のファイルが import してよいもの、画面ごとの ViewModel のファイル）は、import を読むテスト（[test/architecture/](../../test/architecture/)）で確かめています。作り直しの途中の画面・部品は、テストの中の例外の一覧にあります（#202 技術的な決定 3）。
 - 画面ではない `app.dart`（ルーターとセッションを読む）と、その中で出すデモ用スタッフの注意書き、ルーティングは、この決まりの対象外です。

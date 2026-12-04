@@ -7,10 +7,11 @@ import 'package:reservation_app/features/reservation/domain/reservation_rejectio
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'reservation_confirm_controller.g.dart';
+part 'reservation_confirmation.g.dart';
 
-/// 内容の確認の「予約を確定する」の画面の状態（技術的な決定 26）。確かめと書き込みは
-/// [ReservationService] が行う。
+/// 内容の確認の「予約を確定する」の状態（技術的な決定 26）。画面をまたぐ状態
+/// （#202 要件 16・22）で、読むのは `ReservationConfirmViewModel` だけ。確かめと
+/// 書き込みは [ReservationService] が行う。
 ///
 /// 処理中は `AsyncLoading`。失敗は `AsyncError` で、エラーは
 /// [ReservationRejection]（アプリが確かめて作らなかった）か
@@ -23,7 +24,7 @@ part 'reservation_confirm_controller.g.dart';
 /// 画面を閉じても破棄しない（keepAlive）。処理中に「予約する」タブなどで画面を
 /// 離れても、成功したら予約の流れを完了にし、失敗したら記録する。
 @Riverpod(keepAlive: true)
-class ReservationConfirmController extends _$ReservationConfirmController {
+class ReservationConfirmation extends _$ReservationConfirmation {
   /// 確定しようとしている予約の ID。
   ///
   /// 失敗（15 秒のタイムアウトなど）のあとにもう一度確定するときは、同じ ID で
@@ -36,8 +37,8 @@ class ReservationConfirmController extends _$ReservationConfirmController {
   /// 選んだメニューと日時で予約を作り、その結果を返す（成功は `AsyncData`、失敗は
   /// `AsyncError`）。処理中に呼んだときなど、何もしなかったときは `null`（要件 30）。
   ///
-  /// 画面に残っていれば、画面は [state] で結果を受け取る。返す結果は、処理中に画面を
-  /// 離れたときに、認証の失効を知らせるために使う（#87 要件 36）。
+  /// 画面に残っていれば、ViewModel が [state] で結果を受け取る。返す結果は、処理中に
+  /// 画面を離れたときに、認証の失効を知らせるために使う（#87 要件 36）。
   Future<AsyncValue<void>?> confirm() async {
     if (state.isLoading) return null;
     final draft = ref.read(reservationFlowProvider);
