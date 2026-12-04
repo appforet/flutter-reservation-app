@@ -12,8 +12,8 @@ import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_logo.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/single_navigation.dart';
-import 'package:reservation_app/features/auth/presentation/login_controller.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/welcome_view_model.dart';
 import 'package:reservation_app/features/menu/presentation/menu_image_placeholder.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
@@ -52,15 +52,18 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    ref.listen(loginControllerProvider, (_, next) {
-      final error = next.error;
-      if (error == null) return;
+    // 失敗は、違う失敗が届いたときだけ出す（失敗するたびに新しく作られる）。
+    ref.listen(welcomeViewModelProvider.select((state) => state.loginFailure), (
+      _,
+      failure,
+    ) {
+      if (failure == null) return;
       // ログイン・新規登録の画面が上にあるときは、その画面が出す（同じ通知を 2 回
       // 出さない。ログイン・新規登録の画面の listen と同じ条件）。
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
       showAppSnackBar(
         context,
-        loginFailureMessage(l10n, error),
+        loginFailureMessage(l10n, failure.error),
         kind: AppToastKind.error,
       );
     });

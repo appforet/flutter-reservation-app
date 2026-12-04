@@ -7,6 +7,7 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 import 'package:reservation_app/core/widgets/retry_button.dart';
 import 'package:reservation_app/features/auth/application/app_session_provider.dart';
+import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/presentation/demo_staff_notice.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -117,8 +118,14 @@ class _SessionFailedViewState extends ConsumerState<_SessionFailedView> {
 
   Future<void> _logout() async {
     setState(() => _loggingOut = true);
+    // 確認を待つ間にこの画面がなくなることがあるので、先に取り出しておく。
+    final service = ref.read(authServiceProvider);
     try {
-      await logout(context, ref);
+      await confirmAndLogout(
+        context,
+        anonymous: service.isAnonymousOrUnknown,
+        logout: service.logout,
+      );
     } finally {
       // ログアウトできたときは、振り分けでこの画面がなくなっている。
       if (mounted) setState(() => _loggingOut = false);
