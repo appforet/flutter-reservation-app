@@ -15,9 +15,6 @@ import 'dependency_rules.dart';
 /// 一覧を空にして、例外の仕組みごと消す。
 const _notYetMvvm = {
   'lib/features/auth/presentation/logout.dart',
-  'lib/features/home/presentation/home_page.dart',
-  'lib/features/home/presentation/home_providers.dart',
-  'lib/features/home/presentation/shop_page.dart',
   'lib/features/reservation/presentation/datetime_selection_page.dart',
   'lib/features/reservation/presentation/menu_selection_page.dart',
   'lib/features/reservation/presentation/reservation_complete_page.dart',
