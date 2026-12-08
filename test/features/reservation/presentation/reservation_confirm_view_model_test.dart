@@ -284,6 +284,24 @@ void main() {
       expect(subject.logger.errors, isNotEmpty);
     });
 
+    // 完了のあとに、ブラウザの「戻る」で内容の確認に戻れることがある（#233）。そこで
+    // 押しても、処理中にしない（処理中から処理中でなくなると、画面がもう一度完了に
+    // 移してしまう。#243）。
+    test('完了のあとは、何もしない（表示する値は変わらず、書き込みは 1 回）', () async {
+      final subject = _Subject();
+      await subject.settle();
+      await subject.viewModel.confirm();
+      await subject.settle();
+      subject.states.clear();
+
+      expect(await subject.viewModel.confirm(), isNull);
+      await subject.settle();
+
+      expect(subject.states, isEmpty);
+      expect(subject.state.confirming, isFalse);
+      expect(subject.reservations.createCalls, 1);
+    });
+
     test('処理中は確定中で、二度目は何もしない（書き込みは 1 回）', () async {
       final subject = _Subject();
       await subject.settle();

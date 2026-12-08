@@ -174,13 +174,19 @@ class ReservationConfirmViewModel extends _$ReservationConfirmViewModel {
   /// 失敗の記録、成功したら予約の流れを完了にすることは、[ReservationConfirmation] が
   /// 行う。
   ///
-  /// 処理中に呼んだときなど、何もしなかったときは `null` を返す。画面に残っていれば、
+  /// 処理中や、完了のあとに呼んだときなど、何もしなかったときは `null` を返す
+  /// （表示する値も変えない）。画面に残っていれば、
   /// 画面は表示する値で結果を受け取る。返す結果は、処理中に画面を離れたときに、
   /// 認証の失効を知らせるために使う（#87 要件 36）。
   Future<ReservationConfirmResult?> confirm() async {
     final current = state;
     // 二度押しは、ここで止める（#202 要件 15）。
     if (current == null || current.confirming) return null;
+    // 完了のあとは、確定の状態（ReservationConfirmation）も何もしない。ここで処理中に
+    // すると、結果が成功のまま処理中から処理中でなくなり、画面がもう一度完了に移して
+    // しまうので、表示する値を変える前に止める（完了のあとにブラウザの「戻る」で
+    // この画面に戻れることがある。#243）。
+    if (ref.read(reservationFlowProvider).completed) return null;
     // 書き込みの間に画面を閉じて、ViewModel が破棄されることがあるので、先に取り出し、
     // 待ったあとは、破棄されていなければ表示する値を求め直すだけにする。
     final selection = (current.menu.id, current.startAt);
