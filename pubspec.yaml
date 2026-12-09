@@ -40,9 +40,10 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
-    # 同梱のフォントのライセンス（SIL OFL）。LicenseRegistry に登録して、アプリの中から見られるようにする（AppFonts）。
+    # 同梱のフォントのライセンス（SIL OFL・Apache 2.0）。LicenseRegistry に登録して、アプリの中から見られるようにする（AppFonts）。
     - assets/fonts/ZenMaruGothic-OFL.txt
     - assets/fonts/NotoSansJP-OFL.txt
+    - assets/fonts/Roboto-Apache-2.0.txt
 
   # 同梱のフォント（要件 4、技術的な決定 2）。実行時に取りに行かない。
   # 使う文字（ASCII・JIS X 0208 の全文字・CP932 の拡張文字・アプリの文言）に絞ったサブセットで、作り方は tool/fonts/subset_fonts.py。
@@ -63,6 +64,15 @@ flutter:
           weight: 500
         - asset: assets/fonts/NotoSansJP-Bold.ttf
           weight: 700
+    # Web のエンジンの既定のフォント（#234）。アプリの文字の様式では使わない。
+    # Flutter の Web のエンジン（CanvasKit・Skwasm）は、ここに Roboto という名前のフォントがないと、
+    # 起動のときに fonts.gstatic.com から Roboto を読む。名前は変えない。
+    # ファイルは Flutter SDK 付属のもの（bin/cache/artifacts/material_fonts/Roboto-Regular.ttf、Roboto 2.137）を
+    # そのまま置いた。エンジンが読んでいたものと、字の形・字幅が同じ。
+    # Flutter の版（.fvmrc）を上げるときは、エンジンの条件が変わっていないかを確かめる（tool/fonts/check_web_build.mjs）。
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
 
 # アプリのアイコン（要件 6）。デザイン案の「アプリアイコン・ロゴ」の A 案（メインカラー地）。
 # 作り直すときは `sh tool/app_icon/regenerate.sh`（元画像を作り、この設定で各プラットフォームの画像を作る）。
