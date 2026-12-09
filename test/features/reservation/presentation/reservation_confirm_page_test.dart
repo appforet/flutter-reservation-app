@@ -13,6 +13,7 @@ import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/home/presentation/home_page.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/reservation/presentation/datetime_selection_page.dart';
 import 'package:reservation_app/features/reservation/presentation/menu_selection_page.dart';
@@ -104,6 +105,28 @@ RouteInformation _historyEntry(AppHarness app) => app
 Future<void> _browserBack(AppHarness app, RouteInformation entry) async {
   await app.router.routeInformationProvider.didPushRouteInformation(entry);
   await app.tester.pumpAndSettle();
+}
+
+/// これから、ブラウザの履歴に書かれるもの（`replace` が `true` なら、いまの項目と
+/// 置き換える。`false` なら、新しい項目を足す）。
+List<Map<Object?, Object?>> _recordHistoryWrites(WidgetTester tester) {
+  final writes = <Map<Object?, Object?>>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.navigation,
+    (call) async {
+      if (call.method == 'routeInformationUpdated') {
+        writes.add(call.arguments as Map<Object?, Object?>);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.navigation,
+      null,
+    ),
+  );
+  return writes;
 }
 
 Future<void> _confirm(AppHarness app) =>
@@ -544,6 +567,69 @@ void main() {
         app.container.read(reservationFlowProvider),
         ReservationDraft(menu: seedMenus[0]),
       );
+    });
+  });
+
+  // 日時選択の URL（`/reserve/datetime`）の上に内容の確認を積んだ履歴は、完了のあとに
+  // 戻すと、URL の振り分けがメニュー選択に移す。このとき履歴に新しい項目を足すと、
+  // 「戻る」のたびに同じ項目に戻っては移されて、その前の画面に戻れなくなる（#247）。
+  group('完了のあとにブラウザの「戻る」を押し続けると、予約の流れの前の画面に戻れる（#247）', () {
+    /// 履歴の [entry] に戻すと、メニュー選択に移り、履歴には足さずに置き換える。
+    Future<void> expectReplacedByMenuSelection(
+      AppHarness app,
+      RouteInformation entry,
+    ) async {
+      final writes = _recordHistoryWrites(app.tester);
+      await _browserBack(app, entry);
+      expect(app.location, '/reserve');
+      expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
+      expect(writes, isNotEmpty);
+      expect(writes.last['uri'], '/reserve');
+      expect(writes.map((write) => write['replace']), everyElement(isTrue));
+    }
+
+    testWidgets('ホームのメニューのカードから入ったとき', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+      expect(app.location, '/home');
+      final home = _historyEntry(app);
+      await app.tap(HomeKeys.menuCard('zenshin-60'));
+      expect(app.router.state.uri.toString(), '/reserve/datetime');
+      final datetime = _historyEntry(app);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      await app.tap(DatetimeSelectionKeys.next);
+      expect(app.location, '/reserve/confirm');
+      final confirm = _historyEntry(app);
+      await _confirm(app);
+      expect(app.location, '/reserve/complete');
+
+      // 「戻る」を 1 回ずつ押す: 内容の確認 → 日時選択 → ホームの履歴に戻る。
+      await expectReplacedByMenuSelection(app, confirm);
+      await expectReplacedByMenuSelection(app, datetime);
+      await _browserBack(app, home);
+      expect(app.location, '/home');
+      expect(app.reservations.createCalls, 1);
+    });
+
+    testWidgets('「予約する」タブから入り、枠の競合で日時選択に戻ってから確定したとき', (tester) async {
+      final reservations = FakeReservationRepository()
+        ..nextCreateError = const WriteConflictException();
+      final app = await _openConfirm(tester, reservations: reservations);
+      await _confirm(app);
+      await app.tap(SlotConflictDialog.confirmKey);
+      expect(app.location, '/reserve/datetime');
+      final datetime = _historyEntry(app);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      await app.tap(DatetimeSelectionKeys.next);
+      expect(app.location, '/reserve/confirm');
+      final confirm = _historyEntry(app);
+      await _confirm(app);
+      expect(app.location, '/reserve/complete');
+
+      await expectReplacedByMenuSelection(app, confirm);
+      await expectReplacedByMenuSelection(app, datetime);
     });
   });
 
