@@ -10,6 +10,7 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_view_model.dart';
@@ -447,6 +448,23 @@ void _deleteTests() {
       subject.viewModel.leaveAfterDeleted();
       expect(subject.state.deletedAfterFailure, isFalse);
       expect(subject.state.hasMenu, isTrue);
+    });
+
+    test('追加の画面で保存したメニューは、削除に失敗したとき、一覧に残っていれば失敗と返す（#217）', () async {
+      final subject = _Subject();
+      // 追加の画面はメニュー管理の子のルートなので、下のメニュー管理が一覧を読んでいる。
+      subject.container.listen(staffMenusProvider, (_, _) {});
+      await subject.settle();
+      subject.fillRequired();
+      await subject.viewModel.save();
+      await subject.settle();
+      final addedId = subject.menus.all.value.last.id;
+      subject.menus.nextWriteError = const WriteNetworkException();
+
+      final result = await subject.viewModel.delete();
+
+      expect(result, isA<MenuDeleteFailed>());
+      expect(subject.menus.all.value.map((menu) => menu.id), contains(addedId));
     });
 
     test('認証の失効で失敗したあとは、メニューの消えた一覧が届いても、消えていたとしない', () async {
