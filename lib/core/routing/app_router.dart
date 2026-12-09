@@ -296,7 +296,16 @@ GoRouter appRouter(Ref ref) {
       topFullPath: router.state.fullPath,
       reserveProgress: _reserveProgressOf(ref.read(reservationFlowProvider)),
     );
-    if (location != null) router.go(location);
+    if (location == null) return;
+    // ブラウザの履歴には、足さずに、戻した項目と置き換えて書く（Router.neglect）。
+    // 足すと、「戻る」のたびに開けない項目に戻っては移されて、その前の画面に
+    // 戻れなくなる。
+    final context = router.routerDelegate.navigatorKey.currentContext;
+    if (context == null) {
+      router.go(location);
+    } else {
+      Router.neglect(context, () => router.go(location));
+    }
   }
 
   router.routerDelegate.addListener(redirectTop);

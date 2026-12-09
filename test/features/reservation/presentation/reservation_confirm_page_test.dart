@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
@@ -429,18 +430,57 @@ void main() {
       await _confirm(app);
       expect(app.location, '/reserve/complete');
 
-      // 内容の確認は、1 コマも出さない（戻した次の描画で、もうメニュー選択に移っている）。
+      // 内容の確認は、1 コマも作らない。履歴から戻した画面は、最初は画面の外
+      // （offstage）で作られるので、それも数える。
+      final confirmPage = find.byType(
+        ReservationConfirmPage,
+        skipOffstage: false,
+      );
       await app.router.routeInformationProvider.didPushRouteInformation(
         history,
       );
-      await tester.pump();
-      expect(find.byKey(ReservationConfirmKeys.confirmButton), findsNothing);
+      for (var frame = 0; frame < 40; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(confirmPage, findsNothing);
+      }
       await tester.pumpAndSettle();
 
       expect(app.location, '/reserve');
       expect(find.byKey(ReservationConfirmKeys.confirmButton), findsNothing);
       expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
       expect(app.reservations.createCalls, 1);
+    });
+
+    // 履歴に足すと、「戻る」のたびに開けない項目に戻っては移されて、予約の流れの前の
+    // 画面に戻れなくなる。
+    testWidgets('完了のあとにブラウザの「戻る」でメニュー選択に移すとき、履歴には足さずに、'
+        '戻した項目と置き換える', (tester) async {
+      final app = await _openConfirm(tester);
+      final history = _historyEntry(app);
+      await _confirm(app);
+      final reports = <Map<Object?, Object?>>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        (call) async {
+          if (call.method == 'routeInformationUpdated') {
+            reports.add(call.arguments as Map<Object?, Object?>);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.navigation,
+          null,
+        ),
+      );
+
+      await _browserBack(app, history);
+
+      expect(app.location, '/reserve');
+      expect(reports, isNotEmpty);
+      expect(reports.last['uri'], '/reserve');
+      expect(reports.map((report) => report['replace']), everyElement(isTrue));
     });
 
     testWidgets('完了のあとにブラウザの「戻る」で日時選択の履歴に戻しても、メニュー選択に移る', (
