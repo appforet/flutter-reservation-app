@@ -685,6 +685,13 @@ void main() {
       expect(writes, isNotEmpty);
       expect(writes.last['uri'], '/home');
       expect(writes.map((write) => write['replace']), everyElement(isTrue));
+
+      // 描いたあとに出した指示が残って、次のふつうの移動まで置き換えにしない。
+      writes.clear();
+      await app.tap(AppTabKeys.customerMypage);
+      expect(app.location, '/mypage');
+      expect(writes.last['uri'], '/mypage');
+      expect(writes.last['replace'], isFalse);
     });
 
     // 置き換えの指示（Router.neglect）は、次に履歴へ書くときまで残る。画面が

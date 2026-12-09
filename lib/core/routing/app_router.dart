@@ -274,18 +274,19 @@ GoRouter appRouter(Ref ref) {
   //
   // 画面（Navigator）がまだないとき（ログインの読み込み中は、アプリの外枠が
   // Router ごと外している）は、指示する相手がないので、描いたあと、Router が履歴に
-  // 書く前に指示する（Router が書くのも描いたあとで、こちらが先に予約している）。
+  // 書く前に指示する（Router が書くのも描いたあとなので、[navigate] より先に予約して、
+  // Router より先に指示が届くようにする）。
   void replacingHistory(VoidCallback navigate) {
     final context = router.routerDelegate.navigatorKey.currentContext;
     if (context != null) {
       Router.neglect(context, navigate);
       return;
     }
-    navigate();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = router.routerDelegate.navigatorKey.currentContext;
       if (context != null) Router.neglect(context, () {});
     });
+    navigate();
   }
 
   router = GoRouter(
