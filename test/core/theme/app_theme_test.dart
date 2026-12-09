@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
@@ -296,6 +297,40 @@ void main() {
       expect(theme.textTheme.titleLarge?.fontFamily, AppFonts.heading);
       expect(AppFonts.body, 'NotoSansJP');
       expect(AppFonts.heading, 'ZenMaruGothic');
+    });
+
+    test('Android でも、テーマの文字の様式は同梱の Roboto（Web のエンジン用）にならない', () {
+      // Android の Material の文字の様式の既定は Roboto。同梱の Roboto（太さは 400 だけ、#234）は
+      // OS の Roboto より優先されるので、テーマの様式が Roboto のままだと、太字が OS のものと変わる。
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final theme = AppTheme.light();
+
+      for (final textTheme in [theme.textTheme, theme.primaryTextTheme]) {
+        for (final style in [
+          textTheme.displayLarge,
+          textTheme.displayMedium,
+          textTheme.displaySmall,
+          textTheme.headlineLarge,
+          textTheme.headlineMedium,
+          textTheme.headlineSmall,
+          textTheme.titleLarge,
+          textTheme.titleMedium,
+          textTheme.titleSmall,
+          textTheme.bodyLarge,
+          textTheme.bodyMedium,
+          textTheme.bodySmall,
+          textTheme.labelLarge,
+          textTheme.labelMedium,
+          textTheme.labelSmall,
+        ]) {
+          expect(
+            style?.fontFamily,
+            anyOf(AppFonts.body, AppFonts.heading),
+            reason: '${style?.debugLabel}',
+          );
+        }
+      }
     });
   });
 }

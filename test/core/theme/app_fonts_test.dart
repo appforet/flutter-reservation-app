@@ -11,7 +11,7 @@ import '../../support/font_cmap.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('同梱のフォントの SIL OFL のライセンスが、アプリのライセンスの一覧に出る', () async {
+  test('同梱のフォントのライセンスが、アプリのライセンスの一覧に出る', () async {
     AppFonts.registerLicenses();
 
     final entries = await LicenseRegistry.licenses.toList();
@@ -24,6 +24,12 @@ void main() {
     for (final font in ['Zen Maru Gothic', 'Noto Sans JP']) {
       expect(textOf(font), contains('SIL OPEN FONT LICENSE Version 1.1'));
     }
+    expect(
+      textOf('Roboto'),
+      startsWith('Copyright 2011 Google Inc. All Rights Reserved.'),
+    );
+    expect(textOf('Roboto'), contains('Apache License'));
+    expect(textOf('Roboto'), contains('Version 2.0, January 2004'));
   });
 
   test('フォントのファイルが同梱されている', () async {
@@ -33,6 +39,7 @@ void main() {
       'assets/fonts/NotoSansJP-Regular.ttf',
       'assets/fonts/NotoSansJP-Medium.ttf',
       'assets/fonts/NotoSansJP-Bold.ttf',
+      'assets/fonts/Roboto-Regular.ttf',
     ]) {
       final data = await rootBundle.load(path);
       expect(data.lengthInBytes, greaterThan(0), reason: path);
@@ -55,6 +62,21 @@ void main() {
 
     expect(weights[AppFonts.heading], [500, 700]);
     expect(weights[AppFonts.body], [400, 500, 700]);
+  });
+
+  test('Web のエンジンが取りに行かないよう、Roboto の名前のフォントを同梱している', () async {
+    // Flutter の Web のエンジンは、FontManifest.json に Roboto という名前のフォントがないと、
+    // 起動のときに fonts.gstatic.com から読む（#234）。
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json'))
+            as List<dynamic>;
+    final roboto = manifest.cast<Map<String, dynamic>>().singleWhere(
+      (family) => family['family'] == AppFonts.webEngineDefault,
+    );
+
+    expect(roboto['fonts'], [
+      {'asset': 'assets/fonts/Roboto-Regular.ttf'},
+    ]);
   });
 
   group('サブセットの文字（tool/fonts/subset_fonts.py）', () {

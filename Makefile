@@ -48,7 +48,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design capture-design screenshots test-integration build-web deploy-web deploy-rules preview preview-list preview-close
+.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design check-web-fonts capture-design screenshots test-integration build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -147,6 +147,10 @@ check: gen analyze test ## コード生成・静的解析・テストをまと�
 # Node.js だけを使う（Flutter や依存パッケージは不要）。make check には入れない（Flutter だけの作業に Node.js を求めないため）。
 check-design: ## 画面のデザイン案と画面遷移図（docs/2-basic-design/client/・docs/2-basic-design/screen-flow.md）の生成結果が元データと一致しているか確かめる（CI の check ジョブでも実行する）
 	node tool/design_preview/build.mjs --check
+
+# Node.js だけを使う。先に make build-web でビルドしておく（build/web を読む）。
+check-web-fonts: ## ビルドした Web 版（build/web）が、起動のときにフォントを外のサーバーから読まない形になっているか確かめる（CI の check ジョブでも実行する）
+	node tool/fonts/check_web_build.mjs
 
 # Google Chrome とネットの接続が要るので、CI では実行しない（check-design は、画像がそろっているかだけを見る）。
 capture-design: ## 画面遷移図の画像（docs/2-basic-design/screen-flow/ の PNG）を、ヘッドレスの Chrome で撮り直す（先に node tool/design_preview/build.mjs で生成する）
