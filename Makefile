@@ -149,7 +149,7 @@ check-design: ## 画面のデザイン案と画面遷移図（docs/2-basic-desig
 	node tool/design_preview/build.mjs --check
 
 # Node.js だけを使う。先に make build-web でビルドしておく（build/web を読む）。
-check-web-fonts: ## ビルドした Web 版（build/web）が、フォントを外のサーバーから読まない形になっているか確かめる（CI の check ジョブでも実行する）
+check-web-fonts: ## ビルドした Web 版（build/web）が、起動のときにフォントを外のサーバーから読まない形になっているか確かめる（CI の check ジョブでも実行する）
 	node tool/fonts/check_web_build.mjs
 
 # Google Chrome とネットの接続が要るので、CI では実行しない（check-design は、画像がそろっているかだけを見る）。

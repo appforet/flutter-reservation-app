@@ -24,6 +24,10 @@ void main() {
     for (final font in ['Zen Maru Gothic', 'Noto Sans JP']) {
       expect(textOf(font), contains('SIL OPEN FONT LICENSE Version 1.1'));
     }
+    expect(
+      textOf('Roboto'),
+      startsWith('Copyright 2011 Google Inc. All Rights Reserved.'),
+    );
     expect(textOf('Roboto'), contains('Apache License'));
     expect(textOf('Roboto'), contains('Version 2.0, January 2004'));
   });

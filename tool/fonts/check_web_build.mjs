@@ -1,4 +1,4 @@
-// ビルドした Web 版（build/web）が、フォントを外のサーバーから読まない形になっているかを確かめる（#234、要件 6-2）。
+// ビルドした Web 版（build/web）が、起動のときにフォントを外のサーバーから読まない形になっているかを確かめる（#234、要件 6-2）。
 //
 //   make build-web && make check-web-fonts
 //
@@ -43,14 +43,15 @@ if (flutter !== VERIFIED_FLUTTER) {
   );
 }
 
-if (!existsSync(manifestPath)) {
-  console.error(`${manifestPath} がありません。先に make build-web を実行してください。`);
-  process.exit(1);
+// 一覧がないときも、上の版の NG と一緒に出す（先に終わらせない）。
+const hasManifest = existsSync(manifestPath);
+if (!hasManifest) {
+  errors.push(`${manifestPath} がありません。先に make build-web を実行してください。`);
 }
 
-const families = JSON.parse(readFileSync(manifestPath, "utf8"));
+const families = hasManifest ? JSON.parse(readFileSync(manifestPath, "utf8")) : [];
 
-if (!families.some((family) => family.family === ENGINE_DEFAULT_FAMILY)) {
+if (hasManifest && !families.some((family) => family.family === ENGINE_DEFAULT_FAMILY)) {
   errors.push(
     `FontManifest.json に ${ENGINE_DEFAULT_FAMILY} という名前のフォントがありません。` +
       "エンジンが fonts.gstatic.com から読みます（pubspec.yaml の fonts を確かめてください）。",
