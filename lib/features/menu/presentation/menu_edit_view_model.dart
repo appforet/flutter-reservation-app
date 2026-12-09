@@ -180,9 +180,11 @@ class MenuEditViewModel extends _$MenuEditViewModel {
     _saved = saved;
   }
 
+  /// [menus] から、保存先のメニューを探す。ルートの引数（[menuId]）ではなく保存先の ID で
+  /// 探す。追加の画面では、ルートの引数は `null` だが、保存したメニューは一覧にある（#217）。
   Menu? _findMenu(List<Menu> menus) {
     for (final menu in menus) {
-      if (menu.id == menuId) return menu;
+      if (menu.id == _targetId) return menu;
     }
     return null;
   }
