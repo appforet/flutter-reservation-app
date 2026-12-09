@@ -139,6 +139,8 @@ make test-integration               # ターミナル 2: エミュレータを�
 
 `make test-integration` は、開発用のデータ（`.emulator-data`）を読み書きしません。
 
+Chrome は、窓を出さずに起動します。動いている様子を見たいときは、`make test-integration HEADLESS=no` で窓を出します。
+
 うまく動かないときは、手順を分けて確かめます。この方法では `make seed` が開発用のデータを初期状態に戻す（アカウントと予約が消える）ので注意してください。
 
 ```sh
