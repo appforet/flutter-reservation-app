@@ -105,10 +105,15 @@ make check-firebase  # 上の全部（CI の firebase と同じ）
 
 ## 6. E2E テスト（Web とエミュレータ）
 
-[integration_test/reservation_test.dart](../../integration_test/reservation_test.dart) は、Chrome でアプリを起動し、エミュレータに本物のリポジトリの実装で接続して、次の 2 つを確かめます。
+[integration_test/](../../integration_test/) のテストは、Chrome でアプリを起動し、エミュレータに本物のリポジトリの実装で接続して、次のことを確かめます。
 
-- 匿名のお客さんが予約の流れを最後まで進むと、マイページの「ご予約中」に出て、予約詳細で「予約確定」と出る。
-- サンプル予約と同じ時間に直接予約を作ろうとすると、枠の競合のエラーになる。
+- [reservation_test.dart](../../integration_test/reservation_test.dart)
+  - 匿名のお客さんが予約の流れを最後まで進むと、マイページの「ご予約中」に出て、予約詳細で「予約確定」と出る。
+  - サンプル予約と同じ時間に直接予約を作ろうとすると、枠の競合のエラーになる。
+- [browser_back_test.dart](../../integration_test/browser_back_test.dart)
+  - 完了のあとにブラウザの「戻る」を押し続けると、内容の確認・日時選択は出ずに、ホームに戻れる（本物の履歴を `history.back()` で戻す。ホームのメニューのカード・「予約する」タブ・枠の競合のあと）。
+
+テストのファイルごとに、新しいページでアプリを起動します（`make test-integration` が、`Makefile` の `INTEGRATION_TESTS` のファイルを順に実行する）。ファイルを足したら、そこに足します。1 つだけ動かすときは `make test-integration INTEGRATION_TESTS=integration_test/browser_back_test.dart`。
 
 Web では `flutter test integration_test` を使えないので、ChromeDriver を起動して `flutter drive` で実行します。iOS / Android では実行しません。`config/dev.json` を付けずに実行すると、接続の前に失敗します（本番には接続しません）。CI では PR ごとに `integration` で実行します。
 
@@ -144,7 +149,7 @@ fvm flutter drive --driver=test_driver/integration_test.dart --target=integratio
 ```
 
 - テストは、エミュレータの占有の記録を読んでサンプル予約の時間を特定します。
-- 実行のたびに、新しい匿名のお客さんで予約を 1 件作ります（最初の週の 2 日目以降の最初の ◎）。続けて実行できますが、最初の週の ◎ がなくなると失敗するので、そのときは `make seed` をやり直します。
+- 実行のたびに、新しい匿名のお客さんで予約を作ります（`reservation_test.dart` は 1 件、`browser_back_test.dart` は 4 件。どれも最初の週の 2 日目以降の最初の ◎）。続けて実行できますが、最初の週の ◎ がなくなると失敗するので、そのときは `make seed` をやり直します。
 
 ## 7. README のスクリーンショット
 
