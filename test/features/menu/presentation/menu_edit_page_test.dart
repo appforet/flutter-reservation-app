@@ -14,6 +14,7 @@ import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_page.dart';
+import 'package:reservation_app/features/menu/presentation/staff_menus_page.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -300,7 +301,7 @@ void main() {
       );
     });
 
-    testWidgets('保存すると、元の画面のまま画面下部に「保存しました」が出て、入力は残る。続けて保存しても同じメニューを書き換える', (
+    testWidgets('保存すると、メニュー管理に戻って画面下部に「保存しました」が出て、一覧に追加したメニューが出る（#241）', (
       tester,
     ) async {
       final menus = FakeMenuRepository();
@@ -309,21 +310,15 @@ void main() {
 
       await app.tap(MenuEditKeys.save);
 
-      expect(app.location, AppRoutes.staffMenuNew);
+      expect(app.location, AppRoutes.staffMenus);
       expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOneWidget);
       expect(
         tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
         AppColors.ink,
       );
-      expect(_fieldText(tester, MenuEditKeys.name), '腰の集中ケア');
-
       final addedId = menus.all.value.last.id;
-      await app.enterText(MenuEditKeys.price, '5500');
-      await app.tap(MenuEditKeys.save);
-
-      expect(menus.writes, ['addMenu:$addedId', 'updateMenu:$addedId']);
-      expect(menus.all.value, hasLength(seedMenus.length + 1));
-      expect(menus.all.value.last.priceYen, 5500);
+      expect(menus.writes, ['addMenu:$addedId']);
+      expect(find.byKey(StaffMenusKeys.row(addedId)), findsOneWidget);
     });
   });
 
@@ -364,8 +359,9 @@ void main() {
           isPublished: true,
         ),
       );
-      expect(app.location, AppRoutes.staffMenuEdit('zenshin-60'));
-      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+      // 編集でも、メニュー管理に戻って「保存しました」を出す（#241）。
+      expect(app.location, AppRoutes.staffMenus);
+      expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOneWidget);
     });
 
     testWidgets('非公開のメニューを保存しても、非公開のまま（公開の切り替えは出さない）', (tester) async {
@@ -456,31 +452,6 @@ void main() {
     });
   });
 
-  group('保存したあとの、他の方の変更の反映', () {
-    testWidgets('前後の空白や全角の数字で保存しても、保存した値の形にそろえ、他の方の変更が届いたら出す', (
-      tester,
-    ) async {
-      final menus = FakeMenuRepository();
-      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
-
-      await app.enterText(MenuEditKeys.name, ' 全身整体 改 ');
-      await app.enterText(MenuEditKeys.price, '６５００');
-      await app.tap(MenuEditKeys.save);
-
-      expect(_fieldText(tester, MenuEditKeys.name), '全身整体 改');
-      expect(_fieldText(tester, MenuEditKeys.price), '6500');
-
-      // 他の方が料金を変えて保存した。
-      menus.all.emit([
-        menus.all.value.first.copyWith(priceYen: 7000),
-        ...menus.all.value.skip(1),
-      ]);
-      await tester.pumpAndSettle();
-
-      expect(_fieldText(tester, MenuEditKeys.price), '7000');
-    });
-  });
-
   group('保存の処理中と失敗', () {
     testWidgets('保存の処理中は、ボタンと入力欄を押せず進行表示が出る。二度押しでも 1 回だけ保存する', (
       tester,
@@ -502,11 +473,8 @@ void main() {
       menus.writeGate!.complete();
       await tester.pumpAndSettle();
 
-      expect(find.byKey(MenuEditKeys.saving), findsNothing);
-      expect(_saveEnabled(tester), isTrue);
-      expect(_fieldEnabled(tester, MenuEditKeys.name), isTrue);
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
-      expect(app.location, AppRoutes.staffMenuEdit('zenshin-60'));
+      expect(app.location, AppRoutes.staffMenus);
     });
 
     testWidgets('追加に失敗したら、書き込みの失敗の表示を出し、入力した内容を消さない', (tester) async {
@@ -565,6 +533,7 @@ void main() {
       expect(menus.all.value, hasLength(seedMenus.length + 1));
       expect(menus.all.value.last.priceYen, 5500);
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+      expect(app.location, AppRoutes.staffMenus);
     });
 
     testWidgets('編集の保存に失敗しても、入力した内容を消さない', (tester) async {
@@ -614,6 +583,23 @@ void main() {
 
       expect(app.auth.calls, contains('signOut'));
       expect(app.location, AppRoutes.login);
+    });
+
+    testWidgets('保存の間に画面を離れて成功したら、メニュー管理に連れ戻さず、移った先で「保存しました」だけを出す', (
+      tester,
+    ) async {
+      final menus = FakeMenuRepository()..writeGate = Completer<void>();
+      final app = await _openEdit(tester, 'zenshin-60', menus: menus);
+
+      await tester.tap(find.byKey(MenuEditKeys.save));
+      await tester.pump();
+      await app.tap(AppTabKeys.staffReservations);
+      menus.writeGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.location, AppRoutes.staffReservations);
+      expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOneWidget);
+      expect(menus.writes, ['updateMenu:zenshin-60']);
     });
 
     testWidgets('保存の間に画面を離れて失敗したら、移った先で「保存できませんでした。…」を出す', (
@@ -843,23 +829,6 @@ void main() {
         expect(app.location, AppRoutes.login);
       });
     });
-
-    testWidgets('追加の画面では、保存したあとに「このメニューを削除」が出て、追加したメニューを削除できる', (
-      tester,
-    ) async {
-      final menus = FakeMenuRepository();
-      final app = await _openNew(tester, menus: menus);
-      await _fillRequired(app);
-      await app.tap(MenuEditKeys.save);
-      expect(menus.all.value, hasLength(seedMenus.length + 1));
-
-      await app.tap(MenuEditKeys.delete);
-      await app.tap(DeleteMenuDialog.confirmKey);
-
-      expect(menus.writes, ['addMenu:new-1', 'deleteMenu:new-1']);
-      expect(menus.all.value, seedMenus);
-      expect(app.location, AppRoutes.staffMenus);
-    });
   });
 
   group('閉じている途中に、もう一度開いたとき', () {
@@ -881,8 +850,9 @@ void main() {
     ) async {
       final menus = FakeMenuRepository();
       final app = await _openNew(tester, menus: menus);
+      // 前の画面は、開いたときに new-1 を決めている（保存すると、画面がメニュー管理に
+      // 戻るので、保存はしない）。
       await _fillRequired(app, name: '前のメニュー');
-      await app.tap(MenuEditKeys.save);
 
       await reopenWhileClosing(tester, app, AppRoutes.staffMenuNew);
 
@@ -892,7 +862,7 @@ void main() {
       await _fillRequired(app, name: '次のメニュー');
       await app.tap(MenuEditKeys.save);
 
-      expect(menus.writes, ['addMenu:new-1', 'addMenu:new-2']);
+      expect(menus.writes, ['addMenu:new-2']);
     });
 
     testWidgets('編集の画面は、前の画面の編集の途中の入力を引き継がず、保存済みの内容で開く', (
