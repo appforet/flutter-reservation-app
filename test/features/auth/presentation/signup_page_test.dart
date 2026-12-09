@@ -315,6 +315,57 @@ void main() {
       expect(find.text('電話番号を正しく入力してください'), findsOneWidget);
     });
 
+    // デスクトップと Web では、入力欄の外を押すとフォーカスが外れ、1 行の入力欄は
+    // フォーカスを得ると文字をすべて選ぶ（選択が変わるので、入力欄が「変わった」と知らせる）。
+    // 「登録する」を押すと、合わない欄にフォーカスが戻って、この知らせが来る（#242）。
+    group('フォーカスを得ると文字をすべて選ぶ環境でも、エラーの文を出す（#242）', () {
+      testWidgets('合わない欄にカーソルがあるまま「登録する」を押したとき', (tester) async {
+        final app = await _openSignup(tester);
+        await _fill(app);
+        await _enter(app, ProfileDraftField.lastName, 'あ' * 21);
+
+        await app.tap(SignupPage.submitButtonKey);
+
+        expect(
+          _textUnder(_field(ProfileDraftField.lastName), '20文字以内で入力してください'),
+          findsOneWidget,
+        );
+        final lastName = _editable(tester, _field(ProfileDraftField.lastName));
+        expect(lastName.focusNode.hasFocus, isTrue);
+        expect(
+          lastName.controller.selection,
+          const TextSelection(baseOffset: 0, extentOffset: 21),
+          reason: 'フォーカスが戻って、文字をすべて選んでいる（エラーを消していた知らせ）',
+        );
+        expect(app.auth.calls, isEmpty);
+
+        // 文字を直した欄のエラーは消える。
+        await _enter(app, ProfileDraftField.lastName, '山田');
+        expect(find.text('20文字以内で入力してください'), findsNothing);
+      }, variant: TargetPlatformVariant.desktop());
+
+      testWidgets('別の欄にカーソルを移してから「登録する」を押したとき', (tester) async {
+        final app = await _openSignup(tester);
+        // 最後に入れるパスワードの欄に、カーソルがある。
+        await _fill(app, lastName: 'あ' * 21);
+
+        await app.tap(SignupPage.submitButtonKey);
+
+        expect(
+          _textUnder(_field(ProfileDraftField.lastName), '20文字以内で入力してください'),
+          findsOneWidget,
+        );
+        expect(
+          _editable(
+            tester,
+            _field(ProfileDraftField.lastName),
+          ).focusNode.hasFocus,
+          isTrue,
+        );
+        expect(app.auth.calls, isEmpty);
+      }, variant: TargetPlatformVariant.desktop());
+    });
+
     testWidgets('姓が 21 文字なら「20文字以内で入力してください」を出し、画面の上の欄まで動かす', (
       tester,
     ) async {

@@ -154,7 +154,8 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   void _convertKana(ProfileDraftField field) =>
       convertKanaIn(_controllers[field]!);
 
-  /// [field] の欄が変わったことを、ViewModel に知らせる（その欄のエラーが消える）。
+  /// [field] の欄が変わったことを、ViewModel に知らせる（入力が変わっていれば、その欄の
+  /// エラーが消える）。
   void _onFieldChanged(ProfileDraftField field) {
     if (_seeding) return;
     _viewModel.editField(field, _draft);

@@ -326,6 +326,59 @@ void main() {
       expect(app.profiles.updateCalls, isEmpty);
     });
 
+    // デスクトップと Web では、入力欄の外を押すとフォーカスが外れ、1 行の入力欄は
+    // フォーカスを得ると文字をすべて選ぶ（選択が変わるので、入力欄が「変わった」と知らせる）。
+    // 「保存する」を押すと、合わない欄にフォーカスが戻って、この知らせが来る（#242）。
+    group('フォーカスを得ると文字をすべて選ぶ環境でも、エラーの文を出す（#242）', () {
+      testWidgets('合わない欄にカーソルがあるまま「保存する」を押したとき', (tester) async {
+        final app = await _openEditor(tester);
+
+        await _enter(app, ProfileDraftField.lastName, 'あ' * 21);
+        await app.tap(ProfileEditKeys.save);
+
+        expect(
+          _errorUnder(ProfileDraftField.lastName, '20文字以内で入力してください'),
+          findsOneWidget,
+        );
+        final lastName = _textField(tester, _field(ProfileDraftField.lastName));
+        expect(lastName.focusNode!.hasFocus, isTrue);
+        expect(
+          lastName.controller!.selection,
+          const TextSelection(baseOffset: 0, extentOffset: 21),
+          reason: 'フォーカスが戻って、文字をすべて選んでいる（エラーを消していた知らせ）',
+        );
+        expect(app.profiles.updateCalls, isEmpty);
+
+        // 文字を直した欄のエラーの文は消える。
+        await _enter(app, ProfileDraftField.lastName, '山田');
+        expect(
+          _errorUnder(ProfileDraftField.lastName, '20文字以内で入力してください'),
+          findsNothing,
+        );
+      }, variant: TargetPlatformVariant.desktop());
+
+      testWidgets('別の欄にカーソルを移してから「保存する」を押したとき', (tester) async {
+        final app = await _openEditor(tester);
+
+        await _enter(app, ProfileDraftField.lastName, 'あ' * 21);
+        await _enter(app, ProfileDraftField.phoneNumber, '09012345678');
+        await app.tap(ProfileEditKeys.save);
+
+        expect(
+          _errorUnder(ProfileDraftField.lastName, '20文字以内で入力してください'),
+          findsOneWidget,
+        );
+        expect(
+          _textField(
+            tester,
+            _field(ProfileDraftField.lastName),
+          ).focusNode!.hasFocus,
+          isTrue,
+        );
+        expect(app.profiles.updateCalls, isEmpty);
+      }, variant: TargetPlatformVariant.desktop());
+    });
+
     testWidgets('セイ・メイが 21 文字のときは「全角カタカナで入力してください」を出す', (tester) async {
       final app = await _openEditor(tester);
 

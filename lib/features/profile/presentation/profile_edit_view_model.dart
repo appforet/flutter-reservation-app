@@ -151,14 +151,15 @@ class ProfileEditViewModel extends _$ProfileEditViewModel {
     return fields == null || fields != initialFields;
   }
 
-  /// 入力欄 [field] が変わったと、欄が知らせた（文字のほか、カーソルの移動でも知らせる）。
-  /// [draft] は、そのときのすべての入力。
+  /// 入力欄 [field] が変わったと、欄が知らせた。[draft] は、そのときのすべての入力。
   ///
-  /// 知らせた欄のエラーは消す（もう一度「保存する」を押したときに確かめ直す）。
+  /// 入力が変わっていれば、知らせた欄のエラーを消す（もう一度「保存する」を押したときに
+  /// 確かめ直す）。欄は、文字が同じままカーソル・選択が動いたときにも知らせるが、
+  /// そのときはエラーを残す。デスクトップと Web では、「保存する」を押して合わない欄に
+  /// フォーカスが戻ると、欄が文字をすべて選んで知らせるので、ここで消すと、出した
+  /// ばかりのエラーが消える（#242）。
   void editField(ProfileDraftField field, ProfileDraft draft) {
-    // 何も変わらないときは、表示する値を作り直さない（画面が開いたときの値を入力欄に
-    // 入れるときなど）。
-    if (draft == _draft && !_errors.containsKey(field)) return;
+    if (draft == _draft) return;
     _draft = draft;
     if (_errors.containsKey(field)) _errors = {..._errors}..remove(field);
     state = _withInput(state);

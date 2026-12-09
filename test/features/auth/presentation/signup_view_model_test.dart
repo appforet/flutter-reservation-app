@@ -208,6 +208,19 @@ void main() {
       expect(subject.state.errors.keys, [ProfileDraftField.firstName]);
     });
 
+    test('入力が同じままの知らせ（カーソル・選択の移動）では、誤りを消さない（#242）', () async {
+      final draft = _draft.copyWith(lastName: ' ', firstName: ' ');
+      final subject = _Subject()..fill(draft: draft);
+      await subject.viewModel.signUp();
+
+      subject.viewModel.editField(ProfileDraftField.lastName, draft);
+
+      expect(subject.state.errors.keys, [
+        ProfileDraftField.lastName,
+        ProfileDraftField.firstName,
+      ]);
+    });
+
     test('公開デモのビルドでは、何もせず null を返す', () async {
       final subject = _Subject(useEmulator: false)..fill();
 
