@@ -138,7 +138,9 @@ test-firebase: node-modules ## セキュリティルールと開発者用のス�
 # 合わせるため。エミュレータだけに接続するので、本物の Firebase には書き込まない。
 # make check には入れない（Node.js・Java・Chrome・ChromeDriver が要るため）。CI では integration ジョブで実行する。
 # テストのファイルごとに、新しいページでアプリを起動する（ブラウザの履歴や前のテストの画面を引き継がない）。
-INTEGRATION_TESTS := integration_test/reservation_test.dart integration_test/browser_back_test.dart
+# integration_test/ の *_test.dart を、名前の順にすべて動かす（ファイルを足したときに、ここへの書き忘れで
+# 動かないままにならないように）。1 つだけ動かすときは INTEGRATION_TESTS=integration_test/browser_back_test.dart。
+INTEGRATION_TESTS := $(sort $(wildcard integration_test/*_test.dart))
 # HEADLESS=no を付けると、Chrome の窓を出して、動いている様子を見られる（既定は、窓を出さない）。
 # ?= にしない（シェルに残った環境変数で、CI や手元の動かし方が変わらないように）。
 HEADLESS = yes

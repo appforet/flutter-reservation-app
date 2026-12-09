@@ -613,6 +613,33 @@ void main() {
       expect(app.reservations.createCalls, 1);
     });
 
+    // 置き換えの指示（Router.neglect）は、次に履歴へ書くときまで残る。開けない項目に
+    // 戻しても画面が変わらないとき（すでにメニュー選択にいるとき）に、指示が残って、
+    // 関係のない次の移動まで置き換えにしないことを確かめる。
+    testWidgets('開けない履歴に戻したあとの、ふつうの移動は、履歴に足す', (tester) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+      await app.tap(HomeKeys.menuCard('zenshin-60'));
+      final datetime = _historyEntry(app);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      await app.tap(DatetimeSelectionKeys.next);
+      final confirm = _historyEntry(app);
+      await _confirm(app);
+      await _browserBack(app, confirm);
+      // 2 回目は、メニュー選択からメニュー選択に移るので、画面は変わらない。
+      await _browserBack(app, datetime);
+      expect(app.location, '/reserve');
+
+      final writes = _recordHistoryWrites(tester);
+      await app.tap(AppTabKeys.customerHome);
+
+      expect(app.location, '/home');
+      expect(writes.last['uri'], '/home');
+      expect(writes.last['replace'], isFalse);
+    });
+
     testWidgets('「予約する」タブから入り、枠の競合で日時選択に戻ってから確定したとき', (tester) async {
       final reservations = FakeReservationRepository()
         ..nextCreateError = const WriteConflictException();

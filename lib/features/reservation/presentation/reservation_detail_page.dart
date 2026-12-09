@@ -253,8 +253,7 @@ class _Detail extends StatelessWidget {
           children: [
             _Hero(reservation: reservation, status: state.status),
             _Info(reservation: reservation),
-            if (upcoming)
-              _DeadlineNotice(lastMinute: state.cancelLastMinute),
+            if (upcoming) _DeadlineNotice(lastMinute: state.cancelLastMinute),
             if (upcoming && state.canCancel)
               _CancelButton(
                 buttonKey: ReservationDetailKeys.cancel(id),
