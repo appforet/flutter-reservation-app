@@ -16,10 +16,17 @@ abstract final class AppFonts {
   /// 見出しの文字の様式には、[heading] と一緒に指定する。
   static const List<String> headingFallback = [body];
 
-  /// ライセンス（SIL OFL）の表示のファイル。フォントの名前と、アセットの場所。
+  /// Web のエンジンの既定のフォント（Roboto、400）。文字の様式には指定しない。
+  ///
+  /// Flutter の Web のエンジンは、この名前のフォントが同梱されていないと、
+  /// 起動のときに fonts.gstatic.com から読む（#234）。そのために同梱している。
+  static const String webEngineDefault = 'Roboto';
+
+  /// ライセンス（SIL OFL・Apache 2.0）の表示のファイル。フォントの名前と、アセットの場所。
   static const Map<String, String> licenseAssets = {
     'Zen Maru Gothic': 'assets/fonts/ZenMaruGothic-OFL.txt',
     'Noto Sans JP': 'assets/fonts/NotoSansJP-OFL.txt',
+    'Roboto': 'assets/fonts/Roboto-Apache-2.0.txt',
   };
 
   /// 同梱のフォントのライセンスを [LicenseRegistry] に登録する。
