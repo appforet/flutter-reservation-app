@@ -1,13 +1,13 @@
 import 'package:flutter/painting.dart';
 
-/// アプリの色（20 色）。デザイン案（`docs/2-basic-design/design/`）の色を、デザイン案の名前のまま
+/// アプリの色（21 色）。デザイン案（`docs/2-basic-design/design/`）の色を、デザイン案の名前のまま
 /// 置く（技術的な決定 1）。
 ///
 /// 内訳:
 /// - 配色「森グリーン」の 12 色（[bg]・[surface]・[ink]・[sub]・[primary]・[pd]・
 ///   [soft]・[line]・[accent]・[accentSoft]・[berry]・[onp]）
 /// - あとから足されたデザイン案の 3 枚で、配色に足された 2 色（[danger]・[dangerSoft]）
-/// - アプリで足した 1 色（[accentText]）
+/// - アプリで足した 2 色（[accentText]・[hint]）
 /// - デザイン案に直接の値で書かれていた 5 色（[toastIcon]・[scrim]・[dialogShadow]・
 ///   [saturday]・[sunday]）
 ///
@@ -23,7 +23,7 @@ abstract final class AppColors {
   /// 本文の文字。成功とお知らせの通知（トースト）の地。
   static const Color ink = Color(0xFF1F2A24);
 
-  /// 補足の文字・アイコン、入力欄の案内、選んでいないタブの文字。
+  /// 補足の文字・アイコン、選んでいないタブの文字。
   static const Color sub = Color(0xFF56635B);
 
   /// メインの色（主ボタン・今の手順・選んだ予約枠・入力欄のフォーカスの枠）。
@@ -58,6 +58,13 @@ abstract final class AppColors {
   /// 小さな文字に求められる WCAG AA の 4.5:1 に届かないため、同じ色相で少し濃くした
   /// （4.91:1）。白の地の上の文字や枠線には [accent] を使う。
   static const Color accentText = Color(0xFFA8422B);
+
+  /// 入力欄のプレースホルダー（入力の例の文字。Material の `hintText`）。
+  ///
+  /// デザイン案にない色（デザイン案はブラウザの既定の色）。入力した文字（[ink]）と
+  /// 見分けやすくするため、[sub] より薄くした（#236）。入力欄の地（[surface]）の上で
+  /// 4.72:1 で、小さな文字に求められる WCAG AA の 4.5:1 を保つ。
+  static const Color hint = Color(0xFF6B766F);
 
   /// 実の色。今は使っていない（デザイン案の配色にある色。ロゴの実は [accent] で描く）。
   static const Color berry = Color(0xFFEE8E72);
