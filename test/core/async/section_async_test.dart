@@ -18,6 +18,26 @@ Future<AsyncValue<int>> _reloading({required bool fail}) async {
   return container.read(provider);
 }
 
+/// 一度読めたあとに読み直して失敗し、読み直していない値（前の値を持った失敗）。
+Future<AsyncValue<int>> _failedAfterValue() async {
+  final container = ProviderContainer.test();
+  var calls = 0;
+  final provider = FutureProvider<int>((ref) async {
+    calls++;
+    if (calls == 2) throw Exception('offline');
+    return 1;
+  }, retry: noRetry);
+  container.listen(provider, (_, _) {});
+  await container.read(provider.future);
+  container.invalidate(provider);
+  await container.read(provider.future).then((_) {}, onError: (_) {});
+  final value = container.read(provider);
+  expect(value.hasValue, isTrue);
+  expect(value.hasError, isTrue);
+  expect(value.isLoading, isFalse);
+  return value;
+}
+
 void main() {
   final error = Exception('offline');
   final failed = AsyncError<int>(error, StackTrace.empty);
@@ -40,6 +60,12 @@ void main() {
       final value = sectionAsync(failed, twice);
       expect(value, isA<AsyncError<String>>());
       expect(value.error, error);
+    });
+
+    test('前の値を持った失敗は、前の値ではなく失敗にする', () async {
+      final value = sectionAsync(await _failedAfterValue(), twice);
+      expect(value, isA<AsyncError<String>>());
+      expect(value.hasValue, isFalse);
     });
 
     test('値のあとの読み直しの途中は、前の値で求めた値を出し続ける', () async {
@@ -67,11 +93,19 @@ void main() {
       expect(sectionShowsData(await _reloading(fail: true)), isFalse);
     });
 
+    test('前の値を持った失敗は、値を出さない', () async {
+      expect(sectionShowsData(await _failedAfterValue()), isFalse);
+    });
+
     test('失敗を出すのは、失敗していて読み直しの途中でないとき', () async {
       expect(sectionFailed(failed), isTrue);
       expect(sectionFailed(await _reloading(fail: true)), isFalse);
       expect(sectionFailed(const AsyncData(1)), isFalse);
       expect(sectionFailed(const AsyncLoading<int>()), isFalse);
+    });
+
+    test('前の値を持った失敗は、失敗を出す', () async {
+      expect(sectionFailed(await _failedAfterValue()), isTrue);
     });
   });
 }
