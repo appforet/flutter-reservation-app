@@ -204,7 +204,7 @@ flowchart LR
 
 | スクリプト | 作るもの | 実行するとき |
 | --- | --- | --- |
-| [tool/fonts/](../../tool/fonts/) | 使う文字だけに絞った同梱のフォント（#87 技術的な決定 2） | フォントや文言の文字を変えたとき |
+| [tool/fonts/](../../tool/fonts/) | 使う文字だけに絞った同梱のフォント（#87 技術的な決定 2）。ビルドした Web 版のフォントの検査（`make check-web-fonts`、#234）もここにある | フォントや文言の文字を変えたとき |
 | [tool/app_icon/](../../tool/app_icon/) | アプリのアイコンと起動画面（#91） | デザイン案のアイコン・スプラッシュを変えたとき |
 | [tool/design_preview/](../../tool/design_preview/) | デザイン案の HTML・画面遷移図とその画像 | デザイン案か画面のつながりを変えたとき |
 | [tool/screenshots/](../../tool/screenshots/) | README のスクリーンショット | アプリの見た目を変えたとき |

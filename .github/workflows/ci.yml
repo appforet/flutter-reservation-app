@@ -70,6 +70,11 @@ jobs:
       - name: Web 版をビルドする
         run: make build-web
 
+      # ビルドしたフォントの一覧（FontManifest.json）に、エンジンの既定のフォント（Roboto）が入っていて、
+      # 一覧のファイルがすべて build/web の中にあることを確かめる（#234）。make check には含まれないので、個別に呼ぶ。
+      - name: Web 版が起動のときにフォントを外のサーバーから読まない形か確かめる
+        run: make check-web-fonts
+
   firebase:
     name: firebase
     runs-on: ubuntu-latest

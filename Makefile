@@ -48,7 +48,7 @@ DART ?= fvm dart
 TEST_FLAGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design capture-design screenshots test-integration build-web deploy-web deploy-rules preview preview-list preview-close
+.PHONY: help setup setup-node node-modules node-version node-deps check-firebase gen watch emulators emulators-reset seed staff-role dev run-prod analyze test typecheck-node test-rules test-firebase check check-design check-web-fonts capture-design screenshots test-integration build-web deploy-web deploy-rules preview preview-list preview-close
 
 help: ## コマンドの一覧を表示する
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
@@ -137,9 +137,17 @@ test-firebase: node-modules ## セキュリティルールと開発者用のス�
 # プロジェクトは開発用と同じ（FIREBASE_PROJECT）にする。アプリの接続先のプロジェクト ID（lib/firebase_options.dart）と
 # 合わせるため。エミュレータだけに接続するので、本物の Firebase には書き込まない。
 # make check には入れない（Node.js・Java・Chrome・ChromeDriver が要るため）。CI では integration ジョブで実行する。
-test-integration: node-modules ## E2E テスト（Web とエミュレータ）を実行する（ChromeDriver をポート 4444 で起動し、make emulators は止めておく）
+# テストのファイルごとに、新しいページでアプリを起動する（ブラウザの履歴や前のテストの画面を引き継がない）。
+# integration_test/ の *_test.dart を、名前の順にすべて動かす（ファイルを足したときに、ここへの書き忘れで
+# 動かないままにならないように）。1 つだけ動かすときは INTEGRATION_TESTS=integration_test/browser_back_test.dart。
+INTEGRATION_TESTS := $(sort $(wildcard integration_test/*_test.dart))
+# HEADLESS=no を付けると、Chrome の窓を出して、動いている様子を見られる（既定は、窓を出さない）。
+# ?= にしない（シェルに残った環境変数で、CI や手元の動かし方が変わらないように）。
+HEADLESS = yes
+DRIVE_HEADLESS_FLAG := $(if $(filter no,$(HEADLESS)),--no-headless,--headless)
+test-integration: node-modules ## E2E テスト（Web とエミュレータ）を実行する（ChromeDriver をポート 4444 で起動し、make emulators は止めておく。HEADLESS=no で Chrome の窓を出す）
 	$(FIREBASE) emulators:exec --only auth,firestore --project $(FIREBASE_PROJECT) \
-		"$(MAKE) seed && $(FLUTTER) drive --driver=test_driver/integration_test.dart --target=integration_test/reservation_test.dart -d web-server --dart-define-from-file=config/dev.json"
+		"$(MAKE) seed && for target in $(INTEGRATION_TESTS); do $(FLUTTER) drive --driver=test_driver/integration_test.dart --target=\$$target -d web-server $(DRIVE_HEADLESS_FLAG) --dart-define-from-file=config/dev.json || exit 1; done"
 
 # check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる。gen は .github/actions/setup-flutter の中）。
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に。ルールやスクリプトを変えたときは check-firebase も）
@@ -147,6 +155,10 @@ check: gen analyze test ## コード生成・静的解析・テストをまと�
 # Node.js だけを使う（Flutter や依存パッケージは不要）。make check には入れない（Flutter だけの作業に Node.js を求めないため）。
 check-design: ## 画面のデザイン案と画面遷移図（docs/2-basic-design/client/・docs/2-basic-design/screen-flow.md）の生成結果が元データと一致しているか確かめる（CI の check ジョブでも実行する）
 	node tool/design_preview/build.mjs --check
+
+# Node.js だけを使う。先に make build-web でビルドしておく（build/web を読む）。
+check-web-fonts: ## ビルドした Web 版（build/web）が、起動のときにフォントを外のサーバーから読まない形になっているか確かめる（CI の check ジョブでも実行する）
+	node tool/fonts/check_web_build.mjs
 
 # Google Chrome とネットの接続が要るので、CI では実行しない（check-design は、画像がそろっているかだけを見る）。
 capture-design: ## 画面遷移図の画像（docs/2-basic-design/screen-flow/ の PNG）を、ヘッドレスの Chrome で撮り直す（先に node tool/design_preview/build.mjs で生成する）
