@@ -6,6 +6,7 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_labeled_text_field.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
@@ -134,6 +135,43 @@ void main() {
             .first,
       );
       expect(tab.properties.selected, isTrue);
+    });
+
+    testWidgets('必須の欄（姓・名・セイ・メイ・電話番号）にだけ、必須の印を付ける（#240）', (
+      tester,
+    ) async {
+      await _openEditor(tester);
+
+      /// [finder] の入力欄の、ラベルの行の必須の印。
+      Finder markOf(Finder finder) => find.descendant(
+        of: find.ancestor(
+          of: finder,
+          matching: find.byType(AppLabeledTextField),
+        ),
+        matching: find.byKey(AppLabeledTextFieldKeys.requiredMark),
+      );
+
+      for (final field in [
+        ProfileDraftField.lastName,
+        ProfileDraftField.firstName,
+        ProfileDraftField.lastNameKana,
+        ProfileDraftField.firstNameKana,
+        ProfileDraftField.phoneNumber,
+      ]) {
+        expect(markOf(_field(field)), findsOneWidget, reason: field.name);
+      }
+      for (final field in [
+        ProfileDraftField.birthDate,
+        ProfileDraftField.bodyNote,
+      ]) {
+        expect(markOf(_field(field)), findsNothing, reason: field.name);
+      }
+      expect(markOf(find.byKey(ProfileEditKeys.email)), findsNothing);
+      expect(
+        find.byKey(AppLabeledTextFieldKeys.requiredMark),
+        findsNWidgets(5),
+      );
+      expect(find.text('必須'), findsNWidgets(5));
     });
 
     testWidgets('お試しのお客さんのメールアドレスの欄には「未登録」と出し、押しても直せない', (
@@ -915,6 +953,48 @@ void main() {
 
       expect(find.byKey(ProfileEditKeys.demoNotice), findsNothing);
       expect(find.text(notice), findsNothing);
+    });
+  });
+
+  group('閉じている途中に、もう一度開いたとき（#221）', () {
+    /// 保存せずにマイページに戻り、閉じるアニメーションが終わる前に、プロフィール編集を
+    /// もう一度開く。
+    Future<void> reopenWhileClosing(WidgetTester tester, AppHarness app) async {
+      app.router.go(AppRoutes.mypage);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      app.router.go(AppRoutes.mypageProfile);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('前の画面の入力を引き継がず、保存済みの値で開き、そのまま保存しても書き込まない', (
+      tester,
+    ) async {
+      final app = await _openEditor(tester);
+      await _enter(app, ProfileDraftField.lastName, '佐藤');
+
+      await reopenWhileClosing(tester, app);
+
+      expect(app.location, AppRoutes.mypageProfile);
+      expect(_textOf(tester, _field(ProfileDraftField.lastName)), '山田');
+      await app.tap(ProfileEditKeys.save);
+
+      expect(app.profiles.updateCalls, isEmpty);
+      expect(app.location, AppRoutes.mypage);
+    });
+
+    testWidgets('開き直した画面で入れた値を保存する', (tester) async {
+      final app = await _openEditor(tester);
+      await _enter(app, ProfileDraftField.lastName, '佐藤');
+
+      await reopenWhileClosing(tester, app);
+      await _enter(app, ProfileDraftField.firstName, '桜');
+      await app.tap(ProfileEditKeys.save);
+
+      expect(
+        app.profiles.updateCalls.single,
+        (uid: _uid, fields: _fields.copyWith(firstName: '桜')),
+      );
     });
   });
 }
