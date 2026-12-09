@@ -41,7 +41,7 @@ external JSArray<_ResourceEntry> _entriesByType(String type);
 final _fontFile = RegExp(r'\.(ttf|otf|woff2?)$', caseSensitive: false);
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   late ProviderContainer container;
 
@@ -72,12 +72,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
+    final entries = _entriesByType('resource').toDart;
     final fonts = [
-      for (final entry in _entriesByType('resource').toDart)
+      for (final entry in entries)
         if (_fontFile.hasMatch(Uri.parse(entry.name).path))
           Uri.parse(entry.name),
     ];
     final origin = Uri.base.origin;
+    // プロファイルのビルドでは、落ちたときに reason の文も print も flutter drive のログに
+    // 出ないので、ドライバに渡す reportData に残す（test_driver/integration_test.dart がログに出す）。
+    binding.reportData = {
+      'resourceEntries': entries.length,
+      'origin': origin,
+      'fonts': [for (final font in fonts) '$font'],
+    };
+    // 記録の枠（既定で 250 件）が埋まっていれば、そのあとに読んだフォントの記録が
+    // 捨てられているかもしれないので、確かめたことにならない。
+    expect(
+      entries.length,
+      lessThan(250),
+      reason: '記録の枠が埋まっている。読んだフォント: $fonts',
+    );
     // 同梱したフォント（本文の NotoSansJP など）を読んだ記録がなければ、記録の取り方が
     // 壊れているので、確かめたことにならない。
     expect(
