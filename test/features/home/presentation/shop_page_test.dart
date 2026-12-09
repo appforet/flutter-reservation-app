@@ -226,6 +226,10 @@ void main() {
         ),
         now: DateTime.utc(2026, 11, 12, 14, 50),
       );
+      expect(
+        _text(tester, ShopKeys.temporaryClosures),
+        '11月12日（木）\n11月25日（水）',
+      );
 
       // スリープ中にタイマーが進まず、日本時間 11-13 0:30 になっていた。
       app.clock.current = DateTime.utc(2026, 11, 12, 15, 30);
