@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reservation_app/core/layout/mobile_width_frame.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
@@ -31,13 +32,15 @@ AppDialog _dialog({
 );
 
 /// [size] の画面で、[textScale] の文字の大きさにして、ボタンでダイアログを開ける画面を出す。
-/// 開いたダイアログの結果は [results] に入る。
+/// 開いたダイアログの結果は [results] に入る。[inMobileFrame] なら、アプリと同じく
+/// [MobileWidthFrame]（幅 480 までの枠）の中に出す。
 Future<void> _pumpOpener(
   WidgetTester tester, {
   required AppDialog dialog,
   required List<bool> results,
   Size size = const Size(390, 844),
   double textScale = 1,
+  bool inMobileFrame = false,
 }) async {
   tester.view.physicalSize = size * tester.view.devicePixelRatio;
   addTearDown(tester.view.resetPhysicalSize);
@@ -47,11 +50,14 @@ Future<void> _pumpOpener(
       locale: const Locale('ja'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        minScaleFactor: textScale,
-        maxScaleFactor: textScale,
-        child: child!,
-      ),
+      builder: (context, child) {
+        final scaled = MediaQuery.withClampedTextScaling(
+          minScaleFactor: textScale,
+          maxScaleFactor: textScale,
+          child: child!,
+        );
+        return inMobileFrame ? MobileWidthFrame(child: scaled) : scaled;
+      },
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
@@ -85,16 +91,8 @@ Color? _circleColor(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('幅 300 で、題名・本文・内容の箱・ボタンを上から並べる', (tester) async {
+  testWidgets('題名・本文・内容の箱・ボタンを上から並べる', (tester) async {
     await _pumpOpener(tester, dialog: _dialog(), results: []);
-
-    final dialog = tester.getRect(
-      find.descendant(
-        of: find.byType(Dialog),
-        matching: find.byType(SingleChildScrollView),
-      ),
-    );
-    expect(dialog.width, AppSizes.dialogWidth);
 
     double top(Finder finder) => tester.getRect(finder).top;
     final icon = top(find.byType(AppIcon));
@@ -112,12 +110,37 @@ void main() {
     expect(find.text('全身整体コース'), findsOneWidget);
   });
 
-  testWidgets('幅 360 の画面でも、幅 300 を保つ', (tester) async {
+  for (final (screenWidth, dialogWidth) in [(360, 328), (390, 358)]) {
+    testWidgets('幅 $screenWidth の画面では、左右 16 を空けて、幅 $dialogWidth で中央に出す', (
+      tester,
+    ) async {
+      await _pumpOpener(
+        tester,
+        dialog: _dialog(),
+        results: [],
+        size: Size(screenWidth.toDouble(), 780),
+      );
+
+      final dialog = tester.getRect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(SingleChildScrollView),
+        ),
+      );
+      expect(dialog.width, dialogWidth);
+      expect(dialog.left, 16);
+    });
+  }
+
+  testWidgets('広い画面では、アプリの 480 の枠から左右 16 を空けた幅 448 を上限にする', (
+    tester,
+  ) async {
     await _pumpOpener(
       tester,
       dialog: _dialog(),
       results: [],
-      size: const Size(360, 780),
+      size: const Size(1200, 800),
+      inMobileFrame: true,
     );
 
     final dialog = tester.getRect(
@@ -126,7 +149,8 @@ void main() {
         matching: find.byType(SingleChildScrollView),
       ),
     );
-    expect(dialog.width, AppSizes.dialogWidth);
+    expect(dialog.width, MobileWidthFrame.maxWidth - 32);
+    expect(dialog.center.dx, 600);
   });
 
   testWidgets('危険な操作は、主ボタンが danger の地、アイコンの丸が dangerSoft の地', (tester) async {
