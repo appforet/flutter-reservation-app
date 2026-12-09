@@ -268,9 +268,9 @@ GoRouter appRouter(Ref ref) {
 
   late final GoRouter router;
   // [navigate] で変わる画面を、ブラウザの履歴に、足さずに、いまの項目と置き換えて
-  // 書かせる（Router.neglect）。開けない履歴の項目からメニュー選択に移すときに使う。
-  // 足すと、「戻る」のたびに開けない項目に戻っては移されて、その前の画面に
-  // 戻れなくなる（#233・#247）。
+  // 書かせる（Router.neglect）。開けない画面から移すときに使う。足すと、「戻る」の
+  // たびに開けない項目に戻っては移されて、その前のページに戻れなくなる
+  // （#233・#247・#255）。
   void replacingHistory(VoidCallback navigate) {
     final context = router.routerDelegate.navigatorKey.currentContext;
     if (context == null) {
@@ -286,41 +286,28 @@ GoRouter appRouter(Ref ref) {
     // 古い URL は、役割での振り分けの前に新しい URL に置き換える（#87 の技術的な決定 5）。
     // 置き換えた先で、もう一度この振り分けを通る。
     redirect: (context, state) {
-      final legacy = legacyRedirectFor(state.uri);
-      if (legacy != null) return legacy;
-      final reserveProgress = _reserveProgressOf(
-        ref.read(reservationFlowProvider),
-      );
-      final location = redirectFor(
-        access: access[state.fullPath],
-        session: session.value,
-        fullPath: state.fullPath,
-        reserveProgress: reserveProgress,
-        signedOutLocation: ref.read(signedOutLandingProvider),
-      );
-      // 今は開けない予約の流れの URL（完了のあとの `/reserve/datetime` など）から
-      // メニュー選択に移すときは、履歴に足さない（#247）。ホームのメニューのカード
-      // から入ったときと、枠の競合で日時選択に戻ったときは、日時選択の URL が履歴に
-      // 残るので、完了のあとにブラウザの「戻る」で、ここを通る。
-      //
-      // 条件の後ろ半分は、念のための二重の確かめである。今は、redirectFor が
-      // メニュー選択を返すのは、予約の流れの画面を開けないときだけなので、前半と
-      // 同じになる。redirectFor がほかの理由でメニュー選択を返すようになっても、
-      // 置き換えが広がらないようにしている。
+      final location =
+          legacyRedirectFor(state.uri) ??
+          redirectFor(
+            access: access[state.fullPath],
+            session: session.value,
+            fullPath: state.fullPath,
+            reserveProgress: _reserveProgressOf(
+              ref.read(reservationFlowProvider),
+            ),
+            signedOutLocation: ref.read(signedOutLandingProvider),
+          );
+      // 振り分けで移すときは、どれも、開けない URL から移すので、履歴に足さない。
+      // ブラウザの「戻る」で、ログアウトのあとのお客さんの画面や、完了のあとの
+      // 予約の流れの日時選択などの履歴に戻したときに、ここを通る（#247・#255）。
+      // ログイン・ログアウトで移すときも、移る前の画面の項目と置き換わる。
       //
       // 置き換えの指示は、次に履歴へ書くとき（描画のあと）に消える。go_router は、
       // redirect を URL の解釈の中だけで呼び、その直後に Router が必ず描き直すので、
       // 関係のない次の移動には残らない（go_router 17.2.3。版を上げて順番が変わると
       // 残るので、テスト「開けない履歴に戻したあとの、ふつうの移動は、履歴に足す」で
       // 確かめている）。
-      if (location == AppRoutes.reserve &&
-          redirectForTop(
-                topFullPath: state.fullPath,
-                reserveProgress: reserveProgress,
-              ) !=
-              null) {
-        replacingHistory(() {});
-      }
+      if (location != null) replacingHistory(() {});
       return location;
     },
     // 一覧にない URL は redirect で移すので、ここは役割の読み込み中にしか使わない
