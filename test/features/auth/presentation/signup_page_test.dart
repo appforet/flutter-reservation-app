@@ -344,6 +344,59 @@ void main() {
         expect(find.text('20文字以内で入力してください'), findsNothing);
       }, variant: TargetPlatformVariant.desktop());
 
+      testWidgets('エラーが出ている欄を押しただけでは、エラーの文を残す', (tester) async {
+        final app = await _openSignup(tester);
+        await _fill(app);
+        await _enter(app, ProfileDraftField.lastName, 'あ' * 21);
+        await app.tap(SignupPage.submitButtonKey);
+        final controller = _editable(
+          tester,
+          _field(ProfileDraftField.lastName),
+        ).controller;
+        expect(controller.selection.isCollapsed, isFalse);
+
+        await app.tap(_field(ProfileDraftField.lastName));
+
+        expect(
+          controller.selection.isCollapsed,
+          isTrue,
+          reason: '押した所にカーソルが移っている（文字が同じままの知らせ）',
+        );
+        expect(
+          _textUnder(_field(ProfileDraftField.lastName), '20文字以内で入力してください'),
+          findsOneWidget,
+        );
+      }, variant: TargetPlatformVariant.desktop());
+
+      // セイ・メイは、フォーカスが外れたときにカタカナに変えるので、姓とは知らせの順番が違う。
+      testWidgets('合わないセイにカーソルがあるまま「登録する」を押したとき', (tester) async {
+        final app = await _openSignup(tester);
+        await _fill(app);
+        await _enter(app, ProfileDraftField.lastNameKana, 'やまだA');
+
+        await app.tap(SignupPage.submitButtonKey);
+
+        expect(
+          _valueOf(tester, _field(ProfileDraftField.lastNameKana)),
+          'ヤマダA',
+        );
+        expect(
+          _textUnder(
+            _field(ProfileDraftField.lastNameKana),
+            '全角カタカナで入力してください',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          _editable(
+            tester,
+            _field(ProfileDraftField.lastNameKana),
+          ).focusNode.hasFocus,
+          isTrue,
+        );
+        expect(app.auth.calls, isEmpty);
+      }, variant: TargetPlatformVariant.desktop());
+
       testWidgets('別の欄にカーソルを移してから「登録する」を押したとき', (tester) async {
         final app = await _openSignup(tester);
         // 最後に入れるパスワードの欄に、カーソルがある。
