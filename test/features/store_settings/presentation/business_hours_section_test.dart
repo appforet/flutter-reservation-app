@@ -500,4 +500,33 @@ void main() {
       expect(_textIn(BusinessHoursKeys.openTime(_tuesday), '11:00'), findsOne);
     });
   });
+
+  group('閉じている途中に、もう一度開いたとき（#271）', () {
+    /// 保存せずに管理者のホームに移り、閉じるアニメーションが終わる前に、営業時間・
+    /// 予約枠をもう一度開く。
+    Future<void> reopenWhileClosing(WidgetTester tester, AppHarness app) async {
+      app.router.go(AppRoutes.staffHome);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      app.router.go(AppRoutes.staffSchedule);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('前の画面の入力を引き継がず、保存済みの営業時間で開く', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openHours(tester, storeSettings: storeSettings);
+      await app.tap(BusinessHoursKeys.openSwitch(_monday));
+      expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsOneWidget);
+
+      await reopenWhileClosing(tester, app);
+
+      expect(app.location, AppRoutes.staffSchedule);
+      expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsNothing);
+      await app.tap(BusinessHoursKeys.save);
+      expect(
+        storeSettings.businessHours.value.byWeekday[_monday]!.isOpen,
+        isFalse,
+      );
+    });
+  });
 }
