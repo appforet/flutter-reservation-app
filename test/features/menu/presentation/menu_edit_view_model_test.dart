@@ -302,6 +302,27 @@ void _saveTests() {
       expect(subject.menus.writes, ['addMenu:new-1', 'updateMenu:new-1']);
     });
 
+    test('前後の空白や全角の数字で保存しても、保存した値の形にそろえ、他の方の変更が届いたら入力に出す', () async {
+      final subject = _Subject(menuId: _menu.id);
+      await subject.settle();
+      subject.viewModel
+        ..editName(' ${_menu.name} 改 ')
+        ..editPrice('６５００');
+      await subject.viewModel.save();
+      await subject.settle();
+      expect(subject.state.draft?.name, '${_menu.name} 改');
+      expect(subject.state.draft?.priceText, '6500');
+
+      // 他の方が料金を変えて保存した。
+      subject.menus.all.emit([
+        subject.menus.all.value.first.copyWith(priceYen: 7000),
+        ...subject.menus.all.value.skip(1),
+      ]);
+      await subject.settle();
+
+      expect(subject.state.draft?.priceText, '7000');
+    });
+
     test('失敗したら、失敗（WriteException）を返し、記録する。保存済みにはしない', () async {
       final subject = _Subject()..fillRequired();
       subject.menus.nextWriteError = const WriteNetworkException();
@@ -465,6 +486,17 @@ void _deleteTests() {
 
       expect(result, isA<MenuDeleteFailed>());
       expect(subject.menus.all.value.map((menu) => menu.id), contains(addedId));
+    });
+
+    test('追加の画面で保存したメニューは、そのまま削除できる', () async {
+      final subject = _Subject()..fillRequired();
+      await subject.viewModel.save();
+
+      final result = await subject.viewModel.delete();
+
+      expect(result, const MenuDeleteResult.succeeded());
+      expect(subject.menus.writes, ['addMenu:new-1', 'deleteMenu:new-1']);
+      expect(subject.menus.all.value, seedMenus);
     });
 
     test('認証の失効で失敗したあとは、メニューの消えた一覧が届いても、消えていたとしない', () async {
