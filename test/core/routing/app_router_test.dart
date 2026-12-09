@@ -663,6 +663,30 @@ void main() {
       expect(writes.map((write) => write['replace']), everyElement(isTrue));
     });
 
+    // ログインの読み込み中は、アプリの外枠が画面（Router ごと）を外すので、振り分けの
+    // 時点では、置き換えを指示する相手がまだない。画面ができたあと、履歴に書く前に
+    // 指示する。
+    testWidgets('役割の読み込みに時間がかかっても、ログインで移るときは、ログイン画面の'
+        '項目と置き換える', (tester) async {
+      final app = await AppHarness.pump(tester);
+      await app.openLogin();
+      app.members.holdRoles = true;
+      final writes = recordHistoryWrites(tester);
+
+      // 読み込み中は進行表示が回り続けるので、落ち着くまでは待たない。
+      await tester.tap(find.byKey(LoginPage.tryAsCustomerKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(SessionGateKeys.loading), findsOneWidget);
+      app.members.releaseRoles();
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/home');
+      expect(writes, isNotEmpty);
+      expect(writes.last['uri'], '/home');
+      expect(writes.map((write) => write['replace']), everyElement(isTrue));
+    });
+
     // 置き換えの指示（Router.neglect）は、次に履歴へ書くときまで残る。画面が
     // 変わらないとき（すでにようこそにいるとき）に指示が残って、関係のない次の
     // 移動まで置き換えにしないことを確かめる。

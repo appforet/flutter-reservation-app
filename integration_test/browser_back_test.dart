@@ -1,4 +1,4 @@
-// E2E テスト: ブラウザの「戻る」を、本物の履歴で押す（#247）。
+// E2E テスト: ブラウザの「戻る」を、本物の履歴で押す（#247・#255）。
 //
 // 画面のテスト（test/）では、履歴への書き方（足すか置き換えるか）までしか確かめられ
 // ないので、「完了のあとに、予約の流れの前の画面に戻れる」ことと、戻るまでに押す回数は、
@@ -9,9 +9,10 @@
 // アプリからは消せない。開けない項目に戻るたびに、その項目をメニュー選択に置き換える
 // ので、項目の数だけメニュー選択が続いてから、前の画面に戻る。
 //
-// 3 つの道を 1 つのテストにまとめている。アプリを出し直すと、ブラウザの履歴と前の
-// 画面が残って安定しないため、1 回だけ出し、お客さんは画面のログアウトで替える
-// （予約は同時に 3 件までなので、道ごとに別のお客さんにする）。
+// 予約の完了のあとの 3 つの道と、ログアウトのあとを、1 つのテストにまとめている。
+// アプリを出し直すと、ブラウザの履歴と前の画面が残って安定しないため、1 回だけ出し、
+// お客さんは画面のログアウトで替える（予約は同時に 3 件までなので、道ごとに別の
+// お客さんにする）。
 //
 // 前提と実行の方法は、reservation_test.dart と同じ（docs/development/development.md）。
 import 'dart:js_interop';
@@ -30,6 +31,7 @@ import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
+import 'package:reservation_app/features/home/presentation/shop_page.dart';
 import 'package:reservation_app/features/reservation/application/slot_availability_providers.dart';
 import 'package:reservation_app/features/reservation/data/availability_repository.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
@@ -73,8 +75,8 @@ void main() {
 
   tearDownAll(() => container.dispose());
 
-  testWidgets('完了のあとにブラウザの「戻る」を押し続けると、内容の確認・日時選択は出ずに、'
-      'ホームに戻れる（#247）', (tester) async {
+  testWidgets('ブラウザの「戻る」を押し続けると、開けない画面は出ずに、前の画面に戻れる'
+      '（#247・#255）', (tester) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(container: container, child: const App()),
     );
@@ -229,6 +231,34 @@ void main() {
         AppRoutes.home,
       ],
       reason: '枠の競合で日時を選び直したとき',
+    );
+
+    // 4. ログアウトしたあと（#255）。ログインの前に、ログインしていない人のお店を
+    //    開いておき、ログアウトのあとに「戻る」を押し続けると、お客さんの画面は
+    //    出ずに、お店まで戻れることを確かめる（アプリより前のページまで戻ると、
+    //    テストのページから出てしまうため、お店を目印にする）。
+    //    残る項目は、お店のあとの、ホーム（ログインで置き換わったもの）の 1 つ。
+    await logOut();
+    await tapWhenFound(tester, find.byKey(WelcomeKeys.shop));
+    expect(location(), AppRoutes.welcomeShop);
+    await tapWhenFound(tester, find.byKey(ShopKeys.reserve));
+    await tapWhenFound(tester, find.byKey(LoginPage.tryAsCustomerKey));
+    await pumpUntilFound(tester, find.byKey(HomeKeys.customerName));
+    await logOut();
+    final shown = <String>[];
+    while (shown.lastOrNull != AppRoutes.welcomeShop && shown.length < 10) {
+      _historyBack();
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      shown.add(location());
+      expect(find.byKey(HomeKeys.customerName), findsNothing);
+      expect(find.byKey(LoginPage.tryAsCustomerKey), findsNothing);
+    }
+    expect(
+      shown,
+      [AppRoutes.welcome, AppRoutes.welcomeShop],
+      reason: 'ログアウトしたあと',
     );
   });
 }
