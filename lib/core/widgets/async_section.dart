@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/async/section_async.dart';
 import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/widgets/retry_button.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
@@ -69,14 +70,14 @@ class AsyncSection<T> extends StatelessWidget {
   final VoidCallback onRetry;
 
   /// [value] のとき、成功（`data`）の表示を出すか。画面下部のボタンなど、
-  /// この部品の外に置くものを、成功の表示と一緒に出し入れするときに使う。
-  static bool showsData(AsyncValue<Object?> value) =>
-      value.hasValue && !value.hasError;
+  /// この部品の外に置くものを、成功の表示と一緒に出し入れするときに使う
+  /// （判定は [sectionShowsData]。ViewModel と同じ決まりにする）。
+  static bool showsData(AsyncValue<Object?> value) => sectionShowsData(value);
 
   @override
   Widget build(BuildContext context) {
     final value = this.value;
-    if (value.hasError && !value.isLoading) {
+    if (sectionFailed(value)) {
       return LoadFailedSection(onRetry: onRetry);
     }
     if (showsData(value)) {

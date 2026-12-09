@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reservation_app/core/async/section_async.dart';
 
 /// いくつかの読み込み（[values]）を、画面の 1 つの部分として 1 つにまとめる。
 ///
@@ -17,7 +18,7 @@ AsyncValue<R> combineAsync<R>(
 ) {
   for (final value in values) {
     // 再試行で読み直している間は、失敗ではなく読み込み中として扱う。
-    if (value.hasError && !value.isLoading) {
+    if (sectionFailed(value)) {
       return AsyncError(value.error!, value.stackTrace ?? StackTrace.empty);
     }
   }
