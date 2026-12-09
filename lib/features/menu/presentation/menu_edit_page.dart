@@ -45,11 +45,11 @@ abstract final class MenuEditKeys {
 /// 公開は、後続のメニューの Spec で足す。公開中かは、保存済みの値をそのまま保存し、
 /// 追加では公開中にする。
 ///
-/// 保存に成功しても画面は移らず、画面下部に「保存しました」と出す（要件 62）。
+/// 保存に成功したら、メニュー管理に戻って「保存しました」と出す（要件 4.9-2、#241）。
 /// 削除は確認のあとに行い、成功したらメニュー管理に戻って「削除しました」と出す。
-/// 追加の画面は、開いたときに新しいメニューの ID を 1 回だけ決め、保存のやり直しや
-/// 続けての保存でも同じ ID に書く（時間切れで失敗と出たのに実は届いていたときも、
-/// 同じメニューが 2 つできない）。
+/// 追加の画面は、開いたときに新しいメニューの ID を 1 回だけ決め、保存のやり直しでも
+/// 同じ ID に書く（時間切れで失敗と出たのに実は届いていたときも、同じメニューが 2 つ
+/// できない）。
 class MenuEditPage extends ConsumerStatefulWidget {
   /// [menuId] が `null` なら追加、あればそのメニューの編集。
   const MenuEditPage({required this.menuId, super.key});
@@ -110,13 +110,15 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     }
   }
 
-  /// 今の入力を保存する。
+  /// 今の入力を保存する。成功したらメニュー管理に戻り、「保存しました」と出す（#241）。
   ///
   /// 失敗したら、画面を移動せずに知らせる（認証の失効ならダイアログを出してログアウト
-  /// する）。保存の間に画面を離れても知らせられるよう、失敗の表示に要るものは先に
-  /// 取り出しておく（#87 要件 36）。
+  /// する）。保存の間に画面を離れても知らせられるよう、通知に要るものは先に取り出して
+  /// おく（#87 要件 36）。離れたあとに成功したときは、メニュー管理には連れ戻さず、
+  /// 「保存しました」だけを出す（削除と同じ）。
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final viewModel = _viewModel;
     final onFailure = WriteFailureHandler(
       context,
@@ -129,7 +131,8 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
       case MenuSaveFailed(:final error):
         await onFailure(error);
       case MenuSaveSucceeded():
-        if (mounted) showWriteSucceeded(context, l10n.saved);
+        if (mounted) GoRouter.of(context).go(AppRoutes.staffMenus);
+        _showSucceeded(messenger, l10n.saved);
     }
   }
 
@@ -168,7 +171,7 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
         await onFailure(error);
       case MenuDeleteSucceeded():
         if (mounted) GoRouter.of(context).go(AppRoutes.staffMenus);
-        _showDeleted(messenger, l10n);
+        _showSucceeded(messenger, l10n.menuDeleted);
     }
   }
 
@@ -182,13 +185,15 @@ class _MenuEditPageState extends ConsumerState<MenuEditPage> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     GoRouter.of(context).go(AppRoutes.staffMenus);
-    _showDeleted(messenger, l10n);
+    _showSucceeded(messenger, l10n.menuDeleted);
   }
 
-  void _showDeleted(ScaffoldMessengerState messenger, AppLocalizations l10n) {
+  /// 成功の通知 [message] を出す。画面を離れたあとでも出せるよう、先に取り出した
+  /// [messenger] に出す。
+  void _showSucceeded(ScaffoldMessengerState messenger, String message) {
     showAppSnackBarOn(
       messenger,
-      l10n.menuDeleted,
+      message,
       kind: AppToastKind.success,
       messageKey: WriteFeedbackKeys.succeeded,
     );

@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
-import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
@@ -54,8 +53,8 @@ void main() {
     await app.tap(MenuEditKeys.save);
     final addedId = app.menus.all.value.last.id;
 
-    // 一覧に戻ると、追加したメニューが最後に並ぶ。非公開のメニューには印が付く。
-    await app.tap(AppTopBarKeys.back);
+    // 保存するとメニュー管理に戻り（#241）、追加したメニューが最後に並ぶ。
+    // 非公開のメニューには印が付く。
     expect(app.location, AppRoutes.staffMenus);
     expect(find.byKey(StaffMenusKeys.unpublished(_hidden.id)), findsOneWidget);
     expect(

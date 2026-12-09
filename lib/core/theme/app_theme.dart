@@ -151,7 +151,7 @@ abstract final class AppTheme {
           horizontal: AppSizes.inputHorizontalPadding,
           vertical: AppSizes.inputVerticalPadding,
         ),
-        hintStyle: const TextStyle(color: AppColors.sub),
+        hintStyle: const TextStyle(color: AppColors.hint),
         border: inputBorder(AppColors.line),
         enabledBorder: inputBorder(AppColors.line),
         focusedBorder: inputBorder(

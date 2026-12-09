@@ -86,6 +86,27 @@ class _ShopPageState extends ConsumerState<ShopPage> with SingleNavigation {
   ShopViewModelProvider get _viewModel =>
       shopViewModelProvider(ShopAudience.customer);
 
+  /// アプリが前面に戻ったことを知るためのもの。
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、日付が
+    // 変わっていれば、休業日の範囲を求め直させる（#229）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.read(_viewModel.notifier).refreshIfDayChanged();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -145,6 +166,27 @@ class _WelcomeShopPageState extends ConsumerState<WelcomeShopPage>
     with SingleNavigation {
   ShopViewModelProvider get _viewModel =>
       shopViewModelProvider(ShopAudience.signedOut);
+
+  /// アプリが前面に戻ったことを知るためのもの。
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、日付が
+    // 変わっていれば、休業日の範囲を求め直させる（#229）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.read(_viewModel.notifier).refreshIfDayChanged();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

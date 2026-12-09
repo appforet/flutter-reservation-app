@@ -59,7 +59,8 @@ abstract class ShopUiState with _$ShopUiState {
 ///
 /// 臨時休業に出す休業日の範囲（今日〜今日の 30 日後）は、今日を時計から得る
 /// （#33 技術的な決定 6）。開いている間は同じ範囲を使い、開いたまま日本時間の日付が
-/// 変わったら、求め直す（昨日の休業日を出し続けない。#202 要件 18）。
+/// 変わったら、求め直す（昨日の休業日を出し続けない。#202 要件 18）。アプリが前面に
+/// 戻ったときも、日付が変わっていれば求め直す（[refreshIfDayChanged]、#229）。
 ///
 /// 最終受付の注記（お客さんのお店のタブだけ）は、公開中のメニュー（ホームと同じ
 /// [publishedMenusProvider]）のいちばん短い所要時間から求め、メニューが読めるまでは
@@ -96,10 +97,7 @@ class ShopViewModel extends _$ShopViewModel {
     final now = _clock.now();
     final range = _range ??= UpcomingClosedDays.at(now);
     // 開いたまま日付が変わったら（範囲の最初の日の次の 0:00 に）、範囲を求め直す。
-    _dayChange.schedule(
-      now: now,
-      deadline: range.from.addDays(1).at(const JstTime(0, 0)),
-    );
+    _dayChange.schedule(now: now, deadline: _nextDayStart(range));
 
     final hours = ref.watch(businessHoursProvider);
     final closedDates = ref.watch(
@@ -136,6 +134,29 @@ class ShopViewModel extends _$ShopViewModel {
       ),
     _ => null,
   };
+
+  /// アプリが前面に戻ったときに、画面が呼ぶ（Android では、端末のスリープ中に Timer が
+  /// 進まない。#229）。
+  ///
+  /// 日本時間の日付が変わっていたら、タイマーを待たずに、休業日の範囲を求め直す
+  /// （[refresh]）。変わっていなければ、範囲も最後に読めた営業時間もそのままにし、
+  /// 次の 0:00 のタイマーだけを今の時刻で仕掛け直す（スリープの間の遅れを残さない）。
+  void refreshIfDayChanged() {
+    if (!ref.mounted) return;
+    final range = _range;
+    final now = _clock.now();
+    if (range == null || UpcomingClosedDays.at(now).from != range.from) {
+      refresh();
+      return;
+    }
+    _dayChange
+      ..cancel()
+      ..schedule(now: now, deadline: _nextDayStart(range));
+  }
+
+  /// [range] の最初の日の次の 0:00（範囲を求め直す時刻）。
+  static DateTime _nextDayStart(UpcomingClosedDays range) =>
+      range.from.addDays(1).at(const JstTime(0, 0));
 
   /// 日付が変わったときに、休業日の範囲を今日から求め直す（タイマーが呼ぶ）。前の日に
   /// 読めた営業時間・休業日は忘れる。

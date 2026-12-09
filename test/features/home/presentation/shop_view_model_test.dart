@@ -410,6 +410,62 @@ void _dayChangeTests() {
       });
     });
 
+    group('アプリが前面に戻ったとき（#229）', () {
+      test('日付が変わっていたら、タイマーを待たずに範囲を求め直し、次の 0:00 に仕掛け直す', () {
+        fakeAsync((async) {
+          final subject = _Subject(
+            audience: ShopAudience.signedOut,
+            storeSettings: FakeStoreSettingsRepository(
+              closedDates: {_today, _nov25, _dec13},
+            ),
+            now: DateTime.parse('2026-11-12T23:50:00+09:00'),
+          );
+          _settle(async);
+
+          // スリープ中にタイマーが進まず、日本時間 11-13 0:30 になっていた。
+          subject.clock.current = DateTime.parse('2026-11-13T00:30:00+09:00');
+          subject.viewModel.refreshIfDayChanged();
+          _settle(async);
+
+          expect(subject.state.hours.requireValue.closedDays, [_nov25, _dec13]);
+          expect(subject.state.lastHours?.closedDays, [_nov25, _dec13]);
+          expect(
+            _refreshTimers(async).single.duration,
+            const Duration(hours: 23, minutes: 30),
+          );
+        });
+      });
+
+      test('日付が変わっていなければ、範囲と最後に読めた営業時間はそのままで、タイマーだけを今の時刻で仕掛け直す', () {
+        fakeAsync((async) {
+          final storeSettings = FakeStoreSettingsRepository(
+            closedDates: {_today, _nov25},
+          );
+          final subject = _Subject(
+            audience: ShopAudience.signedOut,
+            storeSettings: storeSettings,
+            now: DateTime.parse('2026-11-12T20:00:00+09:00'),
+          );
+          _settle(async);
+          final before = subject.state;
+          // 新しい購読を始めていれば、休業日はまだ届かない（読み込み中になる）。
+          storeSettings.closed.hold = true;
+
+          // スリープ中にタイマーが進まず、同じ日の 23:00 になっていた。
+          subject.clock.current = DateTime.parse('2026-11-12T23:00:00+09:00');
+          subject.viewModel.refreshIfDayChanged();
+          _settle(async);
+
+          expect(subject.state, before);
+          expect(subject.state.lastHours?.closedDays, [_today, _nov25]);
+          expect(
+            _refreshTimers(async).single.duration,
+            const Duration(hours: 1),
+          );
+        });
+      });
+    });
+
     test('画面を閉じたら、タイマーを残さない', () {
       fakeAsync((async) {
         final container = ProviderContainer.test(

@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:reservation_app/core/async/section_async.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/refresh_scheduler.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
@@ -90,7 +91,7 @@ class DatetimeSelectionViewModel extends _$DatetimeSelectionViewModel {
     final availability = ref.watch(
       slotAvailabilityProvider(menu.durationMinutes),
     );
-    if (_showsData(period)) {
+    if (sectionShowsData(period)) {
       _scheduleRefresh(period.requireValue, availability.value);
     }
     return DatetimeSelectionUiState(
@@ -102,16 +103,12 @@ class DatetimeSelectionViewModel extends _$DatetimeSelectionViewModel {
     );
   }
 
-  /// 画面が、[value] の成功の表示を出すか（`AsyncSection.showsData` と同じ）。
-  static bool _showsData(AsyncValue<Object?> value) =>
-      value.hasValue && !value.hasError;
-
   /// [startAt] のうち、今も予約できるもの（◎ の枠）。
   static DateTime? _bookableSelection(
     DateTime? startAt,
     AsyncValue<SlotAvailability> availability,
   ) {
-    if (startAt == null || !_showsData(availability)) return null;
+    if (startAt == null || !sectionShowsData(availability)) return null;
     final mark = availability.requireValue.markAt(
       JstDate.fromInstant(startAt),
       JstTime.fromInstant(startAt),

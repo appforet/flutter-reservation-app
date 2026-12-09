@@ -10,6 +10,7 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
 import 'package:reservation_app/features/menu/domain/menu_input.dart';
 import 'package:reservation_app/features/menu/presentation/menu_edit_view_model.dart';
@@ -301,6 +302,27 @@ void _saveTests() {
       expect(subject.menus.writes, ['addMenu:new-1', 'updateMenu:new-1']);
     });
 
+    test('前後の空白や全角の数字で保存しても、保存した値の形にそろえ、他の方の変更が届いたら入力に出す', () async {
+      final subject = _Subject(menuId: _menu.id);
+      await subject.settle();
+      subject.viewModel
+        ..editName(' ${_menu.name} 改 ')
+        ..editPrice('６５００');
+      await subject.viewModel.save();
+      await subject.settle();
+      expect(subject.state.draft?.name, '${_menu.name} 改');
+      expect(subject.state.draft?.priceText, '6500');
+
+      // 他の方が料金を変えて保存した。
+      subject.menus.all.emit([
+        subject.menus.all.value.first.copyWith(priceYen: 7000),
+        ...subject.menus.all.value.skip(1),
+      ]);
+      await subject.settle();
+
+      expect(subject.state.draft?.priceText, '7000');
+    });
+
     test('失敗したら、失敗（WriteException）を返し、記録する。保存済みにはしない', () async {
       final subject = _Subject()..fillRequired();
       subject.menus.nextWriteError = const WriteNetworkException();
@@ -447,6 +469,34 @@ void _deleteTests() {
       subject.viewModel.leaveAfterDeleted();
       expect(subject.state.deletedAfterFailure, isFalse);
       expect(subject.state.hasMenu, isTrue);
+    });
+
+    test('追加の画面で保存したメニューは、削除に失敗したとき、一覧に残っていれば失敗と返す（#217）', () async {
+      final subject = _Subject();
+      // 追加の画面はメニュー管理の子のルートなので、下のメニュー管理が一覧を読んでいる。
+      subject.container.listen(staffMenusProvider, (_, _) {});
+      await subject.settle();
+      subject.fillRequired();
+      await subject.viewModel.save();
+      await subject.settle();
+      final addedId = subject.menus.all.value.last.id;
+      subject.menus.nextWriteError = const WriteNetworkException();
+
+      final result = await subject.viewModel.delete();
+
+      expect(result, isA<MenuDeleteFailed>());
+      expect(subject.menus.all.value.map((menu) => menu.id), contains(addedId));
+    });
+
+    test('追加の画面で保存したメニューは、そのまま削除できる', () async {
+      final subject = _Subject()..fillRequired();
+      await subject.viewModel.save();
+
+      final result = await subject.viewModel.delete();
+
+      expect(result, const MenuDeleteResult.succeeded());
+      expect(subject.menus.writes, ['addMenu:new-1', 'deleteMenu:new-1']);
+      expect(subject.menus.all.value, seedMenus);
     });
 
     test('認証の失効で失敗したあとは、メニューの消えた一覧が届いても、消えていたとしない', () async {

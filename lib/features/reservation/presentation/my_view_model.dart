@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:reservation_app/core/async/section_async.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/refresh_scheduler.dart';
 import 'package:reservation_app/features/auth/application/auth_service.dart';
@@ -109,7 +110,7 @@ class MyViewModel extends _$MyViewModel {
     // 求め直すたびに今の時刻で求めるので、開いたまま予約の時刻を過ぎると、
     // 予約履歴の「来店済み」と同じ時に回数が増える（#134 要件 33）。
     final now = _clock.now();
-    final reservations = _section(reservationsValue, (reservations) {
+    final reservations = sectionAsync(reservationsValue, (reservations) {
       final list = CustomerReservationList.split(reservations, now: now);
       // 開いたまま、いちばん近いご予約の開始時刻を過ぎたら、予約履歴に移して
       // 「来店済み」にする（要件 21。開始時刻ちょうどは来店済み）。
@@ -126,7 +127,7 @@ class MyViewModel extends _$MyViewModel {
       );
     });
     return MyUiState(
-      profile: _section(
+      profile: sectionAsync(
         ref.read(signedInCustomerProfileProvider),
         (profile) => profile,
       ),
@@ -186,17 +187,4 @@ class MyViewModel extends _$MyViewModel {
     _loggingOut = loggingOut;
     if (ref.mounted) state = state.copyWith(loggingOut: loggingOut);
   }
-}
-
-/// 画面の 1 つの部分（`AsyncSection`）に出す値にする。`AsyncSection` と同じく、
-/// 失敗（読み直している途中を除く）は失敗、値があって失敗でなければ [data] で求めた値、
-/// それ以外（読み込み中・失敗のあとの読み直しの途中）は読み込み中にする。
-AsyncValue<R> _section<T, R>(AsyncValue<T> value, R Function(T value) data) {
-  if (value.hasError && !value.isLoading) {
-    return AsyncError(value.error!, value.stackTrace ?? StackTrace.empty);
-  }
-  if (value.hasValue && !value.hasError) {
-    return AsyncData(data(value.requireValue));
-  }
-  return AsyncLoading<R>();
 }
