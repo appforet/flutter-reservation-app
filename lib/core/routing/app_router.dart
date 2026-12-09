@@ -271,13 +271,21 @@ GoRouter appRouter(Ref ref) {
   // 書かせる（Router.neglect）。開けない画面から移すときに使う。足すと、「戻る」の
   // たびに開けない項目に戻っては移されて、その前のページに戻れなくなる
   // （#233・#247・#255）。
+  //
+  // 画面（Navigator）がまだないとき（ログインの読み込み中は、アプリの外枠が
+  // Router ごと外している）は、指示する相手がないので、描いたあと、Router が履歴に
+  // 書く前に指示する（Router が書くのも描いたあとで、こちらが先に予約している）。
   void replacingHistory(VoidCallback navigate) {
     final context = router.routerDelegate.navigatorKey.currentContext;
-    if (context == null) {
-      navigate();
-    } else {
+    if (context != null) {
       Router.neglect(context, navigate);
+      return;
     }
+    navigate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = router.routerDelegate.navigatorKey.currentContext;
+      if (context != null) Router.neglect(context, () {});
+    });
   }
 
   router = GoRouter(
