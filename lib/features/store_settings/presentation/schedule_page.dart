@@ -103,8 +103,13 @@ class SchedulePage extends ConsumerStatefulWidget {
 }
 
 class _SchedulePageState extends ConsumerState<SchedulePage> {
-  ScheduleViewModel get _viewModel =>
-      ref.read(scheduleViewModelProvider.notifier);
+  /// この画面の ViewModel を、ほかの画面（閉じている途中の、同じルートの画面）と
+  /// 分けるための値（#271）。
+  final _page = Object();
+
+  ScheduleViewModelProvider get _provider => scheduleViewModelProvider(_page);
+
+  ScheduleViewModel get _viewModel => ref.read(_provider.notifier);
 
   /// 予約への影響の確認（要件 53）。画面を離れていたら、保存しない。
   Future<bool> _confirmImpact(int count) async =>
@@ -158,7 +163,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final state = ref.watch(scheduleViewModelProvider);
+    final state = ref.watch(_provider);
     final viewModel = _viewModel;
     final saving = state.savingBusinessHours;
 

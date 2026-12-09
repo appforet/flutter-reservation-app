@@ -88,6 +88,10 @@ sealed class SignupResult with _$SignupResult {
 
 /// アカウント登録の画面の ViewModel（#202 要件 1〜3）。
 ///
+/// [page] は、開いた画面ごとに違う値（画面の `State` が作る）。閉じるアニメーションの
+/// 間にもう一度開いても、前の画面の入力・エラーを引き継がないようにするため（#271。
+/// `ProfileEditViewModel` と同じ形）。
+///
 /// - 入力欄の文字・フォーカスは画面が持ち、変わるたびに [editField]・[editAccount] で
 ///   受け取る。入力チェックの結果と、「登録する」を押せるかは、ここで決める
 ///   （#202 要件 12）。
@@ -115,7 +119,7 @@ class SignupViewModel extends _$SignupViewModel {
   SignupFailure? _signupFailure;
 
   @override
-  SignupUiState build() {
+  SignupUiState build(Object page) {
     final login = ref.watch(loginAttemptProvider);
     return _withInput(
       SignupUiState(
