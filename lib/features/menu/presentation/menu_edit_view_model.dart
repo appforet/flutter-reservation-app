@@ -100,9 +100,9 @@ sealed class MenuDeleteResult with _$MenuDeleteResult {
 ///
 /// - 入力欄の文字は画面が持ち、変わるたびに [editName]・[editPrice] で受け取る。
 ///   入力チェックの結果と、保存できるかどうかは、ここで決める（#202 要件 12）。
-/// - 追加の画面は、開いたときに新しいメニューの ID を 1 回だけ決め、保存のやり直しや
-///   続けての保存でも同じ ID に書く（時間切れで失敗と出たのに実は届いていたときも、
-///   同じメニューが 2 つできない）。
+/// - 追加の画面は、開いたときに新しいメニューの ID を 1 回だけ決め、保存のやり直しでも
+///   同じ ID に書く（時間切れで失敗と出たのに実は届いていたときも、同じメニューが 2 つ
+///   できない）。画面は、保存に成功するとメニュー管理に戻るので、続けては保存しない（#241）。
 /// - 画面の移動・ダイアログ・通知は、画面が [save]・[delete] の結果を見て出す
 ///   （#202 要件 13・14）。
 @riverpod
@@ -180,9 +180,11 @@ class MenuEditViewModel extends _$MenuEditViewModel {
     _saved = saved;
   }
 
+  /// [menus] から、保存先のメニューを探す。ルートの引数（[menuId]）ではなく保存先の ID で
+  /// 探す。追加の画面では、ルートの引数は `null` だが、保存したメニューは一覧にある（#217）。
   Menu? _findMenu(List<Menu> menus) {
     for (final menu in menus) {
-      if (menu.id == menuId) return menu;
+      if (menu.id == _targetId) return menu;
     }
     return null;
   }
