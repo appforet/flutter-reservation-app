@@ -145,9 +145,11 @@ class SignupViewModel extends _$SignupViewModel {
   /// プロフィールの入力欄 [field] が変わったと、欄が知らせた。[draft] は、そのときの
   /// プロフィールのすべての入力。
   ///
-  /// 直した欄のエラーは消す（もう一度「登録する」を押したときに確かめ直す）。
+  /// 入力が変わっていれば、知らせた欄のエラーを消す（もう一度「登録する」を押したときに
+  /// 確かめ直す）。文字が同じままカーソル・選択が動いたときの知らせでは、エラーを残す
+  /// （`ProfileEditViewModel.editField` と同じ。#242）。
   void editField(ProfileDraftField field, ProfileDraft draft) {
-    if (draft == _draft && !_errors.containsKey(field)) return;
+    if (draft == _draft) return;
     _draft = draft;
     if (_errors.containsKey(field)) _errors = {..._errors}..remove(field);
     state = _withInput(state);
