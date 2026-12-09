@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:reservation_app/core/async/combine_async.dart';
+import 'package:reservation_app/core/async/section_async.dart';
 import 'package:reservation_app/core/clock/clock.dart';
 import 'package:reservation_app/core/clock/refresh_scheduler.dart';
 import 'package:reservation_app/core/time/jst.dart';
@@ -149,14 +150,10 @@ class StaffHomeViewModel extends _$StaffHomeViewModel {
       ),
     ]..sort();
     _refresh.schedule(now: now, deadline: deadlines.firstOrNull);
-    bool failed(AsyncValue<Object?> value) =>
-        value.hasError && !value.isLoading;
-    bool showsData(AsyncValue<Object?> value) =>
-        value.hasValue && !value.hasError;
     // 本日の予約を読めないときは、スケジュールの場所の失敗と再試行だけを出す
     // （通信できないときに、失敗と再試行を 2 か所に出さない）。本日の予約を読めて
     // いるときだけ、今週の件数・空きの枠数の失敗を件数の下に出す。
-    final todayShown = showsData(todayReservations);
+    final todayShown = sectionShowsData(todayReservations);
     return StaffHomeUiState(
       today: today,
       todayCount: todayShown
@@ -165,17 +162,17 @@ class StaffHomeViewModel extends _$StaffHomeViewModel {
               reservations: todayReservations.requireValue,
             )
           : null,
-      weekCount: showsData(weekReservations)
+      weekCount: sectionShowsData(weekReservations)
           ? thisWeekBookedReservationCount(
               now: now,
               reservations: weekReservations.requireValue,
             )
           : null,
-      openSlotCount: showsData(openSlots)
+      openSlotCount: sectionShowsData(openSlots)
           ? openSlots.requireValue.length
           : null,
-      weekFailed: todayShown && failed(weekReservations),
-      slotsFailed: todayShown && failed(openSlots),
+      weekFailed: todayShown && sectionFailed(weekReservations),
+      slotsFailed: todayShown && sectionFailed(openSlots),
       loggingOut: _loggingOut,
       schedule: todayReservations.whenData(
         // 本日の予約済みの予約（来店済みを含む）。件数の「本日の予約」と同じものを、

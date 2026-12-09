@@ -509,7 +509,10 @@ class _DateTile extends StatelessWidget {
   }
 }
 
-/// 予約履歴の 1 行。日時・メニューと、状態の印（来店済み・キャンセル）。
+/// 予約履歴の 1 行。日時・メニューと、右上に状態の印（来店済み・キャンセル）。
+///
+/// 印は、押せるボタンに見えないよう、行の上下の中央ではなく右上に置く（#239）。
+/// デザイン案（MyPage.dc.html の `align-items:center`）とは違う。
 class _HistoryRow extends StatelessWidget {
   const _HistoryRow({
     required this.reservation,
@@ -534,6 +537,7 @@ class _HistoryRow extends StatelessWidget {
         child: Padding(
           padding: MyPageSizes.historyRowPadding,
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             spacing: MyPageSizes.historyRowGap,
             children: [
               Expanded(

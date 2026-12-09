@@ -9,8 +9,8 @@ import 'package:reservation_app/core/theme/app_sizes.dart';
 import 'package:reservation_app/core/theme/app_theme.dart';
 
 void main() {
-  // AppColors の 20 色を、出どころごとに確かめる（森グリーンの 12 色、あとから足した
-  // danger・dangerSoft、アプリで足した accentText、デザイン案に直接の値で書かれていた
+  // AppColors の 21 色を、出どころごとに確かめる（森グリーンの 12 色、あとから足した
+  // danger・dangerSoft、アプリで足した accentText・hint、デザイン案に直接の値で書かれていた
   // toastIcon・scrim・dialogShadow・saturday・sunday の 5 色）。
   group('色（デザイン案の配色「森グリーン」）', () {
     test('配色「森グリーン」の 12 色がデザイン案の値と同じ', () {
@@ -48,6 +48,10 @@ void main() {
       expect(AppColors.accentText, const Color(0xFFA8422B));
     });
 
+    test('入力欄のプレースホルダーの色（デザイン案にない色）', () {
+      expect(AppColors.hint, const Color(0xFF6B766F));
+    });
+
     group('文字と地の組み合わせは、コントラスト比が 4.5 以上（WCAG AA）', () {
       double contrast(Color a, Color b) {
         final la = a.computeLuminance();
@@ -59,6 +63,7 @@ void main() {
         ('本文', AppColors.ink, AppColors.bg),
         ('補足', AppColors.sub, AppColors.bg),
         ('補足（白の地）', AppColors.sub, AppColors.surface),
+        ('入力欄のプレースホルダー（白の地）', AppColors.hint, AppColors.surface),
         ('主ボタン', AppColors.onp, AppColors.primary),
         ('リンク・料金', AppColors.pd, AppColors.surface),
         ('「予約確定」の札', AppColors.pd, AppColors.soft),
@@ -92,6 +97,7 @@ void main() {
       expect(scheme.outline, AppColors.line);
       expect(scheme.outlineVariant, AppColors.line);
       expect(scheme.error, AppColors.accent);
+      expect(theme.inputDecorationTheme.hintStyle?.color, AppColors.hint);
     });
   });
 

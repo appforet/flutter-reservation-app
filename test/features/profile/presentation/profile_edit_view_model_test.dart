@@ -71,20 +71,23 @@ class _Subject {
   }
 
   /// 画面を開く。画面が開いている間と同じく、購読を続ける（自動で破棄されないように）。
-  void open() =>
-      subscription = container.listen(profileEditViewModelProvider, (_, _) {});
+  void open() => subscription = container.listen(provider, (_, _) {});
 
   final FakeAuthRepository auth;
   final FakeProfileRepository profiles;
   final clock = FixedClock(_now);
   final logger = RecordingLogger();
   late final ProviderContainer container;
+
+  /// この ViewModel の画面（開いた画面ごとに別の値を渡す。#221）。
+  final ProfileEditViewModelProvider provider = profileEditViewModelProvider(
+    Object(),
+  );
   late final ProviderSubscription<ProfileEditUiState> subscription;
 
-  ProfileEditUiState get state => container.read(profileEditViewModelProvider);
+  ProfileEditUiState get state => container.read(provider);
 
-  ProfileEditViewModel get viewModel =>
-      container.read(profileEditViewModelProvider.notifier);
+  ProfileEditViewModel get viewModel => container.read(provider.notifier);
 
   /// ログイン状態とプロフィールが届くまで待つ。
   Future<void> settle() async {
@@ -267,6 +270,33 @@ void _inputTests() {
       );
 
       expect(subject.state.changed, isFalse);
+    });
+
+    test('開いた画面ごとに、別の入力とエラーを持つ（閉じている途中に、もう一度開いたとき。#221）', () async {
+      final subject = _Subject();
+      await subject.settle();
+      subject.viewModel.editField(
+        ProfileDraftField.lastName,
+        ProfileDraft.fromFields(
+          _fields,
+        ).copyWith(lastName: '佐藤', phoneNumber: '1'),
+      );
+      await subject.viewModel.save();
+
+      // 前の画面が閉じきる前に、もう一度開いた。
+      final provider = profileEditViewModelProvider(Object());
+      subject.container.listen(provider, (_, _) {});
+      await subject.settle();
+      final state = subject.container.read(provider);
+
+      expect(state.initial, ProfileDraft.fromFields(_fields));
+      expect(state.changed, isFalse);
+      expect(state.errors, isEmpty);
+      expect(
+        await subject.container.read(provider.notifier).save(),
+        const ProfileSaveResult.unchanged(),
+      );
+      expect(subject.profiles.updateCalls, isEmpty);
     });
   });
 }
@@ -463,7 +493,7 @@ void _saveTests() {
       await subject.settle();
       subject.subscription.close();
       await subject.settle();
-      expect(subject.container.exists(profileEditViewModelProvider), isFalse);
+      expect(subject.container.exists(subject.provider), isFalse);
 
       subject.profiles.updateGate!.complete();
       expect(await saving, const ProfileSaveSucceeded());
@@ -534,7 +564,7 @@ void _sessionExpiredTests() {
       // 書き込みの間に、画面を閉じた。
       subject.subscription.close();
       await subject.settle();
-      expect(subject.container.exists(profileEditViewModelProvider), isFalse);
+      expect(subject.container.exists(subject.provider), isFalse);
 
       await signOut();
 
