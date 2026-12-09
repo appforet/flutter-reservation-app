@@ -354,6 +354,11 @@ void main() {
           _field(ProfileDraftField.lastName),
         ).controller;
         expect(controller.selection.isCollapsed, isFalse);
+        expect(
+          _textUnder(_field(ProfileDraftField.lastName), '20文字以内で入力してください'),
+          findsOneWidget,
+          reason: '押す前は出ている（欄を押して消えたときだけ、最後で落ちる）',
+        );
 
         await app.tap(_field(ProfileDraftField.lastName));
 
