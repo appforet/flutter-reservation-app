@@ -917,4 +917,46 @@ void main() {
       expect(find.text(notice), findsNothing);
     });
   });
+
+  group('閉じている途中に、もう一度開いたとき（#221）', () {
+    /// 保存せずにマイページに戻り、閉じるアニメーションが終わる前に、プロフィール編集を
+    /// もう一度開く。
+    Future<void> reopenWhileClosing(WidgetTester tester, AppHarness app) async {
+      app.router.go(AppRoutes.mypage);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      app.router.go(AppRoutes.mypageProfile);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('前の画面の入力を引き継がず、保存済みの値で開き、そのまま保存しても書き込まない', (
+      tester,
+    ) async {
+      final app = await _openEditor(tester);
+      await _enter(app, ProfileDraftField.lastName, '佐藤');
+
+      await reopenWhileClosing(tester, app);
+
+      expect(app.location, AppRoutes.mypageProfile);
+      expect(_textOf(tester, _field(ProfileDraftField.lastName)), '山田');
+      await app.tap(ProfileEditKeys.save);
+
+      expect(app.profiles.updateCalls, isEmpty);
+      expect(app.location, AppRoutes.mypage);
+    });
+
+    testWidgets('開き直した画面で入れた値を保存する', (tester) async {
+      final app = await _openEditor(tester);
+      await _enter(app, ProfileDraftField.lastName, '佐藤');
+
+      await reopenWhileClosing(tester, app);
+      await _enter(app, ProfileDraftField.firstName, '桜');
+      await app.tap(ProfileEditKeys.save);
+
+      expect(
+        app.profiles.updateCalls.single,
+        (uid: _uid, fields: _fields.copyWith(firstName: '桜')),
+      );
+    });
+  });
 }

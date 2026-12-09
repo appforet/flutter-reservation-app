@@ -96,8 +96,14 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   /// 保存できて、マイページに戻っているところか（もう確かめずに離れる）。
   bool _leaving = false;
 
-  ProfileEditViewModel get _viewModel =>
-      ref.read(profileEditViewModelProvider.notifier);
+  /// この画面の ViewModel を、ほかの画面（閉じている途中の、同じルートの画面）と
+  /// 分けるための値（#221）。
+  final _page = Object();
+
+  ProfileEditViewModelProvider get _provider =>
+      profileEditViewModelProvider(_page);
+
+  ProfileEditViewModel get _viewModel => ref.read(_provider.notifier);
 
   @override
   void initState() {
@@ -114,7 +120,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     }
     // 届いた値の反映は、描画（build）ではなく、届いたときに行う。最初の 1 回だけ。
     ref.listenManual(
-      profileEditViewModelProvider.select((state) => state.initial),
+      _provider.select((state) => state.initial),
       (_, initial) {
         if (initial != null && !_seeded) _seed(initial);
       },
@@ -183,7 +189,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   /// D-09 を出し、「保存せずに戻る」なら離れてよい。
   Future<bool> _confirmLeave() async {
     if (_leaving) return true;
-    final state = ref.read(profileEditViewModelProvider);
+    final state = ref.read(_provider);
     if (state.saving) return false;
     if (!state.changed) return true;
     return showAppDialog(
@@ -249,7 +255,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   );
 
   Future<void> _pickBirthDate() async {
-    if (ref.read(profileEditViewModelProvider).saving) return;
+    if (ref.read(_provider).saving) return;
     final picked = await pickProfileBirthDate(
       context,
       today: _viewModel.birthDateLast(),
@@ -262,7 +268,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final state = ref.watch(profileEditViewModelProvider);
+    final state = ref.watch(_provider);
     final emailText = state.email ?? l10n.profileEmailUnregistered;
     // 読むだけの欄の文は、描くたびに今の値にそろえる。
     if (_emailText.text != emailText) _emailText.text = emailText;
