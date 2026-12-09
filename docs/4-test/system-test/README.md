@@ -123,6 +123,7 @@ DevTools の「⋮ → More tools → Sensors」の Location で「San Francisco
 ## 5. 結果の残し方
 
 1. `results-template.csv` を写して、`results/YYYY-MM-DD.csv`（実施した日。日本時間）を作ります。
+   × の項目や、あとから足した項目だけを別の日に行ったときも、その日のファイルを作り、行った項目の行だけを入れます。前の日のファイルは書き換えません。
 2. 1 行に 1 つの項目の結果を書きます。
 
    | 列 | 書き方 |
