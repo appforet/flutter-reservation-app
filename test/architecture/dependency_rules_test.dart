@@ -249,7 +249,6 @@ void _mvvmRules() {
           '画面をまたぐ状態（予約の確定）',
           'reservation/presentation/reservation_confirmation.dart',
         ),
-        ('*_providers.dart', 'menu/presentation/menu_admin_providers.dart'),
       ]) {
         test('$name を import すると違反になる', () {
           final violations = findPresentationViolations({
@@ -356,13 +355,14 @@ import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/features/menu/application/a.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
+import 'package:reservation_app/features/menu/presentation/menu_price_format.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 ''',
-            'lib/features/menu/presentation/menu_admin_providers.dart':
-                "import 'package:riverpod_annotation/riverpod_annotation.dart';",
+            // 部品ではない presentation のファイル（Flutter の部品を import しない）。
+            'lib/features/menu/presentation/menu_price_format.dart':
+                "import 'package:reservation_app/features/menu/domain/menu.dart';",
             'lib/features/reservation/presentation/reservation_format.dart':
                 "import 'package:reservation_app/core/time/jst.dart';",
           });
@@ -380,6 +380,10 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
         "import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncValue, WidgetRef;",
         "import 'package:flutter_riverpod/flutter_riverpod.dart' hide WidgetRef;",
         "import 'package:flutter_riverpod/misc.dart' show AsyncValue;",
+        // flutter_riverpod を import しなくても、プロバイダーは作れる（#215）。
+        "import 'package:riverpod_annotation/riverpod_annotation.dart';",
+        "import 'package:riverpod/riverpod.dart';",
+        "import 'package:riverpod/misc.dart';",
       ]) {
         test('$directive は違反になる', () {
           final violations = findPresentationViolations({part: directive});
@@ -387,6 +391,38 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
           expect(violations, [contains('week_table.dart')]);
         });
       }
+
+      test('presentation に残った、ViewModel ではない名前の Notifier は違反になる（#215）', () {
+        const path = 'lib/features/auth/presentation/login_controller.dart';
+        final violations = findPresentationViolations({
+          path: r'''
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'login_controller.g.dart';
+
+@riverpod
+class LoginController extends _$LoginController {
+  @override
+  void build() {}
+}
+''',
+        });
+
+        expect(violations, [contains('login_controller.dart')]);
+      });
+
+      test(
+        'presentation の *_providers.dart も、Riverpod を import すると違反になる（#215）',
+        () {
+          // ViewModel と画面をまたぐ状態のほかに、presentation にプロバイダーを残さない。
+          final violations = findPresentationViolations({
+            'lib/features/menu/presentation/menu_admin_providers.dart':
+                "import 'package:riverpod_annotation/riverpod_annotation.dart';",
+          });
+
+          expect(violations, [contains('menu_admin_providers.dart')]);
+        },
+      );
 
       test('show AsyncValue だけを付けた import は違反にならない', () {
         final violations = findPresentationViolations({
@@ -400,20 +436,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
         expect(violations, isEmpty);
       });
 
-      test('画面・ViewModel・画面をまたぐ状態は、flutter_riverpod を import してよい', () {
-        const riverpod =
-            "import 'package:flutter_riverpod/flutter_riverpod.dart';";
-        final violations = findPresentationViolations({
-          'lib/features/menu/presentation/menu_edit_page.dart': riverpod,
-          'lib/features/menu/presentation/menu_edit_view_model.dart': riverpod,
-          'lib/features/reservation/presentation/reservation_flow.dart':
-              riverpod,
-          'lib/features/reservation/presentation/reservation_confirmation.dart':
-              riverpod,
-        });
+      for (final riverpod in [
+        "import 'package:flutter_riverpod/flutter_riverpod.dart';",
+        "import 'package:riverpod_annotation/riverpod_annotation.dart';",
+      ]) {
+        test('画面・ViewModel・画面をまたぐ状態は、$riverpod してよい', () {
+          final violations = findPresentationViolations({
+            'lib/features/menu/presentation/menu_edit_page.dart': riverpod,
+            'lib/features/menu/presentation/menu_edit_view_model.dart':
+                riverpod,
+            'lib/features/reservation/presentation/reservation_flow.dart':
+                riverpod,
+            'lib/features/reservation/presentation/reservation_confirmation.dart':
+                riverpod,
+          });
 
-        expect(violations, isEmpty);
-      });
+          expect(violations, isEmpty);
+        });
+      }
 
       test('デモ用スタッフの注意書き（demo_staff_notice）は、対象外（#202 要件 11）', () {
         final violations = findPresentationViolations({

@@ -78,6 +78,10 @@ sealed class ProfileSaveResult with _$ProfileSaveResult {
 /// プロフィール編集の ViewModel（#202 要件 1〜3）。表示する値（[ProfileEditUiState]）と、
 /// 画面から呼ぶ操作を持つ。
 ///
+/// [page] は、開いた画面ごとに違う値（画面の `State` が作る）。閉じるアニメーションの
+/// 間にもう一度開いても、前の画面の入力・エラーを引き継がないようにするため（#221。
+/// `MenuEditViewModel` と同じ形）。
+///
 /// - 入力欄の文字・フォーカスは画面が持ち、変わるたびに [editField] で受け取る。
 ///   入力チェックの結果と、保存できるかどうかは、ここで決める（#202 要件 12）。
 /// - 画面の移動・ダイアログ・通知は、画面が [save] の結果を見て出す（#202 要件 13・14）。
@@ -106,7 +110,7 @@ class ProfileEditViewModel extends _$ProfileEditViewModel {
   late AppLogger _logger;
 
   @override
-  ProfileEditUiState build() {
+  ProfileEditUiState build(Object page) {
     _authService = ref.read(authServiceProvider);
     _logger = ref.read(appLoggerProvider);
     final profile = ref.watch(signedInCustomerProfileProvider);
