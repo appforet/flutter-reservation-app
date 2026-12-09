@@ -113,8 +113,10 @@ make check-firebase  # 上の全部（CI の firebase と同じ）
 - [browser_back_test.dart](../../integration_test/browser_back_test.dart)
   - 完了のあとにブラウザの「戻る」を押し続けると、内容の確認・日時選択は出ずに、ホームに戻れる（本物の履歴を `history.back()` で戻す。ホームのメニューのカード・「予約する」タブ・枠の競合のあと）。
   - ログアウトのあとにブラウザの「戻る」を押し続けると、お客さんの画面とログイン画面は出ずに、ログインの前に開いたお店に戻れる。
+- [fonts_test.dart](../../integration_test/fonts_test.dart)
+  - ようこそとログインの画面のフォントを、アプリと同じ場所からだけ読む（総合テスト ST-067 の手順 3。ブラウザが読んだファイルの記録を見る）。
 
-テストのファイルごとに、新しいページでアプリを起動します（`make test-integration` が、`integration_test/` の `*_test.dart` を、名前の順にすべて実行する）。1 つだけ動かすときは `make test-integration INTEGRATION_TESTS=integration_test/browser_back_test.dart`。
+テストのファイルごとに、新しいページでアプリを起動します（`make test-integration` が、`integration_test/` の `*_test.dart` を、名前の順にすべて実行する）。`Makefile` の `INTEGRATION_PROFILE_TESTS` のファイルは、プロファイルのビルドで動かします（理由は各ファイルの先頭）。1 つだけ動かすときは `make test-integration INTEGRATION_TESTS=integration_test/browser_back_test.dart`。
 
 Web では `flutter test integration_test` を使えないので、ChromeDriver を起動して `flutter drive` で実行します。iOS / Android では実行しません。`config/dev.json` を付けずに実行すると、接続の前に失敗します（本番には接続しません）。CI では PR ごとに `integration` で実行します。
 
