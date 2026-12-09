@@ -296,7 +296,24 @@ void _saveTests() {
       expect(subject.profiles.updateCalls, isEmpty);
     });
 
-    test('欄が変わったと知らせたら、その欄のエラーだけを消す（文字が同じでも。カーソルの移動など）', () async {
+    test('入力が変わった欄のエラーだけを消す', () async {
+      final subject = _Subject();
+      await subject.settle();
+      final draft = ProfileDraft.fromFields(
+        _fields,
+      ).copyWith(firstNameKana: 'Hanako', phoneNumber: '123');
+      subject.viewModel.editField(ProfileDraftField.phoneNumber, draft);
+      await subject.viewModel.save();
+
+      subject.viewModel.editField(
+        ProfileDraftField.firstNameKana,
+        draft.copyWith(firstNameKana: 'ハナコ'),
+      );
+
+      expect(subject.state.errors.keys, [ProfileDraftField.phoneNumber]);
+    });
+
+    test('入力が同じままの知らせ（カーソル・選択の移動）では、エラーを消さない（#242）', () async {
       final subject = _Subject();
       await subject.settle();
       final draft = ProfileDraft.fromFields(
@@ -307,7 +324,10 @@ void _saveTests() {
 
       subject.viewModel.editField(ProfileDraftField.firstNameKana, draft);
 
-      expect(subject.state.errors.keys, [ProfileDraftField.phoneNumber]);
+      expect(subject.state.errors.keys, [
+        ProfileDraftField.firstNameKana,
+        ProfileDraftField.phoneNumber,
+      ]);
     });
 
     test('生年月日は、日本時間の今日までなら保存し、明日なら誤りにする（#134 要件 24）', () async {

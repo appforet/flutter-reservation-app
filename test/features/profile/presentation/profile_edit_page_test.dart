@@ -326,6 +326,109 @@ void main() {
       expect(app.profiles.updateCalls, isEmpty);
     });
 
+    // デスクトップと Web では、入力欄の外を押すとフォーカスが外れ、1 行の入力欄は
+    // フォーカスを得ると文字をすべて選ぶ（選択が変わるので、入力欄が「変わった」と知らせる）。
+    // 「保存する」を押すと、合わない欄にフォーカスが戻って、この知らせが来る（#242）。
+    group('フォーカスを得ると文字をすべて選ぶ環境でも、エラーの文を出す（#242）', () {
+      testWidgets('合わない欄にカーソルがあるまま「保存する」を押したとき', (tester) async {
+        final app = await _openEditor(tester);
+
+        await _enter(app, ProfileDraftField.lastName, 'あ' * 21);
+        await app.tap(ProfileEditKeys.save);
+
+        expect(
+          _errorUnder(ProfileDraftField.lastName, '20文字以内で入力してください'),
+          findsOneWidget,
+        );
+        final lastName = _textField(tester, _field(ProfileDraftField.lastName));
+        expect(lastName.focusNode!.hasFocus, isTrue);
+        expect(
+          lastName.controller!.selection,
+          const TextSelection(baseOffset: 0, extentOffset: 21),
+          reason: 'フォーカスが戻って、文字をすべて選んでいる（エラーを消していた知らせ）',
+        );
+        expect(app.profiles.updateCalls, isEmpty);
+
+        // 文字を直した欄のエラーの文は消える。
+        await _enter(app, ProfileDraftField.lastName, '山田');
+        expect(
+          _errorUnder(ProfileDraftField.lastName, '20文字以内で入力してください'),
+          findsNothing,
+        );
+      }, variant: TargetPlatformVariant.desktop());
+
+      testWidgets('エラーが出ている欄を押しただけでは、エラーの文を残す', (tester) async {
+        final app = await _openEditor(tester);
+        await _enter(app, ProfileDraftField.lastName, 'あ' * 21);
+        await app.tap(ProfileEditKeys.save);
+        final controller = _textField(
+          tester,
+          _field(ProfileDraftField.lastName),
+        ).controller!;
+        expect(controller.selection.isCollapsed, isFalse);
+        expect(
+          _errorUnder(ProfileDraftField.lastName, '20文字以内で入力してください'),
+          findsOneWidget,
+          reason: '押す前は出ている（欄を押して消えたときだけ、最後で落ちる）',
+        );
+
+        await app.tap(ProfileEditKeys.field(ProfileDraftField.lastName));
+
+        expect(
+          controller.selection.isCollapsed,
+          isTrue,
+          reason: '押した所にカーソルが移っている（文字が同じままの知らせ）',
+        );
+        expect(
+          _errorUnder(ProfileDraftField.lastName, '20文字以内で入力してください'),
+          findsOneWidget,
+        );
+      }, variant: TargetPlatformVariant.desktop());
+
+      // セイ・メイは、フォーカスが外れたときにカタカナに変えるので、姓とは知らせの順番が違う。
+      testWidgets('合わないセイにカーソルがあるまま「保存する」を押したとき', (tester) async {
+        final app = await _openEditor(tester);
+
+        await _enter(app, ProfileDraftField.lastNameKana, 'やまだA');
+        await app.tap(ProfileEditKeys.save);
+
+        expect(_textOf(tester, _field(ProfileDraftField.lastNameKana)), 'ヤマダA');
+        expect(
+          _errorUnder(ProfileDraftField.lastNameKana, '全角カタカナで入力してください'),
+          findsOneWidget,
+        );
+        expect(
+          _textField(
+            tester,
+            _field(ProfileDraftField.lastNameKana),
+          ).focusNode!.hasFocus,
+          isTrue,
+        );
+        expect(app.profiles.updateCalls, isEmpty);
+      }, variant: TargetPlatformVariant.desktop());
+
+      testWidgets('別の欄にカーソルを移してから「保存する」を押したとき', (tester) async {
+        final app = await _openEditor(tester);
+
+        await _enter(app, ProfileDraftField.lastName, 'あ' * 21);
+        await _enter(app, ProfileDraftField.phoneNumber, '09012345678');
+        await app.tap(ProfileEditKeys.save);
+
+        expect(
+          _errorUnder(ProfileDraftField.lastName, '20文字以内で入力してください'),
+          findsOneWidget,
+        );
+        expect(
+          _textField(
+            tester,
+            _field(ProfileDraftField.lastName),
+          ).focusNode!.hasFocus,
+          isTrue,
+        );
+        expect(app.profiles.updateCalls, isEmpty);
+      }, variant: TargetPlatformVariant.desktop());
+    });
+
     testWidgets('セイ・メイが 21 文字のときは「全角カタカナで入力してください」を出す', (tester) async {
       final app = await _openEditor(tester);
 
