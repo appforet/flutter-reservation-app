@@ -110,6 +110,18 @@ bool _canOpen(String? fullPath, ReserveProgress progress) => switch (fullPath) {
   _ => true,
 };
 
+/// 画面の重なりのいちばん上が、URL の形が [topFullPath] の画面のときの移り先。
+/// そのままでよい場合は `null`（#233）。
+///
+/// 予約の流れの日時選択と内容の確認は、メニュー選択の上に積んで開く（`push`）ので、
+/// URL はメニュー選択のままになる。ブラウザの「戻る」「進む」は、履歴に残した重なりを
+/// そのまま戻し、URL しか [redirectFor] を通さないので、積んだ画面は、重なりが
+/// 変わるたびに、ここで確かめる。決まりは [redirectFor] と同じ（[_canOpen]）。
+String? redirectForTop({
+  required String? topFullPath,
+  required ReserveProgress reserveProgress,
+}) => _canOpen(topFullPath, reserveProgress) ? null : AppRoutes.reserve;
+
 /// 役割ごとの最初の画面（#33 要件 7。スタッフは管理者のホーム、#87 要件 13）。
 String initialLocationFor(UserRole role) => switch (role) {
   UserRole.customer => AppRoutes.home,

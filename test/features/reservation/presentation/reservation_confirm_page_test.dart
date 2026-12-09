@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
@@ -78,6 +79,31 @@ Future<AppHarness> _openConfirm(
   await app.tap(DatetimeSelectionKeys.next);
   expect(app.location, '/reserve/confirm');
   return app;
+}
+
+/// 「予約する」タブのメニュー選択 → 日時選択まで進む。
+Future<AppHarness> _openDatetime(WidgetTester tester) async {
+  final app = await AppHarness.pump(
+    tester,
+    auth: FakeAuthRepository(signedInUser: _customer),
+  );
+  await app.open('/reserve');
+  await app.tap(MenuSelectionKeys.card('zenshin-60'));
+  await app.tap(MenuSelectionKeys.next);
+  expect(app.location, '/reserve/datetime');
+  return app;
+}
+
+/// いまの画面で、ブラウザの履歴に残るもの（URL と、画面の重なり）。
+RouteInformation _historyEntry(AppHarness app) => app
+    .router
+    .routeInformationParser
+    .restoreRouteInformation(app.router.routerDelegate.currentConfiguration)!;
+
+/// ブラウザの「戻る」で、履歴の [entry] に戻す。
+Future<void> _browserBack(AppHarness app, RouteInformation entry) async {
+  await app.router.routeInformationProvider.didPushRouteInformation(entry);
+  await app.tester.pumpAndSettle();
 }
 
 Future<void> _confirm(AppHarness app) =>
@@ -391,6 +417,101 @@ void main() {
       await app.open('/reserve/datetime');
       expect(app.location, '/reserve');
       expect(app.reservations.createCalls, 1);
+    });
+
+    // ブラウザの「戻る」は、履歴に残した画面の重なり（メニュー選択の上に push で積んだ
+    // 日時選択・内容の確認）を、そのまま戻そうとする。URL はメニュー選択のままなので、
+    // URL だけを見る振り分けでは止まらない（#233）。
+    testWidgets('完了のあとにブラウザの「戻る」を押しても、内容の確認には戻らず、メニュー選択に移る', (
+      tester,
+    ) async {
+      final app = await _openConfirm(tester);
+      final history = _historyEntry(app);
+      await _confirm(app);
+      expect(app.location, '/reserve/complete');
+
+      // 内容の確認は、1 コマも作らない。履歴から戻した画面は、最初は画面の外
+      // （offstage）で作られるので、それも数える。
+      final confirmPage = find.byType(
+        ReservationConfirmPage,
+        skipOffstage: false,
+      );
+      await app.router.routeInformationProvider.didPushRouteInformation(
+        history,
+      );
+      for (var frame = 0; frame < 40; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(confirmPage, findsNothing);
+      }
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/reserve');
+      expect(find.byKey(ReservationConfirmKeys.confirmButton), findsNothing);
+      expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
+      expect(app.reservations.createCalls, 1);
+    });
+
+    // 履歴に足すと、「戻る」のたびに開けない項目に戻っては移されて、予約の流れの前の
+    // 画面に戻れなくなる。
+    testWidgets('完了のあとにブラウザの「戻る」でメニュー選択に移すとき、履歴には足さずに、'
+        '戻した項目と置き換える', (tester) async {
+      final app = await _openConfirm(tester);
+      final history = _historyEntry(app);
+      await _confirm(app);
+      final reports = <Map<Object?, Object?>>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        (call) async {
+          if (call.method == 'routeInformationUpdated') {
+            reports.add(call.arguments as Map<Object?, Object?>);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.navigation,
+          null,
+        ),
+      );
+
+      await _browserBack(app, history);
+
+      expect(app.location, '/reserve');
+      expect(reports, isNotEmpty);
+      expect(reports.last['uri'], '/reserve');
+      expect(reports.map((report) => report['replace']), everyElement(isTrue));
+    });
+
+    testWidgets('完了のあとにブラウザの「戻る」で日時選択の履歴に戻しても、メニュー選択に移る', (
+      tester,
+    ) async {
+      final app = await _openDatetime(tester);
+      final history = _historyEntry(app);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      await app.tap(DatetimeSelectionKeys.next);
+      await _confirm(app);
+      expect(app.location, '/reserve/complete');
+
+      await _browserBack(app, history);
+
+      expect(app.location, '/reserve');
+      expect(find.byKey(DatetimeSelectionKeys.next), findsNothing);
+      expect(find.byKey(MenuSelectionKeys.card('zenshin-60')), findsOneWidget);
+    });
+
+    testWidgets('確定する前は、ブラウザの「戻る」で内容の確認から日時選択に戻れる', (tester) async {
+      final app = await _openDatetime(tester);
+      final history = _historyEntry(app);
+      await app.tap(WeekTableKeys.cell(_friday, _ten));
+      await app.tap(DatetimeSelectionKeys.next);
+      expect(app.location, '/reserve/confirm');
+
+      await _browserBack(app, history);
+
+      expect(app.location, '/reserve/datetime');
+      expect(find.byKey(DatetimeSelectionKeys.next), findsOneWidget);
+      expect(find.byKey(ReservationConfirmKeys.confirmButton), findsNothing);
     });
 
     testWidgets('完了画面で端末の「戻る」を押しても、内容の確認には戻らない', (tester) async {

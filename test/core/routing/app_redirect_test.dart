@@ -261,4 +261,37 @@ void main() {
       );
     });
   });
+
+  group('redirectForTop', () {
+    String? redirect(String? topFullPath, ReserveProgress progress) =>
+        redirectForTop(topFullPath: topFullPath, reserveProgress: progress);
+
+    test('完了のあとは、積んだ日時選択と内容の確認を、メニュー選択に移す', () {
+      expect(
+        redirect('/reserve/confirm', ReserveProgress.completed),
+        '/reserve',
+      );
+      expect(
+        redirect('/reserve/datetime', ReserveProgress.completed),
+        '/reserve',
+      );
+      expect(redirect('/reserve/complete', ReserveProgress.completed), isNull);
+    });
+
+    test('選んだものが足りない画面は、メニュー選択に移す', () {
+      expect(redirect('/reserve/datetime', ReserveProgress.none), '/reserve');
+      expect(redirect('/reserve/confirm', ReserveProgress.menu), '/reserve');
+    });
+
+    test('進み具合に合う画面と、予約の流れのほかの画面は、そのまま', () {
+      expect(redirect('/reserve/datetime', ReserveProgress.menu), isNull);
+      expect(redirect('/reserve/datetime', ReserveProgress.dateTime), isNull);
+      expect(redirect('/reserve/confirm', ReserveProgress.dateTime), isNull);
+      for (final progress in ReserveProgress.values) {
+        expect(redirect('/reserve', progress), isNull);
+        expect(redirect('/home', progress), isNull);
+        expect(redirect(null, progress), isNull);
+      }
+    });
+  });
 }

@@ -287,7 +287,32 @@ GoRouter appRouter(Ref ref) {
     errorBuilder: (context, state) => const Scaffold(),
     routes: [...signedOutRoutes, ...customerRoutes, ...staffRoutes],
   );
-  ref.onDispose(router.dispose);
+  // ブラウザの「戻る」「進む」で履歴から戻した重なりに、今は開けない予約の流れの
+  // 画面（完了のあとの内容の確認など）が積まれていたら、メニュー選択に移す（#233）。
+  // redirect は URL しか見ず、積んだ画面（push）の URL は通らないため。
+  void redirectTop() {
+    if (router.routerDelegate.currentConfiguration.isEmpty) return;
+    final location = redirectForTop(
+      topFullPath: router.state.fullPath,
+      reserveProgress: _reserveProgressOf(ref.read(reservationFlowProvider)),
+    );
+    if (location == null) return;
+    // ブラウザの履歴には、足さずに、戻した項目と置き換えて書く（Router.neglect）。
+    // 足すと、「戻る」のたびに開けない項目に戻っては移されて、その前の画面に
+    // 戻れなくなる。
+    final context = router.routerDelegate.navigatorKey.currentContext;
+    if (context == null) {
+      router.go(location);
+    } else {
+      Router.neglect(context, () => router.go(location));
+    }
+  }
+
+  router.routerDelegate.addListener(redirectTop);
+  ref.onDispose(() {
+    router.routerDelegate.removeListener(redirectTop);
+    router.dispose();
+  });
   return router;
 }
 
