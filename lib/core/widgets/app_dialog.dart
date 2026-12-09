@@ -61,7 +61,8 @@ typedef AppDialogDetail = ({String label, String value});
 ///
 /// デザイン案: docs/2-basic-design/design/DialogsUser.dc.html（D-01・D-07）、
 /// docs/2-basic-design/design/DialogsAdmin.dc.html（A-01・A-04・A-06）
-/// （`width:300px;padding:24px 20px 18px;border-radius:20px;gap:14px`）
+/// （`width:300px;padding:24px 20px 18px;border-radius:20px;gap:14px`）。
+/// 幅だけはデザイン案と違い、画面の幅から左右 16 を引いた幅にする（#237）。
 class AppDialog extends StatelessWidget {
   const AppDialog({
     required this.title,
@@ -121,8 +122,9 @@ class AppDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: AppSizes.dialogInsetPadding,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSizes.dialogWidth),
+      // 幅は、外の空き（左右 16）を除いた画面の幅いっぱいにする（#237）。
+      child: SizedBox(
+        width: double.infinity,
         child: DecoratedBox(
           decoration: const BoxDecoration(
             color: AppColors.surface,
