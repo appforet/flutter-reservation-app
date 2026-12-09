@@ -6,6 +6,7 @@ import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_labeled_text_field.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
@@ -134,6 +135,43 @@ void main() {
             .first,
       );
       expect(tab.properties.selected, isTrue);
+    });
+
+    testWidgets('必須の欄（姓・名・セイ・メイ・電話番号）にだけ、必須の印を付ける（#240）', (
+      tester,
+    ) async {
+      await _openEditor(tester);
+
+      /// [finder] の入力欄の、ラベルの行の必須の印。
+      Finder markOf(Finder finder) => find.descendant(
+        of: find.ancestor(
+          of: finder,
+          matching: find.byType(AppLabeledTextField),
+        ),
+        matching: find.byKey(AppLabeledTextFieldKeys.requiredMark),
+      );
+
+      for (final field in [
+        ProfileDraftField.lastName,
+        ProfileDraftField.firstName,
+        ProfileDraftField.lastNameKana,
+        ProfileDraftField.firstNameKana,
+        ProfileDraftField.phoneNumber,
+      ]) {
+        expect(markOf(_field(field)), findsOneWidget, reason: field.name);
+      }
+      for (final field in [
+        ProfileDraftField.birthDate,
+        ProfileDraftField.bodyNote,
+      ]) {
+        expect(markOf(_field(field)), findsNothing, reason: field.name);
+      }
+      expect(markOf(find.byKey(ProfileEditKeys.email)), findsNothing);
+      expect(
+        find.byKey(AppLabeledTextFieldKeys.requiredMark),
+        findsNWidgets(5),
+      );
+      expect(find.text('必須'), findsNWidgets(5));
     });
 
     testWidgets('お試しのお客さんのメールアドレスの欄には「未登録」と出し、押しても直せない', (
