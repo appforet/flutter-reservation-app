@@ -215,6 +215,31 @@ void main() {
       );
     });
 
+    testWidgets('前面に戻ったとき、日付が変わっていたら、タイマーを待たずに休業日の範囲を求め直す（#229）', (
+      tester,
+    ) async {
+      // 日本時間 2026-11-12 23:50。範囲は 12 日〜12 月 12 日。
+      final app = await _openShop(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_today, _nov25, _dec13},
+        ),
+        now: DateTime.utc(2026, 11, 12, 14, 50),
+      );
+
+      // スリープ中にタイマーが進まず、日本時間 11-13 0:30 になっていた。
+      app.clock.current = DateTime.utc(2026, 11, 12, 15, 30);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(
+        _text(tester, ShopKeys.temporaryClosures),
+        '11月25日（水）\n12月13日（日）',
+      );
+    });
+
     testWidgets('最終受付の注記は、公開中のいちばん短いメニューの所要時間から求める', (tester) async {
       await _openShop(
         tester,

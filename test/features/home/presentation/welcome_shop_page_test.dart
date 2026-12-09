@@ -16,15 +16,22 @@ import '../../../support/app_harness.dart';
 import '../../../support/fake_store_settings_repository.dart';
 
 // 既定の今日は 2026-11-12（木）。
+const _today = JstDate(2026, 11, 12);
 const _nov25 = JstDate(2026, 11, 25);
+const _dec13 = JstDate(2026, 12, 13);
 
 /// ログインしないで起動し、ようこその「登録せずにお店の情報を見る」で
 /// ログインしていない人のお店の画面（`/welcome/shop`）を開く。
 Future<AppHarness> _openWelcomeShop(
   WidgetTester tester, {
   FakeStoreSettingsRepository? storeSettings,
+  DateTime? now,
 }) async {
-  final app = await AppHarness.pump(tester, storeSettings: storeSettings);
+  final app = await AppHarness.pump(
+    tester,
+    storeSettings: storeSettings,
+    now: now,
+  );
   await app.tap(WelcomeKeys.shop);
   expect(app.location, '/welcome/shop');
   return app;
@@ -118,6 +125,35 @@ void main() {
       );
       expect(_text(tester, ShopKeys.closedWeekdays), '水曜日');
       expect(_text(tester, ShopKeys.temporaryClosures), '11月25日（水）');
+    });
+
+    testWidgets('前面に戻ったとき、日付が変わっていたら、タイマーを待たずに休業日の範囲を求め直す（#229）', (
+      tester,
+    ) async {
+      // 日本時間 2026-11-12 23:50。範囲は 12 日〜12 月 12 日。
+      final app = await _openWelcomeShop(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_today, _nov25, _dec13},
+        ),
+        now: DateTime.utc(2026, 11, 12, 14, 50),
+      );
+      expect(
+        _text(tester, ShopKeys.temporaryClosures),
+        '11月12日（木）\n11月25日（水）',
+      );
+
+      // スリープ中にタイマーが進まず、日本時間 11-13 0:30 になっていた。
+      app.clock.current = DateTime.utc(2026, 11, 12, 15, 30);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(
+        _text(tester, ShopKeys.temporaryClosures),
+        '11月25日（水）\n12月13日（日）',
+      );
     });
 
     testWidgets('ログインしていない人はメニューを読めないので、最終受付の注記は出さない', (tester) async {
