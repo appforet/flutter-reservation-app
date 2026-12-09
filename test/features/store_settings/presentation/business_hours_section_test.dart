@@ -502,13 +502,14 @@ void main() {
   });
 
   group('閉じている途中に、もう一度開いたとき（#271）', () {
-    /// 保存せずに管理者のホームに移り、閉じるアニメーションが終わる前に、営業時間・
-    /// 予約枠をもう一度開く。
+    /// 保存せずに下のタブで管理者のホームに移り、閉じるアニメーションが終わる前に、
+    /// 下のタブで営業時間・予約枠をもう一度開く。
     Future<void> reopenWhileClosing(WidgetTester tester, AppHarness app) async {
-      app.router.go(AppRoutes.staffHome);
+      await tester.tap(find.byKey(AppTabKeys.staffHome));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      app.router.go(AppRoutes.staffSchedule);
+      expect(app.location, AppRoutes.staffHome);
+      await tester.tap(find.byKey(AppTabKeys.staffSchedule));
       await tester.pumpAndSettle();
     }
 
@@ -526,6 +527,28 @@ void main() {
       expect(
         storeSettings.businessHours.value.byWeekday[_monday]!.isOpen,
         isFalse,
+      );
+    });
+
+    testWidgets('開き直した画面で編集した営業時間を保存する', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openHours(tester, storeSettings: storeSettings);
+      await app.tap(BusinessHoursKeys.openSwitch(_tuesday));
+
+      await reopenWhileClosing(tester, app);
+      await app.tap(BusinessHoursKeys.openSwitch(_monday));
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(
+        storeSettings.businessHours.value,
+        seedBusinessHours.withDay(
+          _monday,
+          const DayHours(
+            isOpen: true,
+            openTime: JstTime(10, 0),
+            closeTime: JstTime(19, 0),
+          ),
+        ),
       );
     });
   });
