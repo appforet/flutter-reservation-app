@@ -395,13 +395,13 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
       test('presentation に残った、ViewModel ではない名前の Notifier は違反になる（#215）', () {
         const path = 'lib/features/auth/presentation/login_controller.dart';
         final violations = findPresentationViolations({
-          path: '''
+          path: r'''
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'login_controller.g.dart';
 
 @riverpod
-class LoginController extends _\$LoginController {
+class LoginController extends _$LoginController {
   @override
   void build() {}
 }
@@ -410,6 +410,20 @@ class LoginController extends _\$LoginController {
 
         expect(violations, [contains('login_controller.dart')]);
       });
+
+      test(
+        'プロバイダーを置くファイル（*_providers.dart）は部品ではないので、Riverpod を import してよい',
+        () {
+          final violations = findPresentationViolations({
+            'lib/features/menu/presentation/menu_admin_providers.dart': '''
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+''',
+          });
+
+          expect(violations, isEmpty);
+        },
+      );
 
       test('show AsyncValue だけを付けた import は違反にならない', () {
         final violations = findPresentationViolations({

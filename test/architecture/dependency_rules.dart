@@ -197,10 +197,14 @@ Iterable<String> _presentationViolations(
     yield* _pageViolations(path, source);
   } else if (_isViewModel(path)) {
     yield* _viewModelViolations(path, source, sources);
-  } else if (!crossScreenStateFiles.contains(path)) {
+  } else if (!crossScreenStateFiles.contains(path) && !_isProviders(path)) {
     yield* _partViolations(source);
   }
 }
+
+/// プロバイダーを置くファイル（`*_providers.dart`）。部品ではない。画面は読まない
+/// （[_pageViolations]）。
+bool _isProviders(String path) => path.endsWith('_providers.dart');
 
 /// Flutter の部品（`BuildContext` を含む）のライブラリ。ViewModel は import しない。
 const _flutterWidgetLibraries = [
@@ -250,18 +254,32 @@ final _riverpodAsyncValueOnly = RegExp(
   r'show\s+AsyncValue\s*;$',
 );
 
-/// 部品のファイルは、プロバイダーを読まない。値とコールバックを引数で受け取る
+/// 部品のファイルが import しない Riverpod のパッケージ。`flutter_riverpod` のほか、
+/// `riverpod_annotation`・`riverpod` だけでもプロバイダー（Notifier）を作れるので、
+/// どれも見る（#215。presentation に残った、ViewModel ではない名前の Notifier を
+/// 部品として通さない）。
+const _riverpodPackages = [
+  'flutter_riverpod',
+  'riverpod_annotation',
+  'riverpod',
+];
+
+/// 部品のファイルは、プロバイダーを読まず、作らない。値とコールバックを引数で受け取る
 /// （#202 要件 9・10）。
 Iterable<String> _partViolations(String source) sync* {
   for (final directive in _directives(source)) {
     final text = directive.replaceAll(RegExp(r'\s+'), ' ');
-    if (!text.contains("'package:flutter_riverpod/") &&
-        !text.contains('"package:flutter_riverpod/')) {
-      continue;
-    }
+    final package = _riverpodPackages
+        .where(
+          (name) =>
+              text.contains("'package:$name/") ||
+              text.contains('"package:$name/'),
+        )
+        .firstOrNull;
+    if (package == null) continue;
     if (_riverpodAsyncValueOnly.hasMatch(text)) continue;
-    yield '$text（部品は flutter_riverpod を import しない。AsyncValue を'
-        ' 受け取るときは show AsyncValue を付ける）';
+    yield '$text（部品は $package を import しない。AsyncValue を受け取るときは'
+        ' flutter_riverpod に show AsyncValue を付ける）';
   }
 }
 
@@ -290,7 +308,7 @@ Iterable<String> _pageViolations(String path, String source) sync* {
         '画面は自分のもの以外の ViewModel を読まない',
       _ when crossScreenStateFiles.contains(target) =>
         '画面は「画面をまたぐ状態」を直接読まない。ViewModel の中で読む',
-      _ when target.endsWith('_providers.dart') =>
+      _ when _isProviders(target) =>
         '画面は *_providers.dart を読まない。ViewModel の中で読む',
       _ => null,
     };
