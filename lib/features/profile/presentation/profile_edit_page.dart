@@ -41,6 +41,8 @@ abstract final class ProfileEditKeys {
 /// 姓・名・セイ・メイ・電話番号・メールアドレス（読むだけ）・生年月日・お身体について
 /// （任意）と「保存する」を並べる。
 ///
+/// - 必須の欄（姓・名・セイ・メイ・電話番号）には、アカウント登録と同じ必須の印を付ける
+///   （#240。デザイン案にはない印。docs/2-basic-design/design-system.md の「今のずれと提案」）。
 /// - 開いたときは、今のプロフィールの値を入れて出す。一度入れた値は、編集のあいだに
 ///   プロフィールが変わっても上書きしない（#134 要件 37）。読み込み中・読めないとき
 ///   （作ったあとにドキュメントがなくなったときを含む）は、進行表示とエラーと「再試行」。
@@ -448,7 +450,8 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   }
 }
 
-/// 1 行の入力欄。
+/// 1 行の必須の入力欄（姓・名・セイ・メイ・電話番号）。ラベルの横に必須の印を付ける
+/// （#240。アカウント登録と同じ印）。
 class _ProfileTextField extends StatelessWidget {
   const _ProfileTextField({
     required this.label,
@@ -481,6 +484,7 @@ class _ProfileTextField extends StatelessWidget {
     focusNode: focusNode,
     enabled: enabled,
     errorText: errorText,
+    isRequired: true,
     keyboardType: keyboardType,
     autofillHints: autofillHints,
     textInputAction: textInputAction,
