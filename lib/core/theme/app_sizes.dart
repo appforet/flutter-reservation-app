@@ -789,15 +789,13 @@ abstract final class AppSizes {
   static const double bookingDoneMessageLineHeight = 1.8;
 
   // ダイアログ（docs/2-basic-design/design/DialogsUser.dc.html・DialogsAdmin.dc.html の
-  // `width:300px;padding:24px 20px 18px;border-radius:20px;gap:14px`）
+  // `padding:24px 20px 18px;border-radius:20px;gap:14px`）
 
-  /// ダイアログの幅。
-  static const double dialogWidth = 300;
-
-  /// ダイアログの外の空き（デザイン案の 360 の枠に 300 のダイアログで、左右 30）。
-  /// 狭い画面でも幅 300 を保てるよう、Material の既定（左右 40）より狭くする。
+  /// ダイアログの外の空き。幅は決めず、画面（アプリの 480 の枠）の幅から左右 16 を
+  /// 引いた幅にする（幅 360 の画面で 328）。デザイン案の幅 300 より広げ、文を読める
+  /// 範囲を広くする（#237）。
   static const EdgeInsets dialogInsetPadding = EdgeInsets.symmetric(
-    horizontal: 30,
+    horizontal: 16,
     vertical: 24,
   );
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
+import 'package:reservation_app/core/theme/my_page_sizes.dart';
 import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_tab_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
@@ -388,6 +389,22 @@ void main() {
       for (final id in ['cancelled-by-customer', 'cancelled-by-staff']) {
         expect(_textIn(MyPageKeys.status(id), 'キャンセル'), findsOneWidget);
       }
+    });
+
+    testWidgets('予約履歴の状態の印は、行の上下の中央ではなく、右上に置く', (tester) async {
+      await _openMyPage(tester);
+
+      final row = tester.getRect(find.byKey(MyPageKeys.row('past-booked')));
+      final badge = tester.getRect(
+        find.byKey(MyPageKeys.status('past-booked')),
+      );
+      final when = tester.getRect(
+        _textIn(MyPageKeys.row('past-booked'), '2026.11.03（火）16:00'),
+      );
+      // 上は日時の行とそろい、右は行の余白の内側の端にそろう。
+      expect(badge.top, when.top);
+      expect(badge.right, row.right - MyPageSizes.historyRowPadding.right);
+      expect(badge.center.dy, lessThan(row.center.dy));
     });
 
     testWidgets('設定・お知らせ・よくある質問・お問い合わせ・浮いた「予約する」ボタンは置かない', (

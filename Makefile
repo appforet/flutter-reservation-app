@@ -141,13 +141,15 @@ test-firebase: node-modules ## セキュリティルールと開発者用のス�
 # integration_test/ の *_test.dart を、名前の順にすべて動かす（ファイルを足したときに、ここへの書き忘れで
 # 動かないままにならないように）。1 つだけ動かすときは INTEGRATION_TESTS=integration_test/browser_back_test.dart。
 INTEGRATION_TESTS := $(sort $(wildcard integration_test/*_test.dart))
+# プロファイルのビルドで動かすテスト（ブラウザが記録するファイルの数に収めるため。理由は各ファイルの先頭）。
+INTEGRATION_PROFILE_TESTS := integration_test/fonts_test.dart
 # HEADLESS=no を付けると、Chrome の窓を出して、動いている様子を見られる（既定は、窓を出さない）。
 # ?= にしない（シェルに残った環境変数で、CI や手元の動かし方が変わらないように）。
 HEADLESS = yes
 DRIVE_HEADLESS_FLAG := $(if $(filter no,$(HEADLESS)),--no-headless,--headless)
 test-integration: node-modules ## E2E テスト（Web とエミュレータ）を実行する（ChromeDriver をポート 4444 で起動し、make emulators は止めておく。HEADLESS=no で Chrome の窓を出す）
 	$(FIREBASE) emulators:exec --only auth,firestore --project $(FIREBASE_PROJECT) \
-		"$(MAKE) seed && for target in $(INTEGRATION_TESTS); do $(FLUTTER) drive --driver=test_driver/integration_test.dart --target=\$$target -d web-server $(DRIVE_HEADLESS_FLAG) --dart-define-from-file=config/dev.json || exit 1; done"
+		"$(MAKE) seed && for target in $(INTEGRATION_TESTS); do mode=; case \" $(INTEGRATION_PROFILE_TESTS) \" in *\" \$$target \"*) mode=--profile;; esac; $(FLUTTER) drive \$$mode --driver=test_driver/integration_test.dart --target=\$$target -d web-server $(DRIVE_HEADLESS_FLAG) --dart-define-from-file=config/dev.json || exit 1; done"
 
 # check に新しいターゲットを足したときは、.github/workflows/ci.yml にも手順を足す（CI は gen・analyze・test を個別に呼んでいる。gen は .github/actions/setup-flutter の中）。
 check: gen analyze test ## コード生成・静的解析・テストをまとめて実行する（PR を出す前に。ルールやスクリプトを変えたときは check-firebase も）
