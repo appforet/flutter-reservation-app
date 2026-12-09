@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/features/auth/data/firebase_error_mapping.dart';
+import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -50,6 +51,8 @@ class AuthRepository {
       await _auth.signInWithEmailAndPassword(email: email, password: password);
     } on FirebaseAuthException catch (error) {
       throw mapSignInError(error);
+    } on Object catch (error, stackTrace) {
+      _throwUnexpected(error, stackTrace);
     }
   }
 
@@ -72,6 +75,8 @@ class AuthRepository {
       );
     } on FirebaseAuthException catch (error) {
       throw mapSignUpError(error);
+    } on Object catch (error, stackTrace) {
+      _throwUnexpected(error, stackTrace);
     }
     onCreated(credential.user!.uid);
   });
@@ -84,9 +89,20 @@ class AuthRepository {
           credential = await _auth.signInAnonymously();
         } on FirebaseAuthException catch (error) {
           throw mapSignInError(error);
+        } on Object catch (error, stackTrace) {
+          _throwUnexpected(error, stackTrace);
         }
         await _saveDisplayName(credential.user!, displayName);
       });
+
+  /// ログイン・新規登録・お試しで、`FirebaseAuthException` ではないエラー
+  /// （`PlatformException` など）が出たときに、通信の失敗として投げる（#222）。
+  ///
+  /// 処理中の状態を戻す所（`LoginAttempt`・`SignupViewModel`）は `AuthException` だけを
+  /// 受け止めるので、ほかのエラーのままだと処理中から戻らない。元の場所が分かるよう、
+  /// 元のスタックトレースのまま投げる。
+  static Never _throwUnexpected(Object error, StackTrace stackTrace) =>
+      Error.throwWithStackTrace(AuthNetworkException(error), stackTrace);
 
   /// 作っている途中のアカウントの、表示名の保存（お試し）や登録の入力を渡すところ
   /// （新規登録の `onCreated`）まで（または失敗まで）を待つ。作っている途中でなければ、
