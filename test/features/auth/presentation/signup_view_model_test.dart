@@ -244,7 +244,7 @@ void main() {
       expect(subject.logger.errors, ['新規登録できませんでした']);
     });
 
-    test('失敗すると、登録の入力を捨てる', () async {
+    test('登録を始めると、前の登録の入力を捨てる', () async {
       final subject = _Subject()..fill();
       subject.container
           .read(signupProfileInputProvider.notifier)
@@ -255,6 +255,29 @@ void main() {
 
       expect(subject.container.read(signupProfileInputProvider), isNull);
       expect(subject.state.emailInUse, isFalse);
+    });
+
+    test('失敗しても、処理中にほかの登録が覚えた入力は捨てない（#273）', () async {
+      // 時間切れにした前の登録が、やり直しの処理中にアカウントを作り、入力を覚える。
+      // やり直しが（使用済みのメールアドレスで）失敗しても、その入力は残す。
+      final subject = _Subject()..fill();
+      final gate = subject.auth.gate = Completer<void>();
+      subject.auth.nextError = const EmailAlreadyInUseException();
+      final retrying = subject.viewModel.signUp();
+      await Future<void>.delayed(Duration.zero);
+      subject.container
+          .read(signupProfileInputProvider.notifier)
+          .remember(uid: 'late', fields: _fields);
+
+      gate.complete();
+      expect(await retrying, isA<SignupFailed>());
+
+      expect(
+        subject.container
+            .read(signupProfileInputProvider.notifier)
+            .fieldsFor('late'),
+        _fields,
+      );
     });
 
     test('失敗は、入力で表示する値が変わっても同じもので、失敗するたびに新しいものになる', () async {
@@ -342,7 +365,7 @@ void main() {
         expect(subject.auth.calls, ['signUp:hanako@example.com']);
       });
 
-      test('処理中に画面を閉じたあとに失敗しても、投げずに失敗を返し、登録の入力を捨てて記録する', () async {
+      test('処理中に画面を閉じたあとに失敗しても、投げずに失敗を返し、記録する', () async {
         subject.auth.nextError = const AuthNetworkException();
         subject.subscription.close();
         await Future<void>.delayed(Duration.zero);
@@ -350,7 +373,6 @@ void main() {
         gate.complete();
 
         expect(await first, isA<SignupFailed>());
-        expect(subject.container.read(signupProfileInputProvider), isNull);
         expect(subject.logger.errors, ['新規登録できませんでした']);
       });
 

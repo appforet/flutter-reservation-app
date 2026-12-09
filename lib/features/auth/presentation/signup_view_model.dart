@@ -208,8 +208,10 @@ class SignupViewModel extends _$SignupViewModel {
         if (ref.mounted) _setSignupFailure(null);
         return const SignupSucceeded();
       } on AuthException catch (error, stackTrace) {
-        // 登録の入力は、その登録で作ったアカウントにだけ使う（#134 要件 27）。
-        input.discardAll();
+        // 登録の入力は、ここでは捨てない。失敗した登録は入力を覚えていない（覚えるのは
+        // アカウントを作れたあと）。時間切れにした前の登録があとでアカウントを作り、
+        // 入力を覚えていることがあり、それを捨てると、そのアカウントのプロフィールが
+        // 登録の入力から作られなくなる（#273）。
         logger.error(
           '新規登録できませんでした',
           error: error.cause ?? error,
