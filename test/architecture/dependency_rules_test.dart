@@ -361,8 +361,9 @@ import 'package:reservation_app/features/reservation/presentation/reservation_fl
 import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 ''',
+            // 部品ではない presentation のファイル（Flutter の部品を import しない）。
             'lib/features/menu/presentation/menu_admin_providers.dart':
-                "import 'package:riverpod_annotation/riverpod_annotation.dart';",
+                "import 'package:reservation_app/features/menu/domain/menu.dart';",
             'lib/features/reservation/presentation/reservation_format.dart':
                 "import 'package:reservation_app/core/time/jst.dart';",
           });
@@ -412,16 +413,15 @@ class LoginController extends _$LoginController {
       });
 
       test(
-        'プロバイダーを置くファイル（*_providers.dart）は部品ではないので、Riverpod を import してよい',
+        'presentation の *_providers.dart も、Riverpod を import すると違反になる（#215）',
         () {
+          // ViewModel と画面をまたぐ状態のほかに、presentation にプロバイダーを残さない。
           final violations = findPresentationViolations({
-            'lib/features/menu/presentation/menu_admin_providers.dart': '''
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
-''',
+            'lib/features/menu/presentation/menu_admin_providers.dart':
+                "import 'package:riverpod_annotation/riverpod_annotation.dart';",
           });
 
-          expect(violations, isEmpty);
+          expect(violations, [contains('menu_admin_providers.dart')]);
         },
       );
 

@@ -197,14 +197,10 @@ Iterable<String> _presentationViolations(
     yield* _pageViolations(path, source);
   } else if (_isViewModel(path)) {
     yield* _viewModelViolations(path, source, sources);
-  } else if (!crossScreenStateFiles.contains(path) && !_isProviders(path)) {
+  } else if (!crossScreenStateFiles.contains(path)) {
     yield* _partViolations(source);
   }
 }
-
-/// プロバイダーを置くファイル（`*_providers.dart`）。部品ではない。画面は読まない
-/// （[_pageViolations]）。
-bool _isProviders(String path) => path.endsWith('_providers.dart');
 
 /// Flutter の部品（`BuildContext` を含む）のライブラリ。ViewModel は import しない。
 const _flutterWidgetLibraries = [
@@ -308,7 +304,7 @@ Iterable<String> _pageViolations(String path, String source) sync* {
         '画面は自分のもの以外の ViewModel を読まない',
       _ when crossScreenStateFiles.contains(target) =>
         '画面は「画面をまたぐ状態」を直接読まない。ViewModel の中で読む',
-      _ when _isProviders(target) =>
+      _ when target.endsWith('_providers.dart') =>
         '画面は *_providers.dart を読まない。ViewModel の中で読む',
       _ => null,
     };
