@@ -354,6 +354,40 @@ void main() {
         expect(subject.logger.errors, ['新規登録できませんでした']);
       });
 
+      group('処理中に画面を閉じて開き直す（#223）', () {
+        /// 画面を閉じて ViewModel が破棄されたのを確かめてから、開き直す。
+        Future<void> reopen() async {
+          subject.subscription.close();
+          await Future<void>.delayed(Duration.zero);
+          expect(subject.container.exists(signupViewModelProvider), isFalse);
+          subject.container.listen(signupViewModelProvider, (_, _) {});
+          subject.fill();
+        }
+
+        test('開き直した画面でも処理中で、もう一度は登録できない', () async {
+          await reopen();
+
+          expect(subject.state.signingUp, isTrue);
+          expect(subject.state.busy, isTrue);
+          expect(subject.state.canSubmit, isFalse);
+          expect(await subject.viewModel.signUp(), isNull);
+          gate.complete();
+          await first;
+
+          expect(subject.auth.calls, ['signUp:hanako@example.com']);
+        });
+
+        test('前の登録が失敗すると、開き直した画面でまた登録できる', () async {
+          await reopen();
+          subject.auth.nextError = const AuthNetworkException();
+          gate.complete();
+          await first;
+
+          expect(subject.state.signingUp, isFalse);
+          expect(subject.state.canSubmit, isTrue);
+        });
+      });
+
       test('処理中は、入力を合わない値に直して呼んでも、確かめずに null を返す', () async {
         subject.viewModel.editField(
           ProfileDraftField.lastNameKana,

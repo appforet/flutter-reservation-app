@@ -4,6 +4,7 @@ import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/auth/application/login_attempt.dart';
+import 'package:reservation_app/features/auth/application/signup_attempt.dart';
 import 'package:reservation_app/features/auth/application/signup_profile_input.dart';
 import 'package:reservation_app/features/auth/data/auth_repository.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
@@ -27,7 +28,8 @@ abstract class SignupUiState with _$SignupUiState {
     /// #134 要件 19）。
     @Default(false) bool canSubmit,
 
-    /// 登録の処理中か（「登録する」に進行表示を出す）。
+    /// 登録の処理中か（「登録する」に進行表示を出す）。前に開いていたこの画面で始めた
+    /// 登録の処理中も含む（#223）。
     @Default(false) bool signingUp,
 
     /// ログインの操作（この画面の「お客さんとして試す」と、ログイン画面・ようこそで
@@ -91,12 +93,14 @@ sealed class SignupResult with _$SignupResult {
 ///   （#202 要件 12）。
 /// - 「お客さんとして試す」の中身と状態は `LoginAttempt` が持ち、ようこそ・ログイン画面と
 ///   共有する（#202 要件 21）。
+/// - 登録の処理中は `SignupAttempt` が持つ。処理中に戻って開き直しても、処理中のままに
+///   する（#223）。
 /// - 時刻は、使うときに時計を読む（生年月日の「今日」。#202 要件 18）。
 @riverpod
 class SignupViewModel extends _$SignupViewModel {
   // 操作で変わる値は、フィールドに持ち、build が走り直すたびに表示する値に入れ直す
   // （#202 技術的な決定 7）。build が watch しているログインの状態が変わっても、
-  // 入力・エラー・登録の処理中が消えないようにするため。
+  // 入力・エラーが消えないようにするため。
 
   /// 今のプロフィールの項目の入力。
   ProfileDraft _draft = const ProfileDraft();
@@ -107,9 +111,6 @@ class SignupViewModel extends _$SignupViewModel {
   /// 「登録する」を押したときに見つかった、欄ごとの誤り。
   Map<ProfileDraftField, ProfileFieldError> _errors = const {};
 
-  /// 登録の処理中か。
-  bool _signingUp = false;
-
   /// 最後の登録の失敗。
   SignupFailure? _signupFailure;
 
@@ -119,6 +120,7 @@ class SignupViewModel extends _$SignupViewModel {
     return _withInput(
       SignupUiState(
         signupEnabled: ref.watch(appEnvironmentProvider).useEmulator,
+        signingUp: ref.watch(signupAttemptProvider),
         loggingIn: login.running != null,
         tryingAsCustomer: login.running == LoginAction.tryAsCustomer,
         loginFailure: login.failure,
@@ -129,7 +131,6 @@ class SignupViewModel extends _$SignupViewModel {
   /// [base] に、入力と登録の操作から決まる値を入れる。
   SignupUiState _withInput(SignupUiState base) {
     final next = base.copyWith(
-      signingUp: _signingUp,
       signupFailure: _signupFailure,
       errors: _errors,
     );
@@ -169,8 +170,9 @@ class SignupViewModel extends _$SignupViewModel {
   /// 今の入力を確かめて、アカウントを作ってログインする。作ったアカウントの uid と、
   /// 確かめたプロフィールの項目を、プロフィールを作るところに渡す（#134 要件 27）。
   ///
-  /// 公開デモのビルドと、登録の処理中（二度押し）は、何もせず `null` を返す。登録の
-  /// 間に画面が閉じて ViewModel が破棄されても、登録は続け、結果を返す。
+  /// 公開デモのビルドと、登録の処理中（二度押しと、前に開いていたこの画面で始めた
+  /// 登録。#223）は、何もせず `null` を返す。登録の間に画面が閉じて ViewModel が
+  /// 破棄されても、登録は続け、結果を返す。
   Future<SignupResult?> signUp() async {
     // 公開デモのビルドでは登録しない（#87 要件 26）。「登録する」を押せなくして
     // いるが、ボタンを通らない呼び出し（入力欄の完了キーなど）が増えても、本番の
@@ -178,7 +180,7 @@ class SignupViewModel extends _$SignupViewModel {
     if (!ref.read(appEnvironmentProvider).useEmulator) return null;
     // 二度押しは、ここで止める（#202 要件 15）。入力の確かめより先に止め、処理中は
     // エラーの表示もフォーカスも動かさない（手本の ProfileEditViewModel.save と同じ順番）。
-    if (_signingUp) return null;
+    if (ref.read(signupAttemptProvider)) return null;
     final checked = _draft.check(now: ref.read(clockProvider).now());
     final profile = checked.fields;
     if (profile == null) {
@@ -189,41 +191,38 @@ class SignupViewModel extends _$SignupViewModel {
     // 成功すると画面が切り替わってこの ViewModel が破棄されるので、先に取り出しておく。
     final logger = ref.read(appLoggerProvider);
     final repository = ref.read(authRepositoryProvider);
+    final attempt = ref.read(signupAttemptProvider.notifier);
     final input = ref.read(signupProfileInputProvider.notifier)
       // 前の登録の入力が残っていても使わない。
       ..discardAll();
     final email = _email.trim();
     final password = _password;
-    _setSigningUp(true);
-    try {
-      await repository.signUp(
-        email: email,
-        password: password,
-        onCreated: (uid) => input.remember(uid: uid, fields: profile),
-      );
-      if (ref.mounted) {
-        _signupFailure = null;
-        _setSigningUp(false);
+    // 処理中の値は SignupAttempt が持ち、終わると（失敗・想定外のエラーでも）戻す。
+    return attempt.run<SignupResult>(() async {
+      try {
+        await repository.signUp(
+          email: email,
+          password: password,
+          onCreated: (uid) => input.remember(uid: uid, fields: profile),
+        );
+        if (ref.mounted) _setSignupFailure(null);
+        return const SignupSucceeded();
+      } on AuthException catch (error, stackTrace) {
+        // 登録の入力は、その登録で作ったアカウントにだけ使う（#134 要件 27）。
+        input.discardAll();
+        logger.error(
+          '新規登録できませんでした',
+          error: error.cause ?? error,
+          stackTrace: stackTrace,
+        );
+        if (ref.mounted) _setSignupFailure(SignupFailure(error));
+        return SignupFailed(error);
       }
-      return const SignupSucceeded();
-    } on AuthException catch (error, stackTrace) {
-      // 登録の入力は、その登録で作ったアカウントにだけ使う（#134 要件 27）。
-      input.discardAll();
-      logger.error(
-        '新規登録できませんでした',
-        error: error.cause ?? error,
-        stackTrace: stackTrace,
-      );
-      if (ref.mounted) {
-        _signupFailure = SignupFailure(error);
-        _setSigningUp(false);
-      }
-      return SignupFailed(error);
-    }
+    });
   }
 
-  void _setSigningUp(bool signingUp) {
-    _signingUp = signingUp;
+  void _setSignupFailure(SignupFailure? failure) {
+    _signupFailure = failure;
     state = _withInput(state);
   }
 
