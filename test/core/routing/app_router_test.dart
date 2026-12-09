@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/app.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
@@ -8,8 +9,10 @@ import 'package:reservation_app/features/auth/application/auth_service.dart';
 import 'package:reservation_app/features/auth/domain/auth_exception.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
+import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/auth/presentation/welcome_page.dart';
 import 'package:reservation_app/features/home/presentation/shop_page.dart';
+import 'package:reservation_app/features/reservation/presentation/my_page.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_auth_repository.dart';
@@ -568,6 +571,114 @@ void main() {
         expect(bar.selectedIndex, index);
       });
     }
+  });
+
+  // ブラウザの「戻る」で、今は開けない画面の履歴に戻すと、振り分けが移す。このとき
+  // 履歴に新しい項目を足すと、「戻る」のたびに同じ項目に戻っては移されて、その前の
+  // ページに戻れなくなる。移すときは、戻した項目と置き換える（#255。予約の流れは #247）。
+  group('ブラウザの「戻る」で、開けない画面の履歴に戻したとき（#255）', () {
+    /// いまの画面で、ブラウザの履歴に残るもの（URL と、画面の重なり）。
+    RouteInformation historyEntry(AppHarness app) =>
+        app.router.routeInformationParser.restoreRouteInformation(
+          app.router.routerDelegate.currentConfiguration,
+        )!;
+
+    /// これから、ブラウザの履歴に書かれるもの。
+    List<Map<Object?, Object?>> recordHistoryWrites(WidgetTester tester) {
+      final writes = <Map<Object?, Object?>>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        (call) async {
+          if (call.method == 'routeInformationUpdated') {
+            writes.add(call.arguments as Map<Object?, Object?>);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.navigation,
+          null,
+        ),
+      );
+      return writes;
+    }
+
+    /// ブラウザの「戻る」で、履歴の [entry] に戻す。
+    Future<void> browserBack(AppHarness app, RouteInformation entry) async {
+      await app.router.routeInformationProvider.didPushRouteInformation(entry);
+      await app.tester.pumpAndSettle();
+    }
+
+    /// お客さんでマイページを開いてログアウトし、マイページの履歴を返す。
+    Future<(AppHarness, RouteInformation)> logOutFromMyPage(
+      WidgetTester tester,
+    ) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _customer),
+      );
+      await app.open('/mypage');
+      final mypage = historyEntry(app);
+      await app.tap(MyPageKeys.logout);
+      await app.tap(LogoutDialog.confirmKey);
+      expect(app.location, '/welcome');
+      return (app, mypage);
+    }
+
+    testWidgets('ログアウトのあと、お客さんの画面の履歴に戻すと、ようこそに移り、'
+        '履歴には足さずに置き換える', (tester) async {
+      final (app, mypage) = await logOutFromMyPage(tester);
+
+      // 2 回目は、すでにようこそにいて、画面は変わらない。
+      for (var i = 0; i < 2; i++) {
+        final writes = recordHistoryWrites(tester);
+        await browserBack(app, mypage);
+        expect(app.location, '/welcome');
+        expect(find.byType(WelcomePage), findsOneWidget);
+        expect(writes, isNotEmpty);
+        expect(writes.last['uri'], '/welcome');
+        expect(
+          writes.map((write) => write['replace']),
+          everyElement(isTrue),
+        );
+      }
+    });
+
+    testWidgets('ログインのあと、ログイン画面の履歴に戻すと、ホームに移り、'
+        '履歴には足さずに置き換える', (tester) async {
+      final app = await AppHarness.pump(tester);
+      await app.openLogin();
+      final login = historyEntry(app);
+      await app.tap(LoginPage.tryAsCustomerKey);
+      expect(app.location, '/home');
+
+      final writes = recordHistoryWrites(tester);
+      await browserBack(app, login);
+
+      expect(app.location, '/home');
+      expect(find.byType(LoginPage), findsNothing);
+      expect(writes, isNotEmpty);
+      expect(writes.last['uri'], '/home');
+      expect(writes.map((write) => write['replace']), everyElement(isTrue));
+    });
+
+    // 置き換えの指示（Router.neglect）は、次に履歴へ書くときまで残る。画面が
+    // 変わらないとき（すでにようこそにいるとき）に指示が残って、関係のない次の
+    // 移動まで置き換えにしないことを確かめる。
+    testWidgets('開けない履歴に戻したあとの、ふつうの移動は、履歴に足す', (tester) async {
+      final (app, mypage) = await logOutFromMyPage(tester);
+      await browserBack(app, mypage);
+      await browserBack(app, mypage);
+
+      final writes = recordHistoryWrites(tester);
+      // ログイン画面は、ようこその上に積んで開く（URL はようこそのまま）。
+      await app.tap(WelcomeKeys.login);
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(writes, isNotEmpty);
+      expect(writes.last['replace'], isFalse);
+    });
   });
 }
 
