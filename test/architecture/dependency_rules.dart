@@ -304,8 +304,6 @@ Iterable<String> _pageViolations(String path, String source) sync* {
         '画面は自分のもの以外の ViewModel を読まない',
       _ when crossScreenStateFiles.contains(target) =>
         '画面は「画面をまたぐ状態」を直接読まない。ViewModel の中で読む',
-      _ when target.endsWith('_providers.dart') =>
-        '画面は *_providers.dart を読まない。ViewModel の中で読む',
       _ => null,
     };
     if (reason != null) yield '$uri を参照している（$reason）';

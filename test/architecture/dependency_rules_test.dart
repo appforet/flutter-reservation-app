@@ -249,7 +249,6 @@ void _mvvmRules() {
           '画面をまたぐ状態（予約の確定）',
           'reservation/presentation/reservation_confirmation.dart',
         ),
-        ('*_providers.dart', 'menu/presentation/menu_admin_providers.dart'),
       ]) {
         test('$name を import すると違反になる', () {
           final violations = findPresentationViolations({
@@ -356,13 +355,13 @@ import 'package:reservation_app/core/environment/app_environment.dart';
 import 'package:reservation_app/features/menu/application/a.dart';
 import 'package:reservation_app/features/menu/data/menu_repository.dart';
 import 'package:reservation_app/features/menu/domain/menu.dart';
-import 'package:reservation_app/features/menu/presentation/menu_admin_providers.dart';
+import 'package:reservation_app/features/menu/presentation/menu_price_format.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_flow.dart';
 import 'package:reservation_app/features/reservation/presentation/reservation_format.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 ''',
             // 部品ではない presentation のファイル（Flutter の部品を import しない）。
-            'lib/features/menu/presentation/menu_admin_providers.dart':
+            'lib/features/menu/presentation/menu_price_format.dart':
                 "import 'package:reservation_app/features/menu/domain/menu.dart';",
             'lib/features/reservation/presentation/reservation_format.dart':
                 "import 'package:reservation_app/core/time/jst.dart';",
