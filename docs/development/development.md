@@ -112,6 +112,7 @@ make check-firebase  # 上の全部（CI の firebase と同じ）
   - サンプル予約と同じ時間に直接予約を作ろうとすると、枠の競合のエラーになる。
 - [browser_back_test.dart](../../integration_test/browser_back_test.dart)
   - 完了のあとにブラウザの「戻る」を押し続けると、内容の確認・日時選択は出ずに、ホームに戻れる（本物の履歴を `history.back()` で戻す。ホームのメニューのカード・「予約する」タブ・枠の競合のあと）。
+  - ログアウトのあとにブラウザの「戻る」を押し続けると、お客さんの画面とログイン画面は出ずに、ログインの前に開いたお店に戻れる。
 
 テストのファイルごとに、新しいページでアプリを起動します（`make test-integration` が、`integration_test/` の `*_test.dart` を、名前の順にすべて実行する）。1 つだけ動かすときは `make test-integration INTEGRATION_TESTS=integration_test/browser_back_test.dart`。
 
