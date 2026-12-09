@@ -98,9 +98,9 @@ class AuthRepository {
   /// ログイン・新規登録・お試しで、`FirebaseAuthException` ではないエラー
   /// （`PlatformException` など）が出たときに、通信の失敗として投げる（#222）。
   ///
-  /// 処理中の状態を戻す所（`LoginAttempt`・`SignupViewModel`）は `AuthException` だけを
-  /// 受け止めるので、ほかのエラーのままだと処理中から戻らない。元の場所が分かるよう、
-  /// 元のスタックトレースのまま投げる。
+  /// 失敗を知らせる所（`LoginAttempt`・`SignupViewModel`）は `AuthException` だけを
+  /// 受け止めるので、ほかのエラーのままだと、失敗を知らせられない（ログインでは処理中
+  /// からも戻らない）。元の場所が分かるよう、元のスタックトレースのまま投げる。
   static Never _throwUnexpected(Object error, StackTrace stackTrace) =>
       Error.throwWithStackTrace(AuthNetworkException(error), stackTrace);
 
