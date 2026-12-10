@@ -202,10 +202,15 @@ class ScheduleViewModel extends _$ScheduleViewModel {
     _changes = _changes.copyWith(
       days: {
         for (final MapEntry(key: weekday, value: day) in _changes.days.entries)
-          if (day != saved.byWeekday[weekday]) weekday: day,
+          if (!_sameDay(day, saved.byWeekday[weekday])) weekday: day,
       },
     );
   }
+
+  /// 曜日の営業時間 [day] が、保存済みの [saved] と同じか（定休日どうしは、時刻に関係なく
+  /// 同じ）。
+  static bool _sameDay(DayHours day, DayHours? saved) =>
+      saved != null && day.sameAs(saved);
 
   /// 購読から予約の決まり [rules] が届いた（営業時間と同じ）。
   void _receiveRules(BookingRules rules) {
@@ -225,7 +230,7 @@ class ScheduleViewModel extends _$ScheduleViewModel {
   void editDay(int weekday, DayHours hours) {
     final saved = _savedHours;
     if (saved == null || _busy) return;
-    _changes = hours == saved.byWeekday[weekday]
+    _changes = _sameDay(hours, saved.byWeekday[weekday])
         ? _changes.copyWith(days: {..._changes.days}..remove(weekday))
         : _changes.withDay(weekday, hours);
     state = _derive();

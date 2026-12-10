@@ -427,6 +427,50 @@ void main() {
       expect(subject.state.canSave, isFalse);
     });
 
+    test('定休日に戻したら、画面に出ない時刻が違っても、変えた項目でなくなる（PR #285 のレビュー）', () async {
+      final subject = _Subject();
+      await subject.settle();
+      final monday =
+          subject.state.businessHoursDraft!.byWeekday[DateTime.monday]!;
+      expect(monday.isOpen, isFalse);
+
+      // 営業にして開始を 11:00 にしてから、定休日に戻す（時刻は 11:00 のまま）。
+      final opened = monday.copyWith(
+        isOpen: true,
+        openTime: const JstTime(11, 0),
+      );
+      subject.viewModel
+        ..editDay(DateTime.monday, opened)
+        ..editDay(DateTime.monday, opened.copyWith(isOpen: false));
+
+      expect(subject.state.hasChanges, isFalse);
+      expect(subject.state.canSave, isFalse);
+    });
+
+    test('定休日にした曜日は、定休日の値が届いたら、時刻が違っても変えた項目でなくなる（PR #285 のレビュー）', () async {
+      // 金曜は営業 9:00〜18:00（定休日の既定の時刻 10:00〜19:00 と違う）。
+      const fridayOpen = DayHours(
+        isOpen: true,
+        openTime: JstTime(9, 0),
+        closeTime: JstTime(18, 0),
+      );
+      final subject = _Subject(
+        storeSettings: FakeStoreSettingsRepository(
+          hours: seedBusinessHours.withDay(_friday, fridayOpen),
+        ),
+      );
+      await subject.settle();
+      subject.viewModel.editDay(_friday, fridayOpen.copyWith(isOpen: false));
+      expect(subject.state.hasChanges, isTrue);
+
+      // ほかの端末で金曜を定休日にした（本物の読み方では、定休日は既定の時刻で届く）。
+      subject.storeSettings.businessHours.emit(_fridayClosed());
+      await subject.settle();
+
+      expect(subject.state.hasChanges, isFalse);
+      expect(subject.state.canSave, isFalse);
+    });
+
     test('確認で「戻る」なら、編集している内容をそのまま残す', () async {
       final subject = _Subject(
         reservations: FakeReservationRepository(
