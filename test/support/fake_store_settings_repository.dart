@@ -44,7 +44,7 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
   /// [fetchBookingRules] が呼ばれた回数。
   int bookingRulesFetchCount = 0;
 
-  /// 呼ばれた書き込みの記録（`saveBusinessHours` など）。
+  /// 呼ばれた書き込みの記録（`saveSchedule` など）。
   final writes = <String>[];
 
   /// 次の書き込みで投げるエラー（ふつうは [WriteException]）。投げたときは、値を変えない。
