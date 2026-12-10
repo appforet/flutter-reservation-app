@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:reservation_app/core/async/no_retry.dart';
+import 'package:reservation_app/core/errors/write_exception.dart';
 import 'package:reservation_app/core/firebase/firestore_write.dart';
 import 'package:reservation_app/core/logging/app_logger.dart';
 import 'package:reservation_app/core/store/store_id.dart';
@@ -11,6 +12,7 @@ import 'package:reservation_app/features/reservation/domain/booking_week.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/domain/closed_days.dart';
+import 'package:reservation_app/features/store_settings/domain/schedule_changes.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'store_settings_repository.g.dart';
@@ -41,8 +43,7 @@ class StoreSettingsRepository {
   /// 同じ購読に値が流れる。
   Stream<BusinessHours> watchBusinessHours({required String storeId}) =>
       businessHoursFromSnapshots(
-        _firestore
-            .doc('stores/$storeId/settings/businessHours')
+        _businessHoursRef(storeId)
             // 読み込み元だけが変わったとき（キャッシュの「ドキュメントなし」のあとに、
             // サーバーも「ドキュメントなし」と答えたとき）も受け取る。受け取らないと、
             // 中身が同じなので知らせが来ず、読めなかったままになる（メンバーの
@@ -99,16 +100,8 @@ class StoreSettingsRepository {
     );
   }
 
-  /// 予約の決まりの設定を保存する。4 つのフィールドをまとめて書く（#112 技術的な決定 1）。
-  Future<void> saveBookingRules({
-    required String storeId,
-    required BookingRules rules,
-  }) {
-    final ref = _bookingRulesRef(storeId);
-    return _runTransaction(
-      (transaction) => transaction.set(ref, bookingRulesToFirestore(rules)),
-    );
-  }
+  DocumentReference<Map<String, Object?>> _businessHoursRef(String storeId) =>
+      _firestore.doc('stores/$storeId/settings/businessHours');
 
   DocumentReference<Map<String, Object?>> _bookingRulesRef(String storeId) =>
       _firestore.doc('stores/$storeId/settings/bookingRules');
@@ -144,17 +137,6 @@ class StoreSettingsRepository {
         ], onInvalid: _logger.error),
       );
 
-  /// 営業時間を保存する。月〜日のすべてを書き換える。
-  Future<void> saveBusinessHours({
-    required String storeId,
-    required BusinessHours hours,
-  }) {
-    final ref = _firestore.doc('stores/$storeId/settings/businessHours');
-    return _runTransaction(
-      (transaction) => transaction.set(ref, businessHoursToFirestore(hours)),
-    );
-  }
-
   /// [date] を休業日に追加する。すでに休業日なら、そのままにする。
   Future<void> addClosedDate({
     required String storeId,
@@ -181,6 +163,68 @@ class StoreSettingsRepository {
   ) => _firestore.doc(
     'stores/$storeId/dateOverrides/${closedDateDocumentId(date)}',
   );
+
+  /// 営業時間・予約枠の画面の変えた項目 [changes] を、1 回のトランザクションで書く
+  /// （#281 要件 12、技術的な決定 4）。
+  ///
+  /// トランザクションの中で、変えた項目がある設定の最新の値を読み、変えた項目だけを
+  /// 差し替えて書く（[scheduleWriteFromFirestore]）。どれかだけが保存されることはない。
+  /// [today] は、保存する時点の日本時間の今日（今日より前の休業日を書かない）。
+  ///
+  /// 書く営業時間が保存できない形のときは、何も書かずに [WriteNetworkException] を
+  /// 投げる（ルールに拒ませると、認証の失効としてログアウトになるため）。
+  Future<void> saveSchedule({
+    required String storeId,
+    required ScheduleChanges changes,
+    required JstDate today,
+  }) async {
+    final hoursRef = _businessHoursRef(storeId);
+    final rulesRef = _bookingRulesRef(storeId);
+    final written = await runFirestoreWrite(
+      () => _firestore.runTransaction<bool>((transaction) async {
+        // 読み込みは、書き込みより前にすべて行う（トランザクションの決まり）。
+        final hoursData = changes.days.isEmpty
+            ? null
+            : (await transaction.get(hoursRef)).data();
+        final rulesData = changes.ruleFields.isEmpty
+            ? null
+            : (await transaction.get(rulesRef)).data();
+        final ScheduleWrite write;
+        try {
+          write = scheduleWriteFromFirestore(
+            changes,
+            businessHoursData: hoursData,
+            bookingRulesData: rulesData,
+            today: today,
+            onInvalid: _logger.error,
+          );
+        } on UnsavableBusinessHoursException {
+          // 例外をトランザクションの外に投げると、プラットフォームによって形が変わる
+          // ことがあるので、書かなかったことを値で返す。
+          return false;
+        }
+        if (write.businessHours case final hours?) {
+          transaction.set(hoursRef, businessHoursToFirestore(hours));
+        }
+        if (write.bookingRules case final rules?) {
+          transaction.set(rulesRef, bookingRulesToFirestore(rules));
+        }
+        for (final date in write.addClosedDates) {
+          transaction.set(
+            _closedDateRef(storeId, date),
+            closedDateToFirestore(date),
+          );
+        }
+        for (final date in write.removeClosedDates) {
+          transaction.delete(_closedDateRef(storeId, date));
+        }
+        return true;
+      }, timeout: firestoreWriteTimeout),
+    );
+    if (!written) {
+      throw const WriteNetworkException(UnsavableBusinessHoursException());
+    }
+  }
 
   /// 書き込みを 1 回のトランザクションで行う。失敗はドメインのエラーにして投げる。
   Future<void> _runTransaction(void Function(Transaction transaction) write) =>
@@ -219,6 +263,33 @@ Map<String, Object?> _dayHoursToFirestore(DayHours day) => {
   'openTime': day.openTime.toHhMm(),
   'closeTime': day.closeTime.toHhMm(),
 };
+
+/// トランザクションの中で読んだ最新の営業時間・予約の決まりのドキュメント
+/// [businessHoursData]・[bookingRulesData] に、変えた項目 [changes] を当てて、書く値を
+/// 作る（#281 要件 12）。
+///
+/// 画面に出すときと同じ読み方（[businessHoursFromFirestore]・[bookingRulesFromFirestore]）
+/// で読み、ドキュメントがない・選択肢の外の値は、既定の値に直してから差し替える。
+/// 書く営業時間が保存できない形なら、[UnsavableBusinessHoursException] を投げる
+/// （[planScheduleWrite]）。
+ScheduleWrite scheduleWriteFromFirestore(
+  ScheduleChanges changes, {
+  required Map<String, Object?>? businessHoursData,
+  required Map<String, Object?>? bookingRulesData,
+  required JstDate today,
+  void Function(String message) onInvalid = _ignore,
+}) => planScheduleWrite(
+  changes,
+  latestBusinessHours: businessHoursFromFirestore(
+    businessHoursData,
+    onInvalid: onInvalid,
+  ),
+  latestBookingRules: bookingRulesFromFirestore(
+    bookingRulesData,
+    onInvalid: onInvalid,
+  ),
+  today: today,
+);
 
 /// 休業日のドキュメントの ID（日本時間の日付 `yyyy-MM-dd`）。
 String closedDateDocumentId(JstDate date) => date.toIsoString();

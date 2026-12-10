@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/theme/app_colors.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/app_buttons.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
+import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
+import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
@@ -179,5 +185,128 @@ void main() {
         expect(app.location, AppRoutes.staffSchedule);
       });
     }
+  });
+
+  group('「保存する」（#281 要件 1〜3・14・15）', () {
+    const nov25 = JstDate(2026, 11, 25);
+
+    bool saveEnabled(WidgetTester tester) =>
+        tester
+            .widget<ButtonStyleButton>(find.byKey(BusinessHoursKeys.save))
+            .onPressed !=
+        null;
+
+    /// 予約枠の間隔のボタンと予約の決まりの行（読み上げで押せるかを出す）を押せるか。
+    bool enabled(WidgetTester tester, Key key) => tester
+        .getSemantics(find.byKey(key))
+        .flagsCollection
+        .isEnabled
+        .toBoolOrNull()!;
+
+    /// 編集の操作がすべて押せるか・すべて押せないかを確かめる。
+    void expectEditable(WidgetTester tester, {required bool editable}) {
+      expect(
+        tester
+                .widget<Switch>(
+                  find.byKey(BusinessHoursKeys.openSwitch(DateTime.monday)),
+                )
+                .onChanged !=
+            null,
+        editable,
+      );
+      for (final key in [
+        ScheduleKeys.slotIntervalOption(60),
+        ScheduleKeys.bookingDaysAhead,
+        ScheduleKeys.sameDayCutoff,
+        ScheduleKeys.cancelDeadline,
+      ]) {
+        expect(enabled(tester, key), editable, reason: '$key');
+      }
+      expect(
+        tester
+                .widget<AppOutlinedButton>(find.byKey(ClosedDaysKeys.add))
+                .onPressed !=
+            null,
+        editable,
+      );
+      expect(
+        tester
+                .widget<IconButton>(find.byKey(ClosedDaysKeys.remove(nov25)))
+                .onPressed !=
+            null,
+        editable,
+      );
+    }
+
+    testWidgets('営業時間と予約の決まりを変えても保存せず、「保存する」で 1 回でまとめて保存する', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+      expect(saveEnabled(tester), isFalse);
+
+      await app.tap(BusinessHoursKeys.openSwitch(DateTime.monday));
+      await tester.ensureVisible(
+        find.byKey(ScheduleKeys.slotIntervalOption(60)),
+      );
+      await app.tap(ScheduleKeys.slotIntervalOption(60));
+      expect(storeSettings.writes, isEmpty);
+      expect(saveEnabled(tester), isTrue);
+
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(storeSettings.writes, ['saveSchedule']);
+      expect(
+        storeSettings.businessHours.value,
+        seedBusinessHours.withDay(
+          DateTime.monday,
+          const DayHours(
+            isOpen: true,
+            openTime: JstTime(10, 0),
+            closeTime: JstTime(19, 0),
+          ),
+        ),
+      );
+      expect(
+        storeSettings.bookingRules.value,
+        BookingRules.defaults.copyWith(slotIntervalMinutes: 60),
+      );
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+      expect(saveEnabled(tester), isFalse);
+      expect(app.location, AppRoutes.staffSchedule);
+    });
+
+    testWidgets('処理中は、編集の操作をすべて押せず、進行表示は「保存する」にだけ出る', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final storeSettings = FakeStoreSettingsRepository(
+        closedDates: {nov25},
+      )..writeGate = Completer<void>();
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+      await app.tap(BusinessHoursKeys.openSwitch(DateTime.monday));
+
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
+      await tester.pump();
+
+      expect(find.byKey(BusinessHoursKeys.saving), findsOneWidget);
+      expect(find.byKey(ClosedDaysKeys.adding), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expectEditable(tester, editable: false);
+
+      storeSettings.writeGate!.complete();
+      await tester.pumpAndSettle();
+      expectEditable(tester, editable: true);
+      semantics.dispose();
+    });
+
+    testWidgets('休業日の読み込みに失敗している間は、変更があっても押せない', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      storeSettings.closed.error = Exception('unavailable');
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
+
+      await app.tap(BusinessHoursKeys.openSwitch(DateTime.monday));
+
+      expect(find.byKey(BusinessHoursKeys.save), findsOneWidget);
+      expect(saveEnabled(tester), isFalse);
+    });
   });
 }

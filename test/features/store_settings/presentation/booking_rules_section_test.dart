@@ -10,6 +10,7 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
 
 import '../../../support/app_harness.dart';
@@ -18,7 +19,8 @@ import '../../../support/fake_store_settings_repository.dart';
 import '../../../support/session_expired.dart';
 
 // 営業時間・予約枠の画面の「予約枠の設定」の、予約の決まりの行（#112 要件 1・3〜7、
-// テスト方針 4）。この作業項目（#124）では、キャンセル受付期限の行。
+// テスト方針 4）。選んでも画面の値が変わるだけで、画面下部の「保存する」で保存する
+// （#281 要件 1・2、テストの方針 4）。
 
 const _staff = AuthUser(uid: 'demo-staff', isAnonymous: false);
 
@@ -47,6 +49,13 @@ FakeStoreSettingsRepository _settingsWith(int hour) =>
         sameDayCutoffHours: 3,
       ).copyWith(customerCancelDeadlineHour: hour),
     );
+
+/// 画面下部の「保存する」を押せるか。
+bool _saveEnabled(WidgetTester tester) =>
+    tester
+        .widget<ButtonStyleButton>(find.byKey(BusinessHoursKeys.save))
+        .onPressed !=
+    null;
 
 String? _value(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(ScheduleKeys.cancelDeadlineValue)).data;
@@ -168,7 +177,7 @@ void main() {
     });
   });
 
-  group('選んで保存する（#112 要件 3・4）', () {
+  group('選んで「保存する」で保存する（#112 要件 3・4、#281 要件 1・2）', () {
     testWidgets('行を押すと、題名が行の名前のシートに 5 つの選択肢が出て、今の値にチェックが付く', (
       tester,
     ) async {
@@ -205,16 +214,27 @@ void main() {
       );
     });
 
-    testWidgets('選択肢を押すと、すぐ保存してシートを閉じ、行の値が替わって「保存しました」が出る', (
+    testWidgets('選択肢を押すと、シートを閉じて行の値だけが替わる。「保存する」で保存し「保存しました」が出る', (
       tester,
     ) async {
       final storeSettings = _settingsWith(24);
       final app = await _openSchedule(tester, storeSettings: storeSettings);
+      expect(_saveEnabled(tester), isFalse);
 
       await app.tap(ScheduleKeys.cancelDeadline);
       await app.tap(ScheduleKeys.cancelDeadlineOption(18));
 
-      expect(storeSettings.writes, ['saveBookingRules']);
+      // 選んだだけでは保存しない。
+      expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+      expect(_value(tester), '前日18時');
+      expect(storeSettings.writes, isEmpty);
+      expect(storeSettings.bookingRules.value.customerCancelDeadlineHour, 24);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsNothing);
+      expect(_saveEnabled(tester), isTrue);
+
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(storeSettings.writes, ['saveSchedule']);
       // ほかの 3 つの設定はそのまま、4 つをまとめて書く。
       expect(
         storeSettings.bookingRules.value,
@@ -225,15 +245,13 @@ void main() {
           customerCancelDeadlineHour: 18,
         ),
       );
-      expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
       expect(_value(tester), '前日18時');
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
-      // 「保存する」（曜日ごとの営業時間）は使わない。
-      expect(storeSettings.writes, isNot(contains('saveBusinessHours')));
+      expect(_saveEnabled(tester), isFalse);
     });
 
     testWidgets(
-      'シートを開いている間にほかの設定が変わっても、保存の直前の値に、キャンセル受付期限だけを差し替えて書く（PR #129 のレビュー）',
+      'シートを開いている間にほかの設定が変わっても、最新の値に、キャンセル受付期限だけを差し替えて書く（PR #129 のレビュー）',
       (
         tester,
       ) async {
@@ -249,6 +267,7 @@ void main() {
         storeSettings.bookingRules.emit(changed);
         await tester.pumpAndSettle();
         await app.tap(ScheduleKeys.cancelDeadlineOption(18));
+        await app.tap(BusinessHoursKeys.save);
 
         expect(
           storeSettings.bookingRules.value,
@@ -257,7 +276,7 @@ void main() {
       },
     );
 
-    testWidgets('今と同じ値を選んだら、何も書かずに閉じる', (tester) async {
+    testWidgets('今と同じ値を選んだら、変更にせずに閉じる（「保存する」は押せないまま）', (tester) async {
       final storeSettings = _settingsWith(24);
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
@@ -266,6 +285,7 @@ void main() {
 
       expect(storeSettings.writes, isEmpty);
       expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+      expect(_saveEnabled(tester), isFalse);
     });
 
     testWidgets('「キャンセル」では、何も保存せずに閉じる', (tester) async {
@@ -292,16 +312,25 @@ void main() {
       expect(app.location, AppRoutes.staffSchedule);
     });
 
-    testWidgets('保存中は行を押せず、進行表示を出す', (tester) async {
+    testWidgets('保存の処理中は行を押せず、進行表示は「保存する」にだけ出す（#281 要件 15）', (
+      tester,
+    ) async {
       final storeSettings = _settingsWith(24)..writeGate = Completer<void>();
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
       await app.tap(ScheduleKeys.cancelDeadline);
-      await tester.tap(find.byKey(ScheduleKeys.cancelDeadlineOption(12)));
+      await app.tap(ScheduleKeys.cancelDeadlineOption(12));
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsOneWidget);
+      expect(find.byKey(BusinessHoursKeys.saving), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(ScheduleKeys.bookingRules),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
       await tester.tap(
         find.byKey(ScheduleKeys.cancelDeadline),
         warnIfMissed: false,
@@ -312,21 +341,26 @@ void main() {
       storeSettings.writeGate!.complete();
       await tester.pumpAndSettle();
 
-      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsNothing);
-      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(find.byKey(BusinessHoursKeys.saving), findsNothing);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(_value(tester), '前日12時');
     });
 
-    testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、値は変わらない', (tester) async {
+    testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、選んだ値を残す（#281 要件 14）', (
+      tester,
+    ) async {
       final storeSettings = _settingsWith(24)
         ..nextWriteError = const WriteNetworkException();
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
       await app.tap(ScheduleKeys.cancelDeadline);
       await app.tap(ScheduleKeys.cancelDeadlineOption(12));
+      await app.tap(BusinessHoursKeys.save);
 
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
-      expect(_value(tester), '前日24時');
+      expect(_value(tester), '前日12時');
+      expect(storeSettings.bookingRules.value.customerCancelDeadlineHour, 24);
+      expect(_saveEnabled(tester), isTrue);
       expect(app.location, AppRoutes.staffSchedule);
     });
 
@@ -339,6 +373,7 @@ void main() {
 
       await app.tap(ScheduleKeys.cancelDeadline);
       await app.tap(ScheduleKeys.cancelDeadlineOption(12));
+      await app.tap(BusinessHoursKeys.save);
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
@@ -372,7 +407,7 @@ void main() {
       expect(valueOf(tester, ScheduleKeys.sameDayCutoffValue), '受け付けない');
     });
 
-    testWidgets('予約を受け付ける期間は 4 つの選択肢から選べ、選ぶとすぐ保存する', (tester) async {
+    testWidgets('予約を受け付ける期間は 4 つの選択肢から選べ、選んで「保存する」で保存する', (tester) async {
       final storeSettings = _settingsWith(18);
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
@@ -400,8 +435,11 @@ void main() {
         findsOneWidget,
       );
       await app.tap(ScheduleKeys.bookingDaysAheadOption(14));
+      expect(valueOf(tester, ScheduleKeys.bookingDaysAheadValue), '2週間先まで');
+      expect(storeSettings.writes, isEmpty);
+      await app.tap(BusinessHoursKeys.save);
 
-      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(
         storeSettings.bookingRules.value,
         const BookingRules(
@@ -439,31 +477,26 @@ void main() {
         );
       }
       await app.tap(ScheduleKeys.sameDayCutoffOption(null));
+      await app.tap(BusinessHoursKeys.save);
 
-      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(storeSettings.bookingRules.value.sameDayCutoffHours, isNull);
       expect(storeSettings.bookingRules.value.bookingDaysAhead, 90);
       expect(valueOf(tester, ScheduleKeys.sameDayCutoffValue), '受け付けない');
     });
 
-    testWidgets('保存中は、保存している行にだけ進行表示を出し、どの行も押せない', (tester) async {
+    testWidgets('保存の処理中は、どの行も押せない', (tester) async {
       final storeSettings = _settingsWith(24)..writeGate = Completer<void>();
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
       await app.tap(ScheduleKeys.sameDayCutoff);
-      await tester.tap(find.byKey(ScheduleKeys.sameDayCutoffOption(6)));
+      await app.tap(ScheduleKeys.sameDayCutoffOption(6));
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(
-        find.descendant(
-          of: find.byKey(ScheduleKeys.sameDayCutoff),
-          matching: find.byKey(ScheduleKeys.bookingRulesSaving),
-        ),
-        findsOneWidget,
-      );
       for (final row in [
         ScheduleKeys.bookingDaysAhead,
+        ScheduleKeys.sameDayCutoff,
         ScheduleKeys.cancelDeadline,
       ]) {
         await tester.tap(find.byKey(row), warnIfMissed: false);
@@ -474,8 +507,7 @@ void main() {
       storeSettings.writeGate!.complete();
       await tester.pumpAndSettle();
 
-      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsNothing);
-      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(storeSettings.writes, ['saveSchedule']);
     });
 
     testWidgets('行は読み上げで、名前と今の値を読む', (tester) async {
@@ -544,7 +576,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('「60分」を押すと、すぐ保存して「保存しました」を出し、ほかの設定は変えない', (
+    testWidgets('「60分」を押すと画面の値だけが変わり、「保存する」で保存して「保存しました」を出す。ほかの設定は変えない', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -558,8 +590,11 @@ void main() {
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
       await app.tap(ScheduleKeys.slotIntervalOption(60));
+      expect(isSelected(tester, 60), isTrue);
+      expect(storeSettings.writes, isEmpty);
+      await app.tap(BusinessHoursKeys.save);
 
-      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(
         storeSettings.bookingRules.value,
         const BookingRules(
@@ -575,22 +610,23 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('選んでいる「30分」を押しても、何も書かない', (tester) async {
+    testWidgets('選んでいる「30分」を押しても、変更にならない', (tester) async {
       final storeSettings = FakeStoreSettingsRepository();
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
       await app.tap(ScheduleKeys.slotIntervalOption(30));
 
       expect(storeSettings.writes, isEmpty);
-      expect(find.byKey(WriteFeedbackKeys.succeeded), findsNothing);
+      expect(_saveEnabled(tester), isFalse);
     });
 
-    testWidgets('保存中は、切り替えもほかの行も押せない', (tester) async {
+    testWidgets('保存の処理中は、切り替えもほかの行も押せない', (tester) async {
       final storeSettings = FakeStoreSettingsRepository()
         ..writeGate = Completer<void>();
-      await _openSchedule(tester, storeSettings: storeSettings);
+      final app = await _openSchedule(tester, storeSettings: storeSettings);
 
-      await tester.tap(find.byKey(ScheduleKeys.slotIntervalOption(60)));
+      await app.tap(ScheduleKeys.slotIntervalOption(60));
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
       await tester.pump();
       await tester.tap(
         find.byKey(ScheduleKeys.slotIntervalOption(30)),
@@ -606,20 +642,22 @@ void main() {
       storeSettings.writeGate!.complete();
       await tester.pumpAndSettle();
 
-      expect(storeSettings.writes, ['saveBookingRules']);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(storeSettings.bookingRules.value.slotIntervalMinutes, 60);
     });
 
-    testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、30分のまま', (tester) async {
+    testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、選んだ 60分を残す', (tester) async {
       final semantics = tester.ensureSemantics();
       final storeSettings = FakeStoreSettingsRepository()
         ..nextWriteError = const WriteNetworkException();
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
       await app.tap(ScheduleKeys.slotIntervalOption(60));
+      await app.tap(BusinessHoursKeys.save);
 
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
-      expect(isSelected(tester, 30), isTrue);
+      expect(isSelected(tester, 60), isTrue);
+      expect(storeSettings.bookingRules.value.slotIntervalMinutes, 30);
       semantics.dispose();
     });
 
@@ -631,6 +669,7 @@ void main() {
       final app = await _openSchedule(tester, storeSettings: storeSettings);
 
       await app.tap(ScheduleKeys.slotIntervalOption(60));
+      await app.tap(BusinessHoursKeys.save);
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
@@ -678,6 +717,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await app.tap(ScheduleKeys.slotIntervalOption(60));
+      await app.tap(BusinessHoursKeys.save);
       expect(storeSettings.bookingRules.value.slotIntervalMinutes, 60);
     });
 
@@ -763,28 +803,6 @@ void main() {
         isTrue,
       );
       semantics.dispose();
-    });
-
-    testWidgets('保存している間は、押したボタンに進行表示を出す', (tester) async {
-      final storeSettings = FakeStoreSettingsRepository()
-        ..writeGate = Completer<void>();
-      await _openSchedule(tester, storeSettings: storeSettings);
-
-      await tester.tap(find.byKey(ScheduleKeys.slotIntervalOption(60)));
-      await tester.pump();
-
-      expect(
-        find.descendant(
-          of: find.byKey(ScheduleKeys.slotIntervalOption(60)),
-          matching: find.byKey(ScheduleKeys.bookingRulesSaving),
-        ),
-        findsOneWidget,
-      );
-      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsOneWidget);
-
-      storeSettings.writeGate!.complete();
-      await tester.pumpAndSettle();
-      expect(find.byKey(ScheduleKeys.bookingRulesSaving), findsNothing);
     });
   });
 }

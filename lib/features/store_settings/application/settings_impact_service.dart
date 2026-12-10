@@ -7,6 +7,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/data/reservation_repository.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/domain/schedule_changes.dart';
 import 'package:reservation_app/features/store_settings/domain/settings_impact.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -14,7 +15,7 @@ part 'settings_impact_service.g.dart';
 
 /// 店舗設定の変更にかかる予約の数え上げ（要件 52・53、技術的な決定 47）。
 ///
-/// 営業時間の保存の前と、休業日の追加の前に、いま保存されている設定（営業時間と、
+/// 「保存する」で営業時間を保存する前と、休業日の追加の前に、いま保存されている設定（営業時間と、
 /// 今日以降の休業日）と、変更にかかりうる予約済みの予約を読み、変更によって新しく
 /// 営業時間の外・定休日・休業日にかかる予約を数える。予約は自動ではキャンセルも
 /// 変更もしない。
@@ -26,13 +27,17 @@ class SettingsImpactService {
 
   final Ref ref;
 
-  /// 営業時間を [hours] に変えると、新しくかかる予約の件数。
+  /// 保存済みの営業時間の、曜日 [days] のキーの曜日だけを値の営業時間に変えると、
+  /// 新しくかかる予約の件数（#281 要件 11。保存済みの設定に、変えた項目だけを当てる）。
   ///
   /// 読むのは、終了時刻が今より後の予約。読み込みに失敗したら、記録して
   /// [WriteException] を投げる（読み込みは保存の一部なので、保存の失敗として扱う）。
-  Future<int> countAffectedByBusinessHours(BusinessHours hours) => _count(
+  Future<int> countAffectedByBusinessHours(Map<int, DayHours> days) => _count(
     readRange: (now) => (after: now, before: null),
-    applyChange: (current) => (hours: hours, closedDates: current.closedDates),
+    applyChange: (current) => (
+      hours: ScheduleChanges(days: days).applyToBusinessHours(current.hours),
+      closedDates: current.closedDates,
+    ),
   );
 
   /// [date] を休業日に足すと、新しくかかる予約の件数。

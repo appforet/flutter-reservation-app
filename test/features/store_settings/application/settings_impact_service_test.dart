@@ -65,16 +65,28 @@ void main() {
   });
 
   test('営業時間の変更で、新しく定休日になる曜日の予約を数える', () async {
-    final hours = seedBusinessHours.withDay(
-      DateTime.friday,
-      DayHours.defaultClosed,
-    );
+    final days = {DateTime.friday: DayHours.defaultClosed};
 
-    expect(await service().countAffectedByBusinessHours(hours), 2);
+    expect(await service().countAffectedByBusinessHours(days), 2);
     // 終了時刻が今より後の予約を読む。
     expect(reservations.fetchBookedRanges, [
       (after: defaultTestNow, before: null),
     ]);
+  });
+
+  test('営業時間の変更は、変えた曜日だけを保存済みの営業時間に当てて数える', () async {
+    // ほかの端末で金曜を定休日にしてあれば、土曜だけを変えたときに、金曜の予約は
+    // （変更の前からかかっているので）数えない。
+    storeSettings.businessHours.emit(
+      seedBusinessHours.withDay(DateTime.friday, DayHours.defaultClosed),
+    );
+
+    expect(
+      await service().countAffectedByBusinessHours({
+        DateTime.saturday: DayHours.defaultClosed,
+      }),
+      1,
+    );
   });
 
   test('休業日の追加で、その日の予約を数える（その日と翌日に終わる予約を読む）', () async {

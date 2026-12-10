@@ -28,6 +28,7 @@ import 'package:reservation_app/features/reservation/presentation/reservation_de
 import 'package:reservation_app/features/reservation/presentation/week_table.dart';
 import 'package:reservation_app/features/staff_home/presentation/staff_home_page.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_page.dart';
 
 import '../support/app_harness.dart';
@@ -55,6 +56,9 @@ void main() {
     await app.tap(ScheduleKeys.cancelDeadline);
     await app.tap(ScheduleKeys.cancelDeadlineOption(12));
     expect(find.byKey(AppOptionSheetKeys.sheet), findsNothing);
+    // 選んだだけでは保存しない。画面下部の「保存する」で保存する（#281 要件 1・2）。
+    expect(app.storeSettings.bookingRules.value.customerCancelDeadlineHour, 24);
+    await app.tap(BusinessHoursKeys.save);
     expect(app.storeSettings.bookingRules.value.customerCancelDeadlineHour, 12);
 
     // ログアウトして、お客さんとして試す。
@@ -129,6 +133,7 @@ void main() {
     await app.tap(StaffHomeKeys.scheduleMenu);
     await app.tap(ScheduleKeys.sameDayCutoff);
     await app.tap(ScheduleKeys.sameDayCutoffOption(1));
+    await app.tap(BusinessHoursKeys.save);
     expect(app.storeSettings.bookingRules.value.sameDayCutoffHours, 1);
 
     await app.tap(AppTabKeys.staffHome);
@@ -172,6 +177,7 @@ void main() {
     await app.tap(LoginPage.tryAsStaffKey);
     await app.tap(StaffHomeKeys.scheduleMenu);
     await app.tap(ScheduleKeys.slotIntervalOption(60));
+    await app.tap(BusinessHoursKeys.save);
     expect(app.storeSettings.bookingRules.value.slotIntervalMinutes, 60);
 
     await app.tap(AppTabKeys.staffHome);
