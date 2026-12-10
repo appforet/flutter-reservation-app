@@ -142,9 +142,11 @@ class DatetimeSelectionViewModel extends _$DatetimeSelectionViewModel {
   /// 求め直させる。変わっていなければ、期間はそのままにし、タイマーだけを今の時刻で
   /// 仕掛け直す（スリープの間の遅れを残さない。今日の予約枠の印が変わる時刻をスリープの
   /// 間に過ぎていたら、すぐに求め直させる）。期間をまだ読めていないときは、何もしない
-  /// （タイマーも仕掛けていない）。
+  /// （タイマーも仕掛けていない）。メニューを選んでいないとき（`null`）も、何もしない。
   void refreshIfDayChanged() {
     if (!ref.mounted) return;
+    final current = state;
+    if (current == null) return;
     final period = ref.read(bookingPeriodProvider);
     if (!sectionShowsData(period)) return;
     final value = period.requireValue;
@@ -153,7 +155,7 @@ class DatetimeSelectionViewModel extends _$DatetimeSelectionViewModel {
       return;
     }
     _refresh.cancel();
-    _scheduleRefresh(value, state?.availability.value);
+    _scheduleRefresh(value, current.availability.value);
   }
 
   /// 予約できる期間を求め直させる（タイマーが鳴ったとき）。
