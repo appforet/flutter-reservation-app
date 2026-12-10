@@ -93,10 +93,7 @@ class _Subject {
       ],
     );
     // 画面を開く。画面が開いている間と同じく、購読を続ける。
-    subscription = container.listen(
-      staffReservationsViewModelProvider,
-      (_, _) {},
-    );
+    subscription = container.listen(provider, (_, _) {});
   }
 
   final auth = FakeAuthRepository(signedInUser: _staff);
@@ -108,13 +105,15 @@ class _Subject {
   late final ProviderContainer container;
   late final ProviderSubscription<StaffReservationsUiState> subscription;
 
-  StaffReservationsUiState get state =>
-      container.read(staffReservationsViewModelProvider);
+  /// この ViewModel の画面（開いた画面ごとに別の値を渡す。#278）。
+  final StaffReservationsViewModelProvider provider =
+      staffReservationsViewModelProvider(Object());
+
+  StaffReservationsUiState get state => container.read(provider);
 
   StaffDayReservations get day => state.day.requireValue;
 
-  StaffReservationsViewModel get viewModel =>
-      container.read(staffReservationsViewModelProvider.notifier);
+  StaffReservationsViewModel get viewModel => container.read(provider.notifier);
 
   /// 予約・営業時間・休業日・担当者・占有の記録が届くまで待つ。
   Future<void> settle() async {
@@ -363,9 +362,40 @@ void _dateTests() {
       // 画面を閉じる（最後の購読がなくなり、自動で破棄される）。
       subject.subscription.close();
       await subject.settle();
-      subject.container.listen(staffReservationsViewModelProvider, (_, _) {});
+      subject.container.listen(subject.provider, (_, _) {});
 
       expect(subject.state.selectedDate, _today);
+    });
+
+    test('開いた画面ごとに、別の日付・絞り込み・処理中を持つ（閉じている途中に、もう一度開いたとき。#278）', () async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      )..cancelGate = Completer<void>();
+      final subject = _Subject(reservations: reservations);
+      await subject.settle();
+      subject.viewModel
+        ..selectDate(const JstDate(2026, 11, 13))
+        ..selectFilter(ReservationDisplayStatus.upcoming);
+      await subject.settle();
+      final cancelling = subject.viewModel.cancel(
+        subject.day.shown.first.reservation,
+      );
+      await subject.settle();
+
+      // 前の画面が閉じきる前に、もう一度開いた。
+      final provider = staffReservationsViewModelProvider(Object());
+      subject.container.listen(provider, (_, _) {});
+      await subject.settle();
+
+      final reopened = subject.container.read(provider);
+      expect(reopened.selectedDate, _today);
+      expect(reopened.filter, isNull);
+      expect(reopened.cancellingId, isNull);
+      expect(subject.state.selectedDate, const JstDate(2026, 11, 13));
+      expect(subject.state.cancellingId, isNotNull);
+
+      reservations.cancelGate!.complete();
+      await cancelling;
     });
 
     test('絞り込みは、日付を変えても残る', () async {

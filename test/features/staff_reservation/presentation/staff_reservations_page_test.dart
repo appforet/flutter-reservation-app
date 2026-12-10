@@ -1295,6 +1295,86 @@ void main() {
     });
   });
 
+  group('閉じている途中に、もう一度開いたとき（#278）', () {
+    /// 下のタブで管理者のホームに移り、閉じるアニメーションが終わる前に、
+    /// 下のタブでスタッフの予約一覧をもう一度開く。
+    Future<void> reopenWhileClosing(WidgetTester tester, AppHarness app) async {
+      await tester.tap(find.byKey(AppTabKeys.staffHome));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(app.location, AppRoutes.staffHome);
+      await tester.tap(find.byKey(AppTabKeys.staffReservations));
+      // キャンセルの処理中は進行表示が回り続けるので、落ち着くまでは待たない。
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(app.location, AppRoutes.staffReservations);
+    }
+
+    testWidgets('前の画面で選んだ日付を引き継がず、今日から始まる', (tester) async {
+      final app = await _openStaffReservations(tester);
+      await app.tap(StaffReservationsKeys.nextWeek);
+
+      await reopenWhileClosing(tester, app);
+
+      expect(find.byKey(StaffReservationsKeys.day(_today)), findsOneWidget);
+      expect(_selectedDay(tester, _thisWeek), _today);
+    });
+
+    testWidgets('前の画面の絞り込みを引き継がず、「すべて」から始まる', (tester) async {
+      final app = await _openStaffReservations(tester);
+      await app.tap(
+        StaffReservationsKeys.filter(ReservationDisplayStatus.visited),
+      );
+      expect(_rowOrder(tester, _allIds), ['morning']);
+
+      await reopenWhileClosing(tester, app);
+
+      expect(_rowOrder(tester, _allIds), [
+        'morning',
+        'cancelled',
+        'afternoon',
+        'evening',
+      ]);
+    });
+
+    testWidgets('前の画面のキャンセルの処理中を引き継がず、「キャンセル」を押せる', (tester) async {
+      final reservations = FakeReservationRepository(
+        reservations: _sampleReservations(),
+      )..cancelGate = Completer<void>();
+      final app = await _openStaffReservations(
+        tester,
+        reservations: reservations,
+      );
+      await app.tap(StaffReservationsKeys.cancel('afternoon'));
+      await tester.tap(find.byKey(CancelReservationDialog.confirmKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_cancelEnabled(tester, 'evening'), isFalse);
+
+      await reopenWhileClosing(tester, app);
+
+      expect(
+        find.byKey(StaffReservationsKeys.cancelling('afternoon')),
+        findsNothing,
+      );
+      expect(_cancelEnabled(tester, 'evening'), isTrue);
+
+      // 閉じかけの画面で始めたキャンセルが終わると、開き直した画面にも、予約の購読から
+      // 「キャンセル」の表示が届く。
+      reservations.cancelGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        _textIn(StaffReservationsKeys.status('afternoon'), 'キャンセル'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(StaffReservationsKeys.cancelling('afternoon')),
+        findsNothing,
+      );
+    });
+  });
+
   testWidgets('下部タブの「予約」から開ける', (tester) async {
     final app = await _openStaffReservations(tester);
     await app.tap(AppTabKeys.staffSchedule);
