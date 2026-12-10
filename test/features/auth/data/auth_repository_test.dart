@@ -35,41 +35,57 @@ class _ThrowingAuth extends Fake implements FirebaseAuth {
   Future<UserCredential> signInAnonymously() async => throw error;
 }
 
-/// 操作が、テストで完了させるまで終わらない偽物の Firebase Auth。
+/// 操作が、テストで完了させるまで終わらない偽物の Firebase Auth。呼ばれるたびに、
+/// 完了させる仕掛けを、操作ごとの一覧に足す。
 class _SlowAuth extends Fake implements FirebaseAuth {
-  final signIn = Completer<UserCredential>();
-  final created = Completer<UserCredential>();
-  final anonymous = Completer<UserCredential>();
+  final signIns = <Completer<UserCredential>>[];
+  final creations = <Completer<UserCredential>>[];
+  final anonymousSignIns = <Completer<UserCredential>>[];
+
+  static Future<UserCredential> _next(List<Completer<UserCredential>> calls) {
+    final call = Completer<UserCredential>();
+    calls.add(call);
+    return call.future;
+  }
 
   @override
   Future<UserCredential> signInWithEmailAndPassword({
     required String email,
     required String password,
-  }) => signIn.future;
+  }) => _next(signIns);
 
   @override
   Future<UserCredential> createUserWithEmailAndPassword({
     required String email,
     required String password,
-  }) => created.future;
+  }) => _next(creations);
 
   @override
-  Future<UserCredential> signInAnonymously() => anonymous.future;
+  Future<UserCredential> signInAnonymously() => _next(anonymousSignIns);
 }
 
 class _FakeUser extends Fake implements User {
-  _FakeUser(this.uid);
+  _FakeUser(this.uid, {this.saveGate});
 
   @override
   final String uid;
+
+  /// 表示名の保存を止めておく仕掛け。完了させるまで、保存が終わらない。
+  final Completer<void>? saveGate;
 
   /// 保存した表示名。
   final displayNames = <String?>[];
 
   @override
-  Future<void> updateDisplayName(String? displayName) async =>
-      displayNames.add(displayName);
+  Future<void> updateDisplayName(String? displayName) async {
+    await saveGate?.future;
+    displayNames.add(displayName);
+  }
 }
+
+/// [user] でログインできたことにする。
+void _succeed(Completer<UserCredential> call, User user) =>
+    call.complete(_FakeCredential(user));
 
 class _FakeCredential extends Fake implements UserCredential {
   _FakeCredential(this.user);
@@ -197,12 +213,14 @@ void main() {
 
         var setupDone = false;
         unawaited(
-          repository.waitForAccountSetup().then((_) => setupDone = true),
+          repository
+              .waitForAccountSetup('user-1')
+              .then((_) => setupDone = true),
         );
         async.flushMicrotasks();
         expect(setupDone, isFalse);
 
-        auth.created.complete(_FakeCredential(_FakeUser('user-1')));
+        _succeed(auth.creations.single, _FakeUser('user-1'));
         async.flushMicrotasks();
         expect(created, ['user-1']);
         expect(setupDone, isTrue);
@@ -219,9 +237,150 @@ void main() {
         expect(errors, [_timedOut]);
 
         final user = _FakeUser('anon-1');
-        auth.anonymous.complete(_FakeCredential(user));
+        _succeed(auth.anonymousSignIns.single, user);
         async.flushMicrotasks();
         expect(user.displayNames, ['ゲスト-AAAA']);
+      });
+    });
+
+    test('お試し。時間切れは、ログインできるまでで、表示名の保存は待たない', () {
+      fakeAsync((async) {
+        start();
+        var finished = false;
+        final errors = _errorsOf(
+          repository
+              .signInAnonymously(displayName: 'ゲスト-AAAA')
+              .then((_) => finished = true),
+        );
+        async.elapse(const Duration(seconds: 14));
+        final save = Completer<void>();
+        final user = _FakeUser('anon-1', saveGate: save);
+        _succeed(auth.anonymousSignIns.single, user);
+        async.flushMicrotasks();
+        expect(finished, isTrue);
+
+        var setupDone = false;
+        unawaited(
+          repository
+              .waitForAccountSetup('anon-1')
+              .then((_) => setupDone = true),
+        );
+        async.elapse(const Duration(seconds: 10));
+        expect(errors, isEmpty);
+        expect(setupDone, isFalse);
+
+        save.complete();
+        async.flushMicrotasks();
+        expect(user.displayNames, ['ゲスト-AAAA']);
+        expect(setupDone, isTrue);
+      });
+    });
+  });
+
+  group('作っている途中のアカウントの処理は、uid ごとに待つ（#273）', () {
+    // 時間切れのあとに押し直すと、お試しの処理が同時に 2 つ走る。
+    late _SlowAuth auth;
+    late AuthRepository repository;
+
+    /// 1 つ目のお試しが時間切れになり、押し直した 2 つ目が走っているところまで進める。
+    void start(FakeAsync async) {
+      auth = _SlowAuth();
+      repository = AuthRepository(auth: auth, logger: RecordingLogger());
+      _errorsOf(repository.signInAnonymously(displayName: 'ゲスト-AAAA'));
+      async.elapse(const Duration(seconds: 15));
+      _errorsOf(repository.signInAnonymously(displayName: 'ゲスト-BBBB'));
+    }
+
+    test('押し直したほうが先に終わっても、遅れてログインしたほうの表示名の保存を待つ', () {
+      fakeAsync((async) {
+        start(async);
+        _succeed(auth.anonymousSignIns[1], _FakeUser('anon-2'));
+        async.flushMicrotasks();
+
+        final save = Completer<void>();
+        _succeed(
+          auth.anonymousSignIns[0],
+          _FakeUser('anon-1', saveGate: save),
+        );
+        var setupDone = false;
+        unawaited(
+          repository
+              .waitForAccountSetup('anon-1')
+              .then((_) => setupDone = true),
+        );
+        async.flushMicrotasks();
+        expect(setupDone, isFalse);
+
+        save.complete();
+        async.flushMicrotasks();
+        expect(setupDone, isTrue);
+      });
+    });
+
+    test('押し直したほうの失敗のあとでも、遅れてログインしたほうを待つ', () {
+      fakeAsync((async) {
+        start(async);
+        auth.anonymousSignIns[1].completeError(
+          FirebaseAuthException(code: 'network-request-failed'),
+        );
+        async.flushMicrotasks();
+
+        final save = Completer<void>();
+        _succeed(
+          auth.anonymousSignIns[0],
+          _FakeUser('anon-1', saveGate: save),
+        );
+        var setupDone = false;
+        unawaited(
+          repository
+              .waitForAccountSetup('anon-1')
+              .then((_) => setupDone = true),
+        );
+        async.flushMicrotasks();
+        expect(setupDone, isFalse);
+
+        save.complete();
+        async.flushMicrotasks();
+        expect(setupDone, isTrue);
+      });
+    });
+
+    test('遅れてログインしたほうは、まだ終わらない押し直しを待たない', () {
+      fakeAsync((async) {
+        start(async);
+        _succeed(auth.anonymousSignIns[0], _FakeUser('anon-1'));
+        var setupDone = false;
+        unawaited(
+          repository
+              .waitForAccountSetup('anon-1')
+              .then((_) => setupDone = true),
+        );
+        async.flushMicrotasks();
+
+        expect(setupDone, isTrue);
+      });
+    });
+
+    test('ログイン状態が先に流れたときは、どの処理のアカウントか分かるまで待つ', () {
+      fakeAsync((async) {
+        start(async);
+        var setupDone = false;
+        unawaited(
+          repository
+              .waitForAccountSetup('anon-2')
+              .then((_) => setupDone = true),
+        );
+        async.flushMicrotasks();
+        expect(setupDone, isFalse);
+
+        // 1 つ目は別のアカウントだったので、まだ待つ。
+        _succeed(auth.anonymousSignIns[0], _FakeUser('anon-1'));
+        async.flushMicrotasks();
+        expect(setupDone, isFalse);
+
+        _succeed(auth.anonymousSignIns[1], _FakeUser('anon-2'));
+        async.flushMicrotasks();
+        expect(setupDone, isTrue);
       });
     });
   });
