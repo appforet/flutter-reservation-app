@@ -177,31 +177,51 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     }
   }
 
+  /// 離れてよいかを確かめている途中か（A-07 を出している間と、A-07 から保存している間）。
+  bool _confirming = false;
+
   /// 離れてよいか（#281 要件 16・17）。保存の処理中は離れない（A-07 も出さない）。
   /// 変えた項目があれば A-07 を出し、「保存する」なら保存できたとき、「保存せずに
   /// 移動」なら離れてよい。
+  ///
+  /// - 確かめている途中に呼ばれたら（端末の戻るを続けて押したときなど）、何もしない
+  ///   （A-07 を重ねない）。
+  /// - この画面が、下のタブの中の今の画面でなければ（ブラウザの戻るなどで閉じる途中）、
+  ///   確かめずに離れてよい。[LeaveGuard] は閉じ終わるまで残るので、見えていない画面の
+  ///   A-07 をほかの画面の上に出したり、タブで移れなくしたりしないため。A-07 は
+  ///   アプリの一番上の Navigator に出るので、出している間も、この画面は今の画面のまま。
   Future<bool> _confirmLeave() async {
+    if (_confirming) return false;
     if (_leaving) return true;
+    if (ModalRoute.of(context)?.isCurrent == false) return true;
     final state = ref.read(_provider);
     if (state.saving) return false;
     if (!state.hasChanges) return true;
-    final choice = await showUnsavedChangesDialog(
-      context,
-      canSave: state.canSave,
-    );
-    if (!mounted) return false;
-    final leave = switch (choice) {
-      UnsavedChangesChoice.save => await _save(),
-      UnsavedChangesChoice.discard => true,
-      UnsavedChangesChoice.cancel => false,
-    };
-    // 下のタブでは、このあと外枠が移す。
-    if (leave) _leaving = true;
-    return leave;
+    _confirming = true;
+    try {
+      final choice = await showUnsavedChangesDialog(
+        context,
+        canSave: state.canSave,
+      );
+      if (!mounted) return false;
+      final leave = switch (choice) {
+        UnsavedChangesChoice.save => await _save(),
+        UnsavedChangesChoice.discard => true,
+        UnsavedChangesChoice.cancel => false,
+      };
+      // 下のタブでは、このあと外枠が移す。
+      if (leave) _leaving = true;
+      return leave;
+    } finally {
+      _confirming = false;
+    }
   }
 
   /// 上部のバーの戻る・端末の戻るで、確かめてから管理者のホームに戻る（デザイン案の
-  /// 戻るの行き先。この画面は下のタブの最初の画面なので、端末の戻るも同じ行き先）。
+  /// 戻るの行き先）。端末の戻るがここに来るのは、変えた項目があるときと保存の処理中
+  /// だけ。変えていなければ、今と同じく端末に任せる（この画面は下のタブの最初の画面で
+  /// 戻る先がないので、ほかのタブの最初の画面と同じく、アプリの中では移らない。
+  /// #281 要件 16）。
   Future<void> _leave() async {
     if (!await _confirmLeave() || !mounted) return;
     _leaving = true;

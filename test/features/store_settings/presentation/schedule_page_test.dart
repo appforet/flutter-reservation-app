@@ -392,9 +392,14 @@ void main() {
       expect(a07(), findsNothing);
       expect(app.location, AppRoutes.staffMenus);
 
+      // 端末の戻るは、変えていなければ今と同じ動きのまま（#281 要件 16）。この画面は
+      // 下のタブの最初の画面で戻る先がないので、アプリの中では移らず、端末に任せる
+      // （ほかのタブの最初の画面と同じ）。
       await app.open(AppRoutes.staffSchedule);
+      expect(app.router.canPop(), isFalse);
       await deviceBack(tester);
       expect(a07(), findsNothing);
+      expect(app.location, AppRoutes.staffSchedule);
     });
 
     testWidgets('変えたあと、上部のバーの戻るで A-07 を出す。文言とボタンはデザイン案のとおり', (
@@ -689,6 +694,72 @@ void main() {
       await tester.pumpAndSettle();
       expect(app.location, AppRoutes.staffSchedule);
     });
+
+    testWidgets('閉じている途中（ブラウザの戻るなど）に下のタブを押しても、閉じる画面の A-07 は出さずに移る', (
+      tester,
+    ) async {
+      final app = await openAndEdit(tester);
+
+      // Web のブラウザの戻る・URL の入力と同じく、確かめずに離れる（要件 18）。
+      app.router.go(AppRoutes.staffReservations);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(AppTabKeys.staffMenus));
+      await tester.pumpAndSettle();
+
+      expect(a07(), findsNothing);
+      expect(app.location, AppRoutes.staffMenus);
+    });
+
+    testWidgets('閉じている途中なら、保存の処理中でも、下のタブで移れる', (tester) async {
+      final storeSettings = FakeStoreSettingsRepository()
+        ..writeGate = Completer<void>();
+      final app = await openAndEdit(tester, storeSettings: storeSettings);
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
+      await tester.pump();
+
+      app.router.go(AppRoutes.staffReservations);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(AppTabKeys.staffMenus));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(a07(), findsNothing);
+      expect(app.location, AppRoutes.staffMenus);
+      storeSettings.writeGate!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('端末の戻るを続けて押しても、A-07 は 1 枚だけ出る', (tester) async {
+      final app = await openAndEdit(tester);
+
+      // A-07 が出る前に、2 回目を押す。
+      unawaited(tester.binding.handlePopRoute());
+      unawaited(tester.binding.handlePopRoute());
+      await tester.pumpAndSettle();
+
+      expect(a07(), findsOneWidget);
+      await app.tap(UnsavedChangesDialog.discardKey);
+      expect(a07(), findsNothing);
+      expect(app.location, AppRoutes.staffHome);
+    });
+
+    testWidgets(
+      'A-07 を出している間も、この画面は下のタブの中の今の画面として確かめる（端末の戻るで A-07 を閉じたあと、もう一度出せる）',
+      (
+        tester,
+      ) async {
+        final app = await openAndEdit(tester);
+
+        await app.tap(AppTabKeys.staffHome);
+        await deviceBack(tester);
+        await app.tap(AppTabKeys.staffHome);
+
+        expect(a07(), findsOneWidget);
+        expect(app.location, AppRoutes.staffSchedule);
+      },
+    );
 
     testWidgets('文字の大きさ 2.0 でも、A-07 がはみ出さず、ボタンは 44×44 以上', (
       tester,
