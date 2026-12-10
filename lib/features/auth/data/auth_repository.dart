@@ -9,6 +9,10 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'auth_repository.g.dart';
 
+/// ログイン・新規登録・お試しが終わらないときに、通信の失敗として扱うまでの時間
+/// （要件 6-4 の書き込みと同じ 15 秒。#273）。
+const authOperationTimeout = Duration(seconds: 15);
+
 /// 認証（ログイン・新規登録・ログアウト。Firebase Auth）。
 ///
 /// 失敗は `AuthException` の各クラスで投げる。
@@ -16,15 +20,27 @@ class AuthRepository {
   AuthRepository({
     required FirebaseAuth auth,
     required AppLogger logger,
+    Duration timeout = authOperationTimeout,
   }) : _auth = auth,
-       _logger = logger;
+       _logger = logger,
+       _timeout = timeout;
 
   final FirebaseAuth _auth;
   final AppLogger _logger;
 
-  /// 作っている途中のアカウントの処理（新規登録は登録の入力を渡すところまで、お試しは
-  /// 表示名の保存まで）。
-  Future<void>? _accountSetup;
+  /// ログイン・新規登録・お試しを待つ時間。
+  final Duration _timeout;
+
+  /// ログインしたアカウントの uid → そのアカウントの処理（新規登録は登録の入力を渡す
+  /// ところまで、お試しは表示名の保存まで）が終わったら終わるもの。
+  ///
+  /// 時間切れのあとは押し直せるので、処理が同時にいくつも走ることがある。プロフィールを
+  /// 作るところが、自分のアカウントの処理だけを待てるよう、uid ごとに持つ（#273）。
+  /// 終わったものも残す（数は、このアプリでログインした回数まで）。
+  final _accountSetups = <String, Future<void>>{};
+
+  /// まだアカウントを得ていない処理の、アカウントを得たか、得られずに終わったら終わるもの。
+  final _accountsPending = <Future<void>>{};
 
   static AuthUser? _toAuthUser(User? user) => user == null
       ? null
@@ -46,15 +62,21 @@ class AuthRepository {
   Future<void> signInWithEmailAndPassword({
     required String email,
     required String password,
-  }) async {
-    try {
-      await _auth.signInWithEmailAndPassword(email: email, password: password);
-    } on FirebaseAuthException catch (error) {
-      throw mapSignInError(error);
-    } on Object catch (error, stackTrace) {
-      _throwUnexpected(error, stackTrace);
-    }
-  }
+  }) => _withTimeout(
+    () => _setUpAccount(() async {
+      try {
+        final credential = await _auth.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+        return credential.user!;
+      } on FirebaseAuthException catch (error) {
+        throw mapSignInError(error);
+      } on Object catch (error, stackTrace) {
+        _throwUnexpected(error, stackTrace);
+      }
+    }),
+  );
 
   /// アカウントを作ってログインする。作れたら、すぐに [onCreated] に uid を渡す。
   ///
@@ -62,38 +84,66 @@ class AuthRepository {
   /// ある。プロフィールを作るところは [waitForAccountSetup] で [onCreated] が終わるのを
   /// 待つので、登録の入力はそこで渡す（#134 技術的な決定 6）。表示名は、ここでは書かず、
   /// プロフィールを作り終わったあとに「姓 名」を書く（#134 要件 6）。
+  ///
+  /// 時間切れのあとでアカウントを作れたときも、[onCreated] に uid を渡す（[_withTimeout]）。
   Future<void> signUp({
     required String email,
     required String password,
     required void Function(String uid) onCreated,
-  }) => _setUpAccount(() async {
-    final UserCredential credential;
-    try {
-      credential = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-    } on FirebaseAuthException catch (error) {
-      throw mapSignUpError(error);
-    } on Object catch (error, stackTrace) {
-      _throwUnexpected(error, stackTrace);
-    }
-    onCreated(credential.user!.uid);
-  });
+  }) => _withTimeout(
+    () => _setUpAccount(() async {
+      final UserCredential credential;
+      try {
+        credential = await _auth.createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      } on FirebaseAuthException catch (error) {
+        throw mapSignUpError(error);
+      } on Object catch (error, stackTrace) {
+        _throwUnexpected(error, stackTrace);
+      }
+      final user = credential.user!;
+      onCreated(user.uid);
+      return user;
+    }),
+  );
 
   /// 新しい匿名アカウントでログインし、[displayName] を表示名に保存する。
-  Future<void> signInAnonymously({required String displayName}) =>
-      _setUpAccount(() async {
-        final UserCredential credential;
+  ///
+  /// ログインできたら、表示名の保存を待たずに終わる（時間切れは、ログインできるまで）。
+  /// 保存はそのあとも続け、[waitForAccountSetup] で待てる。時間切れのあとでログイン
+  /// できたときも、表示名を保存する。
+  Future<void> signInAnonymously({required String displayName}) => _withTimeout(
+    () => _setUpAccount(
+      () async {
         try {
-          credential = await _auth.signInAnonymously();
+          final credential = await _auth.signInAnonymously();
+          return credential.user!;
         } on FirebaseAuthException catch (error) {
           throw mapSignInError(error);
         } on Object catch (error, stackTrace) {
           _throwUnexpected(error, stackTrace);
         }
-        await _saveDisplayName(credential.user!, displayName);
-      });
+      },
+      finish: (user) => _saveDisplayName(user, displayName),
+    ),
+  );
+
+  /// [operation] を行い、[_timeout] たっても終わらなければ、通信の失敗
+  /// （`TimeoutException` を元にした `AuthNetworkException`）を投げる（#273）。
+  ///
+  /// 時間切れにしても、Firebase Auth の通信は止まらない。そのあとで成功したときは、
+  /// そのまま受け入れる（ログイン状態の変化で画面が移る。書き込みの時間切れと同じ考え）。
+  /// そのため [operation] は止めず、新規登録の登録の入力を渡すところ・お試しの表示名の
+  /// 保存も最後まで行い、[waitForAccountSetup] もそれまで待つ（[_setUpAccount]）。
+  Future<void> _withTimeout(Future<void> Function() operation) async {
+    try {
+      await operation().timeout(_timeout);
+    } on TimeoutException catch (error, stackTrace) {
+      Error.throwWithStackTrace(AuthNetworkException(error), stackTrace);
+    }
+  }
 
   /// ログイン・新規登録・お試しで、`FirebaseAuthException` ではないエラー
   /// （`PlatformException` など）が出たときに、通信の失敗として投げる（#222）。
@@ -104,26 +154,64 @@ class AuthRepository {
   static Never _throwUnexpected(Object error, StackTrace stackTrace) =>
       Error.throwWithStackTrace(AuthNetworkException(error), stackTrace);
 
-  /// 作っている途中のアカウントの、表示名の保存（お試し）や登録の入力を渡すところ
-  /// （新規登録の `onCreated`）まで（または失敗まで）を待つ。作っている途中でなければ、
-  /// すぐに終わる。失敗は投げない。
+  /// ログインしたアカウント [uid] の、表示名の保存（お試し）や登録の入力を渡すところ
+  /// （新規登録の `onCreated`）が終わるまでを待つ。[uid] の処理がない（終わった・この
+  /// アプリでログインしたのではない）ときは、すぐに終わる。失敗は投げない。
   ///
   /// アカウントを作ると、それらより前に [watchUser] にログイン状態が流れる。
   /// プロフィールは表示名か登録の入力から作る（要件 10・27）ので、作る前にこれを待つ。
-  Future<void> waitForAccountSetup() async => _accountSetup;
-
-  /// [setUp]（アカウントを作り、新規登録は登録の入力を渡し、お試しは表示名を保存する）を、
-  /// [waitForAccountSetup] で待てるようにして行う。ログイン状態が流れるより前に、待つものを
-  /// 置いておく。
-  Future<void> _setUpAccount(Future<void> Function() setUp) async {
-    final done = Completer<void>();
-    _accountSetup = done.future;
-    try {
-      await setUp();
-    } finally {
-      done.complete();
-      if (identical(_accountSetup, done.future)) _accountSetup = null;
+  ///
+  /// ほかの処理（時間切れのあとの押し直しなど）は待たない（#273）。ただ、ログイン状態は
+  /// アカウントを得たと分かるより前に流れることがあるので、まだアカウントを得ていない
+  /// 処理があれば、どれかが [uid] だと分かるか、すべてがアカウントを得るまで待つ。
+  Future<void> waitForAccountSetup(String uid) async {
+    while (true) {
+      final setup = _accountSetups[uid];
+      if (setup != null) return setup;
+      if (_accountsPending.isEmpty) return;
+      await Future.any(_accountsPending);
     }
+  }
+
+  /// [signIn] でログインし（新規登録・お試しでは、アカウントを作り）、ログインした
+  /// アカウントで [finish]（お試しの表示名の保存）を行う。返すものは、ログインできたら
+  /// （または失敗したら）終わり、[finish] は待たない。
+  ///
+  /// [finish] まで（新規登録は、[signIn] の中の登録の入力を渡すところまで）を、
+  /// [waitForAccountSetup] で待てるようにする。ログイン状態が流れるより前に、待つものを
+  /// 置いておく。
+  Future<void> _setUpAccount(
+    Future<User> Function() signIn, {
+    Future<void> Function(User user)? finish,
+  }) {
+    final signedIn = Completer<void>();
+    final settled = Completer<void>();
+    _accountsPending.add(settled.future);
+    void settle() {
+      _accountsPending.remove(settled.future);
+      settled.complete();
+    }
+
+    unawaited(() async {
+      final User user;
+      try {
+        user = await signIn();
+      } on Object catch (error, stackTrace) {
+        settle();
+        signedIn.completeError(error, stackTrace);
+        return;
+      }
+      final done = Completer<void>();
+      _accountSetups[user.uid] = done.future;
+      settle();
+      signedIn.complete();
+      try {
+        await finish?.call(user);
+      } finally {
+        done.complete();
+      }
+    }());
+    return signedIn.future;
   }
 
   /// ログイン中のアカウントが [uid] なら、その表示名を [name] にする（要件 6）。

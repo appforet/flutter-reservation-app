@@ -57,7 +57,7 @@ class _Subject {
       ],
     );
     // 画面が開いている間と同じく、購読を続ける（自動で破棄されないように）。
-    subscription = container.listen(signupViewModelProvider, (_, _) {});
+    subscription = container.listen(provider, (_, _) {});
   }
 
   final auth = FakeAuthRepository();
@@ -66,10 +66,13 @@ class _Subject {
   late final ProviderContainer container;
   late final ProviderSubscription<SignupUiState> subscription;
 
-  SignupUiState get state => container.read(signupViewModelProvider);
+  /// この ViewModel の画面（開いた画面ごとに別の値を渡す。#271）。開き直すときは
+  /// 入れ替える。
+  SignupViewModelProvider provider = signupViewModelProvider(Object());
 
-  SignupViewModel get viewModel =>
-      container.read(signupViewModelProvider.notifier);
+  SignupUiState get state => container.read(provider);
+
+  SignupViewModel get viewModel => container.read(provider.notifier);
 
   /// 必須の欄をすべて埋める。
   void fill({
@@ -120,6 +123,25 @@ void main() {
       final subject = _Subject();
 
       expect(subject.viewModel.birthDateLast(), const JstDate(2026, 11, 12));
+    });
+
+    test('開いた画面ごとに、別の入力とエラーを持つ（閉じている途中に、もう一度開いたとき。#271）', () async {
+      final subject = _Subject()
+        ..fill(draft: _draft.copyWith(phoneNumber: '1'));
+      expect(await subject.viewModel.signUp(), isA<SignupInvalid>());
+
+      // 前の画面が閉じきる前に、もう一度開いた。
+      final provider = signupViewModelProvider(Object());
+      subject.container.listen(provider, (_, _) {});
+      final state = subject.container.read(provider);
+
+      expect(state.canSubmit, isFalse);
+      expect(state.errors, isEmpty);
+      expect(
+        await subject.container.read(provider.notifier).signUp(),
+        isA<SignupInvalid>(),
+      );
+      expect(subject.auth.calls, isEmpty);
     });
   });
 
@@ -244,17 +266,46 @@ void main() {
       expect(subject.logger.errors, ['新規登録できませんでした']);
     });
 
-    test('失敗すると、登録の入力を捨てる', () async {
+    test('登録を始めても、前の登録が覚えた入力は捨てない（#273）', () async {
+      // 時間切れにした前の登録が、あとでアカウントを作って入力を覚えたあとに、
+      // もう一度「登録する」を押す。
       final subject = _Subject()..fill();
       subject.container
           .read(signupProfileInputProvider.notifier)
-          .remember(uid: 'old', fields: _fields);
-      subject.auth.nextError = const AuthNetworkException();
+          .remember(uid: 'late', fields: _fields);
+      subject.auth.nextError = const EmailAlreadyInUseException();
 
       await subject.viewModel.signUp();
 
-      expect(subject.container.read(signupProfileInputProvider), isNull);
-      expect(subject.state.emailInUse, isFalse);
+      expect(
+        subject.container
+            .read(signupProfileInputProvider.notifier)
+            .fieldsFor('late'),
+        _fields,
+      );
+    });
+
+    test('失敗しても、処理中にほかの登録が覚えた入力は捨てない（#273）', () async {
+      // 時間切れにした前の登録が、やり直しの処理中にアカウントを作り、入力を覚える。
+      // やり直しが（使用済みのメールアドレスで）失敗しても、その入力は残す。
+      final subject = _Subject()..fill();
+      final gate = subject.auth.gate = Completer<void>();
+      subject.auth.nextError = const EmailAlreadyInUseException();
+      final retrying = subject.viewModel.signUp();
+      await Future<void>.delayed(Duration.zero);
+      subject.container
+          .read(signupProfileInputProvider.notifier)
+          .remember(uid: 'late', fields: _fields);
+
+      gate.complete();
+      expect(await retrying, isA<SignupFailed>());
+
+      expect(
+        subject.container
+            .read(signupProfileInputProvider.notifier)
+            .fieldsFor('late'),
+        _fields,
+      );
     });
 
     test('失敗は、入力で表示する値が変わっても同じもので、失敗するたびに新しいものになる', () async {
@@ -335,22 +386,21 @@ void main() {
       test('処理中に画面を閉じても、登録は続き、結果を返す', () async {
         subject.subscription.close();
         await Future<void>.delayed(Duration.zero);
-        expect(subject.container.exists(signupViewModelProvider), isFalse);
+        expect(subject.container.exists(subject.provider), isFalse);
         gate.complete();
 
         expect(await first, const SignupSucceeded());
         expect(subject.auth.calls, ['signUp:hanako@example.com']);
       });
 
-      test('処理中に画面を閉じたあとに失敗しても、投げずに失敗を返し、登録の入力を捨てて記録する', () async {
+      test('処理中に画面を閉じたあとに失敗しても、投げずに失敗を返し、記録する', () async {
         subject.auth.nextError = const AuthNetworkException();
         subject.subscription.close();
         await Future<void>.delayed(Duration.zero);
-        expect(subject.container.exists(signupViewModelProvider), isFalse);
+        expect(subject.container.exists(subject.provider), isFalse);
         gate.complete();
 
         expect(await first, isA<SignupFailed>());
-        expect(subject.container.read(signupProfileInputProvider), isNull);
         expect(subject.logger.errors, ['新規登録できませんでした']);
       });
 
@@ -359,8 +409,9 @@ void main() {
         Future<void> reopen() async {
           subject.subscription.close();
           await Future<void>.delayed(Duration.zero);
-          expect(subject.container.exists(signupViewModelProvider), isFalse);
-          subject.container.listen(signupViewModelProvider, (_, _) {});
+          expect(subject.container.exists(subject.provider), isFalse);
+          subject.provider = signupViewModelProvider(Object());
+          subject.container.listen(subject.provider, (_, _) {});
           subject.fill();
         }
 

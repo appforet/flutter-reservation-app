@@ -160,7 +160,7 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> waitForAccountSetup() async => _accountSetup;
+  Future<void> waitForAccountSetup(String uid) async => _accountSetup;
 
   @override
   Future<void> updateDisplayName({

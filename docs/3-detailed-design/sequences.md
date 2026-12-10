@@ -108,6 +108,7 @@ sequenceDiagram
 - 振り分けで移すときは、履歴に足さずに、移る前の項目と置き換えます。ブラウザの「戻る」で、今は開けない画面（ログアウトのあとのお客さんの画面、完了のあとの予約の流れの日時選択・内容の確認など）の履歴に戻したときも同じです。URL で移すときも、予約の流れの積んだ画面で移すときも同じです（足すと、その前のページに戻れなくなります）。
 - ログインしていない人が URL を直接開くと、ようこそに移します。ログインのあとは、開こうとしていた URL には戻しません（要件 68）。
 - 15 秒で読めない・通信できないときは、再試行とログアウトの画面を出します（技術的な決定 52、#134 要件 29）。
+- 「ログインする」（アカウント登録では、アカウントを作る）が 15 秒で終わらないときは、失敗を出して、もう一度押せるようにします。あとで成功したら、図のとおりに進みます（#273）。
 - プロフィールは、お試しのお客さんは自動のお名前（ゲスト A1B2 など）から、アカウント登録では登録の入力から作ります（#134 技術的な決定 6）。
 
 関係するコード: [app_session_provider.dart](../../lib/features/auth/application/app_session_provider.dart)・[app_redirect.dart](../../lib/core/routing/app_redirect.dart)・[profile_repository.dart](../../lib/features/profile/data/profile_repository.dart)・[member_repository.dart](../../lib/features/auth/data/member_repository.dart)

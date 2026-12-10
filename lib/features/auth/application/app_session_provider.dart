@@ -114,7 +114,7 @@ Future<void> customerProfileSetup(Ref ref, String uid) async {
   final logger = ref.read(appLoggerProvider);
   try {
     final created = await () async {
-      await auth.waitForAccountSetup();
+      await auth.waitForAccountSetup(uid);
       final user = auth.currentUser;
       // 待っている間にログアウトした（この provider はもう使われない）。
       if (user == null || user.uid != uid) return null;

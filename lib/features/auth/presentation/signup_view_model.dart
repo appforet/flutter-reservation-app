@@ -88,6 +88,10 @@ sealed class SignupResult with _$SignupResult {
 
 /// アカウント登録の画面の ViewModel（#202 要件 1〜3）。
 ///
+/// [page] は、開いた画面ごとに違う値（画面の `State` が作る）。閉じるアニメーションの
+/// 間にもう一度開いても、前の画面の入力・エラーを引き継がないようにするため（#271。
+/// `ProfileEditViewModel` と同じ形）。
+///
 /// - 入力欄の文字・フォーカスは画面が持ち、変わるたびに [editField]・[editAccount] で
 ///   受け取る。入力チェックの結果と、「登録する」を押せるかは、ここで決める
 ///   （#202 要件 12）。
@@ -115,7 +119,7 @@ class SignupViewModel extends _$SignupViewModel {
   SignupFailure? _signupFailure;
 
   @override
-  SignupUiState build() {
+  SignupUiState build(Object page) {
     final login = ref.watch(loginAttemptProvider);
     return _withInput(
       SignupUiState(
@@ -192,9 +196,10 @@ class SignupViewModel extends _$SignupViewModel {
     final logger = ref.read(appLoggerProvider);
     final repository = ref.read(authRepositoryProvider);
     final attempt = ref.read(signupAttemptProvider.notifier);
-    final input = ref.read(signupProfileInputProvider.notifier)
-      // 前の登録の入力が残っていても使わない。
-      ..discardAll();
+    // 前の登録の入力は、ここでは捨てない。時間切れにした前の登録が、あとでアカウントを
+    // 作って入力を覚えていることがある（#273）。入力は uid で照らして使うので、ほかの
+    // アカウントに使われることはない。
+    final input = ref.read(signupProfileInputProvider.notifier);
     final email = _email.trim();
     final password = _password;
     // 処理中の値は SignupAttempt が持ち、終わると（失敗・想定外のエラーでも）戻す。
@@ -208,8 +213,8 @@ class SignupViewModel extends _$SignupViewModel {
         if (ref.mounted) _setSignupFailure(null);
         return const SignupSucceeded();
       } on AuthException catch (error, stackTrace) {
-        // 登録の入力は、その登録で作ったアカウントにだけ使う（#134 要件 27）。
-        input.discardAll();
+        // 登録の入力は、ここでも捨てない（失敗した登録は入力を覚えていない。上と同じ
+        // 理由。#273）。
         logger.error(
           '新規登録できませんでした',
           error: error.cause ?? error,

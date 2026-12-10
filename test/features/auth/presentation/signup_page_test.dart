@@ -732,6 +732,55 @@ void main() {
     expect(find.text('このメールアドレスはすでに登録されています'), findsNothing);
   });
 
+  group('閉じている途中に、もう一度開いたとき（#271）', () {
+    /// 登録せずにログイン画面に戻り、閉じるアニメーションが終わる前に、アカウント登録を
+    /// もう一度開く。
+    Future<void> reopenWhileClosing(WidgetTester tester, AppHarness app) async {
+      app.router.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      unawaited(app.router.push(AppRoutes.signup));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('前の画面の入力を引き継がず、空の欄で開き、「登録する」は押せない', (tester) async {
+      final app = await _openSignup(tester);
+      await _fill(app);
+
+      await reopenWhileClosing(tester, app);
+
+      expect(app.location, AppRoutes.signup);
+      expect(_valueOf(tester, _field(ProfileDraftField.lastName)), isEmpty);
+      expect(_submitEnabled(tester), isFalse);
+      // メールアドレスとパスワードだけでは、前の画面のプロフィールの入力で登録できない。
+      await app.enterText(SignupPage.emailFieldKey, 'taro@example.com');
+      await app.enterText(SignupPage.passwordFieldKey, 'password');
+      expect(_submitEnabled(tester), isFalse);
+    });
+
+    testWidgets('前の画面の欄のエラーを出さない', (tester) async {
+      final app = await _openSignup(tester);
+      await _fill(app, lastNameKana: 'yamada');
+      await app.tap(SignupPage.submitButtonKey);
+      expect(find.text('全角カタカナで入力してください'), findsOneWidget);
+
+      await reopenWhileClosing(tester, app);
+
+      expect(find.text('全角カタカナで入力してください'), findsNothing);
+    });
+
+    testWidgets('開き直した画面で入れた値で登録する', (tester) async {
+      final app = await _openSignup(tester);
+      await _fill(app, firstName: '太郎');
+
+      await reopenWhileClosing(tester, app);
+      await _fill(app);
+      await app.tap(SignupPage.submitButtonKey);
+
+      expect(app.profiles.createCalls.single.fields, _filledFields);
+    });
+  });
+
   testWidgets('ログイン画面の「新規登録」から開いたときは、上部バーの戻るでログイン画面に戻る', (tester) async {
     final app = await _openSignup(tester);
 

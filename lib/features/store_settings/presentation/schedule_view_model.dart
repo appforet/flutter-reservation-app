@@ -79,6 +79,10 @@ enum _Write { businessHours, closedDays, bookingRules }
 /// 営業時間・予約枠の ViewModel（#202 要件 1〜3・23・26）。表示する値
 /// （[ScheduleUiState]）と、画面から呼ぶ操作を持つ。
 ///
+/// [page] は、開いた画面ごとに違う値（画面の `State` が作る）。閉じるアニメーションの
+/// 間にもう一度開いても、前の画面で編集していた営業時間を引き継がないようにするため
+/// （#271。`ProfileEditViewModel` と同じ形）。
+///
 /// - 3 つの保存（営業時間・休業日・予約の決まり）は、処理中を別々に持ち、互いに独立に
 ///   動く（1 つが処理中でも、ほかの 2 つは保存できる。#202 要件 26）。
 /// - 保存の間に画面を離れると、この ViewModel は破棄されて状態は残らないので、失敗の
@@ -118,7 +122,7 @@ class ScheduleViewModel extends _$ScheduleViewModel {
   late Clock _clock;
 
   @override
-  ScheduleUiState build() {
+  ScheduleUiState build(Object page) {
     _authService = ref.read(authServiceProvider);
     _logger = ref.read(appLoggerProvider);
     _clock = ref.read(clockProvider);
