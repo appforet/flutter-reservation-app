@@ -352,6 +352,9 @@ class ScheduleViewModel extends _$ScheduleViewModel {
   ///
   /// 成功したら、書いた値（画面の値）を保存済みの値にし、変えた項目を消す。購読の
   /// 新しい値が届いたら、それで置き換える（#281 要件 14）。
+  ///
+  /// 書かなかったとき（押せない・処理中・変更が今日より前になった休業日だけ・
+  /// 書き込む前に画面が閉じた）は `null` を返す。
   Future<ScheduleWriteResult?> save({
     required ConfirmSettingsImpact confirm,
   }) async {
@@ -361,6 +364,12 @@ class ScheduleViewModel extends _$ScheduleViewModel {
     // （0 時のタイマーは遅れることがある。#281 要件 7）。
     final today = JstDate.fromInstant(_clock.now());
     final changes = _changes.withoutClosedDatesBefore(today);
+    if (changes.isEmpty) {
+      // 変更が過去になった休業日だけなら、書かずに、タイマーを待たずに今日を求め直す
+      // （変えた項目から外れ、押せなくなる）。
+      refreshIfDayChanged();
+      return null;
+    }
     final result = await _writeAfterImpactCheck(
       count: changes.days.isEmpty && changes.addedClosedDates.isEmpty
           ? null
@@ -386,8 +395,11 @@ class ScheduleViewModel extends _$ScheduleViewModel {
       _savedRules = changes.applyToBookingRules(rules);
     }
     if (_savedClosed case final dates?) {
-      _savedClosed = {...dates, ...changes.addedClosedDates}
-        ..removeAll(changes.removedClosedDates);
+      // 保存の間に 0 時を回っていたら、昨日になった日は、今日以降の一覧に戻さない
+      // （届く一覧は同じ値として読み飛ばすので、ここで外す。#281 要件 7）。
+      final closed = changes.withoutClosedDatesBefore(_today);
+      _savedClosed = {...dates, ...closed.addedClosedDates}
+        ..removeAll(closed.removedClosedDates);
     }
     _changes = const ScheduleChanges();
     state = _derive();

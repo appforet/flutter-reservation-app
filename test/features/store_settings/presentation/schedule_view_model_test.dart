@@ -804,6 +804,38 @@ void main() {
         expect(subject.state.saving, isFalse);
       });
     });
+
+    test('保存の処理中に日付が変わり、足した日が昨日になっても、一覧に戻さない（#281 要件 7）', () {
+      fakeAsync((async) {
+        // 日本時間 11-12 23:50 に、今日（11/12）を休業日に足して保存する。
+        final subject = _Subject(now: DateTime.utc(2026, 11, 12, 14, 50));
+        _settle(async);
+        final gate = subject.storeSettings.writeGate = Completer<void>();
+        subject.viewModel.addClosedDate(_today);
+
+        ScheduleWriteResult? result;
+        unawaited(
+          subject.viewModel
+              .save(confirm: _neverConfirm)
+              .then((value) => result = value),
+        );
+        _settle(async);
+
+        // 書き込みが終わる前に、日本時間 11-13 0:00 を回り、新しい今日からの一覧が届く。
+        subject.clock.current = DateTime.utc(2026, 11, 12, 15);
+        async.elapse(const Duration(minutes: 10));
+        _settle(async);
+        expect(subject.state.today, _nov13);
+        expect(subject.state.closedDates.requireValue, isEmpty);
+
+        gate.complete();
+        _settle(async);
+        expect(result, isA<ScheduleWriteSucceeded>());
+        expect(subject.state.closedDates.requireValue, isEmpty);
+        expect(subject.state.hasChanges, isFalse);
+        expect(subject.state.canSave, isFalse);
+      });
+    });
   });
 
   group('予約の決まりの編集（#281 要件 1・9・10）', () {
@@ -1079,6 +1111,24 @@ void main() {
       });
     });
 
+    test('変更が今日より前になった休業日だけなら、書かずに null を返し、今日を求め直す（要件 7）', () async {
+      final subject = _Subject();
+      await subject.settle();
+      subject.viewModel.addClosedDate(_nov13);
+
+      // 0 時のタイマーが遅れて、日本時間 11-14 0:10 になった。
+      subject.clock.current = DateTime.utc(2026, 11, 13, 15, 10);
+      final result = await subject.viewModel.save(confirm: _neverConfirm);
+      await subject.settle();
+
+      expect(result, isNull);
+      expect(subject.storeSettings.writes, isEmpty);
+      expect(subject.state.today, const JstDate(2026, 11, 14));
+      expect(subject.state.closedDates.requireValue, isEmpty);
+      expect(subject.state.hasChanges, isFalse);
+      expect(subject.state.canSave, isFalse);
+    });
+
     test('成功したら、変えた項目を消し、押せなくする', () async {
       final subject = _Subject();
       await subject.settle();
@@ -1092,10 +1142,15 @@ void main() {
     });
 
     test('購読の新しい値が書き込みの完了より前に届いても、古い値に戻らず、押せない', () async {
-      final subject = _Subject();
+      final subject = _Subject(
+        storeSettings: FakeStoreSettingsRepository(closedDates: {_nov25}),
+      );
       await subject.settle();
       final gate = subject.storeSettings.writeGate = Completer<void>();
-      subject.viewModel.editDay(_friday, DayHours.defaultClosed);
+      subject.viewModel
+        ..editDay(_friday, DayHours.defaultClosed)
+        ..addClosedDate(_nov13)
+        ..removeClosedDate(_nov25);
       subject.chooseBookingDaysAhead(90);
 
       final saving = subject.viewModel.save(confirm: _neverConfirm);
@@ -1105,15 +1160,18 @@ void main() {
       subject.storeSettings.bookingRules.emit(
         BookingRules.defaults.copyWith(bookingDaysAhead: 90),
       );
+      subject.storeSettings.closed.emit({_nov13});
       await subject.settle();
       expect(subject.state.businessHoursDraft, _fridayClosed());
       expect(subject.state.bookingRules.requireValue.bookingDaysAhead, 90);
+      expect(subject.state.closedDates.requireValue, [_nov13]);
 
       gate.complete();
       expect(await saving, isA<ScheduleWriteSucceeded>());
       await subject.settle();
       expect(subject.state.businessHoursDraft, _fridayClosed());
       expect(subject.state.bookingRules.requireValue.bookingDaysAhead, 90);
+      expect(subject.state.closedDates.requireValue, [_nov13]);
       expect(subject.state.canSave, isFalse);
     });
 
