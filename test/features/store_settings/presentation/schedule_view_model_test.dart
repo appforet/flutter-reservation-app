@@ -979,7 +979,7 @@ void main() {
     });
 
     test('営業時間と休業日の変更を 1 回でまとめて書き、予約にかかる件数を 1 回でまとめて確かめる（要件 2・11）', () async {
-      // 金曜（11/13）10:00 と、11/25 10:00 の予約。
+      // 金曜（11/13）10:00 と、金曜（11/20）10:00 の予約。
       final subject = _Subject(
         storeSettings: FakeStoreSettingsRepository(closedDates: {_nov25}),
         reservations: FakeReservationRepository(

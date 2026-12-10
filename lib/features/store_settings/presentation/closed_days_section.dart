@@ -127,7 +127,10 @@ class ClosedDaysSection extends StatelessWidget {
           key: ClosedDaysKeys.add,
           label: l10n.addClosedDay,
           glyph: AppIconGlyph.plus,
-          onPressed: busy ? null : () => unawaited(_pickAndAdd(context)),
+          // 一覧を読めていない間（読み込み中・失敗）は、足せない（#281 要件 3）。
+          onPressed: busy || !AsyncSection.showsData(dates)
+              ? null
+              : () => unawaited(_pickAndAdd(context)),
         ),
       ],
     );

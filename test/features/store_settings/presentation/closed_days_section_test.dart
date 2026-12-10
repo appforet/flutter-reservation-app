@@ -165,6 +165,8 @@ void main() {
 
       expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
       expect(find.byKey(ClosedDaysKeys.list), findsNothing);
+      // 一覧を読めていない間は、足せない（#281 要件 3）。
+      expect(_enabled(tester, ClosedDaysKeys.add), isFalse);
     });
 
     testWidgets('読み込みに失敗したら「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
@@ -176,6 +178,7 @@ void main() {
 
       expect(find.text('読み込めませんでした'), findsOneWidget);
       expect(find.byKey(ClosedDaysKeys.list), findsNothing);
+      expect(_enabled(tester, ClosedDaysKeys.add), isFalse);
 
       storeSettings.closed.error = null;
       await app.tap(AsyncSectionKeys.retry);
@@ -444,6 +447,51 @@ void main() {
           last,
         }),
       );
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+    });
+
+    testWidgets('保存し直してまた失敗しても、いちばん下の行は通知の上に出たままで、スクロールし直さずに押せる（#56）', (
+      tester,
+    ) async {
+      final dates = {
+        for (var day = 1; day <= 20; day++) JstDate(2026, 12, day),
+      };
+      const first = JstDate(2026, 12, 1);
+      const last = JstDate(2026, 12, 20);
+      final storeSettings = FakeStoreSettingsRepository(closedDates: dates)
+        ..nextWriteError = const WriteNetworkException();
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+      final remove = find.byKey(ClosedDaysKeys.remove(last));
+
+      await app.tap(ClosedDaysKeys.remove(first));
+      await app.tap(BusinessHoursKeys.save);
+      await tester.drag(_page, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+
+      // 保存し直して、また失敗する。
+      storeSettings.nextWriteError = const WriteNetworkException();
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
+      await tester.pump();
+      // 通知が替わる間も、最後の行は通知に隠れない。
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(
+          tester.getRect(remove).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(SnackBar).last).top),
+        );
+      }
+      await tester.pumpAndSettle();
+
+      // スクロールし直さずに、押せる。
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ClosedDaysKeys.row(last)), findsNothing);
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(storeSettings.writes, [
+        for (var i = 0; i < 3; i++) 'saveSchedule',
+      ]);
+      expect(storeSettings.closed.value, dates.difference({first, last}));
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 

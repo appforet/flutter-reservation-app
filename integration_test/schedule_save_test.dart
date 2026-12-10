@@ -161,12 +161,14 @@ void main() {
         find.descendant(of: picker, matching: find.byIcon(Icons.chevron_right)),
       );
     }
-    await tapWhenFound(
-      tester,
-      find
-          .descendant(of: picker, matching: find.text('${closedDay.day}'))
-          .hitTestable(),
-    );
+    // 日の升は月のページ（PageView）の中にあるので、ensureVisible でページを
+    // ずらさないよう、そのまま押す。
+    final dayCell = find
+        .descendant(of: picker, matching: find.text('${closedDay.day}'))
+        .hitTestable();
+    await pumpUntilFound(tester, dayCell);
+    await tester.tap(dayCell.first);
+    await tester.pump(const Duration(milliseconds: 500));
     await tapWhenFound(
       tester,
       find.descendant(of: picker, matching: find.text('OK')),
