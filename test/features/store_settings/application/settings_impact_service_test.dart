@@ -9,6 +9,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/reservation/domain/reservation.dart';
 import 'package:reservation_app/features/store_settings/application/settings_impact_service.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/domain/schedule_changes.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_reservation_repository.dart';
@@ -64,10 +65,15 @@ void main() {
     );
   });
 
-  test('営業時間の変更で、新しく定休日になる曜日の予約を数える', () async {
-    final days = {DateTime.friday: DayHours.defaultClosed};
+  test('営業時間と休業日の両方にかかる予約は、1 件と数える', () async {
+    // 金曜を定休日にし、金曜（11/13）と土曜（11/14）を休業日に足す。金曜の 2 件は
+    // 両方にかかるが、1 件ずつと数える。
+    final changes = ScheduleChanges(
+      days: {DateTime.friday: DayHours.defaultClosed},
+      addedClosedDates: {_nov13, _nov14},
+    );
 
-    expect(await service().countAffectedByBusinessHours(days), 2);
+    expect(await service().countAffectedBySchedule(changes), 3);
     // 終了時刻が今より後の予約を読む。
     expect(reservations.fetchBookedRanges, [
       (after: defaultTestNow, before: null),
@@ -82,34 +88,50 @@ void main() {
     );
 
     expect(
-      await service().countAffectedByBusinessHours({
-        DateTime.saturday: DayHours.defaultClosed,
-      }),
+      await service().countAffectedBySchedule(
+        const ScheduleChanges(
+          days: {DateTime.saturday: DayHours.defaultClosed},
+        ),
+      ),
       1,
     );
-  });
-
-  test('休業日の追加で、その日の予約を数える（その日と翌日に終わる予約を読む）', () async {
-    expect(await service().countAffectedByClosedDate(_nov14), 1);
-    expect(reservations.fetchBookedRanges, [
-      (
-        after: _nov14.at(const JstTime(0, 0)),
-        before: const JstDate(2026, 11, 16).at(const JstTime(0, 0)),
-      ),
-    ]);
   });
 
   test('すでに休業日の日を足しても、新しくかかる予約はない', () async {
     storeSettings.closed.emit({_nov13});
 
-    expect(await service().countAffectedByClosedDate(_nov13), 0);
+    expect(
+      await service().countAffectedBySchedule(
+        ScheduleChanges(addedClosedDates: {_nov13}),
+      ),
+      0,
+    );
+  });
+
+  test('外した休業日では数えない', () async {
+    // 仕様の説明のためのテスト（壊れても失敗しない）。外した日の予約は、変える前から
+    // 休業日にかかっているので、外した日を当てても当てなくても、新しくかかる件数は同じ。
+    // 金曜（11/13）を休業日から外し、土曜（11/14）を足す。土曜の 1 件だけを数える。
+    storeSettings.closed.emit({_nov13});
+
+    expect(
+      await service().countAffectedBySchedule(
+        ScheduleChanges(
+          addedClosedDates: {_nov14},
+          removedClosedDates: {_nov13},
+        ),
+      ),
+      1,
+    );
   });
 
   test('読んでいる間にサービスのプロバイダーが破棄されても、数え終えられる', () async {
     final gate = Completer<void>();
     reservations.fetchBookedGate = gate;
 
-    final count = service().countAffectedByClosedDate(_nov13);
+    final count = service().countAffectedBySchedule(
+      ScheduleChanges(addedClosedDates: {_nov13}),
+    );
     // 購読していないので、次の回でサービスのプロバイダーが破棄される。
     await Future<void>.delayed(Duration.zero);
     gate.complete();
@@ -121,7 +143,9 @@ void main() {
     reservations.nextFetchBookedError = const WriteNetworkException();
 
     await expectLater(
-      service().countAffectedByClosedDate(_nov13),
+      service().countAffectedBySchedule(
+        ScheduleChanges(addedClosedDates: {_nov13}),
+      ),
       throwsA(isA<WriteNetworkException>()),
     );
     expect(logger.errors, ['設定の変更にかかる予約を数えられませんでした']);

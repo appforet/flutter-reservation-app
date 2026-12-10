@@ -38,7 +38,8 @@ abstract class ScheduleUiState with _$ScheduleUiState {
     /// 今年でない日は、年を付けて出す。
     required JstDate today,
 
-    /// [today] 以降の休業日（日付の順）。
+    /// [today] 以降の休業日（日付の順）の、画面の今の値（保存済みの休業日に、足した日・
+    /// 外した日を当てたもの。#281 要件 5）。
     required AsyncValue<List<JstDate>> closedDates,
 
     /// 画面の今の営業時間（曜日ごとの欄に出す）。最初の読み込みまでは `null`。
@@ -51,9 +52,8 @@ abstract class ScheduleUiState with _$ScheduleUiState {
     /// （[BusinessHours.canSave]）、3 つとも読めているとき。処理中かどうかは [saving]。
     @Default(false) bool canSave,
 
-    /// 保存の処理中か（件数の数え上げを含む。確認を出している間は含まない）。休業日の
-    /// 追加・削除の処理中も、これを使う（#281 技術的な決定 2）。処理中は、編集の操作を
-    /// すべて押せなくする（要件 15）。
+    /// 保存の処理中か（件数の数え上げを含む。確認を出している間は含まない。#281 技術的な
+    /// 決定 2）。処理中は、編集の操作をすべて押せなくする（要件 15）。
     @Default(false) bool saving,
   }) = _ScheduleUiState;
 }
@@ -62,7 +62,7 @@ abstract class ScheduleUiState with _$ScheduleUiState {
 /// 保存するなら `true`。画面が、確認のダイアログを出して答える（#202 要件 13）。
 typedef ConfirmSettingsImpact = Future<bool> Function(int count);
 
-/// 「保存する」と休業日の追加・削除の結果（#202 要件 14）。画面は、これを見て、
+/// 「保存する」の結果（#202 要件 14）。画面は、これを見て、
 /// 通知を決める。
 @freezed
 sealed class ScheduleWriteResult with _$ScheduleWriteResult {
@@ -83,9 +83,9 @@ sealed class ScheduleWriteResult with _$ScheduleWriteResult {
 /// 間にもう一度開いても、前の画面の編集を引き継がないようにするため
 /// （#271。`ProfileEditViewModel` と同じ形）。
 ///
-/// - 営業時間と予約の決まりは、編集しても画面の値を変えるだけで、「保存する」
+/// - 営業時間・予約の決まり・休業日は、編集しても画面の値を変えるだけで、「保存する」
 ///   （[save]）で、変えた項目だけを 1 回のトランザクションでまとめて保存する
-///   （#281 要件 1・2・12）。休業日の追加・削除は、今は押したときにその場で保存する。
+///   （#281 要件 1・2・12）。
 /// - 処理中は 1 つにまとめ、どれかの処理中は、ほかの保存も編集もしない（#281 技術的な
 ///   決定 2）。
 /// - 保存の間に画面を離れると、この ViewModel は破棄されて状態は残らないので、失敗の
@@ -94,7 +94,8 @@ sealed class ScheduleWriteResult with _$ScheduleWriteResult {
 ///   編集のままにする（#281 要件 10）。
 /// - 開いたまま日本時間の日付が変わったら、休業日の欄の「今日」を求め直す（過ぎた日を
 ///   一覧と日付の選択に残さない。#202 要件 18）。アプリが前面に戻ったときも、日付が
-///   変わっていれば求め直す（[refreshIfDayChanged]、#274）。編集は消さない。
+///   変わっていれば求め直す（[refreshIfDayChanged]、#274）。編集は消さない（今日より前に
+///   なった休業日の変更だけを外す。#281 要件 7・8）。
 @riverpod
 class ScheduleViewModel extends _$ScheduleViewModel {
   // 操作で変わる値は、フィールドに持ち、build が走り直すたびに表示する値に入れ直す
@@ -114,6 +115,13 @@ class ScheduleViewModel extends _$ScheduleViewModel {
   /// 購読の新しい値が届くまでの間に古い値に戻さないため。#281 要件 14）。
   BusinessHours? _receivedHours;
   BookingRules? _receivedRules;
+
+  /// 保存済みとして扱う、今日以降の休業日（[_savedHours] と同じ）。
+  Set<JstDate>? _savedClosed;
+
+  /// 購読から最後に届いた休業日と、その一覧の今日（[_receivedHours] と同じ）。一覧は
+  /// 届くたびに別の `List` になるので、集合で比べる。
+  ({JstDate today, Set<JstDate> dates})? _receivedClosed;
 
   /// build で watch した値（表示する値を作り直すときに使う）。
   late AsyncValue<BusinessHours> _hoursValue;
@@ -156,12 +164,16 @@ class ScheduleViewModel extends _$ScheduleViewModel {
     // 含む古い一覧は出し続けない）。その間は「保存する」を押せない（#281 要件 3）。
     final now = _clock.now();
     _today = JstDate.fromInstant(now);
+    _dropPastClosedDates();
     _dayChange.schedule(now: now);
     _hoursValue = ref.watch(businessHoursProvider);
     _rulesValue = ref.watch(bookingRulesProvider);
     _closedValue = ref.watch(upcomingClosedDatesProvider(_today));
     if (sectionShowsData(_hoursValue)) _receiveHours(_hoursValue.requireValue);
     if (sectionShowsData(_rulesValue)) _receiveRules(_rulesValue.requireValue);
+    if (sectionShowsData(_closedValue)) {
+      _receiveClosed(_closedValue.requireValue.toSet());
+    }
     return _derive();
   }
 
@@ -185,12 +197,23 @@ class ScheduleViewModel extends _$ScheduleViewModel {
         (rules) => _changes.applyToBookingRules(savedRules ?? rules),
       ),
       today: _today,
-      closedDates: _closedValue,
+      closedDates: sectionAsync(
+        _closedValue,
+        (dates) => sortedClosedDates(
+          {...(_savedClosed ?? dates), ..._changes.addedClosedDates}
+            ..removeAll(_changes.removedClosedDates),
+        ),
+      ),
       hasChanges: hasChanges,
       canSave: hasChanges && loaded && (hours?.canSave ?? false),
       saving: _saving,
     );
   }
+
+  /// 今日より前になった足した日・外した日を、変えた項目から外す（開いたまま 0 時を
+  /// またいだとき。一覧にも出さず、保存もしない。#281 要件 7）。
+  void _dropPastClosedDates() =>
+      _changes = _changes.withoutClosedDatesBefore(_today);
 
   /// 購読から営業時間 [hours] が届いた。前と違う値なら、保存済みの値にし、届いた値と
   /// 同じになった曜日を、変えた項目から外す（#281 要件 10）。
@@ -222,6 +245,24 @@ class ScheduleViewModel extends _$ScheduleViewModel {
         for (final field in _changes.ruleFields)
           if (!field.same(_changes.ruleValues, rules)) field,
       },
+    );
+  }
+
+  /// 購読から今日以降の休業日 [dates] が届いた（営業時間と同じ）。足した日が保存済みに
+  /// なった・外した日が保存済みでなくなったら、その日を変えた項目から外す。
+  void _receiveClosed(Set<JstDate> dates) {
+    final received = _receivedClosed;
+    if (received != null &&
+        received.today == _today &&
+        received.dates.length == dates.length &&
+        received.dates.containsAll(dates)) {
+      return;
+    }
+    _receivedClosed = (today: _today, dates: dates);
+    _savedClosed = dates;
+    _changes = _changes.copyWith(
+      addedClosedDates: _changes.addedClosedDates.difference(dates),
+      removedClosedDates: _changes.removedClosedDates.intersection(dates),
     );
   }
 
@@ -299,34 +340,46 @@ class ScheduleViewModel extends _$ScheduleViewModel {
   /// 押した時点の時計から今日を求める（開いたまま 0 時をまたいでも、前日を選ばせない）。
   JstDate closedDayFirstSelectable() => JstDate.fromInstant(_clock.now());
 
-  /// 営業時間と予約の決まりの変えた項目を、1 回のトランザクションでまとめて保存する
-  /// （「保存する」。#281 要件 2・11〜14）。押せないとき（[ScheduleUiState.canSave]）と、
-  /// 処理中・確認中の二度目は何もしない。確認で「戻る」なら保存せず、編集はそのまま残す。
+  /// 営業時間・予約の決まり・休業日の変えた項目を、1 回のトランザクションでまとめて
+  /// 保存する（「保存する」。#281 要件 2・11〜14）。押せないとき
+  /// （[ScheduleUiState.canSave]）と、処理中・確認中の二度目は何もしない。確認で「戻る」
+  /// なら保存せず、編集はそのまま残す。
   ///
-  /// 保存の前に、保存済みの設定に変えた曜日だけを当てたときに、新しく営業時間の外・
-  /// 定休日にかかる予約済みの予約を [SettingsImpactService] で数え、1 件以上なら
-  /// [confirm] で確かめる（要件 53）。予約の決まりの変更では確かめない（#281 要件 13）。
+  /// 保存の前に、保存済みの設定に、変えた曜日と足した・外した休業日をまとめて当てた
+  /// ときに、新しく営業時間の外・定休日・休業日にかかる予約済みの予約を
+  /// [SettingsImpactService] で数え、1 件以上なら [confirm] で 1 回だけ確かめる
+  /// （要件 53）。予約の決まりの変更と、休業日を外すことだけでは数えない（#281 要件 13）。
   ///
   /// 成功したら、書いた値（画面の値）を保存済みの値にし、変えた項目を消す。購読の
   /// 新しい値が届いたら、それで置き換える（#281 要件 14）。
+  ///
+  /// 書かなかったとき（押せない・処理中・変更が今日より前になった休業日だけ・
+  /// 書き込む前に画面が閉じた）は `null` を返す。
   Future<ScheduleWriteResult?> save({
     required ConfirmSettingsImpact confirm,
   }) async {
     // 二度押しは、ここで止める（#202 要件 15）。
     if (_busy || !state.canSave) return null;
-    final changes = _changes;
+    // 保存する時点の時計で今日を求め、今日より前の休業日の変更は、数えず書かない
+    // （0 時のタイマーは遅れることがある。#281 要件 7）。
+    final today = JstDate.fromInstant(_clock.now());
+    final changes = _changes.withoutClosedDatesBefore(today);
+    if (changes.isEmpty) {
+      // 変更が過去になった休業日だけなら、書かずに、タイマーを待たずに今日を求め直す
+      // （変えた項目から外れ、押せなくなる）。
+      refreshIfDayChanged();
+      return null;
+    }
     final result = await _writeAfterImpactCheck(
-      count: changes.days.isEmpty
+      count: changes.days.isEmpty && changes.addedClosedDates.isEmpty
           ? null
-          : (service) => service.countAffectedByBusinessHours(changes.days),
+          : (service) => service.countAffectedBySchedule(changes),
       confirm: confirm,
       failureMessage: '営業時間・予約枠の設定を保存できませんでした',
       write: (repository, storeId) => repository.saveSchedule(
         storeId: storeId,
         changes: changes,
-        // 保存する時点の時計で今日を求める（0 時のタイマーは遅れることがある。
-        // #281 要件 7）。
-        today: JstDate.fromInstant(_clock.now()),
+        today: today,
       ),
     );
     if (result is ScheduleWriteSucceeded && ref.mounted) _markSaved(changes);
@@ -341,46 +394,50 @@ class ScheduleViewModel extends _$ScheduleViewModel {
     if (_savedRules case final rules? when changes.ruleFields.isNotEmpty) {
       _savedRules = changes.applyToBookingRules(rules);
     }
-    _changes = _changes.copyWith(
-      days: const {},
-      ruleFields: const {},
-      ruleValues: BookingRules.defaults,
-    );
+    if (_savedClosed case final dates?) {
+      // 保存の間に 0 時を回っていたら、昨日になった日は、今日以降の一覧に戻さない
+      // （届く一覧は同じ値として読み飛ばすので、ここで外す。#281 要件 7）。
+      final closed = changes.withoutClosedDatesBefore(_today);
+      _savedClosed = {...dates, ...closed.addedClosedDates}
+        ..removeAll(closed.removedClosedDates);
+    }
+    _changes = const ScheduleChanges();
     state = _derive();
   }
 
-  /// [date] を休業日に追加する。過去の日付（要件 50）や、処理中・確認中の二度目は何もしない。
-  ///
-  /// 「今日」は、画面を開いたときではなく、追加する時点の時計から求める
-  /// （開いたまま 0 時をまたいでも、前日を追加しない）。
-  ///
-  /// 追加の前に、その日に新しくかかる予約済みの予約を [SettingsImpactService] で数え、
-  /// 1 件以上なら [confirm] で確かめる（要件 53）。
-  Future<ScheduleWriteResult?> addClosedDate(
-    JstDate date, {
-    required ConfirmSettingsImpact confirm,
-  }) async {
-    if (_busy) return null;
-    final today = JstDate.fromInstant(_clock.now());
-    if (!canAddClosedDate(date, today: today)) return null;
-    return _writeAfterImpactCheck(
-      count: (service) => service.countAffectedByClosedDate(date),
-      confirm: confirm,
-      failureMessage: '休業日を追加できませんでした',
-      write: (repository, storeId) =>
-          repository.addClosedDate(storeId: storeId, date: date),
-    );
+  /// [date] を休業日に足す（画面の値だけを変える。#281 要件 1・6）。外して保存して
+  /// いない日なら、外したことを取り消す。保存済みの休業日なら、何も変えない。過去の日
+  /// （要件 50）と、一覧を読めていないとき・処理中は何もしない。
+  void addClosedDate(JstDate date) {
+    if (_busy || !sectionShowsData(_closedValue)) return;
+    // 足す時点の時計で今日を求める（開いたまま 0 時をまたいでも、前日を足さない）。
+    if (!canAddClosedDate(date, today: JstDate.fromInstant(_clock.now()))) {
+      return;
+    }
+    final removed = _changes.removedClosedDates;
+    if (removed.contains(date)) {
+      _changes = _changes.copyWith(
+        removedClosedDates: {...removed}..remove(date),
+      );
+    } else if (!(_savedClosed?.contains(date) ?? false)) {
+      _changes = _changes.copyWith(
+        addedClosedDates: {..._changes.addedClosedDates, date},
+      );
+    }
+    state = _derive();
   }
 
-  /// [date] を休業日から外す。処理中・確認中の二度目は何もしない。
-  /// 休業日を外しても予約にはかからないので、確認は出さない。
-  Future<ScheduleWriteResult?> removeClosedDate(JstDate date) async {
-    if (_busy) return null;
-    return _writeWhileSaving(
-      failureMessage: '休業日を削除できませんでした',
-      write: (repository, storeId) =>
-          repository.removeClosedDate(storeId: storeId, date: date),
-    );
+  /// [date] を休業日から外す（画面の値だけを変える。#281 要件 1・6）。足して保存して
+  /// いない日なら、足す前に戻す。一覧を読めていないとき・処理中は何もしない。
+  void removeClosedDate(JstDate date) {
+    if (_busy || !sectionShowsData(_closedValue)) return;
+    final added = _changes.addedClosedDates;
+    _changes = added.contains(date)
+        ? _changes.copyWith(addedClosedDates: {...added}..remove(date))
+        : _changes.copyWith(
+            removedClosedDates: {..._changes.removedClosedDates, date},
+          );
+    state = _derive();
   }
 
   /// 処理中を変え、表示する値に入れ直す。

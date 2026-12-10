@@ -85,13 +85,7 @@ List<String> _rowLabels(WidgetTester tester) => tester
     .toList();
 
 /// 日付の選択で [day] 日を選んで「OK」を押す。
-///
-/// [settle] が `false` のときは、進行表示が回り続けるので、閉じる動きだけを待つ。
-Future<void> _pickDay(
-  WidgetTester tester,
-  int day, {
-  bool settle = true,
-}) async {
+Future<void> _pickDay(WidgetTester tester, int day) async {
   await tester.tap(
     find.descendant(
       of: find.byType(DatePickerDialog),
@@ -100,12 +94,7 @@ Future<void> _pickDay(
   );
   await tester.pumpAndSettle();
   await tester.tap(find.text('OK'));
-  if (settle) {
-    await tester.pumpAndSettle();
-  } else {
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-  }
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -176,6 +165,8 @@ void main() {
 
       expect(find.byKey(AsyncSectionKeys.loading), findsOneWidget);
       expect(find.byKey(ClosedDaysKeys.list), findsNothing);
+      // 一覧を読めていない間は、足せない（#281 要件 3）。
+      expect(_enabled(tester, ClosedDaysKeys.add), isFalse);
     });
 
     testWidgets('読み込みに失敗したら「読み込めませんでした」と「再試行」を出し、再試行で読み直す', (
@@ -187,6 +178,7 @@ void main() {
 
       expect(find.text('読み込めませんでした'), findsOneWidget);
       expect(find.byKey(ClosedDaysKeys.list), findsNothing);
+      expect(_enabled(tester, ClosedDaysKeys.add), isFalse);
 
       storeSettings.closed.error = null;
       await app.tap(AsyncSectionKeys.retry);
@@ -195,16 +187,29 @@ void main() {
     });
   });
 
-  group('追加', () {
-    testWidgets('日付を選ぶと休業日に追加され、元の画面のまま「保存しました」が出る', (tester) async {
-      final storeSettings = FakeStoreSettingsRepository();
+  group('追加（#281 要件 1・2・5）', () {
+    testWidgets('日付を選ぶと一覧に入るだけで保存せず、「保存する」で保存して「保存しました」が出る', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {_dec30});
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
+      expect(_enabled(tester, BusinessHoursKeys.save), isFalse);
 
       await app.tap(ClosedDaysKeys.add);
       await _pickDay(tester, 25);
 
-      expect(storeSettings.writes, ['addClosedDate:2026-11-25']);
-      expect(_rowLabels(tester), ['11/25（水）']);
+      // 保存済みの日と同じ形の行で、日付の順に入る。
+      expect(_rowLabels(tester), ['11/25（水）', '12/30（水）']);
+      expect(storeSettings.writes, isEmpty);
+      expect(storeSettings.closed.value, {_dec30});
+      expect(find.byType(SnackBar), findsNothing);
+      expect(_enabled(tester, BusinessHoursKeys.save), isTrue);
+
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(storeSettings.writes, ['saveSchedule']);
+      expect(storeSettings.closed.value, {_nov25, _dec30});
+      expect(_rowLabels(tester), ['11/25（水）', '12/30（水）']);
       expect(
         find.descendant(
           of: find.byKey(WriteFeedbackKeys.succeeded),
@@ -213,6 +218,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(_enabled(tester, BusinessHoursKeys.save), isFalse);
       expect(app.location, AppRoutes.staffSchedule);
     });
 
@@ -229,7 +235,7 @@ void main() {
       expect(dialog.initialDate, DateTime(2026, 11, 12));
     });
 
-    testWidgets('日付の選択をやめたら、何も書かない', (tester) async {
+    testWidgets('日付の選択をやめたら、何も変えない', (tester) async {
       final storeSettings = FakeStoreSettingsRepository();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
@@ -237,6 +243,8 @@ void main() {
       await tester.tap(find.text('キャンセル'));
       await tester.pumpAndSettle();
 
+      expect(_rowLabels(tester), isEmpty);
+      expect(_enabled(tester, BusinessHoursKeys.save), isFalse);
       expect(storeSettings.writes, isEmpty);
       expect(find.byType(SnackBar), findsNothing);
     });
@@ -316,58 +324,60 @@ void main() {
       expect(_rowLabels(tester), ['11/12（木）', '11/25（水）']);
     });
 
-    testWidgets('処理中は、追加と削除のボタンを押せず、進行表示が出る', (tester) async {
+    testWidgets('「保存する」の処理中は、追加と削除のボタンを押せず、進行表示は「保存する」に出る', (
+      tester,
+    ) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_dec30})
         ..writeGate = Completer<void>();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
       final enabledColor = _removeIconColor(tester, _dec30);
 
       await app.tap(ClosedDaysKeys.add);
-      await _pickDay(tester, 25, settle: false);
+      await _pickDay(tester, 25);
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
+      await tester.pump();
+      // 進行表示が回り続けるので、色の切り替えの動きだけを待つ。
+      await tester.pump(const Duration(seconds: 1));
 
-      expect(find.byKey(ClosedDaysKeys.adding), findsOneWidget);
+      expect(find.byKey(BusinessHoursKeys.saving), findsOneWidget);
       expect(_enabled(tester, ClosedDaysKeys.add), isFalse);
+      expect(_enabled(tester, ClosedDaysKeys.remove(_nov25)), isFalse);
       expect(_enabled(tester, ClosedDaysKeys.remove(_dec30)), isFalse);
-      // 「保存する」は押せないが、進行表示は追加のボタンにだけ出す（#281 要件 15）。
-      expect(find.byKey(BusinessHoursKeys.saving), findsNothing);
-      expect(
-        tester
-            .widget<ButtonStyleButton>(find.byKey(BusinessHoursKeys.save))
-            .onPressed,
-        isNull,
-      );
       // 押せないときは、ゴミ箱のアイコンの色も押せないときの色に変わる。
       expect(_removeIconColor(tester, _dec30), isNot(enabledColor));
 
       storeSettings.writeGate!.complete();
       await tester.pumpAndSettle();
 
-      expect(find.byKey(ClosedDaysKeys.adding), findsNothing);
+      expect(find.byKey(BusinessHoursKeys.saving), findsNothing);
       expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
       expect(_enabled(tester, ClosedDaysKeys.remove(_dec30)), isTrue);
       expect(_removeIconColor(tester, _dec30), enabledColor);
     });
 
-    testWidgets('追加に失敗したら、書き込みの失敗の表示を出し、一覧は変わらない', (tester) async {
+    testWidgets('保存に失敗したら、書き込みの失敗の表示を出し、足した日を残す', (tester) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_dec30})
         ..nextWriteError = const WriteNetworkException();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
       await app.tap(ClosedDaysKeys.add);
       await _pickDay(tester, 25);
+      await app.tap(BusinessHoursKeys.save);
 
       expect(
         find.text('保存できませんでした。通信状況を確認して、もう一度お試しください'),
         findsOneWidget,
       );
-      expect(_rowLabels(tester), ['12/30（水）']);
+      expect(storeSettings.closed.value, {_dec30});
+      expect(_rowLabels(tester), ['11/25（水）', '12/30（水）']);
       expect(app.location, AppRoutes.staffSchedule);
       expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
+      expect(_enabled(tester, BusinessHoursKeys.save), isTrue);
     });
   });
 
-  group('削除', () {
-    testWidgets('削除のボタンで休業日から外れ、「保存しました」が出る', (tester) async {
+  group('削除（#281 要件 1・2・5・6）', () {
+    testWidgets('削除のボタンで一覧から外れるだけで保存せず、「保存する」で保存する', (tester) async {
       final storeSettings = FakeStoreSettingsRepository(
         closedDates: {_nov25, _dec30},
       );
@@ -375,23 +385,34 @@ void main() {
 
       await app.tap(ClosedDaysKeys.remove(_nov25));
 
-      expect(storeSettings.writes, ['removeClosedDate:2026-11-25']);
       expect(_rowLabels(tester), ['12/30（水）']);
+      expect(storeSettings.writes, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await app.tap(BusinessHoursKeys.save);
+
+      expect(storeSettings.writes, ['saveSchedule']);
+      expect(storeSettings.closed.value, {_dec30});
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
-    testWidgets('削除に失敗したら、書き込みの失敗の表示を出し、一覧は変わらない', (tester) async {
-      final storeSettings = FakeStoreSettingsRepository(closedDates: {_nov25})
-        ..nextWriteError = const WriteNetworkException();
-      final app = await _openClosedDays(tester, storeSettings: storeSettings);
+    testWidgets('足して保存していない日を削除すると、足す前に戻り、「保存する」を押せない', (
+      tester,
+    ) async {
+      final app = await _openClosedDays(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(closedDates: {_dec30}),
+      );
 
+      await app.tap(ClosedDaysKeys.add);
+      await _pickDay(tester, 25);
       await app.tap(ClosedDaysKeys.remove(_nov25));
 
-      expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
-      expect(_rowLabels(tester), ['11/25（水）']);
+      expect(_rowLabels(tester), ['12/30（水）']);
+      expect(_enabled(tester, BusinessHoursKeys.save), isFalse);
     });
 
-    testWidgets('失敗の表示が出ている間も、一覧のいちばん下の行の削除をすぐに押し直せる（#56）', (
+    testWidgets('失敗の表示が出ている間も、一覧のいちばん下の行の削除をすぐに押せる（#56）', (
       tester,
     ) async {
       // 一覧が画面からはみ出す数の休業日（12 月 1 日〜20 日）。
@@ -403,13 +424,12 @@ void main() {
         ..nextWriteError = const WriteNetworkException();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
-      await tester.drag(_page, const Offset(0, -2000));
-      await tester.pumpAndSettle();
-      await app.tap(ClosedDaysKeys.remove(last));
+      await app.tap(ClosedDaysKeys.remove(const JstDate(2026, 12, 1)));
+      await app.tap(BusinessHoursKeys.save);
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
 
-      // 表示が消えるのを待たずに、一覧を最後までスクロールして押し直す。
-      await tester.drag(_page, const Offset(0, -500));
+      // 表示が消えるのを待たずに、一覧を最後までスクロールして押す。
+      await tester.drag(_page, const Offset(0, -3000));
       await tester.pumpAndSettle();
       final failed = tester.getRect(find.byType(SnackBar));
       final remove = tester.getRect(find.byKey(ClosedDaysKeys.remove(last)));
@@ -417,36 +437,40 @@ void main() {
       await tester.tap(find.byKey(ClosedDaysKeys.remove(last)));
       await tester.pumpAndSettle();
 
-      expect(storeSettings.writes, [
-        'removeClosedDate:2026-12-20',
-        'removeClosedDate:2026-12-20',
-      ]);
+      expect(find.byKey(ClosedDaysKeys.row(last)), findsNothing);
+      await app.tap(BusinessHoursKeys.save);
+      expect(storeSettings.writes, ['saveSchedule', 'saveSchedule']);
+      expect(
+        storeSettings.closed.value,
+        dates.difference({
+          const JstDate(2026, 12, 1),
+          last,
+        }),
+      );
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
-    testWidgets('押し直してまた失敗しても、いちばん下の行は通知の上に出たままで、スクロールし直さずに押せる（#56）', (
+    testWidgets('保存し直してまた失敗しても、いちばん下の行は通知の上に出たままで、スクロールし直さずに押せる（#56）', (
       tester,
     ) async {
       final dates = {
         for (var day = 1; day <= 20; day++) JstDate(2026, 12, day),
       };
+      const first = JstDate(2026, 12, 1);
       const last = JstDate(2026, 12, 20);
       final storeSettings = FakeStoreSettingsRepository(closedDates: dates)
         ..nextWriteError = const WriteNetworkException();
-      await _openClosedDays(tester, storeSettings: storeSettings);
-      final list = _page;
+      final app = await _openClosedDays(tester, storeSettings: storeSettings);
       final remove = find.byKey(ClosedDaysKeys.remove(last));
 
-      await tester.drag(list, const Offset(0, -2000));
-      await tester.pumpAndSettle();
-      await tester.tap(remove);
-      await tester.pumpAndSettle();
-      await tester.drag(list, const Offset(0, -500));
+      await app.tap(ClosedDaysKeys.remove(first));
+      await app.tap(BusinessHoursKeys.save);
+      await tester.drag(_page, const Offset(0, -3000));
       await tester.pumpAndSettle();
 
-      // 押し直して、また失敗する。
+      // 保存し直して、また失敗する。
       storeSettings.nextWriteError = const WriteNetworkException();
-      await tester.tap(remove);
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
       await tester.pump();
       // 通知が替わる間も、最後の行は通知に隠れない。
       for (var i = 0; i < 40; i++) {
@@ -458,13 +482,16 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      // スクロールし直さずに、もう一度押せる。
+      // スクロールし直さずに、押せる。
       await tester.tap(remove);
       await tester.pumpAndSettle();
+      expect(find.byKey(ClosedDaysKeys.row(last)), findsNothing);
+      await app.tap(BusinessHoursKeys.save);
 
       expect(storeSettings.writes, [
-        for (var i = 0; i < 3; i++) 'removeClosedDate:2026-12-20',
+        for (var i = 0; i < 3; i++) 'saveSchedule',
       ]);
+      expect(storeSettings.closed.value, dates.difference({first, last}));
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
@@ -476,10 +503,11 @@ void main() {
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
       await app.tap(ClosedDaysKeys.remove(_nov25));
+      await app.tap(BusinessHoursKeys.save);
 
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
       expect(_enabled(tester, ClosedDaysKeys.add), isTrue);
-      expect(_enabled(tester, ClosedDaysKeys.remove(_nov25)), isTrue);
+      expect(_enabled(tester, BusinessHoursKeys.save), isTrue);
       expect(app.location, AppRoutes.staffSchedule);
     });
 
@@ -491,6 +519,7 @@ void main() {
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
       await app.tap(ClosedDaysKeys.remove(_nov25));
+      await app.tap(BusinessHoursKeys.save);
       await acceptSessionExpired(app);
 
       expect(app.auth.calls, contains('signOut'));
@@ -504,9 +533,8 @@ void main() {
         ..writeGate = Completer<void>();
       final app = await _openClosedDays(tester, storeSettings: storeSettings);
 
-      await tester.ensureVisible(find.byKey(ClosedDaysKeys.remove(_nov25)));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ClosedDaysKeys.remove(_nov25)));
+      await app.tap(ClosedDaysKeys.remove(_nov25));
+      await tester.tap(find.byKey(BusinessHoursKeys.save));
       await tester.pump();
       await app.tap(AppTabKeys.staffReservations);
       expect(app.location, AppRoutes.staffReservations);
