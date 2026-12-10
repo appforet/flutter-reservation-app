@@ -631,6 +631,41 @@ void main() {
     expect(_header(_today), findsNothing);
   });
 
+  // 内容の確認の下にある日時選択も、前面に戻ったことを受ける。内容の確認は予約できる
+  // 期間を読まないので、そのまま。日時選択に戻ると、止めていたタイマーがすぐ鳴るので、
+  // この場合は #274 の前から同じ結果になる（今の動きを残すためのテスト）。
+  testWidgets('内容の確認を開いている間に日付が変わって前面に戻っても、内容の確認のままで、戻ると今日からの表になる（#274）', (
+    tester,
+  ) async {
+    // 日本時間 2026-11-12 23:50。
+    final app = await _openDatetime(
+      tester,
+      now: DateTime.utc(2026, 11, 12, 14, 50),
+    );
+    await _choose(app, _friday, _ten);
+    expect(app.location, '/reserve/confirm');
+
+    // スリープ中にタイマーが進まず、日本時間 11-13 0:30 になっていた。
+    app.clock.current = DateTime.utc(2026, 11, 12, 15, 30);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(app.location, '/reserve/confirm');
+
+    await _back(tester);
+
+    expect(app.location, '/reserve/datetime');
+    expect(_header(_today), findsNothing);
+    expect(
+      find.descendant(of: _header(_friday), matching: find.text('今日')),
+      findsOneWidget,
+    );
+    expect(_isPhone(tester, _friday, _ten), isTrue);
+    expect(_selectedText(tester), '未選択');
+  });
+
   group('予約の決まりの設定（#112 要件 9・10・15・19・20）', () {
     // 既定の今は 2026-11-12（木）9:00。
     const today = JstDate(2026, 11, 12);

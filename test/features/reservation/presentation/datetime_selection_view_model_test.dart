@@ -346,6 +346,22 @@ void main() {
         });
       });
 
+      test('予約できる期間を読めていない（失敗の）ときは、何もしない', () async {
+        final subject = _Subject();
+        await subject.settle();
+        subject.storeSettings.bookingRules.error = Exception('unavailable');
+        subject.viewModel.retryBookingRules();
+        await subject.settle();
+        expect(subject.state.period.hasError, isTrue);
+
+        // 日付が変わっていても、例外にならず、失敗のまま（「再試行」で読み直す）。
+        subject.clock.current = DateTime.parse('2026-11-13T00:30:00+09:00');
+        subject.viewModel.refreshIfDayChanged();
+        await subject.settle();
+
+        expect(subject.state.period.hasError, isTrue);
+      });
+
       test('同じ日でも、スリープの間に当日予約の締切を過ぎていたら、すぐ求め直す', () {
         fakeAsync((async) {
           // 当日予約は、開始の 1 時間前まで。11:00 の予約枠の締切は 10:00。
