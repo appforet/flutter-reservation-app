@@ -146,8 +146,8 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   ///
   /// 書き込みの間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを
   /// 出してログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく。
-  /// 「保存しました」も、離れる前の A-07 から保存したときは、移った先に出す（#281
-  /// 要件 17）ので、先に取り出しておいた通知の出し先に出す。
+  /// 「保存しました」は、先に取り出しておいた通知の出し先（下のタブの外枠のもの）に
+  /// 出すので、A-07 から保存して移ったときは、移った先に残る（#281 要件 17）。
   Future<bool> _save() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -161,7 +161,9 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
         await onFailure(error);
         return false;
       case ScheduleWriteSucceeded():
-        if (messenger.mounted) {
+        // A-07 から保存したときも、保存が終わった時点ではまだこの画面にいる（移るのは
+        // このあと）。ブラウザの戻るなどで離れていたら、今と同じく出さない。
+        if (mounted) {
           showAppSnackBarOn(
             messenger,
             l10n.saved,

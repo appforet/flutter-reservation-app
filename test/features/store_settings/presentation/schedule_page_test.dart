@@ -550,6 +550,20 @@ void main() {
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
     });
 
+    testWidgets('端末の戻るの A-07 で「保存する」なら、保存してから管理者のホームに移る', (
+      tester,
+    ) async {
+      final storeSettings = FakeStoreSettingsRepository();
+      final app = await openAndEdit(tester, storeSettings: storeSettings);
+
+      await deviceBack(tester);
+      await app.tap(UnsavedChangesDialog.saveKey);
+
+      expect(storeSettings.writes, ['saveSchedule']);
+      expect(app.location, AppRoutes.staffHome);
+      expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
+    });
+
     testWidgets('「保存する」で予約にかかるときは確認を出し、「戻る」なら保存せずにとどまる', (
       tester,
     ) async {
