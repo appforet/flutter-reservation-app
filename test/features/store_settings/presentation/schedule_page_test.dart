@@ -189,6 +189,7 @@ void main() {
 
   group('「保存する」（#281 要件 1〜3・14・15）', () {
     const nov25 = JstDate(2026, 11, 25);
+    const nov20 = JstDate(2026, 11, 20);
 
     bool saveEnabled(WidgetTester tester) =>
         tester
@@ -238,10 +239,10 @@ void main() {
       );
     }
 
-    testWidgets('営業時間と予約の決まりを変えても保存せず、「保存する」で 1 回でまとめて保存する', (
+    testWidgets('営業時間・予約の決まり・休業日を変えても保存せず、「保存する」で 1 回でまとめて保存する', (
       tester,
     ) async {
-      final storeSettings = FakeStoreSettingsRepository();
+      final storeSettings = FakeStoreSettingsRepository(closedDates: {nov25});
       final app = await _openSchedule(tester, storeSettings: storeSettings);
       expect(saveEnabled(tester), isFalse);
 
@@ -250,6 +251,20 @@ void main() {
         find.byKey(ScheduleKeys.slotIntervalOption(60)),
       );
       await app.tap(ScheduleKeys.slotIntervalOption(60));
+      // 11/20 を足し、11/25 を外す。
+      await app.tap(ClosedDaysKeys.add);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.text('20'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await app.tap(ClosedDaysKeys.remove(nov25));
+      expect(find.byKey(ClosedDaysKeys.row(nov20)), findsOneWidget);
+      expect(find.byKey(ClosedDaysKeys.row(nov25)), findsNothing);
       expect(storeSettings.writes, isEmpty);
       expect(saveEnabled(tester), isTrue);
 
@@ -271,6 +286,7 @@ void main() {
         storeSettings.bookingRules.value,
         BookingRules.defaults.copyWith(slotIntervalMinutes: 60),
       );
+      expect(storeSettings.closed.value, {nov20});
       expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
       expect(saveEnabled(tester), isFalse);
       expect(app.location, AppRoutes.staffSchedule);
@@ -288,7 +304,6 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(BusinessHoursKeys.saving), findsOneWidget);
-      expect(find.byKey(ClosedDaysKeys.adding), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expectEditable(tester, editable: false);
 

@@ -82,6 +82,15 @@ abstract class ScheduleChanges with _$ScheduleChanges {
         ruleValues: field.copy(ruleValues, from: rules),
       );
 
+  /// [today] より前の足す日・外す日を除いたもの（過去の日は書かない。#281 要件 7）。
+  ScheduleChanges withoutClosedDatesBefore(JstDate today) {
+    bool notPast(JstDate date) => !date.isBefore(today);
+    return copyWith(
+      addedClosedDates: addedClosedDates.where(notPast).toSet(),
+      removedClosedDates: removedClosedDates.where(notPast).toSet(),
+    );
+  }
+
   /// [base] の営業時間に、変えた曜日を当てたもの（決まっていない曜日は定休日で埋める）。
   BusinessHours applyToBusinessHours(BusinessHours base) => BusinessHours(
     byWeekday: {...BusinessHours.editable(base).byWeekday, ...days},
@@ -126,14 +135,14 @@ ScheduleWrite planScheduleWrite(
   if (hours != null && !hours.canSave) {
     throw const UnsavableBusinessHoursException();
   }
-  bool notPast(JstDate date) => !date.isBefore(today);
+  final closed = changes.withoutClosedDatesBefore(today);
   return (
     businessHours: hours,
     bookingRules: changes.ruleFields.isEmpty
         ? null
         : changes.applyToBookingRules(latestBookingRules),
-    addClosedDates: changes.addedClosedDates.where(notPast).toSet(),
-    removeClosedDates: changes.removedClosedDates.where(notPast).toSet(),
+    addClosedDates: closed.addedClosedDates,
+    removeClosedDates: closed.removedClosedDates,
   );
 }
 

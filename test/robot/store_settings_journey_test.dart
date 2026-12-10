@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
+import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/presentation/login_page.dart';
 import 'package:reservation_app/features/auth/presentation/logout.dart';
 import 'package:reservation_app/features/home/presentation/home_page.dart';
@@ -51,12 +52,12 @@ List<String> _columnMarks(WidgetTester tester, JstDate date) {
 }
 
 void main() {
-  testWidgets('スタッフが休業日を追加すると、お客さんの週の表で、その日の列がすべて「休」になる', (
+  testWidgets('スタッフが休業日を追加して保存すると、お客さんの週の表で、その日の列がすべて「休」になる', (
     tester,
   ) async {
     final app = await AppHarness.pump(tester);
 
-    // スタッフとしてログインし、営業時間・予約枠の画面の臨時休業の欄で 11 月 18 日を追加する。
+    // スタッフとしてログインし、営業時間・予約枠の画面の臨時休業の欄で 11 月 18 日を追加して保存する。
     await app.openLogin();
     await app.tap(LoginPage.tryAsStaffKey);
     expect(app.location, AppRoutes.staffHome);
@@ -73,6 +74,9 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.byKey(ClosedDaysKeys.row(_closedDay)), findsOneWidget);
+    // 「保存する」で保存する（#281 要件 1・2）。
+    await app.tap(BusinessHoursKeys.save);
+    expect(find.byKey(WriteFeedbackKeys.succeeded), findsOneWidget);
 
     // ログアウトして、お客さんとして試す（ログアウトは管理者のホームの右上から）。
     await app.tap(AppTabKeys.staffHome);

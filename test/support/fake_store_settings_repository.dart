@@ -65,16 +65,20 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
   /// ときの再現になる。
   BusinessHours? serverBusinessHours;
   BookingRules? serverBookingRules;
+  Set<JstDate>? serverClosedDates;
 
   BusinessHours get _latestHours => serverBusinessHours ?? businessHours.value;
   BookingRules get _latestRules => serverBookingRules ?? bookingRules.value;
+  Set<JstDate> get _latestClosed => serverClosedDates ?? closed.value;
 
   /// [deliverWrites] が `false` の間に書いた値を、購読に流す。
   void deliverSaved() {
     if (serverBusinessHours case final hours?) businessHours.emit(hours);
     if (serverBookingRules case final rules?) bookingRules.emit(rules);
+    if (serverClosedDates case final dates?) closed.emit(dates);
     serverBusinessHours = null;
     serverBookingRules = null;
+    serverClosedDates = null;
   }
 
   /// 本物と同じく、最新の値に変えた項目だけを差し替えて書く（[planScheduleWrite]）。
@@ -100,11 +104,12 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
     }
     if (write.businessHours case final hours?) serverBusinessHours = hours;
     if (write.bookingRules case final rules?) serverBookingRules = rules;
-    final closedDates = {...closed.value, ...write.addClosedDates}
+    final latestClosed = _latestClosed;
+    final closedDates = {...latestClosed, ...write.addClosedDates}
       ..removeAll(write.removeClosedDates);
-    if (closedDates.length != closed.value.length ||
-        !closedDates.containsAll(closed.value)) {
-      closed.emit(closedDates);
+    if (closedDates.length != latestClosed.length ||
+        !closedDates.containsAll(latestClosed)) {
+      serverClosedDates = closedDates;
     }
     if (deliverWrites) deliverSaved();
   }
@@ -147,24 +152,6 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
         if (!date.isBefore(from)) date,
     },
   );
-
-  @override
-  Future<void> addClosedDate({
-    required String storeId,
-    required JstDate date,
-  }) async {
-    await _write('addClosedDate:${date.toIsoString()}');
-    closed.emit({...closed.value, date});
-  }
-
-  @override
-  Future<void> removeClosedDate({
-    required String storeId,
-    required JstDate date,
-  }) async {
-    await _write('removeClosedDate:${date.toIsoString()}');
-    closed.emit({...closed.value}..remove(date));
-  }
 
   Future<void> _write(String call) async {
     writes.add(call);

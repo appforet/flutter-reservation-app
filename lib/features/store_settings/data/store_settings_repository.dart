@@ -137,26 +137,6 @@ class StoreSettingsRepository {
         ], onInvalid: _logger.error),
       );
 
-  /// [date] を休業日に追加する。すでに休業日なら、そのままにする。
-  Future<void> addClosedDate({
-    required String storeId,
-    required JstDate date,
-  }) {
-    final ref = _closedDateRef(storeId, date);
-    return _runTransaction(
-      (transaction) => transaction.set(ref, closedDateToFirestore(date)),
-    );
-  }
-
-  /// [date] を休業日から外す。
-  Future<void> removeClosedDate({
-    required String storeId,
-    required JstDate date,
-  }) {
-    final ref = _closedDateRef(storeId, date);
-    return _runTransaction((transaction) => transaction.delete(ref));
-  }
-
   DocumentReference<Map<String, Object?>> _closedDateRef(
     String storeId,
     JstDate date,
@@ -225,15 +205,6 @@ class StoreSettingsRepository {
       throw const WriteNetworkException(UnsavableBusinessHoursException());
     }
   }
-
-  /// 書き込みを 1 回のトランザクションで行う。失敗はドメインのエラーにして投げる。
-  Future<void> _runTransaction(void Function(Transaction transaction) write) =>
-      runFirestoreWrite(
-        () => _firestore.runTransaction<void>(
-          (transaction) async => write(transaction),
-          timeout: firestoreWriteTimeout,
-        ),
-      );
 }
 
 /// Firestore の曜日の項目名（`monday`〜`sunday`）。`DateTime.monday` の順。
