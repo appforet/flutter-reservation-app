@@ -17,10 +17,10 @@ import 'package:reservation_app/l10n/gen/app_localizations.dart';
 /// 上から「予約を受け付ける期間」「当日予約の締切」「キャンセル受付期限」の行を出す
 /// （「予約枠の間隔」は、「同時に受け付ける人数」と同じカードの [SlotIntervalRow]）。
 /// 行を押すと選択肢のボトムシートを開き、選んだら
-/// すぐ保存する（休業日の追加・削除と同じ）。保存中は、どの行も押せず、保存している
-/// 行に進行表示を出す。読み込み中・失敗は、このカードの場所に出す。
+/// 画面の値だけを変える（保存は画面下部の「保存する」。#281 要件 1）。保存の処理中は、
+/// どの行も押せない（#281 要件 15）。読み込み中・失敗は、このカードの場所に出す。
 ///
-/// 値と保存の操作は、画面（`SchedulePage`）から受け取る（#202 要件 9）。
+/// 値と編集の操作は、画面（`SchedulePage`）から受け取る（#202 要件 9）。
 ///
 /// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「予約枠の設定」の 2 つ目のカード
 class BookingRulesSection extends StatefulWidget {
@@ -28,57 +28,44 @@ class BookingRulesSection extends StatefulWidget {
     required this.rules,
     required this.busy,
     required this.onRetry,
-    required this.onSave,
+    required this.onChanged,
     super.key,
   });
 
-  /// 予約の決まりの設定。
+  /// 予約の決まりの設定（画面の今の値）。
   final AsyncValue<BookingRules> rules;
 
-  /// 予約の決まりを保存している間か（どの行も押せない）。
+  /// 保存の処理中か（どの行も押せない）。
   final bool busy;
 
   /// 読み込みの「再試行」。
   final VoidCallback onRetry;
 
-  /// 予約の決まりを保存し、結果を知らせる（[SaveBookingRules]）。
-  final SaveBookingRules onSave;
+  /// 選んだ値で、画面の値を変える（[EditBookingRules]）。
+  final EditBookingRules onChanged;
 
   @override
   State<BookingRulesSection> createState() => _BookingRulesSectionState();
 }
 
-/// 予約の決まりの行。
-enum _RuleRowId { bookingDaysAhead, sameDayCutoff, cancelDeadline }
-
-/// 予約の決まりの設定を保存し、結果を知らせる（[BookingRulesSection] と
-/// [SlotIntervalRow] で同じにする。#112 要件 4）。
+/// 予約の決まりの画面の値を、選んだ項目だけを変える [change] で変える
+/// （[BookingRulesSection] と [SlotIntervalRow] で同じにする）。
 ///
-/// 保存の直前の値（読めていなければ [current]）に、[change] で選んだ項目だけを
-/// 差し替えて書く（ほかの端末でほかの設定が変わっていても元に戻さない）。今と同じ値なら
-/// 書かない。
-typedef SaveBookingRules =
-    Future<void> Function(
-      BookingRules current,
-      BookingRules Function(BookingRules latest) change,
-    );
+/// [change] は、変える時点の画面の値を受け取る（シートを開いている間に、ほかの端末で
+/// ほかの項目が変わっていても、その項目を開いた時点の値で戻さない）。
+typedef EditBookingRules =
+    void Function(BookingRules Function(BookingRules rules) change);
 
 class _BookingRulesSectionState extends State<BookingRulesSection> {
   /// シートを開いている間か。開いている間の二度押しで、シートを重ねて開かない。
   bool _choosing = false;
 
-  /// 保存している行（進行表示を出す行）。保存していなければ `null`。
-  _RuleRowId? _savingRow;
-
-  /// [row] の選択肢のシートを開き、選んだら保存する。
+  /// 選択肢のシートを開き、選んだら画面の値を変える。
   ///
-  /// シートは [current]（開いた時点の値）の [valueOf] で開く。保存は、保存の直前の
-  /// 値に、選んだ項目だけを [apply] で差し替えて書く（シートを開いている間に、ほかの
-  /// 端末でほかの設定が変わっていても元に戻さない）。今と同じ値なら書かない
-  /// （[SaveBookingRules]）。
+  /// シートは [current]（開いた時点の値）の [valueOf] で開く。選んだ項目だけを
+  /// [apply] で変える（[EditBookingRules]）。
   Future<void> _choose<T>(
     BookingRules current, {
-    required _RuleRowId row,
     required String title,
     required List<AppOptionSheetItem<T>> options,
     required T Function(BookingRules rules) valueOf,
@@ -99,21 +86,13 @@ class _BookingRulesSectionState extends State<BookingRulesSection> {
     }
     if (chosen == null || !mounted) return;
     final value = chosen.value;
-    setState(() => _savingRow = row);
-    try {
-      await widget.onSave(current, (latest) => apply(latest, value));
-    } finally {
-      if (mounted) setState(() => _savingRow = null);
-    }
+    widget.onChanged((rules) => apply(rules, value));
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final busy = widget.busy;
-    // 進行表示は、押した行に出す（保存の状態だけでは、どの行か分からないため）。
-    // 画面を開き直したあとなどで行が分からないときは、出さずに押せないだけにする。
-    _RuleRowId? savingRow() => busy ? _savingRow : null;
     return KeyedSubtree(
       key: ScheduleKeys.bookingRules,
       child: AsyncSection(
@@ -128,11 +107,9 @@ class _BookingRulesSectionState extends State<BookingRulesSection> {
               label: l10n.scheduleBookingDaysAheadLabel,
               value: l10n.bookingDaysAheadOption(rules.bookingDaysAhead),
               enabled: !busy,
-              saving: savingRow() == _RuleRowId.bookingDaysAhead,
               onTap: () => unawaited(
                 _choose<int>(
                   rules,
-                  row: _RuleRowId.bookingDaysAhead,
                   title: l10n.scheduleBookingDaysAheadLabel,
                   options: [
                     for (final days in BookingRules.bookingDaysAheadOptions)
@@ -155,11 +132,9 @@ class _BookingRulesSectionState extends State<BookingRulesSection> {
               label: l10n.scheduleSameDayCutoffLabel,
               value: l10n.sameDayCutoffOption(rules.sameDayCutoffHours),
               enabled: !busy,
-              saving: savingRow() == _RuleRowId.sameDayCutoff,
               onTap: () => unawaited(
                 _choose<int?>(
                   rules,
-                  row: _RuleRowId.sameDayCutoff,
                   title: l10n.scheduleSameDayCutoffLabel,
                   options: [
                     for (final hours in BookingRules.sameDayCutoffHoursOptions)
@@ -184,11 +159,9 @@ class _BookingRulesSectionState extends State<BookingRulesSection> {
                 rules.customerCancelDeadlineHour,
               ),
               enabled: !busy,
-              saving: savingRow() == _RuleRowId.cancelDeadline,
               onTap: () => unawaited(
                 _choose<int>(
                   rules,
-                  row: _RuleRowId.cancelDeadline,
                   title: l10n.scheduleCancelDeadlineLabel,
                   options: [
                     for (final hour
@@ -215,64 +188,40 @@ class _BookingRulesSectionState extends State<BookingRulesSection> {
 /// 「予約枠の間隔」の行（#126、#112 要件 2・4・7）。名前と補足「時間割の1マスの長さ」、
 /// 「30分」「60分」の切り替え（選んでいるものを primary の地）を出す。
 ///
-/// 押すとすぐ保存する。保存中（予約の決まりのどれかを保存している間）は押せず、
-/// 押したボタンに進行表示を出す（ほかの行と同じ）。読み込むまで（読み込み中・失敗）は、
+/// 押すと画面の値だけを変える（保存は画面下部の「保存する」。#281 要件 1）。保存の
+/// 処理中は押せない（#281 要件 15）。読み込むまで（読み込み中・失敗）は、
 /// どれも選ばれていない、押せない切り替えを出す。読み込み中・失敗と「再試行」は、
 /// 同じ設定を読む [BookingRulesSection] の 1 か所だけに出す（#112 要件 6。失敗と
 /// 再試行を「予約枠の設定」の中に 2 つ出さない）。読み上げでは、ボタンごとに
 /// 「予約枠の間隔、30分、選択中」のように、名前・値・選択の状態を読む。
 ///
-/// 値と保存の操作は、画面（`SchedulePage`）から受け取る（#202 要件 9）。
+/// 値と編集の操作は、画面（`SchedulePage`）から受け取る（#202 要件 9）。
 ///
 /// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html の「予約枠の設定」の 1 つ目のカードの
 /// 1 行目（`min-height:60px;padding:8px 16px`。デザイン案の「15分」は出さない）
-class SlotIntervalRow extends StatefulWidget {
+class SlotIntervalRow extends StatelessWidget {
   const SlotIntervalRow({
     required this.rules,
     required this.busy,
-    required this.onSave,
+    required this.onChanged,
     super.key,
   });
 
   /// 予約の決まりの設定（[BookingRulesSection] と同じもの）。
   final AsyncValue<BookingRules> rules;
 
-  /// 予約の決まりを保存している間か（押せない）。
+  /// 保存の処理中か（押せない）。
   final bool busy;
 
-  /// 予約の決まりを保存し、結果を知らせる（[SaveBookingRules]）。
-  final SaveBookingRules onSave;
-
-  @override
-  State<SlotIntervalRow> createState() => _SlotIntervalRowState();
-}
-
-class _SlotIntervalRowState extends State<SlotIntervalRow> {
-  /// 保存している間隔（進行表示を出すボタン）。保存していなければ `null`。
-  int? _savingMinutes;
-
-  /// 間隔を [minutes] にして保存する。保存の直前の値に、間隔だけを差し替えて書く
-  /// （ほかの端末でほかの設定が変わっていても元に戻さない）。今と同じなら書かない。
-  Future<void> _select(BookingRules current, int minutes) async {
-    if (widget.busy) return;
-    setState(() => _savingMinutes = minutes);
-    try {
-      await widget.onSave(
-        current,
-        (latest) => latest.copyWith(slotIntervalMinutes: minutes),
-      );
-    } finally {
-      if (mounted) setState(() => _savingMinutes = null);
-    }
-  }
+  /// 選んだ間隔で、画面の値を変える（[EditBookingRules]）。
+  final EditBookingRules onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final busy = widget.busy;
-    final value = widget.rules;
+    final value = rules;
     // 読み込むまでは、選ばれていない、押せない切り替えにする。
-    final rules = AsyncSection.showsData(value) ? value.requireValue : null;
+    final current = AsyncSection.showsData(value) ? value.requireValue : null;
     return KeyedSubtree(
       key: ScheduleKeys.slotInterval,
       child: ConstrainedBox(
@@ -327,14 +276,14 @@ class _SlotIntervalRowState extends State<SlotIntervalRow> {
                           key: ScheduleKeys.slotIntervalOption(minutes),
                           name: l10n.scheduleSlotIntervalLabel,
                           label: l10n.slotIntervalOption(minutes),
-                          selected: rules?.slotIntervalMinutes == minutes,
-                          saving: busy && _savingMinutes == minutes,
-                          onTap: switch (rules) {
-                            final rules? when !busy => () => unawaited(
-                              _select(rules, minutes),
-                            ),
-                            _ => null,
-                          },
+                          selected: current?.slotIntervalMinutes == minutes,
+                          onTap: current != null && !busy
+                              ? () => onChanged(
+                                  (rules) => rules.copyWith(
+                                    slotIntervalMinutes: minutes,
+                                  ),
+                                )
+                              : null,
                         ),
                     ],
                   ),
@@ -351,14 +300,12 @@ class _SlotIntervalRowState extends State<SlotIntervalRow> {
 /// 予約枠の間隔の切り替えのボタンの 1 つ（高さ 44 以上・幅 58 以上、角丸 9、14px・700）。
 /// 選んでいるものは primary の地に onp の文字、ほかは透明の地に ink の文字。
 ///
-/// 保存している間は、文字の場所に進行表示を出す（幅は文字のまま変えない）。
 /// 読み上げでは、名前 [name]・値 [label]・選択の状態を読む。
 class _IntervalSegment extends StatelessWidget {
   const _IntervalSegment({
     required this.name,
     required this.label,
     required this.selected,
-    required this.saving,
     required this.onTap,
     super.key,
   });
@@ -367,10 +314,7 @@ class _IntervalSegment extends StatelessWidget {
   final String label;
   final bool selected;
 
-  /// このボタンの間隔を保存しているか（進行表示を出す）。
-  final bool saving;
-
-  /// 押したとき。保存中・読み込むまでは `null`（押せない）。
+  /// 押したとき。保存の処理中・読み込むまでは `null`（押せない）。
   final VoidCallback? onTap;
 
   @override
@@ -404,30 +348,14 @@ class _IntervalSegment extends StatelessWidget {
               ),
               child: Center(
                 widthFactor: 1,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Opacity(
-                      opacity: saving ? 0 : 1,
-                      child: Text(
-                        label,
-                        softWrap: false,
-                        style: TextStyle(
-                          fontSize: AppSizes.segmentFontSize,
-                          fontWeight: FontWeight.w700,
-                          color: selected ? AppColors.onp : AppColors.ink,
-                        ),
-                      ),
-                    ),
-                    if (saving)
-                      const SizedBox.square(
-                        key: ScheduleKeys.bookingRulesSaving,
-                        dimension: AppSizes.scheduleRuleProgressSize,
-                        child: CircularProgressIndicator(
-                          strokeWidth: AppSizes.scheduleRuleProgressStrokeWidth,
-                        ),
-                      ),
-                  ],
+                child: Text(
+                  label,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: AppSizes.segmentFontSize,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? AppColors.onp : AppColors.ink,
+                  ),
                 ),
               ),
             ),
@@ -458,8 +386,7 @@ extension on AppLocalizations {
 
 /// 予約の決まりの行（アイコン・名前・今の値・右向きの矢印）。
 ///
-/// 保存中は押せない。保存しているのがこの行なら、矢印の場所に進行表示を出す。
-/// 読み上げでは、名前と今の値を読む。
+/// 保存の処理中は押せない。読み上げでは、名前と今の値を読む。
 ///
 /// デザイン案: `display:flex;align-items:center;gap:14px;min-height:56px;`
 /// `padding:0 16px`
@@ -471,7 +398,6 @@ class _RuleRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.enabled,
-    required this.saving,
     required this.onTap,
   });
 
@@ -481,11 +407,8 @@ class _RuleRow extends StatelessWidget {
   final String label;
   final String value;
 
-  /// 押せるか（どれかの行を保存している間は、どの行も押せない）。
+  /// 押せるか（保存の処理中は、どの行も押せない）。
   final bool enabled;
-
-  /// この行を保存しているか（矢印の場所に進行表示を出す）。
-  final bool saving;
   final VoidCallback onTap;
 
   @override
@@ -533,20 +456,11 @@ class _RuleRow extends StatelessWidget {
                     color: AppColors.sub,
                   ),
                 ),
-                if (saving)
-                  const SizedBox.square(
-                    key: ScheduleKeys.bookingRulesSaving,
-                    dimension: AppSizes.scheduleRuleProgressSize,
-                    child: CircularProgressIndicator(
-                      strokeWidth: AppSizes.scheduleRuleProgressStrokeWidth,
-                    ),
-                  )
-                else
-                  const AppIcon(
-                    AppIconGlyph.chevronRight,
-                    size: AppSizes.scheduleRuleChevronSize,
-                    color: AppColors.sub,
-                  ),
+                const AppIcon(
+                  AppIconGlyph.chevronRight,
+                  size: AppSizes.scheduleRuleChevronSize,
+                  color: AppColors.sub,
+                ),
               ],
             ),
           ),

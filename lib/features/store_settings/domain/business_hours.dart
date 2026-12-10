@@ -35,6 +35,10 @@ abstract class DayHours with _$DayHours {
     closeTime: JstTime(19, 0),
   );
 
+  /// [other] と、画面と保存で同じ営業時間か。定休日どうしは、時刻に関係なく同じとみなす
+  /// （定休日の時刻は画面に出ず、読むときも既定の時刻として扱うため。PR #285 のレビュー）。
+  bool sameAs(DayHours other) => (!isOpen && !other.isOpen) || this == other;
+
   /// 保存できるか（要件 49）。営業する日は、時刻が 30 分単位で、終了が開始より後。
   /// 定休日は時刻を使わないので、いつでも保存できる（ルールも定休日の時刻は形だけを確かめる）。
   bool get canSave =>

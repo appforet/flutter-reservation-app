@@ -14,7 +14,6 @@ import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
-import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/presentation/booking_rules_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
@@ -41,10 +40,6 @@ abstract final class ScheduleKeys {
 
   /// 予約の決まりの行のカード（読み込み中・失敗もここに出す。#112）。
   static const bookingRules = Key('schedule.bookingRules');
-
-  /// 予約の決まりの保存中の進行表示（保存している行の矢印の場所、予約枠の間隔では
-  /// 押したボタンの文字の場所に出す）。
-  static const bookingRulesSaving = Key('schedule.bookingRules.saving');
 
   /// 予約枠の間隔の行（#126。読み込み中・失敗は [bookingRules] に出す）。
   static const slotInterval = Key('schedule.slotInterval');
@@ -91,8 +86,9 @@ const scheduleCapacity = 1;
 ///
 /// 上から「曜日ごとの営業時間」「予約枠の設定」（予約枠の間隔と同時に受け付ける人数（準備中）、
 /// 予約の決まりの行。#112）「臨時休業」（休業日の一覧・追加・削除）を並べ、画面下部に
-/// 「保存する」を置く。「保存する」で保存するのは、曜日ごとの営業時間だけ。予約の決まりと
-/// 休業日の追加・削除は、選んだとき・押したときにすぐ保存する。
+/// 「保存する」を置く。営業時間と予約の決まりは、編集しても画面の値を変えるだけで、
+/// 「保存する」でまとめて保存する（#281 要件 1・2）。休業日の追加・削除は、押したときに
+/// その場で保存する。「保存する」は、押せないときも出す（#281 要件 3）。
 ///
 /// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html
 class SchedulePage extends ConsumerStatefulWidget {
@@ -112,6 +108,10 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   ScheduleViewModel get _viewModel => ref.read(_provider.notifier);
 
   late final AppLifecycleListener _lifecycle;
+
+  /// 休業日の追加・削除の書き込みの間か（「休業日を追加」に進行表示を出すため。
+  /// 「保存する」の処理中は出さない）。
+  bool _writingClosedDays = false;
 
   @override
   void initState() {
@@ -135,7 +135,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   Future<bool> _confirmImpact(int count) async =>
       mounted && await showSettingsImpactDialog(context, count: count);
 
-  /// 営業時間・休業日・予約の決まりの書き込み [write] を行い、結果を知らせる。
+  /// 「保存する」と休業日の追加・削除の書き込み [write] を行い、結果を知らせる。
   ///
   /// 書き込みの間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを
   /// 出してログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく。
@@ -158,37 +158,42 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     }
   }
 
-  /// 編集している営業時間を保存する。予約済みの予約にかかるときは、先に確認を出す
-  /// （要件 53）。「戻る」なら保存せず、入力した内容はそのまま残す。
-  Future<void> _save() => _write(
-    (viewModel) => viewModel.saveBusinessHours(confirm: _confirmImpact),
-  );
-
-  /// 予約の決まりを保存する（[BookingRulesSection]・[SlotIntervalRow] の
-  /// `onSave`）。
-  Future<void> _saveBookingRules(
-    BookingRules current,
-    BookingRules Function(BookingRules latest) change,
-  ) => _write((viewModel) => viewModel.saveBookingRules(current, change));
+  /// 営業時間と予約の決まりの変更をまとめて保存する。営業時間の変更が予約済みの予約に
+  /// かかるときは、先に確認を出す（要件 53）。「戻る」なら保存せず、編集はそのまま残す。
+  Future<void> _save() =>
+      _write((viewModel) => viewModel.save(confirm: _confirmImpact));
 
   /// [date] を休業日に追加する。予約済みの予約にかかるときは、追加の前に確認を出す
   /// （要件 53）。
-  Future<void> _addClosedDate(JstDate date) => _write(
+  Future<void> _addClosedDate(JstDate date) => _writeClosedDays(
     (viewModel) => viewModel.addClosedDate(date, confirm: _confirmImpact),
   );
 
   Future<void> _removeClosedDate(JstDate date) =>
-      _write((viewModel) => viewModel.removeClosedDate(date));
+      _writeClosedDays((viewModel) => viewModel.removeClosedDate(date));
+
+  /// 休業日の追加・削除の書き込み [write] を行う（[_write]）。
+  Future<void> _writeClosedDays(
+    Future<ScheduleWriteResult?> Function(ScheduleViewModel viewModel) write,
+  ) async {
+    setState(() => _writingClosedDays = true);
+    try {
+      await _write(write);
+    } finally {
+      if (mounted) setState(() => _writingClosedDays = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(_provider);
     final viewModel = _viewModel;
-    final saving = state.savingBusinessHours;
+    // 処理中は、編集の操作をすべて押せなくする（#281 要件 15）。
+    final saving = state.saving;
 
     final hours = state.businessHours;
-    // 読み込み中・失敗の間は、編集の欄と「保存する」を出さない。
+    // 読み込み中・失敗の間は、編集の欄を出さない。
     final draft = AsyncSection.showsData(hours)
         ? state.businessHoursDraft
         : null;
@@ -200,7 +205,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
         onBack: () => context.go(AppRoutes.staffHome),
       ),
       // 下は、MediaQuery の下の余白（下のタブの中では 0）を空ける。「保存する」が
-      // あるときは、Scaffold が本文からその余白を除くので、ここでは 0 になる。
+      // あるので、Scaffold が本文からその余白を除き、ここでは 0 になる。
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -233,17 +238,17 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                       children: [
                         SlotIntervalRow(
                           rules: state.bookingRules,
-                          busy: state.savingBookingRules,
-                          onSave: _saveBookingRules,
+                          busy: saving,
+                          onChanged: viewModel.editBookingRules,
                         ),
                         const _CapacityRow(),
                       ],
                     ),
                     BookingRulesSection(
                       rules: state.bookingRules,
-                      busy: state.savingBookingRules,
+                      busy: saving,
                       onRetry: viewModel.retryBookingRules,
-                      onSave: _saveBookingRules,
+                      onChanged: viewModel.editBookingRules,
                     ),
                   ],
                 ),
@@ -253,7 +258,8 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                 child: ClosedDaysSection(
                   today: state.today,
                   dates: state.closedDates,
-                  busy: state.savingClosedDays,
+                  busy: saving,
+                  adding: saving && _writingClosedDays,
                   onRetry: viewModel.retryClosedDates,
                   firstSelectableDay: viewModel.closedDayFirstSelectable,
                   onAdd: _addClosedDate,
@@ -267,16 +273,14 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
         ),
       ),
       // 画面下部の通知は、bottomNavigationBar の上に出る（「保存する」に重ならない、#53）。
-      bottomNavigationBar: draft == null
-          ? null
-          : SaveButton(
-              buttonKey: BusinessHoursKeys.save,
-              savingKey: BusinessHoursKeys.saving,
-              saving: saving,
-              onPressed: state.canSaveBusinessHours
-                  ? () => unawaited(_save())
-                  : null,
-            ),
+      // 押せないときも出す（#281 要件 3）。
+      // 休業日の追加・削除の処理中は、押せなくするが、進行表示は「休業日を追加」に出す。
+      bottomNavigationBar: SaveButton(
+        buttonKey: BusinessHoursKeys.save,
+        savingKey: BusinessHoursKeys.saving,
+        saving: saving && !_writingClosedDays,
+        onPressed: state.canSave && !saving ? () => unawaited(_save()) : null,
+      ),
     );
   }
 }

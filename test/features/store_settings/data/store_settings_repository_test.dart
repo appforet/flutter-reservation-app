@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
+import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/domain/schedule_changes.dart';
 
 void main() {
   test('曜日ごとの営業時間を写す', () {
@@ -182,6 +184,88 @@ void main() {
         'date': '2026-11-25',
         'isClosed': true,
       });
+    });
+  });
+
+  group('保存の書く値（scheduleWriteFromFirestore、#281 要件 12）', () {
+    const today = JstDate(2026, 11, 12);
+
+    test('ドキュメントがないときは、既定の値に変えた項目を当てる', () {
+      final write = scheduleWriteFromFirestore(
+        const ScheduleChanges()
+            .withDay(
+              DateTime.friday,
+              const DayHours(
+                isOpen: true,
+                openTime: JstTime(10, 0),
+                closeTime: JstTime(18, 0),
+              ),
+            )
+            .withRule(
+              BookingRuleField.slotIntervalMinutes,
+              BookingRules.defaults.copyWith(slotIntervalMinutes: 60),
+            ),
+        businessHoursData: null,
+        bookingRulesData: null,
+        today: today,
+      );
+
+      expect(
+        write.businessHours,
+        BusinessHours.editable(BusinessHours.allClosed).withDay(
+          DateTime.friday,
+          const DayHours(
+            isOpen: true,
+            openTime: JstTime(10, 0),
+            closeTime: JstTime(18, 0),
+          ),
+        ),
+      );
+      expect(
+        write.bookingRules,
+        BookingRules.defaults.copyWith(slotIntervalMinutes: 60),
+      );
+    });
+
+    test('選択肢の外の値・形の正しくない曜日は、既定の値に直してから差し替える', () {
+      final write = scheduleWriteFromFirestore(
+        const ScheduleChanges()
+            .withDay(DateTime.friday, DayHours.defaultClosed)
+            .withRule(
+              BookingRuleField.slotIntervalMinutes,
+              BookingRules.defaults.copyWith(slotIntervalMinutes: 60),
+            ),
+        businessHoursData: {
+          'monday': {'isOpen': true, 'openTime': '25:00'},
+          'tuesday': {
+            'isOpen': true,
+            'openTime': '09:00',
+            'closeTime': '18:00',
+          },
+        },
+        bookingRulesData: {'bookingDaysAhead': 45, 'sameDayCutoffHours': 2},
+        today: today,
+      );
+
+      expect(
+        write.businessHours?.byWeekday[DateTime.monday],
+        DayHours.defaultClosed,
+      );
+      expect(
+        write.businessHours?.byWeekday[DateTime.tuesday],
+        const DayHours(
+          isOpen: true,
+          openTime: JstTime(9, 0),
+          closeTime: JstTime(18, 0),
+        ),
+      );
+      expect(
+        write.bookingRules,
+        BookingRules.defaults.copyWith(
+          slotIntervalMinutes: 60,
+          sameDayCutoffHours: 2,
+        ),
+      );
     });
   });
 }

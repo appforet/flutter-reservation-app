@@ -5,6 +5,7 @@ import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/features/store_settings/data/store_settings_repository.dart';
 import 'package:reservation_app/features/store_settings/domain/booking_rules.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
+import 'package:reservation_app/features/store_settings/domain/schedule_changes.dart';
 
 import 'fake_value_stream.dart';
 
@@ -43,7 +44,7 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
   /// [fetchBookingRules] が呼ばれた回数。
   int bookingRulesFetchCount = 0;
 
-  /// 呼ばれた書き込みの記録（`saveBusinessHours` など）。
+  /// 呼ばれた書き込みの記録（`saveSchedule` など）。
   final writes = <String>[];
 
   /// 次の書き込みで投げるエラー（ふつうは [WriteException]）。投げたときは、値を変えない。
@@ -51,6 +52,62 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
 
   /// 書き込みを止めておくための仕掛け。完了させるまで書き込みが終わらない。
   Completer<void>? writeGate;
+
+  /// `false` の間は、[saveSchedule] で書いた値を購読に流さない（サーバーの値だけを
+  /// 変える）。書き込みの完了の後に購読に届くときの再現に使い、[deliverSaved] で流す。
+  bool deliverWrites = true;
+
+  /// [saveSchedule] で受け取った、変えた項目（最後のもの）。
+  ScheduleChanges? lastScheduleChanges;
+
+  /// サーバーの営業時間・予約の決まりのうち、購読にまだ流していない値（`null` なら、
+  /// 購読に流した値と同じ）。テストが入れると、ほかの端末の書き込みがまだ届いていない
+  /// ときの再現になる。
+  BusinessHours? serverBusinessHours;
+  BookingRules? serverBookingRules;
+
+  BusinessHours get _latestHours => serverBusinessHours ?? businessHours.value;
+  BookingRules get _latestRules => serverBookingRules ?? bookingRules.value;
+
+  /// [deliverWrites] が `false` の間に書いた値を、購読に流す。
+  void deliverSaved() {
+    if (serverBusinessHours case final hours?) businessHours.emit(hours);
+    if (serverBookingRules case final rules?) bookingRules.emit(rules);
+    serverBusinessHours = null;
+    serverBookingRules = null;
+  }
+
+  /// 本物と同じく、最新の値に変えた項目だけを差し替えて書く（[planScheduleWrite]）。
+  /// 書けない営業時間のときは、何も書かずに [WriteNetworkException] を投げる。
+  @override
+  Future<void> saveSchedule({
+    required String storeId,
+    required ScheduleChanges changes,
+    required JstDate today,
+  }) async {
+    lastScheduleChanges = changes;
+    await _write('saveSchedule');
+    final ScheduleWrite write;
+    try {
+      write = planScheduleWrite(
+        changes,
+        latestBusinessHours: _latestHours,
+        latestBookingRules: _latestRules,
+        today: today,
+      );
+    } on UnsavableBusinessHoursException catch (error) {
+      throw WriteNetworkException(error);
+    }
+    if (write.businessHours case final hours?) serverBusinessHours = hours;
+    if (write.bookingRules case final rules?) serverBookingRules = rules;
+    final closedDates = {...closed.value, ...write.addClosedDates}
+      ..removeAll(write.removeClosedDates);
+    if (closedDates.length != closed.value.length ||
+        !closedDates.containsAll(closed.value)) {
+      closed.emit(closedDates);
+    }
+    if (deliverWrites) deliverSaved();
+  }
 
   @override
   Stream<BusinessHours> watchBusinessHours({required String storeId}) =>
@@ -66,15 +123,6 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
     final error = bookingRules.error;
     if (error != null) return Future.error(error);
     return Future.value(bookingRules.value);
-  }
-
-  @override
-  Future<void> saveBookingRules({
-    required String storeId,
-    required BookingRules rules,
-  }) async {
-    await _write('saveBookingRules');
-    bookingRules.emit(rules);
   }
 
   @override
@@ -99,15 +147,6 @@ class FakeStoreSettingsRepository implements StoreSettingsRepository {
         if (!date.isBefore(from)) date,
     },
   );
-
-  @override
-  Future<void> saveBusinessHours({
-    required String storeId,
-    required BusinessHours hours,
-  }) async {
-    await _write('saveBusinessHours');
-    businessHours.emit(hours);
-  }
 
   @override
   Future<void> addClosedDate({

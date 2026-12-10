@@ -11,6 +11,7 @@ import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
+import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
 import 'package:reservation_app/features/store_settings/presentation/closed_days_section.dart';
 
 import '../../../support/app_harness.dart';
@@ -327,6 +328,14 @@ void main() {
       expect(find.byKey(ClosedDaysKeys.adding), findsOneWidget);
       expect(_enabled(tester, ClosedDaysKeys.add), isFalse);
       expect(_enabled(tester, ClosedDaysKeys.remove(_dec30)), isFalse);
+      // 「保存する」は押せないが、進行表示は追加のボタンにだけ出す（#281 要件 15）。
+      expect(find.byKey(BusinessHoursKeys.saving), findsNothing);
+      expect(
+        tester
+            .widget<ButtonStyleButton>(find.byKey(BusinessHoursKeys.save))
+            .onPressed,
+        isNull,
+      );
       // 押せないときは、ゴミ箱のアイコンの色も押せないときの色に変わる。
       expect(_removeIconColor(tester, _dec30), isNot(enabledColor));
 

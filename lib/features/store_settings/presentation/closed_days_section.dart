@@ -47,6 +47,7 @@ class ClosedDaysSection extends StatelessWidget {
     required this.today,
     required this.dates,
     required this.busy,
+    required this.adding,
     required this.onRetry,
     required this.firstSelectableDay,
     required this.onAdd,
@@ -61,8 +62,13 @@ class ClosedDaysSection extends StatelessWidget {
   /// からの一覧を渡す（過ぎた日を一覧に残さない）。
   final AsyncValue<List<JstDate>> dates;
 
-  /// 追加・削除の処理中か（追加のボタンに進行表示を出し、削除のボタンを押せなくする）。
+  /// 保存の処理中か（「保存する」と休業日の追加・削除。追加・削除のボタンを押せなく
+  /// する。#281 要件 15）。
   final bool busy;
+
+  /// 休業日の追加・削除の処理中か（追加のボタンに進行表示を出す）。「保存する」の
+  /// 処理中は、進行表示を「保存する」にだけ出すので、`false` にする。
+  final bool adding;
 
   /// 読み込みの「再試行」。
   final VoidCallback onRetry;
@@ -127,9 +133,9 @@ class ClosedDaysSection extends StatelessWidget {
           key: ClosedDaysKeys.add,
           label: l10n.addClosedDay,
           glyph: AppIconGlyph.plus,
-          busy: busy,
+          busy: adding,
           busyKey: ClosedDaysKeys.adding,
-          onPressed: () => unawaited(_pickAndAdd(context)),
+          onPressed: busy ? null : () => unawaited(_pickAndAdd(context)),
         ),
       ],
     );

@@ -93,4 +93,33 @@ void main() {
       expect(businessHoursTimeOptions.last, const JstTime(23, 30));
     });
   });
+
+  group('DayHours.sameAs（画面と保存で同じ営業時間か）', () {
+    test('定休日どうしは、時刻が違っても同じ', () {
+      expect(
+        DayHours.defaultClosed.sameAs(
+          const DayHours(
+            isOpen: false,
+            openTime: JstTime(11, 0),
+            closeTime: JstTime(18, 0),
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('営業する日は、時刻まで同じときだけ同じ。営業と定休日は違う', () {
+      final open = _open(const JstTime(10, 0), const JstTime(19, 0));
+      expect(
+        open.sameAs(_open(const JstTime(10, 0), const JstTime(19, 0))),
+        isTrue,
+      );
+      expect(
+        open.sameAs(_open(const JstTime(11, 0), const JstTime(19, 0))),
+        isFalse,
+      );
+      expect(open.sameAs(DayHours.defaultClosed), isFalse);
+      expect(DayHours.defaultClosed.sameAs(open), isFalse);
+    });
+  });
 }

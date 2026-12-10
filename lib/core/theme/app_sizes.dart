@@ -486,12 +486,6 @@ abstract final class AppSizes {
   /// 予約の決まりの行の右向きの矢印の大きさ（`svg width="18"`、sub）。
   static const double scheduleRuleChevronSize = 18;
 
-  /// 予約の決まりの行の、保存中の進行表示の大きさ（矢印の場所に出す）。
-  static const double scheduleRuleProgressSize = 18;
-
-  /// 予約の決まりの行の、保存中の進行表示の線の太さ。
-  static const double scheduleRuleProgressStrokeWidth = 2;
-
   /// 人数を増やす・減らすボタンの角丸（44×44・`border-radius:12px`）。
   static const double stepperButtonRadius = 12;
 

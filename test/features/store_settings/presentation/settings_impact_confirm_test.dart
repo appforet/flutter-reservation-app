@@ -141,7 +141,7 @@ void main() {
     });
   });
 
-  group('営業時間の保存', () {
+  group('営業時間の保存（「保存する」）', () {
     testWidgets('対象の予約があるときは、保存の前に件数入りの確認を出し、まだ保存しない', (tester) async {
       final storeSettings = FakeStoreSettingsRepository();
       final reservations = FakeReservationRepository(
@@ -180,7 +180,7 @@ void main() {
       await app.tap(SettingsImpactDialog.saveKey);
 
       expect(find.byType(SettingsImpactDialog), findsNothing);
-      expect(storeSettings.writes, ['saveBusinessHours']);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(
         storeSettings.businessHours.value.byWeekday[_friday]?.isOpen,
         isFalse,
@@ -240,7 +240,7 @@ void main() {
 
       expect(find.byType(SettingsImpactDialog), findsNothing);
       expect(reservations.fetchBookedCalls, 1);
-      expect(storeSettings.writes, ['saveBusinessHours']);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(_textIn(WriteFeedbackKeys.succeeded, '保存しました'), findsOneWidget);
     });
 
@@ -254,6 +254,7 @@ void main() {
         storeSettings: storeSettings,
         reservations: reservations,
       );
+      await app.tap(BusinessHoursKeys.openSwitch(DateTime.monday));
 
       await tester.tap(find.byKey(BusinessHoursKeys.save));
       await tester.pump();
@@ -265,7 +266,7 @@ void main() {
 
       reservations.fetchBookedGate!.complete();
       await tester.pumpAndSettle();
-      expect(storeSettings.writes, ['saveBusinessHours']);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(app.location, AppRoutes.staffSchedule);
     });
 
@@ -452,7 +453,7 @@ void main() {
       await app.tap(SettingsImpactDialog.saveKey);
 
       expect(find.byKey(WriteFeedbackKeys.failed), findsOneWidget);
-      expect(storeSettings.writes, ['saveBusinessHours']);
+      expect(storeSettings.writes, ['saveSchedule']);
       expect(_switchValue(tester, _friday), isFalse);
 
       // 失敗の表示が出ている間に、もう一度保存すると、確認が出て、保存できる（#53）。
@@ -460,7 +461,7 @@ void main() {
       expect(find.text(_message), findsOneWidget);
       await app.tap(SettingsImpactDialog.saveKey);
 
-      expect(storeSettings.writes, ['saveBusinessHours', 'saveBusinessHours']);
+      expect(storeSettings.writes, ['saveSchedule', 'saveSchedule']);
       expect(
         storeSettings.businessHours.value.byWeekday[_friday]?.isOpen,
         isFalse,
@@ -574,7 +575,7 @@ void main() {
       await app.tap(BusinessHoursKeys.save);
 
       expect(find.byType(SettingsImpactDialog), findsNothing);
-      expect(storeSettings.writes, ['saveBusinessHours']);
+      expect(storeSettings.writes, ['saveSchedule']);
     });
 
     testWidgets('定休日の曜日の予約は、その日を休業日にしても数えず、確認を出さない', (tester) async {
