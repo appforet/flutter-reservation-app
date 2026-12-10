@@ -244,17 +244,23 @@ void main() {
       expect(subject.logger.errors, ['新規登録できませんでした']);
     });
 
-    test('登録を始めると、前の登録の入力を捨てる', () async {
+    test('登録を始めても、前の登録が覚えた入力は捨てない（#273）', () async {
+      // 時間切れにした前の登録が、あとでアカウントを作って入力を覚えたあとに、
+      // もう一度「登録する」を押す。
       final subject = _Subject()..fill();
       subject.container
           .read(signupProfileInputProvider.notifier)
-          .remember(uid: 'old', fields: _fields);
-      subject.auth.nextError = const AuthNetworkException();
+          .remember(uid: 'late', fields: _fields);
+      subject.auth.nextError = const EmailAlreadyInUseException();
 
       await subject.viewModel.signUp();
 
-      expect(subject.container.read(signupProfileInputProvider), isNull);
-      expect(subject.state.emailInUse, isFalse);
+      expect(
+        subject.container
+            .read(signupProfileInputProvider.notifier)
+            .fieldsFor('late'),
+        _fields,
+      );
     });
 
     test('失敗しても、処理中にほかの登録が覚えた入力は捨てない（#273）', () async {

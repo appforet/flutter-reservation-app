@@ -14,8 +14,8 @@ typedef SignupProfile = ({String uid, ProfileFields fields});
 /// アプリを閉じるまで覚えておき、セッションの失敗の画面の再試行でも使う。使うのは、
 /// ログインしたアカウントの uid が `SignupProfile.uid` と同じときだけ。次のときに捨てる。
 ///
-/// - 登録を始めるとき（[discardAll]）。
 /// - プロフィールを作り終わったとき（[discard]）。
+/// - 別の登録でアカウントを作り、その入力を覚えたとき（置き換わる）。
 /// - ログアウトしたとき・別のアカウントに切り替わったとき（ログイン状態の変化を見て捨てる）。
 @Riverpod(keepAlive: true)
 class SignupProfileInput extends _$SignupProfileInput {
@@ -47,7 +47,4 @@ class SignupProfileInput extends _$SignupProfileInput {
   void discard(String uid) {
     if (state?.uid == uid) state = null;
   }
-
-  /// 覚えている入力を捨てる（登録を始めるとき）。
-  void discardAll() => state = null;
 }

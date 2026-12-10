@@ -192,9 +192,10 @@ class SignupViewModel extends _$SignupViewModel {
     final logger = ref.read(appLoggerProvider);
     final repository = ref.read(authRepositoryProvider);
     final attempt = ref.read(signupAttemptProvider.notifier);
-    final input = ref.read(signupProfileInputProvider.notifier)
-      // 前の登録の入力が残っていても使わない。
-      ..discardAll();
+    // 前の登録の入力は、ここでは捨てない。時間切れにした前の登録が、あとでアカウントを
+    // 作って入力を覚えていることがある（#273）。入力は uid で照らして使うので、ほかの
+    // アカウントに使われることはない。
+    final input = ref.read(signupProfileInputProvider.notifier);
     final email = _email.trim();
     final password = _password;
     // 処理中の値は SignupAttempt が持ち、終わると（失敗・想定外のエラーでも）戻す。
@@ -208,10 +209,8 @@ class SignupViewModel extends _$SignupViewModel {
         if (ref.mounted) _setSignupFailure(null);
         return const SignupSucceeded();
       } on AuthException catch (error, stackTrace) {
-        // 登録の入力は、ここでは捨てない。失敗した登録は入力を覚えていない（覚えるのは
-        // アカウントを作れたあと）。時間切れにした前の登録があとでアカウントを作り、
-        // 入力を覚えていることがあり、それを捨てると、そのアカウントのプロフィールが
-        // 登録の入力から作られなくなる（#273）。
+        // 登録の入力は、ここでも捨てない（失敗した登録は入力を覚えていない。上と同じ
+        // 理由。#273）。
         logger.error(
           '新規登録できませんでした',
           error: error.cause ?? error,

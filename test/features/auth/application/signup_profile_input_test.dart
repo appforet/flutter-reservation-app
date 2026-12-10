@@ -101,13 +101,4 @@ void main() {
     input.discard('a');
     expect(input.fieldsFor('a'), isNull);
   });
-
-  test('登録を始めるとき（discardAll）は、uid によらず捨てる', () async {
-    final input = await _input(FakeAuthRepository(signedInUser: _a));
-    input
-      ..remember(uid: 'a', fields: _fields)
-      ..discardAll();
-
-    expect(input.fieldsFor('a'), isNull);
-  });
 }
