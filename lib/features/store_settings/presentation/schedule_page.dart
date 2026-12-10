@@ -274,11 +274,12 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
       ),
       // 画面下部の通知は、bottomNavigationBar の上に出る（「保存する」に重ならない、#53）。
       // 押せないときも出す（#281 要件 3）。
+      // 休業日の追加・削除の処理中は、押せなくするが、進行表示は「休業日を追加」に出す。
       bottomNavigationBar: SaveButton(
         buttonKey: BusinessHoursKeys.save,
         savingKey: BusinessHoursKeys.saving,
-        saving: saving,
-        onPressed: state.canSave ? () => unawaited(_save()) : null,
+        saving: saving && !_writingClosedDays,
+        onPressed: state.canSave && !saving ? () => unawaited(_save()) : null,
       ),
     );
   }
