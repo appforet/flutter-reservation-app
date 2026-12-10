@@ -88,6 +88,13 @@ class StaffReservationsPage extends ConsumerStatefulWidget {
 }
 
 class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
+  /// この画面の ViewModel を、ほかの画面（閉じている途中の、同じルートの画面）と
+  /// 分けるための値（#278）。
+  final _page = Object();
+
+  StaffReservationsViewModelProvider get _provider =>
+      staffReservationsViewModelProvider(_page);
+
   /// 確認のダイアログを開いてから、キャンセルの処理が終わるまでの間か。
   /// この間は、次の「キャンセル」を受け付けない（ダイアログが 2 つ開かないようにする）。
   bool _cancelInProgress = false;
@@ -103,7 +110,7 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         if (mounted) {
-          ref.read(staffReservationsViewModelProvider.notifier).refresh();
+          ref.read(_provider.notifier).refresh();
         }
       },
     );
@@ -118,8 +125,8 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final state = ref.watch(staffReservationsViewModelProvider);
-    final viewModel = ref.read(staffReservationsViewModelProvider.notifier);
+    final state = ref.watch(_provider);
+    final viewModel = ref.read(_provider.notifier);
     const gap = SizedBox(height: StaffReservationsSizes.sectionGap);
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -192,7 +199,7 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
     );
     if (picked == null || !mounted) return;
     ref
-        .read(staffReservationsViewModelProvider.notifier)
+        .read(_provider.notifier)
         .selectDate(JstDate(picked.year, picked.month, picked.day));
   }
 
@@ -217,7 +224,7 @@ class _StaffReservationsPageState extends ConsumerState<StaffReservationsPage> {
     );
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
-    final viewModel = ref.read(staffReservationsViewModelProvider.notifier);
+    final viewModel = ref.read(_provider.notifier);
     // 認証の失効は、ダイアログ（D-11）を出してからログイン画面へ（要件 63、#87
     // 要件 36）。それ以外は、画面を移動せずに「保存できませんでした。…」を出す
     // （要件 59）。キャンセルの間に画面を離れても知らせられるよう、先に取り出しておく。
