@@ -90,7 +90,8 @@ enum _Write { businessHours, closedDays, bookingRules }
 /// - 営業時間の編集中の値も、ここで持つ（スイッチと時刻の選択だけで、入力欄の文字は
 ///   ないため。#202 要件 12）。届いた営業時間は、編集の途中なら入力した内容を消さない。
 /// - 開いたまま日本時間の日付が変わったら、休業日の欄の「今日」を求め直す（過ぎた日を
-///   一覧と日付の選択に残さない。#202 要件 18）。
+///   一覧と日付の選択に残さない。#202 要件 18）。アプリが前面に戻ったときも、日付が
+///   変わっていれば求め直す（[refreshIfDayChanged]、#274）。
 @riverpod
 class ScheduleViewModel extends _$ScheduleViewModel {
   // 操作で変わる値は、フィールドに持ち、build が走り直すたびに表示する値に入れ直す
@@ -180,6 +181,25 @@ class ScheduleViewModel extends _$ScheduleViewModel {
   /// [write] の処理中か、確認を出している間か。
   bool _busy(_Write write) =>
       _saving.contains(write) || _confirming.contains(write);
+
+  /// アプリが前面に戻ったときに、画面が呼ぶ（Android では、端末のスリープ中に Timer が
+  /// 進まない。#274。お店の画面の #229 と同じ形）。
+  ///
+  /// 日本時間の日付が変わっていたら、タイマーを待たずに「今日」を求め直す
+  /// （[_onDayChange]。編集している営業時間は消さない）。変わっていなければ、表示は
+  /// そのままにし、次の 0:00 のタイマーだけを今の時刻で仕掛け直す（スリープの間の遅れを
+  /// 残さない）。
+  void refreshIfDayChanged() {
+    if (!ref.mounted) return;
+    final now = _clock.now();
+    if (JstDate.fromInstant(now) != state.today) {
+      _onDayChange();
+      return;
+    }
+    _dayChange
+      ..cancel()
+      ..schedule(now: now);
+  }
 
   /// 日本時間の日付が変わった。「今日」を求め直す。
   void _onDayChange() {

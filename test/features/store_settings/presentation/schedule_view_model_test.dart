@@ -208,6 +208,71 @@ void main() {
       });
     });
 
+    group('前面に戻ったとき（refreshIfDayChanged、#274）', () {
+      test('日付が変わっていたら、タイマーを待たずに「今日」を求め直す。編集している営業時間は消さない', () {
+        fakeAsync((async) {
+          // 日本時間 11-12 23:50。
+          final subject = _Subject(
+            storeSettings: FakeStoreSettingsRepository(
+              closedDates: {_today, _nov25},
+            ),
+            now: DateTime.utc(2026, 11, 12, 14, 50),
+          );
+          _settle(async);
+          subject.viewModel.editDay(_friday, DayHours.defaultClosed);
+          final draft = subject.state.businessHoursDraft;
+
+          // スリープ中にタイマーが進まず、日本時間 11-13 0:30 になっていた。
+          subject.clock.current = DateTime.utc(2026, 11, 12, 15, 30);
+          subject.viewModel.refreshIfDayChanged();
+          _settle(async);
+
+          expect(subject.state.today, _nov13);
+          expect(subject.state.closedDates.requireValue, [_nov25]);
+          expect(subject.state.businessHoursDraft, draft);
+          expect(
+            async.pendingTimers
+                .where((timer) => timer.duration > Duration.zero)
+                .single
+                .duration,
+            const Duration(hours: 23, minutes: 30),
+          );
+        });
+      });
+
+      test('日付が変わっていなければ、表示はそのままで、タイマーだけを今の時刻で仕掛け直す', () {
+        fakeAsync((async) {
+          // 日本時間 11-12 20:00。
+          final storeSettings = FakeStoreSettingsRepository(
+            closedDates: {_today, _nov25},
+          );
+          final subject = _Subject(
+            storeSettings: storeSettings,
+            now: DateTime.utc(2026, 11, 12, 11),
+          );
+          _settle(async);
+          subject.viewModel.editDay(_friday, DayHours.defaultClosed);
+          final before = subject.state;
+          // 新しい購読を始めていれば、休業日はまだ届かない（読み込み中になる）。
+          storeSettings.closed.hold = true;
+
+          // スリープ中にタイマーが進まず、同じ日の 23:00 になっていた。
+          subject.clock.current = DateTime.utc(2026, 11, 12, 14);
+          subject.viewModel.refreshIfDayChanged();
+          _settle(async);
+
+          expect(subject.state, before);
+          expect(
+            async.pendingTimers
+                .where((timer) => timer.duration > Duration.zero)
+                .single
+                .duration,
+            const Duration(hours: 1),
+          );
+        });
+      });
+    });
+
     test('画面を閉じたら、日付が変わるときのタイマーを残さない', () {
       fakeAsync((async) {
         final subject = _Subject();

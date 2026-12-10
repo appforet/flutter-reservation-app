@@ -101,6 +101,30 @@ class _DatetimeSelectionPageState extends ConsumerState<DatetimeSelectionPage> {
   /// に、その日を含む週を決めるために使い、決めたら [_weekIndex] にして消す。
   JstDate? _weekTarget;
 
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、日付が
+    // 変わっていれば、予約できる期間を求め直させる（#274）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) {
+          ref
+              .read(datetimeSelectionViewModelProvider.notifier)
+              .refreshIfDayChanged();
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(DatetimeSelectionPage oldWidget) {
     super.didUpdateWidget(oldWidget);

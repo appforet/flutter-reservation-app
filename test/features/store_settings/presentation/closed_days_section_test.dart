@@ -270,6 +270,51 @@ void main() {
       );
     });
 
+    testWidgets('前面に戻ったとき、日付が変わっていたら、タイマーを待たずに過ぎた日を一覧から外す（#274）', (
+      tester,
+    ) async {
+      final app = await AppHarness.pump(
+        tester,
+        auth: FakeAuthRepository(signedInUser: _staff),
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_today, _nov25},
+        ),
+        // 日本時間 2026-11-12 23:50。
+        now: DateTime.utc(2026, 11, 12, 14, 50),
+      );
+      await app.open(AppRoutes.staffSchedule);
+      expect(_rowLabels(tester), ['11/12（木）', '11/25（水）']);
+
+      // スリープ中にタイマーが進まず、日本時間 11-13 0:30 になっていた。
+      app.clock.current = DateTime.utc(2026, 11, 12, 15, 30);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(_rowLabels(tester), ['11/25（水）']);
+    });
+
+    testWidgets('前面に戻ったとき、日付が変わっていなければ、一覧はそのまま（#274）', (tester) async {
+      final app = await _openClosedDays(
+        tester,
+        storeSettings: FakeStoreSettingsRepository(
+          closedDates: {_today, _nov25},
+        ),
+      );
+      expect(_rowLabels(tester), ['11/12（木）', '11/25（水）']);
+
+      app.clock.current = _today.at(const JstTime(9, 30));
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      // 読み込み中にもならない。
+      expect(find.byKey(AsyncSectionKeys.loading), findsNothing);
+      expect(_rowLabels(tester), ['11/12（木）', '11/25（水）']);
+    });
+
     testWidgets('処理中は、追加と削除のボタンを押せず、進行表示が出る', (tester) async {
       final storeSettings = FakeStoreSettingsRepository(closedDates: {_dec30})
         ..writeGate = Completer<void>();
