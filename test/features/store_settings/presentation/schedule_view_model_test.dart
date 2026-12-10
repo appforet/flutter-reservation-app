@@ -75,7 +75,7 @@ class _Subject {
       ],
     );
     // 画面を開く。画面が開いている間と同じく、購読を続ける（自動で破棄されないように）。
-    subscription = container.listen(scheduleViewModelProvider, (_, _) {});
+    subscription = container.listen(provider, (_, _) {});
   }
 
   final auth = FakeAuthRepository(signedInUser: _staff);
@@ -86,10 +86,14 @@ class _Subject {
   late final ProviderContainer container;
   late final ProviderSubscription<ScheduleUiState> subscription;
 
-  ScheduleUiState get state => container.read(scheduleViewModelProvider);
+  /// この ViewModel の画面（開いた画面ごとに別の値を渡す。#271）。
+  final ScheduleViewModelProvider provider = scheduleViewModelProvider(
+    Object(),
+  );
 
-  ScheduleViewModel get viewModel =>
-      container.read(scheduleViewModelProvider.notifier);
+  ScheduleUiState get state => container.read(provider);
+
+  ScheduleViewModel get viewModel => container.read(provider.notifier);
 
   /// 金曜を定休日に編集して、営業時間を保存する。
   Future<ScheduleWriteResult?> saveFridayClosed({
@@ -225,6 +229,24 @@ void main() {
   });
 
   group('営業時間の編集', () {
+    test('開いた画面ごとに、別の編集の値を持つ（閉じている途中に、もう一度開いたとき。#271）', () async {
+      final subject = _Subject();
+      await subject.settle();
+      final saved = subject.state.businessHoursDraft;
+      subject.viewModel.editDay(_friday, DayHours.defaultClosed);
+
+      // 前の画面が閉じきる前に、もう一度開いた。
+      final provider = scheduleViewModelProvider(Object());
+      subject.container.listen(provider, (_, _) {});
+      await subject.settle();
+
+      expect(subject.container.read(provider).businessHoursDraft, saved);
+      expect(
+        subject.state.businessHoursDraft?.byWeekday[_friday],
+        DayHours.defaultClosed,
+      );
+    });
+
     test('届くまでは、編集の値はなく、保存できない。保存しても何もしない', () async {
       final storeSettings = FakeStoreSettingsRepository();
       storeSettings.businessHours.hold = true;
@@ -747,7 +769,7 @@ void main() {
     Future<void> close(_Subject subject) async {
       subject.subscription.close();
       await subject.settle();
-      expect(subject.container.exists(scheduleViewModelProvider), isFalse);
+      expect(subject.container.exists(subject.provider), isFalse);
     }
 
     test('営業時間の書き込みの間に閉じても、書き込みを続けて結果を返す', () async {

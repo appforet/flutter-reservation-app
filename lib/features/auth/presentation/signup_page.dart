@@ -84,7 +84,13 @@ class _SignupPageState extends ConsumerState<SignupPage> {
 
   JstDate? _birthDate;
 
-  SignupViewModel get _viewModel => ref.read(signupViewModelProvider.notifier);
+  /// この画面の ViewModel を、ほかの画面（閉じている途中の、同じルートの画面）と
+  /// 分けるための値（#271）。
+  final _page = Object();
+
+  SignupViewModelProvider get _provider => signupViewModelProvider(_page);
+
+  SignupViewModel get _viewModel => ref.read(_provider.notifier);
 
   @override
   void initState() {
@@ -172,7 +178,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final state = ref.watch(signupViewModelProvider);
+    final state = ref.watch(_provider);
     final signupEnabled = state.signupEnabled;
     final busy = state.busy;
     final errors = state.errors;
@@ -186,7 +192,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     // 失敗は、違う失敗が届いたときだけ出す（失敗するたびに新しく作られる）。登録の
     // 失敗は、やり直している間も持ったままなので、入力で表示する値が変わっても出し直さない。
     ref
-      ..listen(signupViewModelProvider.select((state) => state.signupFailure), (
+      ..listen(_provider.select((state) => state.signupFailure), (
         _,
         failure,
       ) {
@@ -200,7 +206,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
         showAppSnackBar(context, message, kind: AppToastKind.error);
       })
       // 「お客さんとして試す」の失敗（下にログイン画面やようこそがあっても、ここで出す）。
-      ..listen(signupViewModelProvider.select((state) => state.loginFailure), (
+      ..listen(_provider.select((state) => state.loginFailure), (
         _,
         failure,
       ) {
