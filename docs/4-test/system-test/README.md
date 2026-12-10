@@ -8,7 +8,7 @@
 | --- | --- |
 | [test-cases.csv](test-cases.csv) | 総合テスト仕様書。1 行が 1 つの項目 |
 | [results-template.csv](results-template.csv) | 結果の雛形（見出しの行だけ） |
-| `results/YYYY-MM-DD.csv` | 実施した日ごとの結果。最初の実施のときにフォルダを作る |
+| `results/YYYY-MM-DD.csv` | 実施ごとの結果（始めた日の日付）。やり直しは別のファイルにする。最初の実施のときにフォルダを作る |
 
 `test-cases.csv` の列は次のとおりです。
 
@@ -122,7 +122,8 @@ DevTools の「⋮ → More tools → Sensors」の Location で「San Francisco
 
 ## 5. 結果の残し方
 
-1. `results-template.csv` を写して、`results/YYYY-MM-DD.csv`（実施した日。日本時間）を作ります。
+1. `results-template.csv` を写して、`results/YYYY-MM-DD.csv`（実施を始めた日。日本時間）を作ります。
+   1 回の実施が何日かにかかるときは、始めた日のファイルに続けて書き、`実施日` には行った日を書きます。直しが入ったあとのやり直しや、あとから足した項目は、行った日の新しいファイルを作り、行った項目の行だけを入れます。前のファイルは書き換えません。
 2. 1 行に 1 つの項目の結果を書きます。
 
    | 列 | 書き方 |
