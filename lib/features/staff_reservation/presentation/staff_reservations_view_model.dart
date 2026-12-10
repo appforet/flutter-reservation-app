@@ -114,6 +114,10 @@ sealed class StaffReservationsCancelResult
 ///
 /// 選んでいる日付と、キャンセルの処理も、ここに持つ。
 ///
+/// [page] は、開いた画面ごとに違う値（画面の `State` が作る）。閉じるアニメーションの
+/// 間にもう一度開いても、前の画面で選んだ日付・絞り込みと、キャンセルの処理中を
+/// 引き継がないようにするため（#278。`ProfileEditViewModel` と同じ形）。
+///
 /// 時刻で変わる表示（「予約確定」と「来店済み」、「キャンセル」を出すか、空きの枠数、
 /// 今日の印）は、ここで時計を読んで決め、開いたまま次の時刻になったら求め直す
 /// （#202 要件 18）。
@@ -145,7 +149,7 @@ class StaffReservationsViewModel extends _$StaffReservationsViewModel {
   late Clock _clock;
 
   @override
-  StaffReservationsUiState build() {
+  StaffReservationsUiState build(Object page) {
     _authService = ref.read(authServiceProvider);
     _logger = ref.read(appLoggerProvider);
     _clock = ref.read(clockProvider);
