@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reservation_app/core/errors/write_exception.dart';
-import 'package:reservation_app/core/routing/app_router.dart';
 import 'package:reservation_app/core/routing/app_routes.dart';
 import 'package:reservation_app/core/time/jst.dart';
 import 'package:reservation_app/core/widgets/app_buttons.dart';
@@ -536,7 +535,9 @@ void main() {
       await app.tap(ClosedDaysKeys.remove(_nov25));
       await tester.tap(find.byKey(BusinessHoursKeys.save));
       await tester.pump();
-      await app.tap(AppTabKeys.staffReservations);
+      // 処理中は下のタブ・戻るでは離れない（#281 要件 17）ので、Web のブラウザの
+      // 戻るや URL の入力と同じく、行き先を直接開いて離れる（要件 18）。
+      await app.open(AppRoutes.staffReservations);
       expect(app.location, AppRoutes.staffReservations);
       storeSettings
         ..nextWriteError = const WriteSessionExpiredException()

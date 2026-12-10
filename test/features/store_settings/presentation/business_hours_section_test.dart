@@ -12,6 +12,7 @@ import 'package:reservation_app/core/widgets/write_feedback.dart';
 import 'package:reservation_app/features/auth/domain/auth_user.dart';
 import 'package:reservation_app/features/store_settings/domain/business_hours.dart';
 import 'package:reservation_app/features/store_settings/presentation/business_hours_section.dart';
+import 'package:reservation_app/features/store_settings/presentation/unsaved_changes_dialog.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/fake_auth_repository.dart';
@@ -497,7 +498,9 @@ void main() {
 
       await tester.tap(find.byKey(BusinessHoursKeys.save));
       await tester.pump();
-      await app.tap(AppTabKeys.staffReservations);
+      // 処理中は下のタブ・戻るでは離れない（#281 要件 17）ので、Web のブラウザの
+      // 戻るや URL の入力と同じく、行き先を直接開いて離れる（要件 18）。
+      await app.open(AppRoutes.staffReservations);
       expect(app.location, AppRoutes.staffReservations);
       storeSettings
         ..nextWriteError = const WriteSessionExpiredException()
@@ -540,10 +543,11 @@ void main() {
   });
 
   group('閉じている途中に、もう一度開いたとき（#271）', () {
-    /// 保存せずに下のタブで管理者のホームに移り、閉じるアニメーションが終わる前に、
-    /// 下のタブで営業時間・予約枠をもう一度開く。
+    /// 下のタブで、A-07 の「保存せずに移動」で管理者のホームに移り、閉じるアニメーションが
+    /// 終わる前に、下のタブで営業時間・予約枠をもう一度開く。
     Future<void> reopenWhileClosing(WidgetTester tester, AppHarness app) async {
-      await tester.tap(find.byKey(AppTabKeys.staffHome));
+      await app.tap(AppTabKeys.staffHome);
+      await tester.tap(find.byKey(UnsavedChangesDialog.discardKey));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(app.location, AppRoutes.staffHome);

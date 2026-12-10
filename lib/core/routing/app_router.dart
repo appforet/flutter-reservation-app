@@ -451,7 +451,9 @@ ShellRoute _tabShell(
 ///
 /// タブを押したとき、開いている画面が「離れてよいか」の確かめ（[LeaveGuard]）を
 /// 置いていれば、先に確かめ、よいときだけ移る（#134 技術的な決定 8）。今選ばれている
-/// タブを押したときも同じ（そのタブの最初の画面に戻る操作なので）。
+/// タブを押したときも、その下の画面にいれば同じ（そのタブの最初の画面に戻る操作なので）。
+/// タブの最初の画面にいるとき（今いる場所がタブの行き先と同じとき）は、確かめない
+/// （押しても同じ画面のまま作り直されないので、離れる操作ではない。#281 技術的な決定 6・L10）。
 class _TabShell extends StatefulWidget {
   const _TabShell({
     required this.tabs,
@@ -503,8 +505,8 @@ class _TabShellState extends State<_TabShell> {
       selectedIndex: selected < 0 ? 0 : selected,
       onSelected: (index) {
         final location = tabs[index].location;
-        // 確かめる画面がなければ、今までどおり、すぐに移る。
-        switch (_leaveGuards.check) {
+        // 確かめる画面がないとき・タブの最初の画面にいるときは、今までどおり、すぐに移る。
+        switch (location == widget.location ? null : _leaveGuards.check) {
           case final check?:
             unawaited(_goAfterCheck(check, location));
           case null:

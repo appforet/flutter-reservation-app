@@ -43,6 +43,10 @@ enum AppDialogTone {
   /// 戻る」）、下がメインの色の主ボタン（[AppDialog.cancelLabel]。「編集を続ける」）。
   /// 目立たせるのは、入力を残すほうにする。
   discard,
+
+  /// 保存していない変更の確認（A-07）。アイコンの丸は [discard] と同じ accentSoft の地と
+  /// accent のアイコン。ボタンは、ふつうの並び（上が主ボタン）で、[AppDialog.buttons] で渡す。
+  unsaved,
 }
 
 /// ダイアログの内容の箱の 1 行（項目名と値）。
@@ -58,9 +62,10 @@ typedef AppDialogDetail = ({String label, String value});
 /// 動き、ボタンまで届く。
 ///
 /// 上のボタンは `true`、下のボタンは `false` で閉じる。出すときは [showAppDialog] を使う。
+/// ボタンが 3 つあるときは [AppDialog.withButtons] でボタンを渡す（A-07）。
 ///
 /// デザイン案: docs/2-basic-design/design/DialogsUser.dc.html（D-01・D-07）、
-/// docs/2-basic-design/design/DialogsAdmin.dc.html（A-01・A-04・A-06）
+/// docs/2-basic-design/design/DialogsAdmin.dc.html（A-01・A-04・A-06・A-07）
 /// （`width:300px;padding:24px 20px 18px;border-radius:20px;gap:14px`）。
 /// 幅だけはデザイン案と違い、画面の幅から左右 16 を引いた幅にする（#237）。
 class AppDialog extends StatelessWidget {
@@ -77,7 +82,25 @@ class AppDialog extends StatelessWidget {
     this.confirmKey,
     this.cancelKey,
     super.key,
-  });
+  }) : buttons = null;
+
+  /// ボタンを [buttons] で渡すダイアログ（ボタンが 3 つある A-07 など）。閉じるのと、
+  /// 閉じたときの値は、渡すボタンが受け持つ。[showAppDialog] ではなく、値を決めた
+  /// `showDialog` で出す。
+  const AppDialog.withButtons({
+    required this.title,
+    required List<Widget> this.buttons,
+    this.tone = AppDialogTone.normal,
+    this.icon,
+    this.message,
+    super.key,
+  }) : confirmLabel = '',
+       cancelLabel = null,
+       details = const [],
+       note = null,
+       confirmGlyph = null,
+       confirmKey = null,
+       cancelKey = null;
 
   final AppDialogTone tone;
 
@@ -112,12 +135,17 @@ class AppDialog extends StatelessWidget {
   /// 下の枠線のボタンの Key。
   final Key? cancelKey;
 
+  /// [AppDialog.withButtons] で渡したボタン（上から並べる）。`null` なら、
+  /// [confirmLabel]・[cancelLabel] のボタンを置く。
+  final List<Widget>? buttons;
+
   @override
   Widget build(BuildContext context) {
     final icon = this.icon;
     final message = this.message;
     final note = this.note;
     final cancelLabel = this.cancelLabel;
+    final buttons = this.buttons;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -201,7 +229,9 @@ class AppDialog extends StatelessWidget {
                     child: Column(
                       spacing: AppSizes.dialogButtonGap,
                       children: [
-                        if (tone == AppDialogTone.discard) ...[
+                        if (buttons != null)
+                          ...buttons
+                        else if (tone == AppDialogTone.discard) ...[
                           AppOutlinedButton(
                             key: confirmKey,
                             label: confirmLabel,
@@ -258,7 +288,8 @@ class _IconCircle extends StatelessWidget {
       AppDialogTone.normal => (AppColors.soft, AppColors.pd),
       AppDialogTone.danger ||
       AppDialogTone.caution => (AppColors.dangerSoft, AppColors.danger),
-      AppDialogTone.discard => (AppColors.accentSoft, AppColors.accent),
+      AppDialogTone.discard ||
+      AppDialogTone.unsaved => (AppColors.accentSoft, AppColors.accent),
     };
     return Container(
       width: AppSizes.dialogIconCircleSize,
