@@ -1359,8 +1359,19 @@ void main() {
       );
       expect(_cancelEnabled(tester, 'evening'), isTrue);
 
+      // 閉じかけの画面で始めたキャンセルが終わると、開き直した画面にも、予約の購読から
+      // 「キャンセル」の表示が届く。
       reservations.cancelGate!.complete();
       await tester.pumpAndSettle();
+
+      expect(
+        _textIn(StaffReservationsKeys.status('afternoon'), 'キャンセル'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(StaffReservationsKeys.cancelling('afternoon')),
+        findsNothing,
+      );
     });
   });
 
