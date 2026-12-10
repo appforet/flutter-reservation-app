@@ -250,6 +250,28 @@ void main() {
       expect(_textIn(BusinessHoursKeys.closeTime(_monday), '19:00'), findsOne);
     });
 
+    for (final (name, resumedAt) in [
+      // 既定の今（日本時間 2026-11-12 9:00）と同じ日。
+      ('日付が変わっていなくても', DateTime.utc(2026, 11, 12, 0, 30)),
+      // 日本時間 2026-11-13 0:30。休業日の一覧は求め直す。
+      ('日付が変わっていても', DateTime.utc(2026, 11, 12, 15, 30)),
+    ]) {
+      testWidgets('前面に戻ったとき、$name、編集している営業時間を消さない（#274）', (tester) async {
+        final app = await _openHours(tester);
+        await app.tap(BusinessHoursKeys.openSwitch(_monday));
+        expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsOne);
+
+        app.clock.current = resumedAt;
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(BusinessHoursKeys.openTime(_monday)), findsOne);
+        expect(_saveEnabled(tester), isTrue);
+      });
+    }
+
     testWidgets('時刻は 30 分単位の選択肢からしか選べない', (tester) async {
       await _openHours(tester);
 

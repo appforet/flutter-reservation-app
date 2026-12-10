@@ -583,6 +583,54 @@ void main() {
     expect(_header(const JstDate(2026, 11, 19)), findsOneWidget);
   });
 
+  testWidgets('前面に戻ったとき、日付が変わっていたら、タイマーを待たずに予約できる期間を求め直す（#274）', (
+    tester,
+  ) async {
+    // 日本時間 2026-11-12 23:50。表は 12 日〜18 日で、13 日の 10:00 は ◎。
+    final app = await _openDatetime(
+      tester,
+      now: DateTime.utc(2026, 11, 12, 14, 50),
+    );
+    expect(_header(_today), findsOneWidget);
+    expect(_markText(tester, _friday, _ten), '◎');
+
+    // スリープ中にタイマーが進まず、日本時間 11-13 0:30 になっていた。
+    app.clock.current = DateTime.utc(2026, 11, 12, 15, 30);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(_header(_today), findsNothing);
+    expect(
+      find.descendant(of: _header(_friday), matching: find.text('今日')),
+      findsOneWidget,
+    );
+    expect(_isPhone(tester, _friday, _ten), isTrue);
+    expect(_header(const JstDate(2026, 11, 19)), findsOneWidget);
+  });
+
+  testWidgets('前面に戻ったとき、日付が変わっていなければ、選んでいる日時と出している週はそのまま（#274）', (
+    tester,
+  ) async {
+    final app = await _openDatetime(tester);
+    await app.tap(DatetimeSelectionKeys.nextWeek);
+    const nextFriday = JstDate(2026, 11, 20);
+    await app.tap(WeekTableKeys.cell(nextFriday, _ten));
+    expect(_selectedText(tester), '11月20日（金）10:00〜');
+
+    // 同じ日の 9:30 に前面に戻る。
+    app.clock.current = _today.at(const JstTime(9, 30));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(_selectedText(tester), '11月20日（金）10:00〜');
+    expect(_header(nextFriday), findsOneWidget);
+    expect(_header(_today), findsNothing);
+  });
+
   group('予約の決まりの設定（#112 要件 9・10・15・19・20）', () {
     // 既定の今は 2026-11-12（木）9:00。
     const today = JstDate(2026, 11, 12);
