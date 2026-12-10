@@ -299,6 +299,76 @@ void main() {
       });
     });
 
+    group('前面に戻ったとき（refreshIfDayChanged、#274）', () {
+      test('日付が変わっていたら、タイマーを待たずに予約できる期間を求め直す', () {
+        fakeAsync((async) {
+          // 13 日（金）23:30 には、14 日（土）10:00 を予約できる。
+          final subject = _Subject(
+            now: DateTime.parse('2026-11-13T23:30:00+09:00'),
+          );
+          _settle(async);
+          const saturday = JstDate(2026, 11, 14);
+          expect(subject.markAt(saturday, _ten), SlotMark.available);
+
+          // スリープ中にタイマーが進まず、14 日 0:30 になっていた。
+          subject.clock.current = DateTime.parse('2026-11-14T00:30:00+09:00');
+          subject.viewModel.refreshIfDayChanged();
+          _settle(async);
+
+          expect(subject.state.period.requireValue.today, saturday);
+          expect(subject.markAt(saturday, _ten), SlotMark.callToBook);
+        });
+      });
+
+      test('日付が変わっていなければ、表示はそのままで、タイマーだけを今の時刻で仕掛け直す', () {
+        fakeAsync((async) {
+          // 12 日 20:00。今日の電話の印は、もうない（次に求め直すのは 0:00）。
+          final subject = _Subject(
+            now: DateTime.parse('2026-11-12T20:00:00+09:00'),
+          );
+          _settle(async);
+          subject.viewModel.selectSlot(_friday, _ten);
+          final before = subject.state;
+          // 新しい購読を始めていれば、予約の決まりはまだ届かない（読み込み中になる）。
+          subject.storeSettings.bookingRules.hold = true;
+
+          // スリープ中にタイマーが進まず、同じ日の 23:00 になっていた。
+          subject.clock.current = DateTime.parse('2026-11-12T23:00:00+09:00');
+          subject.viewModel.refreshIfDayChanged();
+          _settle(async);
+
+          expect(subject.state, before);
+          expect(subject.state.selected, _friday.at(_ten));
+          expect(
+            _refreshTimers(async).single.duration,
+            const Duration(hours: 1),
+          );
+        });
+      });
+
+      test('同じ日でも、スリープの間に当日予約の締切を過ぎていたら、すぐ求め直す', () {
+        fakeAsync((async) {
+          // 当日予約は、開始の 1 時間前まで。11:00 の予約枠の締切は 10:00。
+          final subject = _Subject(
+            rules: const BookingRules(sameDayCutoffHours: 1),
+          );
+          _settle(async);
+          expect(subject.markAt(_today, _eleven), SlotMark.available);
+
+          // スリープ中にタイマーが進まず、10:30 になっていた。
+          subject.clock.current = DateTime.parse('2026-11-12T10:30:00+09:00');
+          subject.viewModel.refreshIfDayChanged();
+          _settle(async);
+
+          expect(subject.markAt(_today, _eleven), SlotMark.notAccepting);
+          expect(
+            subject.markAt(_today, const JstTime(12, 0)),
+            SlotMark.available,
+          );
+        });
+      });
+    });
+
     test('画面を閉じたら、求め直すタイマーを残さない', () {
       fakeAsync((async) {
         final subject = _Subject();

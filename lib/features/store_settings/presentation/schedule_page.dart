@@ -111,6 +111,26 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
 
   ScheduleViewModel get _viewModel => ref.read(_provider.notifier);
 
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android では、端末のスリープ中に Timer が進まない。前面に戻ったら、日付が
+    // 変わっていれば、休業日の欄の「今日」を求め直させる（#274）。
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) _viewModel.refreshIfDayChanged();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   /// 予約への影響の確認（要件 53）。画面を離れていたら、保存しない。
   Future<bool> _confirmImpact(int count) async =>
       mounted && await showSettingsImpactDialog(context, count: count);

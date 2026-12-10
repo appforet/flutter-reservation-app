@@ -62,6 +62,9 @@ abstract class DatetimeSelectionUiState with _$DatetimeSelectionUiState {
 /// - 今日の予約枠の印が「−」に変わる次の時刻（当日予約を受け付けるときは締切、受け付け
 ///   ないときは電話の印の開始時刻。#112 要件 15、PR #130 のレビュー）
 ///
+/// アプリが前面に戻ったときも、日付が変わっていれば求め直させる
+/// （[refreshIfDayChanged]、#274）。
+///
 /// メニューを選んでいないときは `null`（経路の redirect でメニュー選択に戻す）。
 @riverpod
 class DatetimeSelectionViewModel extends _$DatetimeSelectionViewModel {
@@ -130,6 +133,27 @@ class DatetimeSelectionViewModel extends _$DatetimeSelectionViewModel {
       now: _clock.now(),
       deadline: cutoff != null && cutoff.isBefore(nextDay) ? cutoff : nextDay,
     );
+  }
+
+  /// アプリが前面に戻ったときに、画面が呼ぶ（Android では、端末のスリープ中に Timer が
+  /// 進まない。#274。お店の画面の #229 と同じ形）。
+  ///
+  /// 日本時間の日付が、予約できる期間を求めた日から変わっていたら、タイマーを待たずに
+  /// 求め直させる。変わっていなければ、期間はそのままにし、タイマーだけを今の時刻で
+  /// 仕掛け直す（スリープの間の遅れを残さない。今日の予約枠の印が変わる時刻をスリープの
+  /// 間に過ぎていたら、すぐに求め直させる）。期間をまだ読めていないときは、何もしない
+  /// （タイマーも仕掛けていない）。
+  void refreshIfDayChanged() {
+    if (!ref.mounted) return;
+    final period = ref.read(bookingPeriodProvider);
+    if (!sectionShowsData(period)) return;
+    final value = period.requireValue;
+    if (JstDate.fromInstant(_clock.now()) != value.today) {
+      _refreshBookingPeriod();
+      return;
+    }
+    _refresh.cancel();
+    _scheduleRefresh(value, state?.availability.value);
   }
 
   /// 予約できる期間を求め直させる（タイマーが鳴ったとき）。
