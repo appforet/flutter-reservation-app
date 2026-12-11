@@ -1857,6 +1857,22 @@
   "@discardChangesCancel": {
     "description": "編集内容の破棄のダイアログの、画面にとどまるボタン（D-09）。"
   },
+  "unsavedChangesTitle": "変更が保存されていません",
+  "@unsavedChangesTitle": {
+    "description": "営業時間・予約枠で、保存していない変更があるまま離れようとしたときのダイアログの題名（デザイン案 DialogsAdmin の A-07、#281 要件 16）。"
+  },
+  "unsavedChangesMessage": "保存してから移動しますか？",
+  "@unsavedChangesMessage": {
+    "description": "未保存の変更のダイアログの本文（A-07）。"
+  },
+  "unsavedChangesDiscard": "保存せずに移動",
+  "@unsavedChangesDiscard": {
+    "description": "未保存の変更のダイアログの、変更を捨てて移るボタン（A-07、#281 要件 17）。"
+  },
+  "unsavedChangesCancel": "キャンセル",
+  "@unsavedChangesCancel": {
+    "description": "未保存の変更のダイアログの、何もせずに閉じるボタン（A-07、#281 要件 17）。"
+  },
   "profileBirthDateValue": "{year}/{month}/{day}",
   "@profileBirthDateValue": {
     "description": "生年月日の欄に出す、選んだ日（例: 1980/04/12。月と日は 2 桁。#134 要件 24）。",

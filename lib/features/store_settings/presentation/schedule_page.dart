@@ -10,6 +10,7 @@ import 'package:reservation_app/core/widgets/app_icon.dart';
 import 'package:reservation_app/core/widgets/app_snack_bar.dart';
 import 'package:reservation_app/core/widgets/app_top_bar.dart';
 import 'package:reservation_app/core/widgets/async_section.dart';
+import 'package:reservation_app/core/widgets/leave_guard.dart';
 import 'package:reservation_app/core/widgets/save_button.dart';
 import 'package:reservation_app/core/widgets/snack_bar_inset.dart';
 import 'package:reservation_app/core/widgets/write_feedback.dart';
@@ -19,6 +20,7 @@ import 'package:reservation_app/features/store_settings/presentation/closed_days
 import 'package:reservation_app/features/store_settings/presentation/schedule_list_card.dart';
 import 'package:reservation_app/features/store_settings/presentation/schedule_view_model.dart';
 import 'package:reservation_app/features/store_settings/presentation/settings_impact_dialog.dart';
+import 'package:reservation_app/features/store_settings/presentation/unsaved_changes_dialog.dart';
 import 'package:reservation_app/l10n/gen/app_localizations.dart';
 
 /// 営業時間・予約枠の画面の Key（文言の変更で壊れないもの）。
@@ -89,6 +91,10 @@ const scheduleCapacity = 1;
 /// 「保存する」で 1 回でまとめて保存する（#281 要件 1・2）。「保存する」は、押せないときも
 /// 出す（#281 要件 3）。
 ///
+/// 保存していない変更があるまま、上部のバーの戻る・端末の戻る・下のタブで離れようと
+/// したら、A-07「未保存の変更」を出す（#281 要件 16・17）。保存の処理中は離れない。
+/// Web 版のブラウザの戻るなどでは出さない（要件 18）。
+///
 /// デザイン案: docs/2-basic-design/design/AdminSchedule.dc.html
 class SchedulePage extends ConsumerStatefulWidget {
   const SchedulePage({super.key});
@@ -107,6 +113,9 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
   ScheduleViewModel get _viewModel => ref.read(_provider.notifier);
 
   late final AppLifecycleListener _lifecycle;
+
+  /// 離れてよいと決まり、移っているところか（もう確かめずに離れる）。
+  bool _leaving = false;
 
   @override
   void initState() {
@@ -132,12 +141,16 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
 
   /// 営業時間・予約の決まり・休業日の変更をまとめて保存し、結果を知らせる。営業時間の
   /// 変更と休業日の追加が予約済みの予約にかかるときは、先に 1 回だけ確認を出す
-  /// （要件 53、#281 要件 11）。「戻る」なら保存せず、編集はそのまま残す。
+  /// （要件 53、#281 要件 11）。「戻る」なら保存せず、編集はそのまま残す。保存できたら
+  /// `true`。
   ///
   /// 書き込みの間に画面を離れても失敗を知らせられるよう（認証の失効ならダイアログを
   /// 出してログアウトする。#87 要件 36）、失敗の表示に要るものは先に取り出しておく。
-  Future<void> _save() async {
+  /// 「保存しました」は、先に取り出しておいた通知の出し先（下のタブの外枠のもの）に
+  /// 出すので、A-07 から保存して移ったときは、移った先に残る（#281 要件 17）。
+  Future<bool> _save() async {
     final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final viewModel = _viewModel;
     final onFailure = WriteFailureHandler(
       context,
@@ -146,21 +159,98 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     switch (await viewModel.save(confirm: _confirmImpact)) {
       case ScheduleWriteFailed(:final error):
         await onFailure(error);
-      case ScheduleWriteSucceeded() when mounted:
-        showWriteSucceeded(context, l10n.saved);
-      case _:
-        break;
+        return false;
+      case ScheduleWriteSucceeded():
+        // A-07 から保存したときも、保存が終わった時点ではまだこの画面にいる（移るのは
+        // このあと）。ブラウザの戻るなどで離れていたら、今と同じく出さない。
+        if (mounted) {
+          showAppSnackBarOn(
+            messenger,
+            l10n.saved,
+            kind: AppToastKind.success,
+            messageKey: WriteFeedbackKeys.succeeded,
+          );
+        }
+        return true;
+      case ScheduleWriteDeclined() || null:
+        return false;
     }
+  }
+
+  /// 離れてよいかを確かめている途中か（A-07 を出している間と、A-07 から保存している間）。
+  bool _confirming = false;
+
+  /// 離れてよいか（#281 要件 16・17）。保存の処理中は離れない（A-07 も出さない）。
+  /// 変えた項目があれば A-07 を出し、「保存する」なら保存できたとき、「保存せずに
+  /// 移動」なら離れてよい。
+  ///
+  /// - 確かめている途中に呼ばれたら（端末の戻るを続けて押したときなど）、何もしない
+  ///   （A-07 を重ねない）。
+  /// - この画面が、下のタブの中の今の画面でなければ（ブラウザの戻るなどで閉じる途中）、
+  ///   確かめずに離れてよい。[LeaveGuard] は閉じ終わるまで残るので、見えていない画面の
+  ///   A-07 をほかの画面の上に出したり、タブで移れなくしたりしないため。A-07 は
+  ///   アプリの一番上の Navigator に出るので、出している間も、この画面は今の画面のまま。
+  Future<bool> _confirmLeave() async {
+    if (_confirming) return false;
+    if (_leaving) return true;
+    if (ModalRoute.of(context)?.isCurrent == false) return true;
+    final state = ref.read(_provider);
+    if (state.saving) return false;
+    if (!state.hasChanges) return true;
+    _confirming = true;
+    try {
+      final choice = await showUnsavedChangesDialog(
+        context,
+        canSave: state.canSave,
+      );
+      if (!mounted) return false;
+      final leave = switch (choice) {
+        UnsavedChangesChoice.save => await _save(),
+        UnsavedChangesChoice.discard => true,
+        UnsavedChangesChoice.cancel => false,
+      };
+      // 下のタブでは、このあと外枠が移す。
+      if (leave) _leaving = true;
+      return leave;
+    } finally {
+      _confirming = false;
+    }
+  }
+
+  /// 上部のバーの戻る・端末の戻るで、確かめてから管理者のホームに戻る（デザイン案の
+  /// 戻るの行き先）。端末の戻るがここに来るのは、変えた項目があるときと保存の処理中
+  /// だけ。変えていなければ、今と同じく端末に任せる（この画面は下のタブの最初の画面で
+  /// 戻る先がないので、ほかのタブの最初の画面と同じく、アプリの中では移らない。
+  /// #281 要件 16）。
+  Future<void> _leave() async {
+    if (!await _confirmLeave() || !mounted) return;
+    _leaving = true;
+    context.go(AppRoutes.staffHome);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(_provider);
+    final saving = state.saving;
+    return LeaveGuard(
+      check: _confirmLeave,
+      child: PopScope(
+        // 変えていないときは、今と同じく、そのまま戻す。変えているとき・保存の処理中は、
+        // 確かめてから戻す（保存の処理中は戻さない）。
+        canPop: !saving && !state.hasChanges,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_leave());
+        },
+        child: _scaffold(l10n, state),
+      ),
+    );
+  }
+
+  Widget _scaffold(AppLocalizations l10n, ScheduleUiState state) {
     final viewModel = _viewModel;
     // 処理中は、編集の操作をすべて押せなくする（#281 要件 15）。
     final saving = state.saving;
-
     final hours = state.businessHours;
     // 読み込み中・失敗の間は、編集の欄を出さない。
     final draft = AsyncSection.showsData(hours)
@@ -171,7 +261,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
         title: l10n.scheduleTitle,
         badge: l10n.staffBadge,
         // デザイン案の戻るは、管理者のホームに戻る。
-        onBack: () => context.go(AppRoutes.staffHome),
+        onBack: () => unawaited(_leave()),
       ),
       // 下は、MediaQuery の下の余白（下のタブの中では 0）を空ける。「保存する」が
       // あるので、Scaffold が本文からその余白を除き、ここでは 0 になる。
